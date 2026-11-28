@@ -167,6 +167,8 @@ describe('CodeField matches Figma (997:24057)', () => {
     expect(classes(scroller)).toEqual(
       expect.arrayContaining(['overflow-y-auto', 'min-h-0', 'flex-1']),
     )
+    fireEvent.pointerUp(handle, { pointerId: 1 })
+    expect((field() as HTMLElement).style.height).toBe(`${CODE_FIELD_LAYOUT.restHeight}px`)
     fireEvent.doubleClick(handle)
     expect((field() as HTMLElement).style.height).toBe('')
   })

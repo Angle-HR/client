@@ -2,6 +2,8 @@
 
 import { type MouseEventHandler, type ReactNode } from 'react'
 
+import { showFullTextIfTruncated } from '../shared/overflow-title'
+
 import { ChipRemoveButton } from './chip-remove-button'
 
 import type { ChipFill, ChipState } from './chip.figma'
@@ -117,7 +119,8 @@ function Chip({
   const clickable = Boolean(onClick)
 
   const containerClasses = [
-    'group/chip inline-flex h-[20px] shrink-0 items-center rounded-sm-7',
+    // Not in Figma: never wider than its container; the label ends in "…" instead.
+    'group/chip inline-flex h-[20px] max-w-full min-w-0 shrink-0 items-center rounded-sm-7',
     // Figma: hover fades in over 50ms (ease in) and out over 50ms (ease out).
     'transition-colors duration-[50ms] ease-figma-out hover:ease-figma-in',
     bg,
@@ -167,7 +170,9 @@ function Chip({
         </span>
       )}
       {withText ? (
-        <span className={labelClasses}>{label}</span>
+        <span className={labelClasses} onPointerEnter={showFullTextIfTruncated}>
+          {label}
+        </span>
       ) : (
         <span className="sr-only">{label}</span>
       )}

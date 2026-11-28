@@ -52,6 +52,10 @@ input:-webkit-autofill:active {
   --ease-figma-in: cubic-bezier(0.42, 0, 1, 1);
   --ease-figma-out: cubic-bezier(0, 0, 0.58, 1);
 
+  /* Not in Figma: a strong ease-out for code-only motion (the selection
+     dropdown), so it moves straight away and settles softly. */
+  --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
+
   /* Not in Figma: a highlight sweeping across a loading skeleton (Chip). */
   --animate-shimmer: shimmer 1.4s ease-in-out infinite;
 
@@ -712,6 +716,35 @@ body {
   background: var(--bg-secondary);
   color: var(--text-primary);
   font-family: var(--font-sans);
+}
+
+/* Not in Figma: phone basics for every control (the Open HR marketing page had
+   its own copy). No grey flash on tap, since the components draw their own
+   hover and pressed looks; no double-tap-to-zoom wait on controls; and a long
+   press on a button, tab or chip doesn't select its label. In the base layer,
+   so a utility such as touch-none still wins. */
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+  a,
+  button,
+  input,
+  label,
+  select,
+  summary,
+  textarea,
+  [role='button'],
+  [role='option'],
+  [role='tab'] {
+    touch-action: manipulation;
+  }
+  button,
+  [role='button'],
+  [role='tab'] {
+    -webkit-user-select: none;
+    user-select: none;
+  }
 }
 
 /* Trims text to the top of its capitals and its baseline, as Figma does, so

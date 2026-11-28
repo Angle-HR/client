@@ -30,7 +30,10 @@ interface ScrollbarProps {
  */
 function Scrollbar({ target }: ScrollbarProps): ReactNode {
   const trackRef = useRef<HTMLDivElement>(null)
-  const [thumb, setThumb] = useState({ top: 0, height: 0, visible: false })
+  const thumbRef = useRef<HTMLDivElement>(null)
+  // Only the size lives in state. Scrolling moves the thumb by writing its
+  // transform straight to the element: no re-render and no layout per frame.
+  const [thumb, setThumb] = useState({ height: 0, visible: false })
   const [dragging, setDragging] = useState(false)
   const drag = useRef({ startY: 0, startScroll: 0 })
 
@@ -50,7 +53,9 @@ function Scrollbar({ target }: ScrollbarProps): ReactNode {
       const height = Math.max(MIN_THUMB, (inner * clientHeight) / scrollHeight)
       const top =
         SCROLLBAR_LAYOUT.paddingY + ((inner - height) * scrollTop) / (scrollHeight - clientHeight)
-      setThumb({ top, height, visible: true })
+      if (thumbRef.current) thumbRef.current.style.transform = `translateY(${top}px)`
+      // Returning the same object skips the re-render while only the position moves.
+      setThumb((t) => (t.visible && t.height === height ? t : { height, visible: true }))
     }
     update()
     el.addEventListener('scroll', update, { passive: true })
@@ -113,8 +118,9 @@ function Scrollbar({ target }: ScrollbarProps): ReactNode {
         onPointerMove={onThumbMove}
         onPointerUp={() => setDragging(false)}
         onPointerCancel={() => setDragging(false)}
-        style={{ top: thumb.top, height: thumb.height }}
-        className="absolute right-[4px] w-[2px] rounded-full bg-text-input-hover transition-[width,background-color] duration-[50ms] ease-figma-in group-hover/scrollbar:w-[4px] group-hover/scrollbar:bg-text-light group-hover/scrollbar:duration-100 group-data-dragging/scrollbar:w-[4px] group-data-dragging/scrollbar:bg-text-light group-data-dragging/scrollbar:duration-100"
+        ref={thumbRef}
+        style={{ height: thumb.height }}
+        className="absolute top-0 right-[4px] w-[2px] rounded-full bg-text-input-hover transition-[width,background-color] duration-[50ms] ease-figma-in group-hover/scrollbar:w-[4px] group-hover/scrollbar:bg-text-light group-hover/scrollbar:duration-100 group-data-dragging/scrollbar:w-[4px] group-data-dragging/scrollbar:bg-text-light group-data-dragging/scrollbar:duration-100"
       />
     </div>
   )

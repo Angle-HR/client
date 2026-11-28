@@ -1,4 +1,4 @@
-import { Avatar } from '@/components/ui'
+import { Avatar, getInitials } from '@/components/ui'
 
 import type { JobManager } from '@/lib/jobs/types'
 
@@ -22,7 +22,7 @@ function PersonAvatar({ person, size = 14, circular = false }: PersonAvatarProps
       // Photos use Figma's "with border" image; initials have their own 0.5px edge.
       type={person.avatarUrl ? 'image-border' : 'initials'}
       src={person.avatarUrl}
-      text={person.name.charAt(0)}
+      text={getInitials(person.name, 1)}
       colour={person.colour}
     />
   )

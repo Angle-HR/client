@@ -1,3 +1,7 @@
+'use client'
+
+import { showFullTextIfTruncated } from '../shared/overflow-title'
+
 import { TagRemoveButton } from './tag-remove-button'
 
 import type { TagColor, TagSize } from './tag.figma'
@@ -104,7 +108,8 @@ function Tag({
   const s = sizeClasses[size]
 
   const containerClasses = [
-    'relative inline-flex shrink-0 items-center',
+    // Not in Figma: never wider than its container; the label ends in "…" instead.
+    'relative inline-flex max-w-full min-w-0 shrink-0 items-center',
     s.root,
     bgColorMap[color],
     textColorMap[color],
@@ -115,7 +120,7 @@ function Tag({
     .join(' ')
 
   const labelClasses = [
-    'text-trim-cap whitespace-nowrap',
+    'text-trim-cap truncate-cap',
     withRemove ? s.padRemovable : s.pad,
     s.font,
     weight === 'medium' ? 'font-medium' : 'font-regular',
@@ -124,7 +129,9 @@ function Tag({
   return (
     <span className={containerClasses} {...props}>
       {color === 'empty' && <EmptyStroke radius={RADIUS[size]} />}
-      <span className={labelClasses}>{label}</span>
+      <span className={labelClasses} onPointerEnter={showFullTextIfTruncated}>
+        {label}
+      </span>
       {withRemove && (
         <TagRemoveButton color={color} aria-label={`Remove ${label}`} onClick={onRemove} />
       )}

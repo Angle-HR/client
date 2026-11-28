@@ -47,6 +47,11 @@ Each colour binds `bg/tags/<colour>` and `text/tags/<colour>`. Empty is the only
 - Empty uses `bg/non`, which is white (#171717 in dark), so it's filled, not see-through. The code had it transparent; that's now fixed.
 - Small is the same 20px height as Large; only its padding and text are smaller.
 
+**Not in Figma, kept in code:**
+
+- A tag is never wider than its container. A label that doesn't fit ends in "…", and hovering it shows the whole label.
+- The remove button's hit area is 24px (WCAG's minimum target), 2px wider on each side than the 20px button you see.
+
 ## Usage
 
 <DoDont>

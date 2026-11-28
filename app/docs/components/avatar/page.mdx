@@ -64,6 +64,7 @@ Not in Figma: if the photo is missing or fails to load, the avatar shows the ini
 **Not in Figma, kept in code:**
 
 - The fallback to initials or the icon when an image fails.
+- `getInitials(name)` takes whole characters, so an emoji or accented letter is never cut in half, and skips suffixes such as "III" and "Jr.": "Christopher Montgomery III" is CM. `getInitials(name, 1)` gives one letter.
 - Country at 24px and above (a square flag box).
 
 ## Usage

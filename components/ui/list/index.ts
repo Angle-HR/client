@@ -45,6 +45,8 @@ export type {
   ListItemPickerState,
 } from './list-item-picker'
 
+export { ListItemCheckMark } from './list-item-check-mark'
+
 export { ListItemProd } from './list-item-prod'
 export type { ListItemProdProps, ListItemProdState } from './list-item-prod'
 

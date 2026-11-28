@@ -67,6 +67,9 @@ import SelectionOverview from './selection/overview'
 import SelectionSizes from './selection/sizes'
 import SlotsOverview from './slots/overview'
 import SlotsScrollable from './slots/scrollable'
+import TabsJobsBar from './tabs/jobs-bar'
+import TabsOverview from './tabs/overview'
+import TabsWithoutCounters from './tabs/without-counters'
 import TagOverview from './tag/overview'
 import TagRemovable from './tag/removable'
 import TagSizes from './tag/sizes'
@@ -157,6 +160,9 @@ const EXAMPLES: Record<string, ComponentType> = {
   'list-item/custom-illustration': ListItemCustomIllustration,
   'slots/overview': SlotsOverview,
   'slots/scrollable': SlotsScrollable,
+  'tabs/jobs-bar': TabsJobsBar,
+  'tabs/overview': TabsOverview,
+  'tabs/without-counters': TabsWithoutCounters,
   'file-upload/overview': FileUploadOverview,
   'file-upload/sizes': FileUploadSizes,
   'file-upload/layouts': FileUploadLayouts,

@@ -138,8 +138,12 @@ describe('TextareaField matches Figma (946:25327)', () => {
     expect((field() as HTMLElement).style.maxHeight).toBe('none')
     fireEvent.pointerMove(handle, { clientY: 0, pointerId: 1 })
     expect((field() as HTMLElement).style.height).toBe(`${TEXTAREA_LAYOUT.minHeight}px`)
+    // Letting go keeps the height (now in state, so a re-render doesn't lose it).
+    fireEvent.pointerUp(handle, { pointerId: 1 })
+    expect((field() as HTMLElement).style.height).toBe(`${TEXTAREA_LAYOUT.minHeight}px`)
     fireEvent.doubleClick(handle)
     expect((field() as HTMLElement).style.height).toBe('')
+    expect((field() as HTMLElement).style.maxHeight).toBe('')
   })
 
   it('a disabled field has no resize handle', () => {

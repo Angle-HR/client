@@ -86,7 +86,8 @@ describe('Tag matches Figma', () => {
       expect(p.stroke!.rx).toBe(String(L.radius))
       expect(p.label).toContain(fonts[size])
       expect(p.label).toContain('text-trim-cap')
-      expect(p.label).toContain('whitespace-nowrap')
+      // Not in Figma: one line, ending in "…" when the container is too narrow.
+      expect(p.label).toContain('truncate-cap')
     })
   }
 

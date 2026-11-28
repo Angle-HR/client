@@ -2,7 +2,9 @@
 
 import { forwardRef, type MouseEventHandler } from 'react'
 
-import { MaskIcon } from '../icons/mask-icon'
+import { showFullTextIfTruncated } from '../shared/overflow-title'
+
+import { ListItemCheckMark } from './list-item-check-mark'
 
 type ListItemProdState = 'rest' | 'hover' | 'disabled'
 
@@ -17,7 +19,7 @@ interface ListItemProdProps {
   showNumber?: boolean
   /** The number in that box (Mono/Caption/M Medium). */
   number?: string | number
-  /** Figma "show check mark": a 12px check-circle after the title. */
+  /** Figma "show check mark": a 12px green check-circle after the title. */
   showCheckMark?: boolean
   /** Pins a Figma state (for docs and tests). */
   state?: ListItemProdState
@@ -51,7 +53,8 @@ const ListItemProd = forwardRef<HTMLLIElement, ListItemProdProps>(function ListI
 
   const classes = [
     'group/list-item flex w-full items-start rounded-xl-14 p-[8px]',
-    'transition-colors duration-100 ease-figma-out hover:ease-figma-in',
+    // Figma: hover fades in and out over 100ms, ease out both ways.
+    'transition-colors duration-100 ease-figma-out',
     isDisabled ? 'pointer-events-none' : 'cursor-pointer',
     isDisabled
       ? ''
@@ -84,24 +87,20 @@ const ListItemProd = forwardRef<HTMLLIElement, ListItemProdProps>(function ListI
           <span className="flex h-[12px] min-w-0 items-center gap-[2px]">
             <span
               className={`text-body-l text-trim-cap truncate-cap font-medium ${isDisabled ? 'text-text-tertiary' : 'text-text-primary'}`}
+              onPointerEnter={showFullTextIfTruncated}
             >
               {title}
             </span>
-            {showCheckMark && (
-              <span
-                data-list-item-check
-                className="inline-flex size-[12px] shrink-0 items-center justify-center text-black"
-                aria-hidden="true"
-              >
-                <MaskIcon src="/dashboard/icons/check-circle-solid.svg" size={12} />
-              </span>
-            )}
+            {/* Figma overrides the icon's default black to text/Success, in
+                every state. */}
+            {showCheckMark && <ListItemCheckMark />}
           </span>
         )}
         {showSubtext && (
           <span className="flex h-[10px] min-w-0 items-center gap-[2px]">
             <span
               className={`text-body-m text-trim-cap font-regular truncate-cap ${isDisabled ? 'text-text-light' : 'text-text-secondary'}`}
+              onPointerEnter={showFullTextIfTruncated}
             >
               {subText}
             </span>

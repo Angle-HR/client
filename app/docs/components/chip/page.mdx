@@ -64,6 +64,9 @@ The label is `text/primary`, Regular, or Medium with `boldText`. Hover fades in 
 - A soft highlight sweeping across the loading bar every 1.4s. It stops when the system's reduce-motion setting is on.
 - `withText={false}`: icon only, with the label kept for screen readers.
 - A 1px blue focus ring on a clickable chip and on the remove button, like the selection controls.
+- A chip is never wider than its container. A label that doesn't fit ends in "…", and hovering it shows the whole label.
+- The remove button's hit area is 24px (WCAG's minimum target), 2px wider on each side than the 20px button you see.
+- On phones a long press doesn't select the label.
 
 ## Usage
 

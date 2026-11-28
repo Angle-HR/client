@@ -8,6 +8,7 @@ import { ListItemButton } from '../list/list-item-button'
 import { ListItemContent } from '../list/list-item-content'
 import { ListItemCustomIllustration } from '../list/list-item-custom-illustration'
 import { ListItemDefault } from '../list/list-item-default'
+import { ListItemLocation } from '../list/list-item-location'
 import { ListItemMultiSelect } from '../list/list-item-multi-select'
 import { ListItemPicker } from '../list/list-item-picker'
 import { ListItemProd } from '../list/list-item-prod'
@@ -232,6 +233,11 @@ describe('List item Multi-Select matches Figma (1435:25352)', () => {
         )
         const box = container.querySelector('[data-list-item-checkbox]')!
         expect(classes(box)).toContain(`size-[${cb.box}px]`)
+        // Figma: a click checks or unchecks over 100ms, ease in.
+        const click = LIST_ITEM_MULTI_SELECT.motion.click
+        expect(classes(box)).toEqual(
+          expect.arrayContaining([`duration-${click.ms}`, `ease-figma-${click.easing.slice(5)}`]),
+        )
         if (selected) {
           expect(classes(box)).toEqual(
             expect.arrayContaining([
@@ -364,18 +370,63 @@ describe('List item Radio selection matches Figma (2906:32286)', () => {
     const { container } = render(<ListItemRadioSelection label="L" value="V" />)
     expect(container.querySelector('.size-\\[24px\\]')).not.toBeNull()
   })
+
+  for (const layout of ['inline', 'top'] as const)
+    it(`${layout}: the check mark sits ${LIST_ITEM_RADIO.check.gap}px after the first line's text`, () => {
+      const { getByText, getByTestId } = render(
+        <ListItemRadioSelection
+          label="Label"
+          value="Value"
+          layout={layout}
+          labelIcon={<i data-testid="icon" />}
+        />,
+      )
+      const first = getByText(layout === 'inline' ? 'Label' : 'Value')
+      const icon = getByTestId('icon')
+      expect(icon.parentElement).toBe(first.parentElement)
+      expect(icon.previousElementSibling).toBe(first)
+      expect(classes(first.parentElement)).toContain(`gap-[${LIST_ITEM_RADIO.check.gap}px]`)
+    })
+
+  it(`ListItemLocation's check: ${LIST_ITEM_RADIO.check.size}px, ${LIST_ITEM_RADIO.check.colour}, in every selected state`, () => {
+    for (const state of ['selected', 'selected-hover'] as const) {
+      const { container, unmount } = render(
+        <ListItemLocation address="12 Allen Avenue" state={state} showCheckMark />,
+      )
+      const check = container.querySelector('[data-list-item-check]')!
+      expect(classes(check)).toEqual(
+        expect.arrayContaining([
+          `size-[${LIST_ITEM_RADIO.check.size}px]`,
+          text(LIST_ITEM_RADIO.check.colour),
+        ]),
+      )
+      expect(classes(check).some((c) => /^(text-black|opacity-)/.test(c))).toBe(false)
+      unmount()
+    }
+    // Code only: it shows while the row is selected.
+    const { container } = render(<ListItemLocation address="12 Allen Avenue" showCheckMark />)
+    expect(container.querySelector('[data-list-item-check]')).toBeNull()
+  })
 })
 
 describe('List item Picker matches Figma (1127:43938)', () => {
   it(`disabled title is ${LIST_ITEM_PICKER.states.disabled.title} (Figma oddity)`, () => {
     const { getByText } = render(<ListItemPicker title="Item" disabled />)
-    expect(classes(getByText('Item'))).toEqual(expect.arrayContaining(['text-body-m', 'h-[10px]']))
+    expect(classes(getByText('Item').parentElement!)).toEqual(
+      expect.arrayContaining(['text-body-m', 'h-[10px]']),
+    )
   })
   it('other states keep Body/xS SemiBold', () => {
     const { getByText } = render(<ListItemPicker title="Item" />)
-    expect(classes(getByText('Item'))).toEqual(
+    expect(classes(getByText('Item').parentElement!)).toEqual(
       expect.arrayContaining(['body-xs-semibold', 'h-[9px]']),
     )
+  })
+  it('not in Figma: a long title ends in "…" inside the card, in both layouts', () => {
+    const { getByText, rerender } = render(<ListItemPicker title="Benachrichtigungen" />)
+    expect(classes(getByText('Benachrichtigungen'))).toContain('truncate-cap')
+    rerender(<ListItemPicker title="Benachrichtigungen" layout="vertical" />)
+    expect(classes(getByText('Benachrichtigungen'))).toContain('truncate-cap')
   })
 })
 
@@ -399,6 +450,11 @@ describe('List item Prod matches Figma (9312:558407)', () => {
       expect(classes(row)).toEqual(
         expect.arrayContaining([`p-[${P.padding}px]`, `rounded-xl-${P.radius}`, 'items-start']),
       )
+      // Figma: hover fades in and out over 100ms, ease out both ways.
+      expect(classes(row)).toEqual(
+        expect.arrayContaining([`duration-${P.motion.duration}`, 'ease-figma-out']),
+      )
+      expect(classes(row).some((c) => c.includes('ease-figma-in'))).toBe(false)
       if (state === 'hover') expect(classes(row)).toContain(`bg-${P.hover.bg}`)
       else expect(classes(row).some((c) => /^bg-/.test(c))).toBe(false)
       expect(classes(title)).toEqual(
@@ -445,8 +501,10 @@ describe('List item Prod matches Figma (9312:558407)', () => {
     expect(container.querySelector('.text-body-m')).toBeNull()
     const check = container.querySelector('[data-list-item-check]')!
     expect(classes(check)).toEqual(
-      expect.arrayContaining([`size-[${P.check.size}px]`, 'text-black']),
+      expect.arrayContaining([`size-[${P.check.size}px]`, text(P.check.colour)]),
     )
+    expect(classes(check)).not.toContain('text-black')
+    expect(check.parentElement!.className).toContain(`gap-[${P.check.gap}px]`)
     const { container: c2 } = render(
       <ul>
         <ListItemProd showTitle={false} />
@@ -579,6 +637,7 @@ describe('every list item colour is mapped', () => {
     LIST_ITEM_PROD.disabled.title,
     LIST_ITEM_PROD.disabled.sub,
     LIST_ITEM_PROD.check.colour,
+    LIST_ITEM_RADIO.check.colour,
     ...Object.values(LIST_ITEM_PICKER.states).flatMap(
       (s) => [s.bg, s.stroke, s.text].filter(Boolean) as string[],
     ),

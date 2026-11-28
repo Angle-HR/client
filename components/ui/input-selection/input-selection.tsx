@@ -131,6 +131,14 @@ function InputSelection({
   // play — a plain `{open && ...}` unmounts before a CSS transition starts.
   const [mounted, setMounted] = useState(false)
   const [visible, setVisible] = useState(false)
+  // Not in Figma: the list opens and closes without motion when the keyboard
+  // did it. Keyboard users repeat it often, and a fade only slows them down.
+  const [instant, setInstant] = useState(false)
+  const pointerDown = useRef(false)
+  function openList(next: boolean | ((was: boolean) => boolean), viaKeyboard: boolean) {
+    setInstant(viaKeyboard)
+    setOpen(next)
+  }
   const [internalValue, setInternalValue] = useState<string | string[]>(
     defaultValue ?? (multiple ? [] : ''),
   )
@@ -176,19 +184,23 @@ function InputSelection({
   // after an effect runs.
   if (open && !mounted) setMounted(true)
   if (!open && visible) setVisible(false)
+  if (open && instant && !visible) setVisible(true)
+  if (!open && instant && mounted) setMounted(false)
   // What was typed only lasts while the list is open.
   if (!open && query) setQuery('')
 
   useEffect(() => {
+    if (instant) return
     if (open) {
       // One frame so the enter transition starts from the closed state
       // rather than snapping straight to open (no-op on first paint).
       const raf = requestAnimationFrame(() => setVisible(true))
       return () => cancelAnimationFrame(raf)
     }
-    const timeout = setTimeout(() => setMounted(false), 150)
+    // Unmount once the 100ms exit has played.
+    const timeout = setTimeout(() => setMounted(false), 100)
     return () => clearTimeout(timeout)
-  }, [open])
+  }, [open, instant])
 
   useEffect(() => {
     if (!open) return
@@ -196,7 +208,7 @@ function InputSelection({
       if (wrapperRef.current && !wrapperRef.current.contains(e.target as Node)) setOpen(false)
     }
     function onKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') setOpen(false)
+      if (e.key === 'Escape') openList(false, true)
     }
     document.addEventListener('mousedown', onDocClick)
     document.addEventListener('keydown', onKey)
@@ -211,7 +223,7 @@ function InputSelection({
     onChange?.(next)
   }
 
-  function selectOption(optValue: string) {
+  function selectOption(optValue: string, viaKeyboard = false) {
     if (multiple) {
       const arr = selectedArray.includes(optValue)
         ? selectedArray.filter((v) => v !== optValue)
@@ -219,7 +231,7 @@ function InputSelection({
       commit(arr)
     } else {
       commit(optValue)
-      setOpen(false)
+      openList(false, viaKeyboard)
     }
     setQuery('')
   }
@@ -229,11 +241,11 @@ function InputSelection({
       event.preventDefault()
       // Enter takes the best match; text that matches nothing is added as typed.
       const pick = (term ? shownOptions[0]?.value : undefined) ?? customValue
-      if (pick) selectOption(pick)
+      if (pick) selectOption(pick, true)
     } else if (event.key === 'Backspace' && !query && withSelection && selectedArray.length) {
       commit(selectedArray.slice(0, -1))
     } else if (event.key === 'ArrowDown' && !open) {
-      setOpen(true)
+      openList(true, true)
     }
   }
 
@@ -290,6 +302,8 @@ function InputSelection({
     <div
       ref={wrapperRef}
       className={`relative flex flex-col gap-[6px] ${className}`}
+      onPointerDownCapture={() => (pointerDown.current = true)}
+      onPointerUpCapture={() => (pointerDown.current = false)}
       // Tabbing on to another control closes the list, as a click outside does.
       onBlur={(event) => {
         const next = event.relatedTarget
@@ -326,10 +340,11 @@ function InputSelection({
                   open || !showsValue ? query : selectedArray[0] ? labelFor(selectedArray[0]) : '',
                 onChange: (text) => {
                   setQuery(text)
-                  setOpen(true)
+                  openList(true, true)
                 },
                 onKeyDown: onSearchKeyDown,
-                onFocus: () => setOpen(true),
+                // Tabbing in opens it instantly; clicking in fades it in.
+                onFocus: () => openList(true, !pointerDown.current),
                 placeholder:
                   withSelection && selectedArray.length
                     ? undefined
@@ -367,7 +382,8 @@ function InputSelection({
             : undefined
         }
         disabled={disabled}
-        onClick={() => setOpen((o) => !o)}
+        // A click with no pointer position (detail 0) came from Enter or Space.
+        onClick={(event) => openList((was) => !was, event.detail === 0)}
         role="combobox"
         aria-haspopup="listbox"
         aria-expanded={open}
@@ -389,7 +405,7 @@ function InputSelection({
           shadow="medium"
           scrollable
           // Figma's floating list is inset 5px, a pixel more than a tight slot.
-          className={`absolute z-10 left-0 right-0 max-h-[249px] [&>div:first-child]:p-[5px]! transition-[opacity,transform] duration-150 ease-out motion-reduce:scale-100 motion-reduce:duration-100 ${dropUp ? 'bottom-full mb-[4px] origin-bottom' : 'top-full mt-[4px] origin-top'} ${visible ? 'opacity-100 scale-100' : 'opacity-0 scale-[0.96]'}`}
+          className={`absolute z-10 left-0 right-0 max-h-[249px] [&>div:first-child]:p-[5px]! transition-[opacity,transform] ease-out-strong motion-reduce:scale-100 ${dropUp ? 'bottom-full mb-[4px] origin-bottom' : 'top-full mt-[4px] origin-top'} ${visible ? 'opacity-100 scale-100 duration-150' : 'opacity-0 scale-[0.96] duration-100'}`}
         >
           {listSearchPlaceholder ? (
             // Edge to edge across the list's 5px inset, with a hairline under it.

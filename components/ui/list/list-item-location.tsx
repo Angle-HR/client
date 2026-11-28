@@ -1,5 +1,6 @@
 'use client'
 
+import { ListItemCheckMark } from './list-item-check-mark'
 import { ListItemRadioSelection } from './list-item-radio-selection'
 
 // Figma has one set for this row, 🖱️ List Item/ Radio selection 🔘
@@ -12,25 +13,16 @@ interface ListItemLocationProps {
   address: string
   showTitle?: boolean
   showSubtext?: boolean
-  /** A green check after the title when selected. Not in Figma. */
+  /**
+   * Figma "show check mark": a green check-circle after the title. Here it
+   * only shows while the row is selected; in Figma the switch is separate
+   * from the state.
+   */
   showCheckMark?: boolean
   state?: ListItemLocationState
   disabled?: boolean
   onClick?: () => void
   className?: string
-}
-
-function CheckCircleIcon() {
-  return (
-    <svg
-      className="h-[12px] w-[12px] shrink-0 text-text-success"
-      viewBox="0 0 12 12"
-      fill="currentColor"
-      aria-hidden="true"
-    >
-      <path d="M6 1a5 5 0 100 10A5 5 0 006 1zm2.354 3.854l-3 3a.5.5 0 01-.708 0l-1.5-1.5a.5.5 0 11.708-.708L5 6.793l2.646-2.647a.5.5 0 01.708.708z" />
-    </svg>
-  )
 }
 
 function ListItemLocation({
@@ -55,7 +47,7 @@ function ListItemLocation({
       selected={selected}
       disabled={resolved === 'disabled'}
       state={hovered ? 'hover' : 'rest'}
-      labelIcon={showCheckMark && selected ? <CheckCircleIcon /> : undefined}
+      labelIcon={showCheckMark && selected ? <ListItemCheckMark /> : undefined}
       onSelect={() => onClick?.()}
       className={className}
     />

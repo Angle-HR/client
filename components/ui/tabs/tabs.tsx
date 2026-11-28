@@ -11,20 +11,24 @@ interface TabOption<Key extends string = string> {
 }
 
 interface TabsProps<Key extends string = string> {
+  /** The tabs, in order: a key, a label and an optional count. */
   tabs: ReadonlyArray<TabOption<Key>>
+  /** Key of the selected tab. One tab is always selected. */
   value: Key
+  /** Called with the tab's key on click, arrow keys, Home and End. */
   onValueChange: (key: Key) => void
   /** Sits before the tabs — the view switcher in the jobs bar. */
   leading?: ReactNode
   /** Right-aligned actions — Filter, Sort and the view toggle in the jobs bar. */
   trailing?: ReactNode
+  /** Names the tab list for screen readers. */
   'aria-label'?: string
   className?: string
 }
 
 /**
  * A tab bar with optional leading and trailing slots. Figma: Tab/Tab
- * (7229:133362).
+ * (7229:133362), values in tabs.figma.ts.
  *
  * The bar is 41px with its 37px row seated on the bottom hairline, so the
  * selected tab's underline lands on top of it.
@@ -59,10 +63,14 @@ function Tabs<Key extends string = string>({
   }
 
   return (
+    // Figma: 41px, clips its content, a 0.5px bottom stroke inside. It's an
+    // inset shadow because browsers round a 0.5px border up to a whole pixel
+    // on 1x screens. The 37px row sits on the bottom edge.
     <div
-      className={`flex h-[41px] w-full shrink-0 items-end justify-between border-b-[0.5px] border-border-transparent-medium ${className}`}
+      className={`flex h-[41px] w-full shrink-0 items-end justify-between overflow-clip shadow-[inset_0_-0.5px_0_0_var(--color-border-transparent-medium)] ${className}`}
     >
-      <div className="-mb-[0.5px] flex h-[37px] min-w-0 items-center px-[7px]">
+      {/* Figma "stepper-wrapper": 7px each side, leading slot then the tabs, no gap. */}
+      <div className="flex h-[37px] min-w-0 items-center px-[7px]">
         {leading}
         <div
           ref={listRef}
@@ -83,9 +91,8 @@ function Tabs<Key extends string = string>({
         </div>
       </div>
       {trailing ? (
-        <div className="-mb-[0.5px] flex h-[37px] shrink-0 items-center gap-[2px] px-[10px]">
-          {trailing}
-        </div>
+        // Figma: 10px each side, actions 2px apart, centred on the row.
+        <div className="flex h-[37px] shrink-0 items-center gap-[2px] px-[10px]">{trailing}</div>
       ) : null}
     </div>
   )

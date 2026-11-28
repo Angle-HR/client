@@ -20,6 +20,11 @@ type TextButtonOwnProps = {
   wrapped?: boolean
   /** Icon before the label: 10px (`xs`, `sm`), 11px (`md`) or 12px (`lg`). */
   iconLeft?: ReactNode
+  /**
+   * Overrides the left icon's box, in px. Figma instances can switch the nested
+   * icon's size: the jobs bar's Filter and Grid view use 11px icons at `sm`.
+   */
+  iconLeftSize?: number
   /** Icon after the label: 10px (`xs`, `sm`, `md`) or 12px (`lg`). Use the external-link icon for links that leave the app. */
   iconRight?: ReactNode
   /** Avatar between the left icon and the label, 12px. Ignored at `xs` and `sm`. */
@@ -65,6 +70,7 @@ const TextButton = forwardRef<HTMLElement, TextButtonProps>(function TextButton(
     underline = 'hover',
     wrapped = false,
     iconLeft,
+    iconLeftSize,
     iconRight,
     avatar,
     href,
@@ -113,6 +119,7 @@ const TextButton = forwardRef<HTMLElement, TextButtonProps>(function TextButton(
     <Component {...componentProps}>
       {iconLeft && (
         <span
+          style={iconLeftSize ? { width: iconLeftSize, height: iconLeftSize } : undefined}
           className={[
             'inline-flex items-center justify-center shrink-0',
             leftIconSize[size],

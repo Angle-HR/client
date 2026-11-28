@@ -3,6 +3,7 @@
 import { forwardRef, type MouseEventHandler, type ReactNode } from 'react'
 
 import { MaskIcon } from '../icons/mask-icon'
+import { showFullTextIfTruncated } from '../shared/overflow-title'
 import { Tag, type TagColor } from '../tags/tag'
 
 import { LIST_ITEM_CUSTOM_ILLUSTRATION } from './list-item.figma'
@@ -86,7 +87,10 @@ const ListItemCustomIllustration = forwardRef<HTMLLIElement, ListItemCustomIllus
         <span className="inline-flex shrink-0">{illustration ?? <DefaultIllustration />}</span>
         <span className="flex min-w-0 flex-1 flex-col gap-[12px]">
           <span className="flex h-[14px] min-w-0 items-center gap-[10px]">
-            <span className="text-body-l text-trim-cap truncate-cap font-semibold text-text-primary">
+            <span
+              className="text-body-l text-trim-cap truncate-cap font-semibold text-text-primary"
+              onPointerEnter={showFullTextIfTruncated}
+            >
               {title}
             </span>
             {showTag && tagLabel && (

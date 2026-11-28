@@ -57,11 +57,13 @@ On hover the row fills with bg/transparent/light and the icon darkens from text/
 
 Used for choices with a label above or beside a value, such as a suggested address. `ListItemLocation` is the same row with an optional check mark.
 
+Figma's "show check mark" puts a 12px check-circle 2px after the first line's text: the label when Inline, the value when Top. It's text/success (green/5, #4cc38a) in both themes, with the check cut out of the circle. Pass it as `labelIcon={<ListItemCheckMark />}`, or use `ListItemLocation`'s `showCheckMark`.
+
 <Example name="list-item/radio" />
 
 ### Prod
 
-A numbered two-line row, for picking one of a short ranked list such as suggested addresses. 8px padding, 14px corners, a 24px number box in Mono/Caption/M Medium, then the title (Body/L Medium, text/primary) and sub-text (Body/M Regular, text/secondary) 14px apart. `showCheckMark` adds a 12px check-circle after the title. Hover fills with bg/transparent/light over 100ms; disabled turns the title text/tertiary and the sub-text text/light.
+A numbered two-line row, for picking one of a short ranked list such as suggested addresses. 8px padding, 14px corners, a 24px number box in Mono/Caption/M Medium, then the title (Body/L Medium, text/primary) and sub-text (Body/M Regular, text/secondary) 14px apart. `showCheckMark` adds the same 12px green check-circle 2px after the title. Hover fills with bg/transparent/light over 100ms, ease out both ways; disabled turns the title text/tertiary and the sub-text text/light.
 
 <Example name="list-item/prod" />
 
@@ -79,7 +81,7 @@ A large choice card with an illustration, for picking how to start something. 16
 - Disabled danger rows use the red/9 primitive (#FDD8D8) in both themes, so they're very faint on white.
 - Radio rows measure 53.5px and 51.7px against Figma's 53px and 52px; the half pixel comes from trimming the text to cap height.
 - Prod's number stays text/secondary when the row is disabled.
-- Prod's check mark is the icon's default black (#141414) in both themes, so it's hard to see in dark mode.
+- Prod's and Radio selection's check marks stay green when the row is disabled.
 - Custom illustration changes state instantly, has no disabled state, and its border counts in the layout, so the card is 70px tall rather than 68px.
 - Selected and Multi-select tags are green, Large and removable in every Figma variant.
 
@@ -88,7 +90,11 @@ A large choice card with an illustration, for picking how to start something. 16
 - The main text turns text/primary when the row is selected (`aria-selected`).
 - Button rows fade their buttons in on hover instead of adding them, so keyboard users can still tab to them, and they show while one has focus.
 - Button and Toggle rows have a disabled look (40% opacity); Figma has none.
-- `ListItemLocation`'s green check mark.
+- `ListItemLocation` shows its check mark only while the row is selected; in Figma the switch is separate from the state.
+- Radio selection's `infoIcon`.
+- Text that's cut off shows in full as a tooltip on hover (main text, sub-text, Prod and Custom illustration titles, Picker titles). Text that fits gets no tooltip.
+- A Picker title too long for the card ends in "…". Figma's card clips it, which centred the title and cut off both ends.
+- A tag in a Selected or Multi-select row shortens to fit, so it never runs under the check mark.
 
 ## Usage
 

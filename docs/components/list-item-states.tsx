@@ -3,6 +3,7 @@ import { IconButton } from '@/components/ui/button'
 import { MaskIcon } from '@/components/ui/icons/mask-icon'
 import {
   ListItemButton,
+  ListItemCheckMark,
   ListItemCustomIllustration,
   ListItemDefault,
   ListItemMultiSelect,
@@ -186,6 +187,37 @@ function ListItemStates() {
           ],
         }))}
         caption="Prod: Rest, Hover and Disabled."
+      />
+      <StateTable
+        columns={['Prod', 'Radio selection, Inline', 'Radio selection, Top']}
+        rows={(['rest', 'hover', 'disabled'] as const).map((state, i) => ({
+          label: state,
+          divider: i > 0 ? undefined : false,
+          cells: [
+            <ul key="p" role="listbox" aria-label="Example" className="w-[252px]">
+              <ListItemProd
+                state={state}
+                number={1}
+                title="12 Allen Avenue"
+                subText="Ikeja, Lagos"
+                showCheckMark
+              />
+            </ul>,
+            ...(['inline', 'top'] as const).map((layout) => (
+              <div key={layout} className="w-[188px] py-[4px]">
+                <ListItemRadioSelection
+                  layout={layout}
+                  label="Suggested Address"
+                  value="Address"
+                  state={state === 'hover' ? 'hover' : 'rest'}
+                  disabled={state === 'disabled'}
+                  labelIcon={<ListItemCheckMark />}
+                />
+              </div>
+            )),
+          ],
+        }))}
+        caption="Show check mark: Figma's check-circle in text/success, the same in every state and both themes."
       />
       <StateTable
         columns={['Custom illustration']}
