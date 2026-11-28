@@ -14,21 +14,55 @@ interface ModalProps {
   icon?: ReactNode
   onClose: () => void
   children: ReactNode
-  /** Shell width in px. 400 for confirmations; wider for pickers. */
-  width?: 400 | 500 | 700
-  /** Title colour: blue where the title reads as an action, e.g. "+ Add a question". */
-  titleAccent?: 'default' | 'blue'
+  /** Shell width in px, one of the widths Figma draws modals at. 400 for confirmations; wider for forms and pickers. */
+  width?: ModalWidth
+  /**
+   * Title colour (the icon follows it): red for a destructive modal such as
+   * "Delete selection", blue where the title reads as an action, such as
+   * "+ Add a question".
+   */
+  titleAccent?: 'default' | 'red' | 'blue'
+  /** Space between the card's rows. Figma uses 28 on most modals. */
+  gap?: ModalGap
+  /** The card's padding. Figma uses 18 on most modals. */
+  padding?: ModalPadding
 }
+
+type ModalWidth = 400 | 500 | 584 | 661 | 700 | 820
+type ModalGap = 10 | 14 | 24 | 28 | 32
+type ModalPadding = 10 | 18 | 20
 
 /**
  * A centred dialog: a tinted shell (400px by default) with a 42px title bar, and the content
- * in a white card inset 3px from the shell. Figma: the confirmation and form
- * modals across the job flow (e.g. 7964:213223).
+ * in a white card inset 3px from the shell. Figma has no Modal component; this
+ * is what its ~200 modal frames share (modal.figma.ts, e.g. 7964:213223).
  *
- * Escape and the scrim both close it, focus moves into the dialog on open and
- * returns to whatever opened it on close.
+ * Not in Figma: Escape and the scrim both close it, focus moves into the
+ * dialog on open, stays in it, and returns to whatever opened it on close.
  */
-const WIDTHS = { 400: 'w-[400px]', 500: 'w-[500px]', 700: 'w-[700px]' } as const
+// All values from modal.figma.ts. Class strings are spelled out so Tailwind sees them.
+const WIDTHS: Record<ModalWidth, string> = {
+  400: 'w-[400px]',
+  500: 'w-[500px]',
+  584: 'w-[584px]',
+  661: 'w-[661px]',
+  700: 'w-[700px]',
+  820: 'w-[820px]',
+}
+const GAPS: Record<ModalGap, string> = {
+  10: 'gap-[10px]',
+  14: 'gap-[14px]',
+  24: 'gap-[24px]',
+  28: 'gap-[28px]',
+  32: 'gap-[32px]',
+}
+const PADDINGS: Record<ModalPadding, string> = { 10: 'p-[10px]', 18: 'p-[18px]', 20: 'p-[20px]' }
+// Figma oddity, kept: the blue title has 12px each side, the others 20px.
+const TITLE_ACCENTS: Record<NonNullable<ModalProps['titleAccent']>, string> = {
+  default: 'px-[20px] text-text-primary',
+  red: 'px-[20px] text-text-error',
+  blue: 'px-[12px] text-text-btn-blue-tertiary',
+}
 
 function Modal({
   open,
@@ -38,6 +72,8 @@ function Modal({
   children,
   width = 400,
   titleAccent = 'default',
+  gap = 28,
+  padding = 18,
 }: ModalProps): ReactNode {
   const titleId = useId()
   const panelRef = useRef<HTMLDivElement>(null)
@@ -96,10 +132,11 @@ function Modal({
         <div className="flex h-[42px] shrink-0 items-center justify-between">
           <h2
             id={titleId}
-            className={`flex items-center gap-[2px] px-[20px] text-body-s leading-19_5 font-medium ${titleAccent === 'blue' ? 'text-text-blue-accent' : 'text-text-primary'}`}
+            className={`flex items-center gap-[2px] text-body-s leading-19_5 font-medium ${TITLE_ACCENTS[titleAccent]}`}
           >
             {icon}
-            {title}
+            {/* Figma trims the title to cap height and centres the capitals in the bar. */}
+            <span className="text-trim-cap">{title}</span>
           </h2>
           <span className="flex h-full items-center px-[10px]">
             <IconButton
@@ -111,7 +148,9 @@ function Modal({
             />
           </span>
         </div>
-        <div className="mx-[3px] flex flex-col gap-[28px] rounded-lg-10 bg-bg-secondary p-[18px]">
+        <div
+          className={`mx-[3px] flex flex-col rounded-lg-10 bg-bg-secondary ${GAPS[gap]} ${PADDINGS[padding]}`}
+        >
           {children}
         </div>
       </div>
@@ -126,4 +165,4 @@ function ModalActions({ children }: { children: ReactNode }): ReactNode {
 }
 
 export { Modal, ModalActions }
-export type { ModalProps }
+export type { ModalGap, ModalPadding, ModalProps, ModalWidth }

@@ -93,6 +93,7 @@ const DOCS_NAV: DocsNavGroup[] = [
     items: [
       { label: 'Slots', href: '/docs/components/slots' },
       { label: 'List item', href: '/docs/components/list-item' },
+      { label: 'Modal', href: '/docs/components/modal' },
     ],
   },
   {

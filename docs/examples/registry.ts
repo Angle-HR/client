@@ -58,6 +58,9 @@ import ListItemProd from './list-item/prod'
 import ListItemRadio from './list-item/radio'
 import ListItemSizes from './list-item/sizes'
 import ListItemTypes from './list-item/types'
+import ModalDestructive from './modal/destructive'
+import ModalOverview from './modal/overview'
+import ModalPicker from './modal/picker'
 import NotificationContactUs from './notification/contact-us'
 import NotificationDivider from './notification/divider'
 import NotificationOverview from './notification/overview'
@@ -174,6 +177,9 @@ const EXAMPLES: Record<string, ComponentType> = {
   'list-item/radio': ListItemRadio,
   'list-item/prod': ListItemProd,
   'list-item/custom-illustration': ListItemCustomIllustration,
+  'modal/overview': ModalOverview,
+  'modal/destructive': ModalDestructive,
+  'modal/picker': ModalPicker,
   'skeleton/overview': SkeletonOverview,
   'skeleton/sizes': SkeletonSizes,
   'slots/overview': SlotsOverview,

@@ -87,6 +87,7 @@ const documented = [
   { file: 'components/ui/notification/divider.tsx', name: 'Divider' },
   { file: 'components/ui/notification/contact-us.tsx', name: 'ContactUsButton' },
   { file: 'components/ui/skeleton/skeleton.tsx', name: 'Skeleton' },
+  { file: 'components/ui/modal/modal.tsx', name: 'Modal' },
 ]
 
 const parser = docgen.withCustomConfig(resolve(root, 'tsconfig.json'), {

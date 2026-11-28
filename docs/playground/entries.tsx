@@ -21,6 +21,7 @@ import {
   ListItemSelected,
   ListItemWithIcon,
 } from '@/components/ui/list'
+import { Modal, ModalActions, type ModalProps } from '@/components/ui/modal'
 import { Divider, Notification } from '@/components/ui/notification'
 import { OTPInput } from '@/components/ui/otp-input'
 import { RichTextInput } from '@/components/ui/rich-text-input'
@@ -86,6 +87,30 @@ function FileUploadDemo({ showFiles, ...props }: Props) {
         if (file) downloadSample(file.name)
       }}
     />
+  )
+}
+
+function ModalDemo(props: Props) {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <Button size="md" onClick={() => setOpen(true)}>
+        Open modal
+      </Button>
+      <Modal {...(props as unknown as ModalProps)} open={open} onClose={() => setOpen(false)}>
+        <p className="-my-[5px] text-body-s leading-19_5 font-medium text-text-secondary">
+          The job listing will be unpublished from job boards and moved to draft immediately.
+        </p>
+        <ModalActions>
+          <Button size="md" onClick={() => setOpen(false)}>
+            Cancel
+          </Button>
+          <Button size="md" accent="blue" onClick={() => setOpen(false)}>
+            Draft
+          </Button>
+        </ModalActions>
+      </Modal>
+    </>
   )
 }
 
@@ -285,6 +310,14 @@ const ENTRIES: PlaygroundEntry[] = [
         </ul>
       </Slots>
     ),
+  },
+  {
+    name: 'Modal',
+    group: 'Surfaces',
+    importFrom: '@/components/ui/modal',
+    defaults: { title: 'Move to draft' },
+    hide: ['open'],
+    render: (p) => <ModalDemo {...p} />,
   },
   {
     name: 'ListItemDefault',
