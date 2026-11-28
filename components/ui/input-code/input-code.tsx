@@ -1,40 +1,30 @@
 'use client'
 
-import { forwardRef, useId } from 'react'
+import { forwardRef, useId, type ReactNode } from 'react'
 
-import { Button } from '../button/button'
 import { HelperText, type HelperTextState } from '../input/helper-text'
+import { LabelWrapper } from '../input/label-wrapper'
 
-import { CodeField } from './code-field'
+import { CodeField, type CodeFieldProps } from './code-field'
 
-interface InputCodeProps {
+interface InputCodeProps extends Omit<CodeFieldProps, 'invalid'> {
   label?: string
+  /** Figma's "Show Label". On by default; without a label, pass `aria-label`. */
   showLabel?: boolean
-  helperText?: string
+  helperText?: ReactNode
+  /** The helper's colour. Figma keeps it grey (neutral) in every state, Error included. */
   helperState?: HelperTextState
+  /** Figma's "Show Helper". On by default. */
   showHelper?: boolean
+  /** Turns the field pink and shows this message in place of the helper. */
   errorText?: string
-  value?: string
-  defaultValue?: string
-  placeholder?: string
-  language?: string
-  onChange?: React.ChangeEventHandler<HTMLTextAreaElement>
-  onBlur?: React.FocusEventHandler<HTMLTextAreaElement>
-  showActionButton?: boolean
-  primaryActionLabel?: string
-  onPrimaryAction?: () => void
-  showSecondaryAction?: boolean
-  secondaryActionLabel?: string
-  onSecondaryAction?: () => void
-  readOnly?: boolean
-  disabled?: boolean
   required?: boolean
-  name?: string
-  id?: string
-  'aria-label'?: string
-  className?: string
 }
 
+/**
+ * A labelled box for code, such as a JSON payload. Figma: Inputs/Code. The
+ * label, field and helper are 6px apart; the helper has no inset.
+ */
 const InputCode = forwardRef<HTMLTextAreaElement, InputCodeProps>(function InputCode(
   {
     label,
@@ -43,24 +33,11 @@ const InputCode = forwardRef<HTMLTextAreaElement, InputCodeProps>(function Input
     helperState = 'neutral',
     showHelper = true,
     errorText,
-    value,
-    defaultValue,
-    placeholder,
-    language = 'text',
-    onChange,
-    onBlur,
-    showActionButton = true,
-    primaryActionLabel = 'Format',
-    onPrimaryAction,
-    showSecondaryAction = false,
-    secondaryActionLabel,
-    onSecondaryAction,
-    readOnly,
-    disabled,
     required,
-    name,
     id: externalId,
     className = '',
+    state,
+    'aria-describedby': describedBy,
     ...props
   },
   ref,
@@ -68,64 +45,32 @@ const InputCode = forwardRef<HTMLTextAreaElement, InputCodeProps>(function Input
   const generatedId = useId()
   const fieldId = externalId || generatedId
   const helperId = `${fieldId}-helper`
-  const hasError = !!errorText
-  const displayHelperState: HelperTextState = hasError ? 'error' : helperState
-  const displayHelperText = hasError ? errorText : helperText
+  const hasError = !!errorText || state === 'error'
+  const helper = errorText || helperText
+  const describe = (showHelper || !!errorText) && helper
 
   return (
     <div className={`flex flex-col gap-[6px] ${className}`}>
-      {showLabel && label && (
-        <label
-          htmlFor={fieldId}
-          className="text-body-xs font-medium-550 text-text-secondary h-[9px] leading-none pl-[2px]"
-        >
-          {label}
-          {required && (
-            <span className="text-text-error" aria-hidden="true">
-              {' '}
-              *
-            </span>
-          )}
-        </label>
-      )}
+      {showLabel && label ? (
+        <LabelWrapper label={label} required={required} htmlFor={fieldId} />
+      ) : null}
       <CodeField
         ref={ref}
         id={fieldId}
-        name={name}
-        value={value}
-        defaultValue={defaultValue}
-        placeholder={placeholder}
-        language={language}
-        onChange={onChange}
-        onBlur={onBlur}
-        readOnly={readOnly}
-        disabled={disabled}
-        showActionButtons={showActionButton}
-        showSecondaryAction={showSecondaryAction}
-        primaryActionButton={
-          showActionButton ? (
-            <Button variant="secondary" size="sm" onClick={onPrimaryAction}>
-              {primaryActionLabel}
-            </Button>
-          ) : undefined
-        }
-        secondaryActionButton={
-          showSecondaryAction ? (
-            <Button variant="tertiary" size="sm" onClick={onSecondaryAction}>
-              {secondaryActionLabel ?? 'Copy'}
-            </Button>
-          ) : undefined
-        }
-        aria-label={props['aria-label']}
-        aria-invalid={hasError}
-        aria-required={required}
-        aria-describedby={showHelper || hasError ? helperId : undefined}
+        state={state}
+        invalid={hasError}
+        required={required}
+        {...props}
+        aria-describedby={describe ? helperId : describedBy}
       />
-      {(showHelper || hasError) && displayHelperText && (
-        <HelperText id={helperId} state={displayHelperState}>
-          {displayHelperText}
-        </HelperText>
-      )}
+      {describe ? (
+        // Figma keeps the helper grey on Error; the message is still announced.
+        <div role={errorText ? 'alert' : undefined} className="flex">
+          <HelperText id={helperId} state={helperState} inset={false}>
+            {helper}
+          </HelperText>
+        </div>
+      ) : null}
     </div>
   )
 })

@@ -12,15 +12,10 @@ const meta: Meta<typeof CodeField> = {
       control: 'select',
       options: ['placeholder', 'hover', 'focus', 'selected', 'filled', 'error', 'disabled'],
     },
-    showActionButtons: { control: 'boolean' },
-    showSecondaryAction: { control: 'boolean' },
+    showToolbar: { control: 'boolean' },
     disabled: { control: 'boolean' },
   },
-  args: {
-    placeholder: '{\n  "event": "employee.created",\n  "data": {}\n}',
-    language: 'json',
-    'aria-label': 'Code snippet',
-  },
+  args: { 'aria-label': 'Code' },
 }
 
 export default meta
@@ -32,35 +27,11 @@ export const Filled: Story = {
   args: { defaultValue: '{\n  "event": "employee.created"\n}' },
 }
 
-export const Error: Story = {
-  args: { state: 'error', defaultValue: '{ invalid json' },
-}
-
-export const Disabled: Story = {
-  args: { disabled: true, defaultValue: '{}' },
-}
-
-export const WithActionButtons: Story = {
-  args: {
-    primaryActionButton: (
-      <Button variant="secondary" size="sm">
-        Format
-      </Button>
-    ),
-  },
-}
-
 export const WithSecondaryAction: Story = {
   args: {
-    showSecondaryAction: true,
-    primaryActionButton: (
-      <Button variant="secondary" size="sm">
-        Format
-      </Button>
-    ),
-    secondaryActionButton: (
-      <Button variant="tertiary" size="sm">
-        Copy code
+    secondaryAction: (
+      <Button variant="tertiary" accent="blue" size="sm">
+        Generate
       </Button>
     ),
   },

@@ -45,5 +45,14 @@ export type {
   ListItemPickerState,
 } from './list-item-picker'
 
+export { ListItemProd } from './list-item-prod'
+export type { ListItemProdProps, ListItemProdState } from './list-item-prod'
+
+export { ListItemCustomIllustration } from './list-item-custom-illustration'
+export type {
+  ListItemCustomIllustrationProps,
+  ListItemCustomIllustrationState,
+} from './list-item-custom-illustration'
+
 export { ScrollContainer } from './scrollbar'
 export type { ScrollContainerProps } from './scrollbar'

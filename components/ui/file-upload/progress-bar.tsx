@@ -1,6 +1,7 @@
 type ProgressBarState = 'neutral' | 'success' | 'error'
 
 interface ProgressBarProps {
+  /** 0–100. */
   progress: number
   state?: ProgressBarState
   className?: string
@@ -12,18 +13,21 @@ const fillClasses: Record<ProgressBarState, string> = {
   error: 'bg-bg-progress-bar-error',
 }
 
+/**
+ * Figma's Progress bar (4925:10580): a 2px rounded track with a 0.2px inside
+ * stroke, drawn as an inset shadow so it takes no room from the fill.
+ */
 function ProgressBar({ progress, state = 'neutral', className = '' }: ProgressBarProps) {
   const clamped = Math.min(100, Math.max(0, progress))
 
   return (
     <div
       aria-hidden="true"
-      // A border here would eat into the 2px box entirely, leaving 0px for
-      // the fill's h-full — outline sits outside the box model instead.
-      className={`h-[2px] w-full overflow-hidden rounded-full bg-bg-transparent-light outline-[0.5px] -outline-offset-[0.5px] outline-border-transparent-lighter ${className}`}
+      data-progress-state={state}
+      className={`h-[2px] w-full overflow-hidden rounded-full bg-bg-transparent-light shadow-[inset_0_0_0_0.2px_var(--color-border-transparent-lighter)] ${className}`}
     >
       <div
-        className={`h-full rounded-full transition-[width] duration-200 ease-linear ${fillClasses[state]}`}
+        className={`h-full rounded-full ${fillClasses[state]}`}
         style={{ width: `${clamped}%` }}
       />
     </div>

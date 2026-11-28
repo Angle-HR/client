@@ -14,6 +14,7 @@ interface DocsNavGroup {
 }
 
 const DOCS_HOME: DocsNavItem = { label: 'Overview', href: '/docs' }
+const DOCS_PLAYGROUND: DocsNavItem = { label: 'Playground', href: '/docs/playground' }
 
 const DOCS_NAV: DocsNavGroup[] = [
   {
@@ -77,12 +78,24 @@ const DOCS_NAV: DocsNavGroup[] = [
       { label: 'Text area', href: '/docs/components/text-area' },
       { label: 'Group input', href: '/docs/components/group-input' },
       { label: 'OTP input', href: '/docs/components/otp-input' },
+      { label: 'Code input', href: '/docs/components/code-input' },
+      { label: 'Rich text', href: '/docs/components/rich-text' },
+      { label: 'File upload', href: '/docs/components/file-upload' },
       { label: 'Selection', href: '/docs/components/selection' },
       { label: 'Date input', href: '/docs/components/date-input' },
       { label: 'Calendar', href: '/docs/components/calendar' },
     ],
   },
+  {
+    key: 'surfaces',
+    title: 'Surfaces',
+    icon: 'square-2-stack',
+    items: [
+      { label: 'Slots', href: '/docs/components/slots' },
+      { label: 'List item', href: '/docs/components/list-item' },
+    ],
+  },
 ]
 
-export { DOCS_HOME, DOCS_NAV }
+export { DOCS_HOME, DOCS_NAV, DOCS_PLAYGROUND }
 export type { DocsNavGroup, DocsNavItem }

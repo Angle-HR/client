@@ -2,9 +2,12 @@
 
 import { forwardRef, type ReactNode, type MouseEventHandler } from 'react'
 
+import { MaskIcon } from '../icons/mask-icon'
 import { Tag, type TagColor } from '../tags/tag'
 
 import { ListItemContent, type SubTextAlignment } from './list-item-content'
+import { ROW_MOTION, ROW_SIZE, type ListItemSize } from './list-item-shared'
+import { LIST_ITEM_SELECTED } from './list-item.figma'
 
 type ListItemSelectedType = 'list-item' | 'tag'
 type ListItemSelectedState = 'rest' | 'hover'
@@ -18,25 +21,16 @@ interface ListItemSelectedProps {
   iconContainer?: boolean
   icon?: ReactNode
   tagLabel?: string
+  /** Figma's tag is green, Large, removable. */
   tagColor?: TagColor
+  /** Called by the tag's remove button. */
+  onTagRemove?: () => void
   selected?: boolean
+  /** Figma "🏗️ Height": 32 (default) or 24. */
+  size?: ListItemSize
   state?: ListItemSelectedState
   onClick?: MouseEventHandler<HTMLLIElement>
   className?: string
-}
-
-function CheckIcon() {
-  return (
-    <svg className="h-[14px] w-[14px] text-text-secondary" viewBox="0 0 14 14" fill="none">
-      <path
-        d="M2.5 7.5L5.5 10.5L11.5 4.5"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  )
 }
 
 const ListItemSelected = forwardRef<HTMLLIElement, ListItemSelectedProps>(function ListItemSelected(
@@ -49,8 +43,10 @@ const ListItemSelected = forwardRef<HTMLLIElement, ListItemSelectedProps>(functi
     iconContainer = false,
     icon,
     tagLabel,
-    tagColor = 'empty',
+    tagColor = LIST_ITEM_SELECTED.tag.color,
+    onTagRemove,
     selected = false,
+    size = 32,
     state = 'rest',
     onClick,
     className = '',
@@ -58,10 +54,15 @@ const ListItemSelected = forwardRef<HTMLLIElement, ListItemSelectedProps>(functi
   ref,
 ) {
   const classes = [
-    'group/list-item flex items-center justify-between w-[200px] h-[32px] rounded-sm-8 pl-[6px] pr-[8px] transition-colors cursor-pointer',
+    // Figma: 0/8/0/6 padding at both heights.
+    'group/list-item flex w-full items-center gap-[8px] pl-[6px] pr-[8px] cursor-pointer',
+    ROW_SIZE[size],
+    ROW_MOTION,
     state === 'hover' ? 'bg-bg-transparent-light' : 'hover:bg-bg-transparent-light',
     className,
   ].join(' ')
+
+  const { icon: check, size: checkSize } = LIST_ITEM_SELECTED.trailing
 
   return (
     <li ref={ref} role="option" aria-selected={selected} onClick={onClick} className={classes}>
@@ -73,12 +74,28 @@ const ListItemSelected = forwardRef<HTMLLIElement, ListItemSelectedProps>(functi
           withIcon={withIcon}
           iconContainer={iconContainer}
           icon={icon}
+          size={size}
+          hover={state === 'hover'}
         />
       )}
-      {type === 'tag' && tagLabel && <Tag label={tagLabel} color={tagColor} />}
+      {type === 'tag' && tagLabel && (
+        <span className="flex min-w-0 flex-1 items-center">
+          <Tag
+            label={tagLabel}
+            color={tagColor}
+            size={LIST_ITEM_SELECTED.tag.size}
+            removable={LIST_ITEM_SELECTED.tag.removable}
+            onRemove={onTagRemove}
+          />
+        </span>
+      )}
       {selected && (
-        <span className="inline-flex items-center ml-[8px] shrink-0" aria-hidden="true">
-          <CheckIcon />
+        <span
+          data-list-item-trailing
+          className="inline-flex size-[14px] shrink-0 items-center justify-center text-text-secondary"
+          aria-hidden="true"
+        >
+          <MaskIcon src={`/dashboard/icons/${check}.svg`} size={checkSize} />
         </span>
       )}
     </li>

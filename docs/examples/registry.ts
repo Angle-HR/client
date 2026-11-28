@@ -23,9 +23,16 @@ import ChipFills from './chip/fills'
 import ChipOverview from './chip/overview'
 import ChipRemovable from './chip/removable'
 import ChipStatesExample from './chip/states'
+import CodeInputOverview from './code-input/overview'
+import CodeInputValidation from './code-input/validation'
 import DateInputLabels from './date-input/labels'
 import DateInputOverview from './date-input/overview'
 import DateInputSizes from './date-input/sizes'
+import FileUploadImage from './file-upload/image'
+import FileUploadLayouts from './file-upload/layouts'
+import FileUploadOverview from './file-upload/overview'
+import FileUploadProgress from './file-upload/progress'
+import FileUploadSizes from './file-upload/sizes'
 import FlowButtonAttached from './flow-button/attached'
 import FlowButtonLoading from './flow-button/loading'
 import FlowButtonOverview from './flow-button/overview'
@@ -41,15 +48,25 @@ import IconButtonSizes from './icon-button/sizes'
 import IconButtonVariants from './icon-button/variants'
 import LabelButtonOverview from './label-button/overview'
 import LabelButtonWithIcons from './label-button/with-icons'
+import ListItemCustomIllustration from './list-item/custom-illustration'
+import ListItemOverview from './list-item/overview'
+import ListItemProd from './list-item/prod'
+import ListItemRadio from './list-item/radio'
+import ListItemSizes from './list-item/sizes'
+import ListItemTypes from './list-item/types'
 import OTPInputOverview from './otp-input/overview'
 import OTPInputValidation from './otp-input/validation'
 import RadioButtonLabelPosition from './radio-button/label-position'
 import RadioButtonOverview from './radio-button/overview'
 import RadioButtonSizes from './radio-button/sizes'
+import RichTextAction from './rich-text/action'
+import RichTextOverview from './rich-text/overview'
 import SelectionLabels from './selection/labels'
 import SelectionMultiple from './selection/multiple'
 import SelectionOverview from './selection/overview'
 import SelectionSizes from './selection/sizes'
+import SlotsOverview from './slots/overview'
+import SlotsScrollable from './slots/scrollable'
 import TagOverview from './tag/overview'
 import TagRemovable from './tag/removable'
 import TagSizes from './tag/sizes'
@@ -127,7 +144,24 @@ const EXAMPLES: Record<string, ComponentType> = {
   'group-input/overview': GroupInputOverview,
   'group-input/validation': GroupInputValidation,
   'group-input/selection': GroupInputSelection,
+  'code-input/overview': CodeInputOverview,
+  'code-input/validation': CodeInputValidation,
   'otp-input/overview': OTPInputOverview,
+  'rich-text/overview': RichTextOverview,
+  'rich-text/action': RichTextAction,
+  'list-item/overview': ListItemOverview,
+  'list-item/sizes': ListItemSizes,
+  'list-item/types': ListItemTypes,
+  'list-item/radio': ListItemRadio,
+  'list-item/prod': ListItemProd,
+  'list-item/custom-illustration': ListItemCustomIllustration,
+  'slots/overview': SlotsOverview,
+  'slots/scrollable': SlotsScrollable,
+  'file-upload/overview': FileUploadOverview,
+  'file-upload/sizes': FileUploadSizes,
+  'file-upload/layouts': FileUploadLayouts,
+  'file-upload/progress': FileUploadProgress,
+  'file-upload/image': FileUploadImage,
   'otp-input/validation': OTPInputValidation,
   'text-area/action': TextAreaAction,
   'text-area/overview': TextAreaOverview,

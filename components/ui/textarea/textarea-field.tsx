@@ -10,11 +10,13 @@ import {
   type ClipboardEvent,
   type CSSProperties,
   type FocusEventHandler,
+  type KeyboardEvent,
   type PointerEvent,
   type ReactNode,
   type TextareaHTMLAttributes,
 } from 'react'
 
+import { IconButton } from '../button/icon-button'
 import { MaskIcon } from '../icons/mask-icon'
 import { HIDE_NATIVE, Scrollbar } from '../list/scrollbar'
 
@@ -35,6 +37,12 @@ interface TextareaFieldProps extends Omit<TextareaHTMLAttributes<HTMLTextAreaEle
   onValueChange?: (value: string) => void
   /** Figma's ✨ show-sec_actions: a button pinned to the top right (Tertiary, Blue, 24px). */
   action?: ReactNode
+  /**
+   * Figma's Input/Rich-text: pasted formatting is kept, the text is laid out
+   * in blocks (headings, paragraphs, lists) that can be dragged into a new
+   * order, and there's no 500px cap. See rich-text.figma.ts.
+   */
+  richText?: boolean
   'aria-invalid'?: boolean | 'true' | 'false'
 }
 
@@ -115,6 +123,49 @@ function activeFormats(): Partial<Record<TextFormat, boolean>> {
 const isBlank = (html: string) =>
   !/<(li|img)\b/i.test(html) && !html.replace(/<[^>]*>|&nbsp;/g, '').trim()
 
+// Rich text (rich-text.figma.ts): blocks 8px in, in text/input/focus.
+// Paragraphs and lists are Body M (13.8/21): the cap sits 5.5px into the
+// line, so Figma's 8px above and 16px below are 2.5px and 10.5px here.
+// Headings are Body xL Medium (15.9/24): Figma centres the cap in a 20px box
+// 8px down (16px after another block); Inter's cap sits 5.9px into the line,
+// so 6.3px (14.3px) above and 5.7px below. The empty text box is Figma's 25px.
+const BLOCKS =
+  'min-h-[25px] pt-[4px] pb-[12px] text-[1rem] leading-21 md:text-body-m ' +
+  '[&>*]:px-[8px] [&>*]:pt-[2.5px] [&>*]:pb-[10.5px] ' +
+  '[&>:is(h1,h2,h3,h4,h5,h6)]:pt-[14.3px] [&>:is(h1,h2,h3,h4,h5,h6)]:pb-[5.7px] [&>:is(h1,h2,h3,h4,h5,h6):first-child]:pt-[6.3px] ' +
+  '[&>:is(h1,h2,h3,h4,h5,h6)]:text-body-xl [&>:is(h1,h2,h3,h4,h5,h6)]:leading-24 [&>:is(h1,h2,h3,h4,h5,h6)]:font-medium ' +
+  '[&>:is(ol,ul)]:pl-[28px]'
+
+const KEEP = new Set(['P', 'H1', 'H2', 'H3', 'UL', 'OL', 'LI', 'B', 'STRONG', 'I', 'EM', 'U', 'BR'])
+const RENAME: Record<string, string> = { DIV: 'P', H4: 'H3', H5: 'H3', H6: 'H3' }
+
+/** Pasted HTML, cut down to headings, paragraphs, lists, bold, italic and underline. */
+function cleanHtml(html: string): string {
+  const doc = new DOMParser().parseFromString(html, 'text/html')
+  function walk(node: Node): string {
+    if (node.nodeType === Node.TEXT_NODE)
+      return (node.textContent ?? '').replace(
+        /[&<>]/g,
+        (c) => `&${{ '&': 'amp', '<': 'lt', '>': 'gt' }[c]};`,
+      )
+    if (!(node instanceof Element) || /^(SCRIPT|STYLE|META|TITLE|HEAD)$/.test(node.tagName))
+      return ''
+    const inner = [...node.childNodes].map(walk).join('')
+    const tag = RENAME[node.tagName] ?? node.tagName
+    if (!KEEP.has(tag)) return inner
+    const name = tag.toLowerCase()
+    return name === 'br' ? '<br>' : `<${name}>${inner}</${name}>`
+  }
+  return walk(doc.body)
+}
+
+/** The top-level block (a child of the editor) that holds this node. */
+function blockOf(editor: HTMLElement, node: Node | null): HTMLElement | null {
+  let el: Node | null = node
+  while (el && el.parentNode !== editor) el = el.parentNode
+  return el instanceof HTMLElement ? el : null
+}
+
 /**
  * The text area field. Figma: .Subcomponents/Input/Text-area.
  *
@@ -128,6 +179,7 @@ const TextareaField = forwardRef<HTMLTextAreaElement, TextareaFieldProps>(functi
     showToolbar = true,
     onValueChange,
     action,
+    richText = false,
     disabled,
     readOnly,
     rows = 2,
@@ -146,7 +198,7 @@ const TextareaField = forwardRef<HTMLTextAreaElement, TextareaFieldProps>(functi
   const editorRef = useRef<HTMLDivElement>(null)
   const fieldRef = useRef<HTMLDivElement>(null)
   useImperativeHandle(ref, () => textareaRef.current as HTMLTextAreaElement)
-  const rich = showToolbar
+  const rich = showToolbar || richText
   // Uncontrolled fields track their own text, so only an empty field hovers.
   const [ownText, setOwnText] = useState(String(defaultValue ?? ''))
   const text = value !== undefined ? String(value) : ownText
@@ -166,6 +218,8 @@ const TextareaField = forwardRef<HTMLTextAreaElement, TextareaFieldProps>(functi
   useEffect(() => {
     const editor = editorRef.current
     if (!editor || value === undefined || String(value) === editor.innerHTML) return
+    // An empty rich-text editor keeps an empty paragraph to type into.
+    if (isBlank(String(value)) && isBlank(editor.innerHTML)) return
     editor.innerHTML = String(value)
   }, [value])
 
@@ -181,9 +235,97 @@ const TextareaField = forwardRef<HTMLTextAreaElement, TextareaFieldProps>(functi
     return () => document.removeEventListener('selectionchange', update)
   }, [rich])
 
-  function changed(next: string) {
+  function changed(raw: string) {
+    // An emptied rich-text editor reports '' rather than its empty paragraph.
+    const next = richText && isBlank(raw) ? '' : raw
     if (value === undefined) setOwnText(next)
     onValueChange?.(next)
+  }
+
+  // Rich text: the drag grip follows the block under the pointer.
+  const [grip, setGrip] = useState<number | null>(null)
+  const dragging = useRef<HTMLElement | null>(null)
+
+  function placeGrip(block: HTMLElement | null) {
+    const field = fieldRef.current
+    if (!field || !block) return setGrip(null)
+    // From the field's padding edge (inside its 1px border).
+    setGrip(Math.round(block.getBoundingClientRect().top - field.getBoundingClientRect().top - 1))
+  }
+
+  function onEditorPointerMove(event: PointerEvent<HTMLDivElement>) {
+    const editor = editorRef.current
+    if (!richText || locked || !editor || dragging.current) return
+    placeGrip(blockOf(editor, event.target as Node))
+  }
+
+  function onGripDown(event: PointerEvent<HTMLButtonElement>) {
+    const editor = editorRef.current
+    if (!editor || grip === null) return
+    event.preventDefault()
+    event.currentTarget.setPointerCapture?.(event.pointerId)
+    const field = fieldRef.current!.getBoundingClientRect()
+    dragging.current =
+      ([...editor.children].find(
+        (b) => Math.round(b.getBoundingClientRect().top - field.top - 1) === grip,
+      ) as HTMLElement | undefined) ?? null
+  }
+
+  // The block moves past a neighbour once the pointer crosses its middle.
+  function onGripMove(event: PointerEvent<HTMLButtonElement>) {
+    const block = dragging.current
+    const editor = editorRef.current
+    if (!block || !editor) return
+    const mid = (el: Element) => {
+      const r = el.getBoundingClientRect()
+      return r.top + r.height / 2
+    }
+    const prev = block.previousElementSibling
+    const next = block.nextElementSibling
+    if (prev && event.clientY < mid(prev)) editor.insertBefore(block, prev)
+    else if (next && event.clientY > mid(next)) editor.insertBefore(next, block)
+    else return
+    placeGrip(block)
+  }
+
+  function onGripUp() {
+    if (!dragging.current) return
+    dragging.current = null
+    changed(editorRef.current?.innerHTML ?? '')
+  }
+
+  // Alt+Shift+↑/↓ moves the block at the cursor (the grip, from the keyboard).
+  function onEditorKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    const editor = editorRef.current
+    if (!richText || !editor || !event.altKey || !event.shiftKey) return
+    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
+    const selection = document.getSelection()
+    const block = blockOf(editor, selection?.anchorNode ?? null)
+    if (!selection || !block) return
+    const sibling =
+      event.key === 'ArrowUp' ? block.previousElementSibling : block.nextElementSibling
+    event.preventDefault()
+    if (!sibling) return
+    const { anchorNode, anchorOffset } = selection
+    editor.insertBefore(block, event.key === 'ArrowUp' ? sibling : sibling.nextSibling)
+    if (anchorNode) selection.collapse(anchorNode, anchorOffset)
+    changed(editor.innerHTML)
+  }
+
+  // Rich text types into paragraphs: Enter makes a new one, and text typed
+  // straight into the editor becomes one on the first keystroke.
+  function onEditorFocus() {
+    if (richText && !locked) document.execCommand('defaultParagraphSeparator', false, 'p')
+  }
+
+  function onEditorInput(editor: HTMLDivElement) {
+    if (
+      richText &&
+      typeof document.execCommand === 'function' &&
+      [...editor.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent)
+    )
+      document.execCommand('formatBlock', false, 'p')
+    changed(editor.innerHTML)
   }
 
   function format(name: TextFormat) {
@@ -196,9 +338,13 @@ const TextareaField = forwardRef<HTMLTextAreaElement, TextareaFieldProps>(functi
   }
 
   // Pasted text comes in plain, so styles and markup from elsewhere don't.
+  // Rich text keeps its headings, lists and bold, italic and underline.
   function onPaste(event: ClipboardEvent<HTMLDivElement>) {
     event.preventDefault()
-    document.execCommand('insertText', false, event.clipboardData.getData('text/plain'))
+    const html = richText ? event.clipboardData.getData('text/html') : ''
+    if (html) document.execCommand('insertHTML', false, cleanHtml(html))
+    else document.execCommand('insertText', false, event.clipboardData.getData('text/plain'))
+    if (richText) changed(editorRef.current?.innerHTML ?? '')
   }
 
   function onHandleDown(event: PointerEvent<HTMLSpanElement>) {
@@ -228,7 +374,7 @@ const TextareaField = forwardRef<HTMLTextAreaElement, TextareaFieldProps>(functi
               ? 'filled'
               : 'empty'
   // Selected: Figma's Text box takes the highlight; real selections do too.
-  const textBox = `${TEXT_BOX} ${state === 'selected' ? 'bg-bg-input-highlighted' : 'bg-transparent'} selection:bg-bg-input-highlighted ${TEXT_STATES[look]}`
+  const textBox = `${richText ? BLOCKS : TEXT_BOX} ${state === 'selected' ? 'bg-bg-input-highlighted' : 'bg-transparent'} selection:bg-bg-input-highlighted ${richText ? (look === 'disabled' ? TEXT_STATES.disabled : 'text-text-input-focus') : TEXT_STATES[look]}`
   // A dragged height replaces the 500px cap; double-clicking the handle undoes it.
   const sized: CSSProperties | undefined = height ? { height, maxHeight: 'none' } : undefined
 
@@ -236,46 +382,50 @@ const TextareaField = forwardRef<HTMLTextAreaElement, TextareaFieldProps>(functi
     <div
       ref={fieldRef}
       style={sized}
-      className={`group/textarea relative flex max-h-[500px] min-h-[80px] w-full flex-col gap-[12px] rounded-sm-8 border p-[11px] transition-colors duration-100 ease-figma-out ${FIELD_STATES[look]} ${className}`}
+      onPointerLeave={() => (dragging.current ? null : setGrip(null))}
+      className={`group/textarea relative flex ${richText ? '' : 'max-h-[500px]'} min-h-[80px] w-full flex-col gap-[12px] rounded-sm-8 border p-[11px] transition-colors duration-100 ease-figma-out ${FIELD_STATES[look]} ${className}`}
     >
       {rich ? (
-        <div role="group" aria-label="Formatting" className="flex h-[20px] items-center">
-          {TEXTAREA_TOOLBAR.items.map(({ format: name, label, icon }) => {
-            const pressed = !!formats[name]
-            return (
-              <button
-                key={name}
-                type="button"
-                aria-label={label}
-                aria-pressed={pressed}
-                // Figma keeps the icons at rest in a disabled field, so the
-                // buttons aren't `disabled` (that greys them); they leave the tab order.
-                aria-disabled={locked || undefined}
-                tabIndex={locked ? -1 : undefined}
-                // Keeps the cursor and selection in the text.
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => format(name)}
-                className={`inline-flex size-[20px] cursor-pointer items-center justify-center p-[4px] ${pressed ? 'text-text-input-icon-hover' : 'text-text-input-icon-rest hover:text-text-input-icon-hover'} ${TOOLBAR_FOCUS}`}
-              >
-                <MaskIcon src={`/dashboard/icons/${icon}.svg`} size={12} />
-              </button>
-            )
-          })}
+        // The toolbar's row: the formatting buttons, and the action at its end
+        // (Figma: 10px from the top and right, so -2px into the 12px padding).
+        // In a narrow field the action wraps under the buttons instead of
+        // covering them (not in Figma).
+        <div className="flex flex-wrap items-center justify-between gap-x-[8px] gap-y-[6px]">
+          <div role="group" aria-label="Formatting" className="flex h-[20px] items-center">
+            {TEXTAREA_TOOLBAR.items.map(({ format: name, label, icon }) => {
+              const pressed = !!formats[name]
+              return (
+                <button
+                  key={name}
+                  type="button"
+                  aria-label={label}
+                  aria-pressed={pressed}
+                  // Figma keeps the icons at rest in a disabled field, so the
+                  // buttons aren't `disabled` (that greys them); they leave the tab order.
+                  aria-disabled={locked || undefined}
+                  tabIndex={locked ? -1 : undefined}
+                  // Keeps the cursor and selection in the text.
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => format(name)}
+                  className={`inline-flex size-[20px] cursor-pointer items-center justify-center p-[4px] ${pressed ? 'text-text-input-icon-hover' : 'text-text-input-icon-rest hover:text-text-input-icon-hover'} ${TOOLBAR_FOCUS}`}
+                >
+                  <MaskIcon src={`/dashboard/icons/${icon}.svg`} size={12} />
+                </button>
+              )
+            })}
+          </div>
+          {action ? (
+            <span data-textarea-action className="-my-[2px] -mr-[2px] ml-auto inline-flex">
+              {action}
+            </span>
+          ) : null}
         </div>
       ) : null}
-      {action ? (
-        // Figma: 10px from the top and right (the 1px border is inside that),
-        // over the text. With the toolbar it shares the toolbar's row; without
-        // it, it gets a row of its own so the text starts below it (not in Figma).
-        <span
-          data-textarea-action
-          className={
-            rich
-              ? 'absolute top-[9px] right-[9px] inline-flex'
-              : // -mb pulls the text up into the 12px column gap: 8px from the button to the capitals.
-                '-mx-[2px] -mt-[2px] -mb-[8px] flex justify-end'
-          }
-        >
+      {action && !rich ? (
+        // Without the toolbar the action gets a row of its own, so the text
+        // starts below it (not in Figma). -mb pulls the text up into the 12px
+        // column gap: 8px from the button to the capitals.
+        <span data-textarea-action className="-mx-[2px] -mt-[2px] -mb-[8px] flex justify-end">
           {action}
         </span>
       ) : null}
@@ -305,9 +455,12 @@ const TextareaField = forwardRef<HTMLTextAreaElement, TextareaFieldProps>(functi
             contentEditable={!locked}
             suppressContentEditableWarning
             tabIndex={disabled ? -1 : 0}
-            onInput={(event) => changed(event.currentTarget.innerHTML)}
+            onInput={(event) => onEditorInput(event.currentTarget)}
             onBlur={onBlur as unknown as FocusEventHandler<HTMLDivElement>}
+            onFocus={onEditorFocus}
             onPaste={onPaste}
+            onPointerMove={onEditorPointerMove}
+            onKeyDown={onEditorKeyDown}
             dangerouslySetInnerHTML={initialHtml}
             // Preflight strips list markers, so the editor puts them back.
             className={`min-h-0 w-full flex-1 overflow-y-auto break-words whitespace-pre-wrap outline-none [&_ol]:list-decimal [&_ol]:pl-[20px] [&_ul]:list-disc [&_ul]:pl-[20px] ${HIDE_NATIVE} ${textBox}`}
@@ -334,6 +487,25 @@ const TextareaField = forwardRef<HTMLTextAreaElement, TextareaFieldProps>(functi
         />
       )}
       {rich ? <Scrollbar target={editorRef} /> : <Scrollbar target={textareaRef} />}
+      {richText && !locked && grip !== null ? (
+        // Figma: a 24px light IconButton, 11px left of the block, level with
+        // its top. Pointer only; the keyboard uses Alt+Shift+↑/↓.
+        <IconButton
+          aria-label="Drag to move"
+          aria-hidden="true"
+          tabIndex={-1}
+          variant="light"
+          size="sm"
+          data-block-grip=""
+          icon={<MaskIcon src="/dashboard/icons/grip-vertical-solid.svg" size={14} />}
+          onPointerDown={onGripDown}
+          onPointerMove={onGripMove}
+          onPointerUp={onGripUp}
+          onPointerCancel={onGripUp}
+          style={{ top: grip }}
+          className="absolute! left-0 z-10 cursor-grab touch-none active:cursor-grabbing"
+        />
+      ) : null}
       {locked ? null : (
         // Not in Figma: drag the corner to make the field taller or shorter.
         <span

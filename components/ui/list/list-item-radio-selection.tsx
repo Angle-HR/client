@@ -3,68 +3,113 @@
 import { InformationCircle } from '../icons'
 import { RadioButton } from '../selection-controls/radio-button'
 
+import type { MouseEvent, ReactNode } from 'react'
+
+type ListItemRadioLayout = 'inline' | 'top'
+type ListItemRadioState = 'rest' | 'hover'
+
 interface ListItemRadioSelectionProps {
-  label: string
+  /** The small line (Body/xS, text/Secondary). */
+  label?: string
+  /** The main line (Body/S Medium, text/primary). */
   value: string
+  /** Figma "Type": `inline` puts the small label first (default), `top` puts the value first. */
+  layout?: ListItemRadioLayout
   selected?: boolean
   disabled?: boolean
   infoIcon?: boolean
+  /** Any other 12px icon after the label (e.g. a check). */
+  labelIcon?: ReactNode
+  /** Pins the hover look (for docs and tests). */
+  state?: ListItemRadioState
   onSelect?: (value: string) => void
+  /** Shared by the rows of one group so arrow keys move between them. */
+  name?: string
   className?: string
 }
 
 /**
- * A two-line radio row (small label line + larger value line) purpose-built
- * for "pick one of these suggested values" flows like address confirmation —
- * not for plain one-line choices, that's RadioButton on its own.
- *
- * FLAGGED DUPLICATE: this matches Outline's "List Item Radio Selection" doc
- * (Figma node 1070:52459, layer "Radio selection") almost exactly overlaps
- * ListItemLocation (Figma node 2906:32286, layer "Location"), same radius,
- * padding, and radio+two-line-text anatomy, just different prop names
- * (label/value/infoIcon here vs title/address/showCheckMark there) and a
- * different trailing icon (info vs check). Built to each doc's own spec
- * rather than silently merging them — flagging for a design decision on
- * whether these should consolidate into one component.
+ * A two-line radio row (small label line + larger value line) for "pick one
+ * of these suggested values" flows like address confirmation. Figma: 🖱️ List
+ * Item/ Radio selection 🔘 (2906:32286). ListItemLocation is the same row
+ * under its older name.
  */
 function ListItemRadioSelection({
   label,
   value,
+  layout = 'inline',
   selected = false,
   disabled = false,
   infoIcon = false,
+  labelIcon,
+  state = 'rest',
   onSelect,
+  name,
   className = '',
 }: ListItemRadioSelectionProps) {
+  // Figma: 4px padding with a 1px inside stroke (shown only when disabled), so
+  // the border sits inside the padding. Hover fills bg/input/hover, no stroke.
   const classes = [
-    'flex w-full items-start gap-[8px] rounded-xl-14 border p-[4px] transition-colors',
+    'flex w-full items-center gap-[4px] rounded-xl-14 border p-[3px] transition-colors duration-100 ease-figma-out',
     disabled
-      ? 'cursor-not-allowed border-border-input-disabled bg-bg-input-disabled opacity-40'
-      : selected
-        ? 'cursor-pointer border-transparent hover:bg-bg-input-hover'
-        : 'cursor-pointer border-transparent hover:border-border-input-hover hover:bg-bg-input-hover',
+      ? 'pointer-events-none border-border-input-disabled bg-bg-input-disabled'
+      : `cursor-pointer border-transparent ${state === 'hover' ? 'bg-bg-input-hover' : 'hover:bg-bg-input-hover'}`,
     className,
   ].join(' ')
 
+  const labelLine = label ? (
+    <span
+      className={`text-body-xs text-trim-cap ${disabled ? 'text-text-light' : 'text-text-secondary'}`}
+    >
+      {label}
+    </span>
+  ) : null
+  const valueLine = value ? (
+    <span className="text-body-s font-medium text-trim-cap text-text-primary">{value}</span>
+  ) : null
+  const icon =
+    labelIcon ?? (infoIcon ? <InformationCircle className="size-[12px] shrink-0" /> : null)
+  const [first, second] = layout === 'inline' ? [labelLine, valueLine] : [valueLine, labelLine]
+  const firstHasLabel = layout === 'inline'
+
+  function select(e: MouseEvent<HTMLDivElement>) {
+    // The radio's own change handler covers clicks on the input.
+    if (e.target instanceof HTMLInputElement) return
+    onSelect?.(value)
+  }
+
   return (
-    <div className={classes} onClick={() => !disabled && onSelect?.(value)} role="presentation">
+    <div className={classes} onClick={disabled ? undefined : select} role="presentation">
+      {/* Figma oddity kept: the radio keeps its Rest look in the disabled row. */}
       <RadioButton
         textPosition="none"
+        size="md"
         checked={selected}
-        disabled={disabled}
-        onChange={() => onSelect?.(value)}
-        aria-label={`${label} ${value}`}
+        name={name}
+        tabIndex={disabled ? -1 : undefined}
+        aria-disabled={disabled || undefined}
+        onChange={() => !disabled && onSelect?.(value)}
+        aria-label={[label, value].filter(Boolean).join(' ')}
       />
-      <span className="flex min-w-0 flex-1 flex-col pt-[4px]">
-        <span className="inline-flex items-center gap-[4px] text-[12px] leading-[16px] text-text-secondary">
-          {label}
-          {infoIcon && <InformationCircle className="size-[12px] shrink-0" />}
-        </span>
-        <span className="text-[13px] leading-[19.5px] font-medium text-text-primary">{value}</span>
+      <span
+        className={`flex min-w-0 flex-1 flex-col gap-[10px] ${layout === 'inline' ? 'py-[7px]' : 'pt-[6px] pb-[7px]'}`}
+      >
+        {first && (
+          <span className="flex h-[12px] items-center gap-[2px]">
+            {first}
+            {firstHasLabel && icon}
+          </span>
+        )}
+        {second && (
+          <span className="flex items-center gap-[2px]">
+            {second}
+            {!firstHasLabel && icon}
+          </span>
+        )}
       </span>
     </div>
   )
 }
 
 export { ListItemRadioSelection }
-export type { ListItemRadioSelectionProps }
+export type { ListItemRadioLayout, ListItemRadioSelectionProps, ListItemRadioState }

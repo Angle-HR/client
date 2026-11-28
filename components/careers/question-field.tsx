@@ -318,6 +318,9 @@ function FileDropzone({
       state={rejected ? 'error' : 'rest'}
       formats={[...formats]}
       maxSizeMb={maxSizeMb}
+      // A button inside a <label> doesn't open its input, so Attach opens it itself.
+      onAttach={interactive ? () => document.getElementById(inputId)?.click() : undefined}
+      disabled={!interactive}
     />
   )
 
@@ -359,6 +362,7 @@ function FileDropzone({
           key={file.name}
           fileName={file.name}
           fileType={attachmentKind(file.name)}
+          state="completed"
           onRemove={() => {
             setRejected(false)
             onFilesChange?.([])

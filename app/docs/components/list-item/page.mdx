@@ -1,0 +1,168 @@
+import { DoDont, Guideline } from '@/docs/components/do-dont'
+import { Example } from '@/docs/components/example'
+import { FigmaReference } from '@/docs/components/figma-reference'
+import { ListItemStates } from '@/docs/components/list-item-states'
+import { PropsTable } from '@/docs/components/props-table'
+
+export const metadata = { title: 'List item' }
+
+# List item
+
+The rows inside menus, dropdowns and pickers. Each Figma type is its own component: Default, With icon, Selected, Multi-select, Button, Toggle, Radio selection, Prod and Custom illustration, plus the Picker card. Put them in a [slot](/docs/components/slots).
+
+<Example name="list-item/overview" />
+
+```tsx
+import { ListItemDefault, ListItemSelected } from '@/components/ui/list'
+```
+
+## Sizes
+
+Every row type except Radio selection comes in Figma's two heights. Pass `size={24}` for the compact one.
+
+<Example name="list-item/sizes" />
+
+| Part           | 32px                           | 24px                           |
+| -------------- | ------------------------------ | ------------------------------ |
+| Row            | 32px high, 8px corners         | 24px high, 7px corners         |
+| Icon           | 14px                           | 13px                           |
+| Icon container | 24px, 7px corners, 5px padding | 15px, 5px corners, 1px padding |
+| Checkbox       | 14px box, 5px corners, 1px     | 11px box, 3px corners, 0.5px   |
+
+## Layout
+
+| Type         | Padding (left / right)            | Trailing part                    |
+| ------------ | --------------------------------- | -------------------------------- |
+| Default      | 6 / 6                             | none                             |
+| With icon    | 6 / 8 (32px), 6 / 5 (24px)        | no-symbol icon, 14px, text/light |
+| Selected     | 6 / 8                             | check icon, 14px, text/secondary |
+| Multi-select | 6 / 6                             | checkbox at the start            |
+| Button       | 6 / 4 (32px), 6 / 1 (24px)        | 1 to 3 IconButtons, 2px apart    |
+| Toggle       | 6 / 6, or 0 when `padded={false}` | small toggle, 10px gap           |
+| Radio        | 4px, 14px corners, 1px border     | medium radio in a 24px area      |
+
+Icon, text and sub-text sit 6px apart; the main text and sub-text 4px apart. The main text is Body/S in text/secondary, sub-text is Body/xS in text/light, and left-aligned sub-text gets a "·" before each one.
+
+## States
+
+On hover the row fills with bg/transparent/light and the icon darkens from text/tertiary to text/secondary; the text stays the same. Disabled rows turn text and icon text/tertiary without fading. Danger rows use text/error, a danger fill on hover and red/9 when disabled.
+
+<ListItemStates />
+
+## Types
+
+<Example name="list-item/types" />
+
+### Radio selection
+
+Used for choices with a label above or beside a value, such as a suggested address. `ListItemLocation` is the same row with an optional check mark.
+
+<Example name="list-item/radio" />
+
+### Prod
+
+A numbered two-line row, for picking one of a short ranked list such as suggested addresses. 8px padding, 14px corners, a 24px number box in Mono/Caption/M Medium, then the title (Body/L Medium, text/primary) and sub-text (Body/M Regular, text/secondary) 14px apart. `showCheckMark` adds a 12px check-circle after the title. Hover fills with bg/transparent/light over 100ms; disabled turns the title text/tertiary and the sub-text text/light.
+
+<Example name="list-item/prod" />
+
+### Custom illustration
+
+A large choice card with an illustration, for picking how to start something. 16px padding plus a 1px border, 16px corners, 14px between the illustration and the text. The title is Body/L Semibold with an optional orange xSmall tag; the sub-text is Body/S Regular. At rest it sits on bg/transparent/lighter; selected it's bg/secondary with a border/blue-accent border. The `illustration` slot takes anything; by default it's Figma's 47×36 sparkles tile.
+
+<Example name="list-item/custom-illustration" />
+
+**Figma oddities, copied as they are:**
+
+- The With icon row's hover leaves with "Ease in", not "Ease out" like every other row.
+- In Radio selection, the radio keeps its rest look on hover and when the row is disabled.
+- The Picker's disabled title is Body/M Regular while every other state is Body/S Medium.
+- Disabled danger rows use the red/9 primitive (#FDD8D8) in both themes, so they're very faint on white.
+- Radio rows measure 53.5px and 51.7px against Figma's 53px and 52px; the half pixel comes from trimming the text to cap height.
+- Prod's number stays text/secondary when the row is disabled.
+- Prod's check mark is the icon's default black (#141414) in both themes, so it's hard to see in dark mode.
+- Custom illustration changes state instantly, has no disabled state, and its border counts in the layout, so the card is 70px tall rather than 68px.
+- Selected and Multi-select tags are green, Large and removable in every Figma variant.
+
+**Not in Figma, kept in code:**
+
+- The main text turns text/primary when the row is selected (`aria-selected`).
+- Button rows fade their buttons in on hover instead of adding them, so keyboard users can still tab to them, and they show while one has focus.
+- Button and Toggle rows have a disabled look (40% opacity); Figma has none.
+- `ListItemLocation`'s green check mark.
+
+## Usage
+
+<DoDont>
+  <Guideline kind="do">Use one size for every row in a list.</Guideline>
+  <Guideline kind="dont">Mix 32px and 24px rows in the same menu.</Guideline>
+  <Guideline kind="do">Keep danger rows, like Delete, at the end of a menu.</Guideline>
+  <Guideline kind="dont">
+    Hide important actions behind a Button row's hover-only buttons; use `alwaysShowButton`.
+  </Guideline>
+</DoDont>
+
+## Accessibility
+
+- Rows are `option`s: put them in an element with `role="listbox"` and a name.
+- Selected and Multi-select set `aria-selected`; disabled rows set `aria-disabled`.
+- Radio selection uses a real radio input; give the rows one `name` so arrow keys move between them.
+- Icons and the checkbox are hidden from screen readers; the row's text names it.
+- IconButtons in Button rows need their own `aria-label`.
+
+## Props
+
+### ListItemDefault
+
+<PropsTable of="ListItemDefault" />
+
+### ListItemWithIcon
+
+<PropsTable of="ListItemWithIcon" />
+
+### ListItemSelected
+
+<PropsTable of="ListItemSelected" />
+
+### ListItemMultiSelect
+
+<PropsTable of="ListItemMultiSelect" />
+
+### ListItemButton
+
+<PropsTable of="ListItemButton" />
+
+### ListItemToggle
+
+<PropsTable of="ListItemToggle" />
+
+### ListItemRadioSelection
+
+<PropsTable of="ListItemRadioSelection" />
+
+### ListItemPicker
+
+<PropsTable of="ListItemPicker" />
+
+### ListItemProd
+
+<PropsTable of="ListItemProd" />
+
+### ListItemCustomIllustration
+
+<PropsTable of="ListItemCustomIllustration" />
+
+## Figma
+
+<FigmaReference
+  src="/docs/figma/list-item.png"
+  href="https://www.figma.com/design/7jCMwDng7HF5g7F3tGXf0E/Open-HR?node-id=2313-63615"
+  taken="27 Nov 2026"
+  alt="The Default list item set in Figma: 32px and 24px rows in rest, hover and disabled, plain and danger."
+/>
+
+<FigmaReference
+  src="/docs/figma/list-item-custom-illustration.png"
+  href="https://www.figma.com/design/7jCMwDng7HF5g7F3tGXf0E/Open-HR?node-id=9005-497914"
+  taken="28 Nov 2026"
+  alt="The four Custom illustration variants in Figma: rest and hover, selected and not."
+/>

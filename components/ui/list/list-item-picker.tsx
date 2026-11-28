@@ -94,7 +94,9 @@ const ListItemPicker = forwardRef<HTMLButtonElement, ListItemPickerProps>(functi
       <span className={`flex flex-col ${layout === 'vertical' ? 'gap-[12px] py-[4px]' : ''}`}>
         {showTitle && (
           <span
-            className={`body-xs-semibold ${layout === 'horizontal' ? 'flex h-[9px] items-center leading-none' : 'text-trim-cap'}`}
+            // Figma oddity kept: the disabled title is Body/M Regular 13.8px (10px
+            // trimmed), the others Body/xS SemiBold 12px (9px).
+            className={`${resolvedState === 'disabled' ? 'text-body-m font-regular' : 'body-xs-semibold'} ${layout === 'horizontal' ? `flex ${resolvedState === 'disabled' ? 'h-[10px]' : 'h-[9px]'} items-center leading-none` : 'text-trim-cap'}`}
           >
             {title}
           </span>

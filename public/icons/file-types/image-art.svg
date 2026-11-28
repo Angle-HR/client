@@ -1,0 +1,14 @@
+<svg width="23" height="31" viewBox="0 0 23 31" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g clip-path="url(#c)">
+<path d="M0 2.475C0 1.10809 1.1081 0 2.475 0H19.9845C21.3514 0 22.4595 1.1081 22.4595 2.475V28.215C22.4595 29.5819 21.3514 30.69 19.9845 30.69H2.475C1.1081 30.69 0 29.5819 0 28.215V2.475Z" fill="#F8FAFF" style="fill:#F8FAFF;fill:color(display-p3 0.9725 0.9804 1.0000);fill-opacity:1;"/>
+<path d="M0.0585938 30.6859L10.8211 16.0671C11.6832 14.8961 13.3358 14.655 14.4966 15.5308L22.5248 21.5881V30.6859H0.0585938Z" fill="url(#a)"/>
+<path d="M0.944336 19.9941C1.63276 19.2731 2.78441 19.276 3.46875 20.001L5.97266 22.6533L0.0566406 30.6895H0.0146484V20.9668L0.944336 19.9941Z" fill="#B1D6FF" style="fill:#B1D6FF;fill:color(display-p3 0.6941 0.8392 1.0000);fill-opacity:1;"/>
+<circle cx="6.27181" cy="8.23421" r="2.55452" fill="url(#b)"/>
+</g>
+<path d="M2.47461 0.0996094H19.9844C21.2959 0.0996094 22.3592 1.16311 22.3594 2.47461V28.2148C22.3594 29.5265 21.2961 30.5898 19.9844 30.5898H2.47461C1.16311 30.5896 0.0996094 29.5264 0.0996094 28.2148V2.47461C0.0998201 1.16324 1.16324 0.0998205 2.47461 0.0996094Z" stroke="#3E63DD" stroke-opacity="0.1" style="stroke:#3E63DD;stroke:color(display-p3 0.2431 0.3882 0.8667);stroke-opacity:0.1;" stroke-width="0.2"/>
+<defs>
+<radialGradient id="a" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(11.8547 18.448) rotate(90) scale(12.2379 17.2407)"><stop stop-color="#75B8FF" style="stop-color:#75B8FF;stop-color:color(display-p3 0.4577 0.7206 0.9983);"/><stop offset="1" stop-color="#1F87FF" style="stop-color:#1F87FF;stop-color:color(display-p3 0.1216 0.5294 1.0000);"/></radialGradient>
+<radialGradient id="b" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(6.27181 7.05516) rotate(90) scale(3.73357)"><stop stop-color="#75B8FF" style="stop-color:#75B8FF;stop-color:color(display-p3 0.4577 0.7206 0.9983);"/><stop offset="1" stop-color="#1F87FF" style="stop-color:#1F87FF;stop-color:color(display-p3 0.1216 0.5294 1.0000);"/></radialGradient>
+<clipPath id="c"><path d="M0 2.475C0 1.10809 1.1081 0 2.475 0H19.9845C21.3514 0 22.4595 1.1081 22.4595 2.475V28.215C22.4595 29.5819 21.3514 30.69 19.9845 30.69H2.475C1.1081 30.69 0 29.5819 0 28.215V2.475Z" fill="white"/></clipPath>
+</defs>
+</svg>

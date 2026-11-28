@@ -200,10 +200,14 @@ describe('TextareaField matches Figma (946:25327)', () => {
     expect(bold.tabIndex).toBe(-1)
   })
 
-  it('with the toolbar, the action sits 10px from the top right, beside the toolbar', () => {
+  it('with the toolbar, the action ends the toolbar row 10px from the top right, and wraps rather than overlap', () => {
     render(<TextareaField aria-label="Notes" action={<button type="button">Go</button>} />)
     const slot = screen.getByRole('button', { name: 'Go' }).parentElement!
-    expect(classes(slot)).toEqual(expect.arrayContaining(['absolute', 'top-[9px]', 'right-[9px]']))
+    expect(classes(slot)).toEqual(expect.arrayContaining(['-my-[2px]', '-mr-[2px]', 'ml-auto']))
+    expect(classes(slot)).not.toContain('absolute')
+    const row = slot.parentElement!
+    expect(row).toContainElement(screen.getByRole('group', { name: 'Formatting' }))
+    expect(classes(row)).toEqual(expect.arrayContaining(['flex-wrap', 'justify-between']))
   })
 
   it('without the toolbar, the action has its own row (10px in) and the text starts below it', () => {
