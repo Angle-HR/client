@@ -38,7 +38,9 @@ const TagRemoveButton = forwardRef<HTMLButtonElement, TagRemoveButtonProps>(
         onClick={onClick}
         className={[
           // Figma: 20×20, rounded on the right only (0/7/7/0).
-          'inline-flex size-[20px] shrink-0 items-center justify-center rounded-r-sm-7',
+          'relative inline-flex size-[20px] shrink-0 items-center justify-center rounded-r-sm-7',
+          // Not in Figma: an invisible 24px hit area, the WCAG minimum for a target.
+          'after:absolute after:-inset-[2px]',
           // Figma: hover fades in over 150ms (ease out).
           'transition-colors duration-150 ease-figma-out hover:bg-bg-tags-remove-btn',
           // Not in Figma: keyboard focus ring, like the selection controls.

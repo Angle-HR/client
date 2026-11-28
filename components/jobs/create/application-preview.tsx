@@ -1,7 +1,7 @@
 'use client'
 
 import { QuestionControl } from '@/components/careers/question-field'
-import { Button, Tabs } from '@/components/ui'
+import { Button, getInitials, Tabs } from '@/components/ui'
 
 import type { FormQuestion } from '@/lib/jobs/application-form'
 import type { PreviewJob } from '@/lib/jobs/application-preview'
@@ -58,7 +58,7 @@ function ApplicationPreview({
     )
   }
 
-  const initial = job.companyName.trim().charAt(0).toUpperCase()
+  const initial = getInitials(job.companyName, 1)
 
   return (
     // A fixed 612px phone (9270:375985); a long form scrolls inside it.

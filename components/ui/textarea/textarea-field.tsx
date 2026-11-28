@@ -206,7 +206,7 @@ const TextareaField = forwardRef<HTMLTextAreaElement, TextareaFieldProps>(functi
   const [formats, setFormats] = useState<Partial<Record<TextFormat, boolean>>>({})
   // Set by dragging the corner handle; null while the field hugs its text.
   const [height, setHeight] = useState<number | null>(null)
-  const drag = useRef({ startY: 0, startHeight: 0 })
+  const drag = useRef({ startY: 0, startHeight: 0, height: 0 })
   const isError =
     state === 'error' || props['aria-invalid'] === true || props['aria-invalid'] === 'true'
   const locked = disabled || readOnly
@@ -352,13 +352,42 @@ const TextareaField = forwardRef<HTMLTextAreaElement, TextareaFieldProps>(functi
     if (!field) return
     event.preventDefault()
     event.currentTarget.setPointerCapture?.(event.pointerId)
-    drag.current = { startY: event.clientY, startHeight: field.getBoundingClientRect().height }
+    drag.current = {
+      startY: event.clientY,
+      startHeight: field.getBoundingClientRect().height,
+      height: 0,
+    }
   }
 
+  // While dragging, the height is written straight to the field, so a pointer
+  // move doesn't re-render it; the drag's end puts it in state.
   function onHandleMove(event: PointerEvent<HTMLSpanElement>) {
-    if (!event.currentTarget.hasPointerCapture?.(event.pointerId)) return
-    const next = drag.current.startHeight + event.clientY - drag.current.startY
-    setHeight(Math.max(TEXTAREA_LAYOUT.minHeight, Math.round(next)))
+    const field = fieldRef.current
+    if (!field || !event.currentTarget.hasPointerCapture?.(event.pointerId)) return
+    const next = Math.max(
+      TEXTAREA_LAYOUT.minHeight,
+      Math.round(drag.current.startHeight + event.clientY - drag.current.startY),
+    )
+    drag.current.height = next
+      field.style.height = `${next}px`
+      field.style.maxHeight = 'none'
+  }
+
+  function onHandleUp() {
+    if (drag.current.height) setHeight(drag.current.height)
+    drag.current.height = 0
+  }
+
+  // Double-clicking the handle goes back to the field's own height. It also
+  // clears a height written during a drag that never reached state.
+  function resetHeight() {
+    const field = fieldRef.current
+    if (field) {
+      field.style.height = ''
+      field.style.maxHeight = ''
+    }
+    drag.current.height = 0
+    setHeight(null)
   }
 
   const look =
@@ -514,8 +543,11 @@ const TextareaField = forwardRef<HTMLTextAreaElement, TextareaFieldProps>(functi
           title="Drag to resize"
           onPointerDown={onHandleDown}
           onPointerMove={onHandleMove}
-          onDoubleClick={() => setHeight(null)}
-          className="absolute right-0 bottom-0 z-20 flex size-[14px] cursor-ns-resize touch-none items-end justify-end p-[3px] text-text-light hover:text-text-secondary"
+          onPointerUp={onHandleUp}
+          onPointerCancel={onHandleUp}
+          onDoubleClick={resetHeight}
+          // An invisible 24px hit area round the 14px corner (WCAG's minimum target).
+          className="absolute right-0 bottom-0 z-20 flex size-[14px] cursor-ns-resize touch-none items-end justify-end p-[3px] text-text-light after:absolute after:-inset-[5px] hover:text-text-secondary"
         >
           <svg width="8" height="8" viewBox="0 0 8 8" fill="none">
             <path

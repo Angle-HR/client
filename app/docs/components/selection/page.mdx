@@ -58,6 +58,8 @@ With `multiple` and `withSelection`, chosen values show as green tags inside the
 - `searchable`: the field becomes a text box that filters the list (16px text on small screens, so iOS doesn't zoom).
 - A leading visual, such as a flag, before the chosen value.
 - Chips instead of tags (`selectionStyle="chip"`), a search box at the top of the list, and a footer action.
+- How the list opens: it fades in and grows from 96% over 150ms on a strong ease-out curve (cubic-bezier(0.23, 1, 0.32, 1)), from the edge next to the field, and closes over 100ms. Opened or closed from the keyboard (Enter, Space, the arrow keys, typing, Escape) it appears and goes at once. With reduced motion it only fades.
+- The scrollbar thumb moves with a transform, so scrolling a long list doesn't re-lay out the page.
 
 ## Labels
 

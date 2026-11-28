@@ -1,3 +1,5 @@
+import { formatCount } from '../shared/format-count'
+
 import { Avatar } from './avatar'
 import { AVATAR_STACK_MORE, type StackDensity } from './avatar-stack.figma'
 
@@ -70,7 +72,7 @@ function AvatarStack({
       {withMore && (
         <span
           role="img"
-          aria-label={`${hidden} more`}
+          aria-label={`${formatCount(hidden)} more`}
           data-avatar-stack-more=""
           className={`relative inline-flex ${visible.length > 0 ? gap : ''}`}
           style={{ zIndex: visible.length + 1 }}

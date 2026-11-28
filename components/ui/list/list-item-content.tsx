@@ -1,3 +1,7 @@
+'use client'
+
+import { showFullTextIfTruncated } from '../shared/overflow-title'
+
 import type { ListItemSize } from './list-item.figma'
 import type { ReactNode } from 'react'
 
@@ -58,6 +62,8 @@ function ListItemContent({
     'text-text-tertiary group-hover/list-item:text-text-secondary group-hover/list-item:ease-figma-in'
   const mainColour = toned || 'text-text-secondary group-aria-selected/list-item:text-text-primary'
   const sub = 'text-body-xs text-text-light truncate'
+  // Each sub-text truncates on its own, so the tooltip checks them too.
+  const subProps = { 'data-truncates': true, className: sub }
   const dot = <span className="text-body-s text-text-light">·</span>
 
   return (
@@ -70,30 +76,33 @@ function ListItemContent({
           {icon}
         </span>
       )}
+      {/* Not in Figma: hovering cut-off text shows the full text as a tooltip. */}
       <span
         className={`flex min-w-0 items-center gap-[4px] ${subTextAlignment === 'right' ? 'flex-1' : ''}`}
+        onPointerEnter={showFullTextIfTruncated}
       >
         <span
+          data-truncates
           className={`text-body-s truncate ${mainColour} ${subTextAlignment === 'right' ? 'min-w-0 flex-1' : ''}`}
         >
           {mainText}
         </span>
-        {subTextAlignment === 'none' && subText && <span className={sub}>{subText}</span>}
+        {subTextAlignment === 'none' && subText && <span {...subProps}>{subText}</span>}
         {subTextAlignment === 'left' &&
           [subText, subText2, subText3].map(
             (text, i) =>
               text && (
                 <span key={i} className="contents">
                   {dot}
-                  <span className={sub}>{text}</span>
+                  <span {...subProps}>{text}</span>
                 </span>
               ),
           )}
         {subTextAlignment === 'right' && (subText || subText2) && (
           // Figma: main text and sub-text fill the row equally, sub-text on the right.
           <span className="flex min-w-0 flex-1 items-center justify-end gap-[4px]">
-            {subText && <span className={sub}>{subText}</span>}
-            {subText2 && <span className={sub}>{subText2}</span>}
+            {subText && <span {...subProps}>{subText}</span>}
+            {subText2 && <span {...subProps}>{subText2}</span>}
           </span>
         )}
       </span>

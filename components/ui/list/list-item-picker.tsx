@@ -2,6 +2,8 @@
 
 import { forwardRef, type ReactNode, type MouseEventHandler } from 'react'
 
+import { showFullTextIfTruncated } from '../shared/overflow-title'
+
 type ListItemPickerLayout = 'horizontal' | 'vertical'
 type ListItemPickerState = 'rest' | 'hover' | 'selected' | 'selected-hover' | 'disabled'
 
@@ -91,14 +93,25 @@ const ListItemPicker = forwardRef<HTMLButtonElement, ListItemPickerProps>(functi
       )}
       {/* Figma trims text to its cap height: 9px for the title, which is what
           makes the stacked card 74px tall and the row card 85px. */}
-      <span className={`flex flex-col ${layout === 'vertical' ? 'gap-[12px] py-[4px]' : ''}`}>
+      <span
+        className={`flex max-w-full min-w-0 flex-col ${layout === 'vertical' ? 'gap-[12px] py-[4px]' : ''}`}
+      >
         {showTitle && (
           <span
             // Figma oddity kept: the disabled title is Body/M Regular 13.8px (10px
             // trimmed), the others Body/xS SemiBold 12px (9px).
-            className={`${resolvedState === 'disabled' ? 'text-body-m font-regular' : 'body-xs-semibold'} ${layout === 'horizontal' ? `flex ${resolvedState === 'disabled' ? 'h-[10px]' : 'h-[9px]'} items-center leading-none` : 'text-trim-cap'}`}
+            className={`${resolvedState === 'disabled' ? 'text-body-m font-regular' : 'body-xs-semibold'} ${layout === 'horizontal' ? `flex justify-center ${resolvedState === 'disabled' ? 'h-[10px]' : 'h-[9px]'} items-center leading-none` : 'text-trim-cap truncate-cap'}`}
+            onPointerEnter={showFullTextIfTruncated}
           >
-            {title}
+            {/* Not in Figma: a title too long for the card ends in "…" (the card
+                clips, so a centred long title lost both ends). */}
+            {layout === 'horizontal' ? (
+              <span data-truncates className="truncate-cap">
+                {title}
+              </span>
+            ) : (
+              title
+            )}
           </span>
         )}
         {layout === 'vertical' && showSubtext && subText && (

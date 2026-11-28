@@ -3,6 +3,8 @@
 import { Avatar } from '../avatar/avatar'
 import { IconButton } from '../button/icon-button'
 import { MaskIcon } from '../icons/mask-icon'
+import { graphemes } from '../shared/graphemes'
+import { showFullTextIfTruncated } from '../shared/overflow-title'
 
 import { GLYPH_SRC, type FileFormat } from './file-type-item'
 import { ProgressBar, type ProgressBarState } from './progress-bar'
@@ -78,6 +80,29 @@ function FileGlyph({
 }
 
 /**
+ * Not in Figma: a long file name is shortened in the middle, so its end and
+ * extension stay visible ("Quarterly-payr…nal-v2.pdf"), and hovering shows the
+ * whole name. The end is the extension plus the 6 characters before it.
+ */
+function FileName({ name, className }: { name: string; className: string }) {
+  const chars = graphemes(name)
+  const dot = name.lastIndexOf('.')
+  const extension = dot > 0 ? graphemes(name.slice(dot)).length : 0
+  const split = Math.max(0, chars.length - Math.max(extension + 6, 8))
+  return (
+    <span
+      className={`flex min-w-0 whitespace-nowrap ${className}`}
+      onPointerEnter={showFullTextIfTruncated}
+    >
+      <span data-truncates className="truncate-cap text-trim-cap">
+        {chars.slice(0, split).join('')}
+      </span>
+      <span className="shrink-0 text-trim-cap">{chars.slice(split).join('')}</span>
+    </span>
+  )
+}
+
+/**
  * Figma's FileUploadedItem (4927:10639): a file being uploaded (with its
  * status and progress), or an uploaded one (Completed: a 24px list item).
  */
@@ -100,9 +125,7 @@ function FileUploadedItem({
         className={`flex h-[24px] min-w-0 items-center gap-[8px] rounded-sm-7 pr-[1px] pl-[6px] ${wrapped ? 'w-fit max-w-full bg-bg-transparent-light' : 'w-full'} ${className}`}
       >
         <FileGlyph type={fileType} size={14} border />
-        <span className="min-w-0 flex-1 truncate-cap text-body-s text-trim-cap text-text-secondary">
-          {fileName}
-        </span>
+        <FileName name={fileName} className="flex-1 text-body-s text-text-secondary" />
         <span className="inline-flex shrink-0 items-center gap-[2px]">
           {onDownload ? (
             <IconButton
@@ -145,9 +168,7 @@ function FileUploadedItem({
           </span>
         )}
         <span className="flex min-w-0 flex-1 flex-col gap-[8px]">
-          <span className="truncate-cap text-body-s font-medium text-trim-cap text-text-secondary">
-            {fileName}
-          </span>
+          <FileName name={fileName} className="text-body-s font-medium text-text-secondary" />
           <StatusText
             state={statusFor[state]}
             progress={value}

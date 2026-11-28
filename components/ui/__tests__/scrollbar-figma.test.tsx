@@ -66,10 +66,12 @@ describe('Scrollbar matches Figma (3478:17263)', () => {
     )
   })
 
-  it('thumb sits 6px from the top, sized by the content', () => {
+  it('thumb sits 6px from the top (a transform), sized by the content', () => {
     const { container } = render(<ScrollContainer>content</ScrollContainer>)
     const thumb = parts(container).thumb as HTMLElement
-    expect(thumb.style.top).toBe(`${SCROLLBAR_LAYOUT.paddingY}px`)
+    // Moved by a transform (no layout while scrolling), not by `top`.
+    expect(thumb.style.top).toBe('')
+    expect(thumb.style.transform).toBe(`translateY(${SCROLLBAR_LAYOUT.paddingY}px)`)
     // 88px of track × 100 / 300 visible.
     expect(parseFloat(thumb.style.height)).toBeCloseTo(((100 - 12) * 100) / 300, 1)
   })

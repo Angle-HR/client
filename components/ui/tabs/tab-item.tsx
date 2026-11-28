@@ -2,6 +2,8 @@
 
 import { forwardRef, type ComponentPropsWithRef } from 'react'
 
+import { formatCount } from '../shared/format-count'
+
 type TabItemState = 'rest' | 'hover'
 
 interface TabItemProps extends Omit<ComponentPropsWithRef<'button'>, 'children'> {
@@ -80,7 +82,7 @@ const TabItem = forwardRef<HTMLButtonElement, TabItemProps>(function TabItem(
             <span aria-hidden="true" className="text-trim-cap">
               ·
             </span>
-            <span className="text-trim-cap">{count}</span>
+            <span className="text-trim-cap">{formatCount(count)}</span>
           </span>
         ) : null}
       </span>

@@ -77,7 +77,8 @@ const ListItemMultiSelect = forwardRef<HTMLLIElement, ListItemMultiSelectProps>(
     ].join(' ')
 
     const checkboxClasses = [
-      'flex shrink-0 items-center justify-center transition-colors duration-100',
+      // Figma: a click checks or unchecks over 100ms, ease in.
+      'flex shrink-0 items-center justify-center transition-colors duration-100 ease-figma-in',
       BOX[size],
       selected ? 'bg-bg-selection-controls-selected text-text-inverted' : UNCHECKED[size],
     ].join(' ')

@@ -63,7 +63,7 @@ Figma's "show check mark" puts a 12px check-circle 2px after the first line's te
 
 ### Prod
 
-A numbered two-line row, for picking one of a short ranked list such as suggested addresses. 8px padding, 14px corners, a 24px number box in Mono/Caption/M Medium, then the title (Body/L Medium, text/primary) and sub-text (Body/M Regular, text/secondary) 14px apart. `showCheckMark` adds the same 12px green check-circle 2px after the title. Hover fills with bg/transparent/light over 100ms; disabled turns the title text/tertiary and the sub-text text/light.
+A numbered two-line row, for picking one of a short ranked list such as suggested addresses. 8px padding, 14px corners, a 24px number box in Mono/Caption/M Medium, then the title (Body/L Medium, text/primary) and sub-text (Body/M Regular, text/secondary) 14px apart. `showCheckMark` adds the same 12px green check-circle 2px after the title. Hover fills with bg/transparent/light over 100ms, ease out both ways; disabled turns the title text/tertiary and the sub-text text/light.
 
 <Example name="list-item/prod" />
 
@@ -92,6 +92,9 @@ A large choice card with an illustration, for picking how to start something. 16
 - Button and Toggle rows have a disabled look (40% opacity); Figma has none.
 - `ListItemLocation` shows its check mark only while the row is selected; in Figma the switch is separate from the state.
 - Radio selection's `infoIcon`.
+- Text that's cut off shows in full as a tooltip on hover (main text, sub-text, Prod and Custom illustration titles, Picker titles). Text that fits gets no tooltip.
+- A Picker title too long for the card ends in "…". Figma's card clips it, which centred the title and cut off both ends.
+- A tag in a Selected or Multi-select row shortens to fit, so it never runs under the check mark.
 
 ## Usage
 

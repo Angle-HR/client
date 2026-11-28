@@ -157,6 +157,25 @@ describe('FileDropzoneText matches Figma (4937:47369)', () => {
   })
 })
 
+describe('FileUploadedItem file names (not in Figma)', () => {
+  it('shorten in the middle: the start truncates, the extension and 6 characters before it stay', () => {
+    const { container } = render(
+      <FileUploadedItem fileName="Quarterly-payroll-report-final-v2.pdf" fileType="pdf" />,
+    )
+    const head = container.querySelector('[data-truncates]')!
+    expect(head.textContent).toBe('Quarterly-payroll-report-fi')
+    expect(classes(head)).toContain('truncate-cap')
+    expect(head.nextElementSibling!.textContent).toBe('nal-v2.pdf')
+    expect(classes(head.nextElementSibling!)).toContain('shrink-0')
+  })
+
+  it('keep whole characters at the split', () => {
+    const { container } = render(<FileUploadedItem fileName="🦊🦊🦊🦊🦊🦊🦊.png" fileType="image" />)
+    const tail = container.querySelector('[data-truncates]')!.nextElementSibling!
+    expect(tail.textContent).toBe('🦊🦊🦊🦊🦊🦊.png')
+  })
+})
+
 describe('FileUploadedItem matches Figma (4927:10639)', () => {
   it('loading: a 32px image container, the name (Body/S Medium), the status and a tertiary remove; the bar 6px below', () => {
     const onRemove = vi.fn()
@@ -173,10 +192,14 @@ describe('FileUploadedItem matches Figma (4927:10639)', () => {
         `bg-${UPLOADED_ITEM.progress.imageContainer.bg}`,
       ]),
     )
-    expect(classes(screen.getByText('Resume.pdf'))).toEqual(
-      expect.arrayContaining(['text-body-s', 'font-medium', 'truncate-cap', 'text-text-secondary']),
+    // The name is split so it shortens in the middle (not in Figma): the start
+    // truncates, the end and extension stay.
+    const name = container.querySelector('[data-truncates]')!.parentElement!
+    expect(name).toHaveTextContent('Resume.pdf')
+    expect(classes(name)).toEqual(
+      expect.arrayContaining(['text-body-s', 'font-medium', 'text-text-secondary']),
     )
-    expect(screen.getByText('Resume.pdf').parentElement).toHaveClass('gap-[8px]')
+    expect(name.parentElement).toHaveClass('gap-[8px]')
     expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '42')
     fireEvent.click(screen.getByRole('button', { name: 'Remove Resume.pdf' }))
     expect(onRemove).toHaveBeenCalled()
@@ -224,7 +247,10 @@ describe('FileUploadedItem matches Figma (4927:10639)', () => {
         'w-fit',
       ]),
     )
-    expect(classes(screen.getByText('work.csv'))).not.toContain('font-medium')
+    const name = row.querySelector('[data-truncates]')!.parentElement!
+    expect(name).toHaveTextContent('work.csv')
+    expect(classes(name)).toEqual(expect.arrayContaining(['text-body-s', 'text-text-secondary']))
+    expect(classes(name)).not.toContain('font-medium')
     // CSV files use Excel's image.
     expect(row.querySelector('img')).toHaveAttribute('src', '/icons/file-types/glyph-excel.svg')
     expect(screen.getByRole('button', { name: 'Download work.csv' }).innerHTML).toContain(

@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from 'react'
 
 import { MaskIcon } from '../icons/mask-icon'
+import { graphemes } from '../shared/graphemes'
 
 import {
   AVATAR_COUNTRY,
@@ -127,11 +128,27 @@ const textColorMap: Record<AvatarColour, string> = {
 const TEXT_STROKE = 'shadow-[inset_0_0_0_0.5px_var(--color-border-avatar-text)]'
 const IMAGE_STROKE = 'shadow-[inset_0_0_0_0.5px_var(--color-border-avatar-image)]'
 
-/** Derive 1–2 character initials from a display name. */
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/)
-  if (parts.length <= 1) return (parts[0] ?? '').charAt(0).toUpperCase()
-  return ((parts[0] ?? '').charAt(0) + (parts[parts.length - 1] ?? '').charAt(0)).toUpperCase()
+// Generational and academic suffixes: "Christopher Montgomery III" is CM, not CI.
+const NAME_SUFFIXES = new Set(['jr', 'sr', 'ii', 'iii', 'iv', 'phd'])
+/** The first whole character of a word (see graphemes). */
+const firstGrapheme = (word: string) => graphemes(word)[0] ?? ''
+
+/**
+ * Derive initials from a display name: the first and last words (`count` 2,
+ * the default) or the first word only (`count` 1). Suffixes such as "III" are
+ * skipped, and so are words without letters (an emoji) when the name has
+ * others, so "🦊 Fox" gives "F".
+ */
+function getInitials(name: string, count: 1 | 2 = 2): string {
+  const words = name.trim().split(/\s+/).filter(Boolean)
+  while (words.length > 1 && NAME_SUFFIXES.has(words.at(-1)!.replace(/\./g, '').toLowerCase()))
+    words.pop()
+  const lettered = words.filter((word) => /\p{L}/u.test(word))
+  const use = lettered.length ? lettered : words
+  if (!use.length) return ''
+  const first = firstGrapheme(use[0]!)
+  if (count === 1 || use.length === 1) return first.toUpperCase()
+  return (first + firstGrapheme(use.at(-1)!)).toUpperCase()
 }
 
 function Avatar({

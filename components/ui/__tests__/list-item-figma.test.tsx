@@ -233,6 +233,11 @@ describe('List item Multi-Select matches Figma (1435:25352)', () => {
         )
         const box = container.querySelector('[data-list-item-checkbox]')!
         expect(classes(box)).toContain(`size-[${cb.box}px]`)
+        // Figma: a click checks or unchecks over 100ms, ease in.
+        const click = LIST_ITEM_MULTI_SELECT.motion.click
+        expect(classes(box)).toEqual(
+          expect.arrayContaining([`duration-${click.ms}`, `ease-figma-${click.easing.slice(5)}`]),
+        )
         if (selected) {
           expect(classes(box)).toEqual(
             expect.arrayContaining([
@@ -407,13 +412,21 @@ describe('List item Radio selection matches Figma (2906:32286)', () => {
 describe('List item Picker matches Figma (1127:43938)', () => {
   it(`disabled title is ${LIST_ITEM_PICKER.states.disabled.title} (Figma oddity)`, () => {
     const { getByText } = render(<ListItemPicker title="Item" disabled />)
-    expect(classes(getByText('Item'))).toEqual(expect.arrayContaining(['text-body-m', 'h-[10px]']))
+    expect(classes(getByText('Item').parentElement!)).toEqual(
+      expect.arrayContaining(['text-body-m', 'h-[10px]']),
+    )
   })
   it('other states keep Body/xS SemiBold', () => {
     const { getByText } = render(<ListItemPicker title="Item" />)
-    expect(classes(getByText('Item'))).toEqual(
+    expect(classes(getByText('Item').parentElement!)).toEqual(
       expect.arrayContaining(['body-xs-semibold', 'h-[9px]']),
     )
+  })
+  it('not in Figma: a long title ends in "…" inside the card, in both layouts', () => {
+    const { getByText, rerender } = render(<ListItemPicker title="Benachrichtigungen" />)
+    expect(classes(getByText('Benachrichtigungen'))).toContain('truncate-cap')
+    rerender(<ListItemPicker title="Benachrichtigungen" layout="vertical" />)
+    expect(classes(getByText('Benachrichtigungen'))).toContain('truncate-cap')
   })
 })
 
@@ -437,6 +450,11 @@ describe('List item Prod matches Figma (9312:558407)', () => {
       expect(classes(row)).toEqual(
         expect.arrayContaining([`p-[${P.padding}px]`, `rounded-xl-${P.radius}`, 'items-start']),
       )
+      // Figma: hover fades in and out over 100ms, ease out both ways.
+      expect(classes(row)).toEqual(
+        expect.arrayContaining([`duration-${P.motion.duration}`, 'ease-figma-out']),
+      )
+      expect(classes(row).some((c) => c.includes('ease-figma-in'))).toBe(false)
       if (state === 'hover') expect(classes(row)).toContain(`bg-${P.hover.bg}`)
       else expect(classes(row).some((c) => /^bg-/.test(c))).toBe(false)
       expect(classes(title)).toEqual(
