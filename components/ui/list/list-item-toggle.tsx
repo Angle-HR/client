@@ -6,50 +6,66 @@ import { Toggle } from '../selection-controls/toggle'
 
 import { ListItemContent, type SubTextAlignment } from './list-item-content'
 
+import type { ListItemSize } from './list-item-shared'
+
 interface ListItemToggleProps {
   mainText: string
   subText?: string
+  subText2?: string
+  /** Figma's toggle row uses left-aligned sub-text ("Main · Sub"). */
   subTextAlignment?: SubTextAlignment
   withIcon?: boolean
   iconContainer?: boolean
   icon?: ReactNode
   checked?: boolean
   onChange?: (checked: boolean) => void
+  /** Figma "🏗️ Height": 32 (default) or 24. */
+  size?: ListItemSize
+  /** Figma "padded": 6px left and right (default), or none. */
+  padded?: boolean
+  /** Not in Figma. */
   disabled?: boolean
   className?: string
 }
 
+const HEIGHT: Record<ListItemSize, string> = { 32: 'h-[32px]', 24: 'h-[24px]' }
+
 function ListItemToggle({
   mainText,
   subText,
-  subTextAlignment = 'none',
+  subText2,
+  subTextAlignment = 'left',
   withIcon = true,
   iconContainer = false,
   icon,
   checked = false,
   onChange,
+  size = 32,
+  padded = true,
   disabled = false,
   className = '',
 }: ListItemToggleProps) {
   const classes = [
-    'flex items-center justify-between w-[214px] h-[32px] px-[4px] transition-colors',
-    'hover:bg-bg-transparent-light',
+    // Figma: no corner radius, no hover fill and no motion; a 10px gap.
+    'flex w-full items-center gap-[10px]',
+    HEIGHT[size],
+    padded ? 'px-[6px]' : '',
     disabled ? 'opacity-40 pointer-events-none' : '',
     className,
   ].join(' ')
 
   return (
     <div className={classes}>
-      <span className="w-[160px]">
-        <ListItemContent
-          mainText={mainText}
-          subText={subText}
-          subTextAlignment={subTextAlignment}
-          withIcon={withIcon}
-          iconContainer={iconContainer}
-          icon={icon}
-        />
-      </span>
+      <ListItemContent
+        mainText={mainText}
+        subText={subText}
+        subText2={subText2}
+        subTextAlignment={subTextAlignment}
+        withIcon={withIcon}
+        iconContainer={iconContainer}
+        icon={icon}
+        size={size}
+      />
       <Toggle
         size="sm"
         toggled={checked}

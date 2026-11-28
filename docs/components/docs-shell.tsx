@@ -7,7 +7,7 @@ import { IconButton } from '@/components/ui/button'
 import { MaskIcon } from '@/components/ui/icons'
 import { Divider } from '@/components/ui/notification/divider'
 import { Overlay, Sidebar, SidebarGroupItem, SidebarItem } from '@/components/ui/sidebar'
-import { DOCS_HOME, DOCS_NAV } from '@/docs/nav'
+import { DOCS_HOME, DOCS_NAV, DOCS_PLAYGROUND } from '@/docs/nav'
 import { useTheme } from '@/providers/theme'
 
 import { PageToc } from './page-toc'
@@ -140,6 +140,12 @@ function DocsNav({ onNavigate }: { onNavigate?: () => void }) {
                   active={pathname === DOCS_HOME.href}
                   onClick={onNavigate}
                 />
+                <SidebarItem
+                  label={DOCS_PLAYGROUND.label}
+                  href={DOCS_PLAYGROUND.href}
+                  active={pathname === DOCS_PLAYGROUND.href}
+                  onClick={onNavigate}
+                />
                 {groupNode}
               </div>
             )
@@ -190,6 +196,7 @@ function ThemeSwitch() {
 /** The current page's name from the nav, shown in the top bar. */
 function pageTitle(pathname: string) {
   if (pathname === DOCS_HOME.href) return DOCS_HOME.label
+  if (pathname === DOCS_PLAYGROUND.href) return DOCS_PLAYGROUND.label
   for (const group of DOCS_NAV) {
     const item = group.items.find((i) => i.href === pathname)
     if (item) return item.label

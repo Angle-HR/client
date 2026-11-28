@@ -26,7 +26,8 @@ describe('ListItemContent', () => {
     render(<ListItemContent mainText="Main" subText="A" subText2="B" subTextAlignment="left" />)
     expect(screen.getByText('A')).toBeInTheDocument()
     expect(screen.getByText('B')).toBeInTheDocument()
-    expect(screen.getByText('·')).toBeInTheDocument()
+    // Figma: a "·" before each sub-text ("Main · A · B").
+    expect(screen.getAllByText('·')).toHaveLength(2)
   })
 
   it('renders icon when withIcon=true', () => {
@@ -123,12 +124,12 @@ describe('ListItemLocation', () => {
 
   it('reflects selected state', () => {
     render(<ListItemLocation address="123 Main St" state="selected" />)
-    expect(screen.getByRole('radio')).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByRole('radio')).toBeChecked()
   })
 
   it('reflects unselected state', () => {
     render(<ListItemLocation address="123 Main St" state="rest" />)
-    expect(screen.getByRole('radio')).toHaveAttribute('aria-checked', 'false')
+    expect(screen.getByRole('radio')).not.toBeChecked()
   })
 
   it('fires onClick', () => {

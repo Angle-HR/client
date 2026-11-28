@@ -602,6 +602,7 @@ input:-webkit-autofill:active {
 
   /* ── Border / Surface ── */
   --color-border-light: var(--border-light);
+  --color-border-blue-accent: var(--border-blue-accent);
   --color-border-non: var(--border-non);
 
   /* ── Border / Transparent ── */
@@ -722,4 +723,15 @@ body {
     line-height: normal;
     text-box: trim-both cap alphabetic;
   }
+}
+
+/* truncate for cap-trimmed text: clips only sideways, so descenders below
+   the trimmed box (g, p, y) still show. Plain truncate clips them. clip
+   isn't a scroll container, so min-width: 0 lets a flex item shrink. */
+@utility truncate-cap {
+  min-width: 0;
+  overflow-x: clip;
+  overflow-y: visible;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

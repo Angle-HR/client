@@ -1,57 +1,53 @@
+import { TextButton } from '../button/text-button'
+
+import { STATUS_TEXT } from './file-upload.figma'
+
 type StatusTextState = 'neutral' | 'error' | 'success'
 
 interface StatusTextProps {
   state?: StatusTextState
+  /** 0–100, shown after the label. */
   progress?: number
   onRetry?: () => void
-  /** Passed by the parent row so the retry button names the specific file
-   * ("Retry upload of Resume.pdf") rather than a bare "Try again". */
+  /** Names the file for screen readers: "Retry upload of Resume.pdf". */
   retryLabel?: string
   className?: string
 }
 
-const labelText: Record<StatusTextState, string> = {
-  neutral: 'Uploading',
-  success: 'Uploaded',
-  error: 'Upload failed',
-}
-
-const labelClasses: Record<StatusTextState, string> = {
+const colourClasses: Record<StatusTextState, string> = {
   neutral: 'text-text-secondary',
   success: 'text-text-secondary',
   error: 'text-text-error',
 }
 
+/**
+ * Figma's Status text (4925:10630): "Uploading · 42%" in Caption/S trimmed to
+ * the cap height, 2px apart. The value is text/primary; on error it's a 10px
+ * Text button, underlined on hover.
+ */
 function StatusText({
   state = 'neutral',
   progress = 0,
   onRetry,
-  retryLabel = 'Try again',
+  retryLabel,
   className = '',
 }: StatusTextProps) {
-  const clamped = Math.min(100, Math.max(0, Math.round(progress)))
+  const value = Math.min(100, Math.max(0, Math.round(progress)))
 
   return (
-    <span className={`inline-flex items-center gap-[2px] text-[10px] leading-[16px] ${className}`}>
-      <span aria-hidden="true" className={labelClasses[state]}>
-        {labelText[state]}
-      </span>
-      <span aria-hidden="true" className={labelClasses[state]}>
+    <span
+      className={`inline-flex items-center gap-[2px] text-caption-s text-trim-cap whitespace-nowrap *:text-trim-cap ${className}`}
+    >
+      <span className={colourClasses[state]}>{STATUS_TEXT[state].label}</span>
+      <span aria-hidden="true" className={colourClasses[state]}>
         ·
       </span>
       {state === 'error' ? (
-        <button
-          type="button"
-          onClick={onRetry}
-          aria-label={retryLabel}
-          className="cursor-pointer text-text-primary underline"
-        >
-          Try again
-        </button>
+        <TextButton size="xs" underline="hover" onClick={onRetry} aria-label={retryLabel}>
+          {STATUS_TEXT.error.retry}
+        </TextButton>
       ) : (
-        <span aria-hidden="true" className="text-text-primary">
-          {clamped}%
-        </span>
+        <span className="text-text-primary">{value}%</span>
       )}
     </span>
   )

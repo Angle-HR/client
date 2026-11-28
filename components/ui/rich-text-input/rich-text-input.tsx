@@ -4,27 +4,37 @@ import { useId, type ReactNode } from 'react'
 
 import { Button } from '../button/button'
 import { HelperText, type HelperTextState } from '../input/helper-text'
+import { LabelWrapper } from '../input/label-wrapper'
 
-import { RichTextField } from './rich-text-field'
+import { RichTextField, type RichTextFieldState } from './rich-text-field'
 
 interface RichTextInputProps {
   label?: string
+  /** Figma's "Show Label". On by default; without a label, pass `aria-label`. */
   showLabel?: boolean
-  helperText?: string
+  helperText?: ReactNode
+  /** The helper's colour. Figma keeps it grey (neutral) in every state, Error included. */
   helperState?: HelperTextState
+  /** Figma's "Show Helper". On by default. */
   showHelper?: boolean
+  /** Turns the field pink and shows this message in place of the helper. */
   errorText?: string
+  /** Pins a Figma state (for docs). */
+  state?: RichTextFieldState
+  /** HTML. */
   value?: string
   defaultValue?: string
   placeholder?: string
+  /** The HTML as it changes ('' when emptied). */
   onChange?: (value: string) => void
   onBlur?: () => void
   showToolbar?: boolean
+  /** A Format / Apply pair at the top right. Prefer `toolbarAction` for one button. */
   showActionButton?: boolean
   actionButtonLabel?: string
   onAction?: () => void
   showSecondaryActions?: boolean
-  /** A control of the caller's own at the right of the toolbar, e.g. "Generate". */
+  /** A control of the caller's own at the top right, e.g. "Generate". */
   toolbarAction?: ReactNode
   disabled?: boolean
   required?: boolean
@@ -35,6 +45,10 @@ interface RichTextInputProps {
   className?: string
 }
 
+/**
+ * A labelled rich text box. Figma: Inputs/RichText. The label, field and
+ * helper are 6px apart; the helper has no inset and stays grey on error.
+ */
 function RichTextInput({
   label,
   showLabel = true,
@@ -42,18 +56,13 @@ function RichTextInput({
   helperState = 'neutral',
   showHelper = true,
   errorText,
-  value,
-  defaultValue,
-  placeholder,
-  onChange,
+  state,
   onBlur,
-  showToolbar = true,
   showActionButton = false,
   actionButtonLabel,
   onAction,
   showSecondaryActions = false,
   toolbarAction,
-  disabled,
   required,
   id: externalId,
   name,
@@ -63,64 +72,53 @@ function RichTextInput({
   const generatedId = useId()
   const fieldId = externalId || generatedId
   const helperId = `${fieldId}-helper`
-  const hasError = !!errorText
-  const displayHelperState: HelperTextState = hasError ? 'error' : helperState
-  const displayHelperText = hasError ? errorText : helperText
+  const hasError = !!errorText || state === 'error'
+  const helper = errorText || helperText
+  const describe = (showHelper || !!errorText) && helper
+
+  const action =
+    toolbarAction ??
+    (showActionButton ? (
+      <span className="inline-flex gap-[4px]">
+        {showSecondaryActions ? (
+          <Button variant="secondary" size="sm" onClick={onAction}>
+            Cancel
+          </Button>
+        ) : null}
+        <Button variant="tertiary" accent="blue" size="sm" onClick={onAction}>
+          {actionButtonLabel ?? 'Apply'}
+        </Button>
+      </span>
+    ) : undefined)
 
   return (
     <div className={`flex flex-col gap-[6px] ${className}`}>
-      {showLabel && label && (
-        <label
-          htmlFor={fieldId}
-          // Centred in its cap-height box, like LabelWrapper; a bare 12px line would hang low.
-          className="flex h-[9px] items-center pl-[3px] text-body-xs leading-none font-medium-550 text-text-tertiary"
-        >
-          {label}
-          {required && (
-            <span className="text-text-error" aria-hidden="true">
-              {' '}
-              *
-            </span>
-          )}
-        </label>
-      )}
+      {showLabel && label ? (
+        <LabelWrapper label={label} required={required} id={`${fieldId}-label`} />
+      ) : null}
       <RichTextField
         id={fieldId}
-        value={value}
-        defaultValue={defaultValue}
-        placeholder={placeholder}
-        onChange={onChange}
+        state={state}
         onBlur={onBlur ? () => onBlur() : undefined}
-        showToolbar={showToolbar}
-        showActionButton={showActionButton || Boolean(toolbarAction)}
-        actionButton={
-          toolbarAction ? (
-            toolbarAction
-          ) : showActionButton ? (
-            <>
-              {showSecondaryActions && (
-                <Button variant="secondary" size="sm" onClick={onAction}>
-                  Cancel
-                </Button>
-              )}
-              <Button variant="primary" size="sm" onClick={onAction}>
-                {actionButtonLabel}
-              </Button>
-            </>
-          ) : undefined
+        showActionButton={Boolean(action)}
+        actionButton={action}
+        required={required}
+        aria-labelledby={
+          props['aria-labelledby'] ?? (showLabel && label ? `${fieldId}-label` : undefined)
         }
-        disabled={disabled}
-        aria-label={props['aria-label']}
-        aria-labelledby={props['aria-labelledby']}
-        aria-invalid={hasError}
-        aria-describedby={showHelper || hasError ? helperId : undefined}
+        aria-invalid={hasError || undefined}
+        aria-describedby={describe ? helperId : undefined}
+        {...props}
       />
-      {name && <input type="hidden" name={name} value={value ?? ''} />}
-      {(showHelper || hasError) && displayHelperText && (
-        <HelperText id={helperId} state={displayHelperState}>
-          {displayHelperText}
-        </HelperText>
-      )}
+      {name ? <input type="hidden" name={name} value={props.value ?? ''} /> : null}
+      {describe ? (
+        // Figma keeps the helper grey on Error; the message is still announced.
+        <div role={errorText ? 'alert' : undefined} className="flex">
+          <HelperText id={helperId} state={helperState} inset={false}>
+            {helper}
+          </HelperText>
+        </div>
+      ) : null}
     </div>
   )
 }

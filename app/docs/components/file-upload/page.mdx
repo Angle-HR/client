@@ -1,0 +1,155 @@
+import { DoDont, Guideline } from '@/docs/components/do-dont'
+import { Example } from '@/docs/components/example'
+import { FigmaReference } from '@/docs/components/figma-reference'
+import { FileUploadStates } from '@/docs/components/file-upload-states'
+import { PropsTable } from '@/docs/components/props-table'
+
+export const metadata = { title: 'File upload' }
+
+# File upload
+
+A place to attach files, such as a CV, by clicking or dragging them in. Files then show as a list with their progress.
+
+<Example name="file-upload/overview" />
+
+```tsx
+import { FileUpload, ImageUpload } from '@/components/ui/file-upload'
+```
+
+The component only picks files: `onFilesSelected` gets them, and you pass back `files` with each one's `state` and `progress` as your upload runs.
+
+## Types
+
+Figma's Type sets the look while empty. **Large** is the default: the dashed box with paper tiles. Use the smaller ones where space is short.
+
+<Example name="file-upload/sizes" />
+
+| Type   | Look                                                                                      |
+| ------ | ----------------------------------------------------------------------------------------- |
+| Button | A 186px primary "Upload file" button with an upload icon; label and helper 8px away       |
+| Small  | A 72px box with a document icon; light fill and 1px border, medium and no border on hover |
+| Medium | 300 × 90, icon over "Click to upload or drag and drop" and the size limit, 14px apart     |
+| Large  | A 2/2 dashed box, 24/12 padding: the file-type tiles 14px above the attach text and hint  |
+
+`fileType` picks the tiles and formats: **document** (Word and PDF: DOCX, DOTX, PDF) or **spreadsheet** (JSON, CSV and Excel: JSON, CSV, XLS, XLSX). **all** has no tiles and no list (not in Figma).
+
+## States
+
+<FileUploadStates />
+
+On error, Small and Medium turn pink and Large's dashes turn red. Small shows the message in its helper; Medium and Large inside the box.
+
+## Uploaded files
+
+`uploadedLayout` sets how files show once there are some.
+
+<Example name="file-upload/layouts" />
+
+| Layout     | Look                                                                 |
+| ---------- | -------------------------------------------------------------------- |
+| List       | Hugging rows 2px apart, then "Add" and "or drag and drop files here" |
+| List plain | Full-width rows with 0.5px dividers, 16px above Add                  |
+| Grid       | Rows that wrap, 4px apart; no Add                                    |
+| Single     | The first file only; no Add                                          |
+
+`wrapped` puts Single and Grid in a lighter box (6/16/6/6 padding, 8px corners) and gives each row a fill.
+
+### Progress
+
+While a file uploads, its row shows the progress below it. Wrapped, it's a card.
+
+<Example name="file-upload/progress" />
+
+| Part     | Value                                                                                                  |
+| -------- | ------------------------------------------------------------------------------------------------------ |
+| Row      | 32px file image (6px in, 7px corners), the name in Body S Medium, status 8px after it, a remove button |
+| Status   | Caption S: "Uploading · 42%", "Uploaded · 100%", or "Upload failed · Try again" in red                 |
+| Progress | 2px, 6px below the row; blue, green or red                                                             |
+| Card     | Secondary fill, 0.5px border, 12px corners, 12/6/12/12 padding; the image 24px                         |
+| Uploaded | 24px row, a 14px file image, the name in Body S, download and remove 2px apart                         |
+
+CSV files use Excel's image.
+
+## Image upload
+
+`ImageUpload` is the same, for one picture: "Upload image", a photo icon, and SVG, WebP, PNG and JPEG. Once there's an image, Small shows it at 44px; Medium and Large show its name in a removable chip.
+
+<Example name="file-upload/image" />
+
+**Figma slips, not copied:**
+
+- File upload's Small and Medium errors use the photo icon and the image upload's "Use SVG, WebP…" text.
+- The spreadsheet dropzone lists DOCX.
+- The first List plain divider is 1px in the notification colour; the rest are 0.5px.
+- One variant's remove icon is the outline one.
+- The "Error subtext" property is never used.
+
+**Figma oddities, copied as they are:**
+
+- The file-type tiles in the components file were exported with a grey background and a dashed purple border; here they're drawn from tokens, so they follow dark mode.
+
+**Not in Figma, kept in code:**
+
+- Focus and dragging a file over use the hover look.
+- Files still uploading: Figma's lists only show finished files. In List they sit below the finished rows as uploading cards, 8px apart; in List plain an uploading row is 6px clear of its dividers.
+- Disabled is 40% opacity.
+- `fileType="all"` has no tiles.
+- The download button shows only when you pass `onDownloadFile`.
+- Small image upload has a remove button on hover and focus.
+- Image files in the list show a photo icon.
+
+## Usage
+
+<DoDont>
+  <Guideline kind="do">Say which formats and what size you accept, in the hint.</Guideline>
+  <Guideline kind="dont">Clear the list on error. Keep the file and offer Try again.</Guideline>
+  <Guideline kind="do">Use Large where uploading is the main task on the page.</Guideline>
+  <Guideline kind="dont">Use Small without a label; the box has no words.</Guideline>
+</DoDont>
+
+## Accessibility
+
+- Every Type is a real button (Large's Attach button) that opens the file picker; the hidden file input has the label.
+- Small and Medium are named "Upload" plus the label.
+- Each upload is a `progressbar` with its value; remove, retry and download buttons name the file.
+- Errors are announced as they appear.
+- Dragging is optional: everything works by clicking or from the keyboard.
+
+## Props
+
+<PropsTable of="FileUpload" />
+
+### ImageUpload
+
+<PropsTable of="ImageUpload" />
+
+### FileUploadedItem
+
+<PropsTable of="FileUploadedItem" />
+
+### FileDropzoneText
+
+<PropsTable of="FileDropzoneText" />
+
+## Figma
+
+<FigmaReference
+  src="/docs/figma/file-upload.png"
+  href="https://www.figma.com/design/7jCMwDng7HF5g7F3tGXf0E/Open-HR?node-id=4944-11786"
+  taken="27 Nov 2026"
+  alt="The file upload in Figma: Button, Small, Medium and Large in rest, hover and error, and the uploaded list, list plain, grid and single layouts."
+/>
+
+<FigmaReference
+  src="/docs/figma/file-uploaded-item.png"
+  href="https://www.figma.com/design/7jCMwDng7HF5g7F3tGXf0E/Open-HR?node-id=4927-10639"
+  taken="27 Nov 2026"
+  alt="The uploaded file row in Figma: uploading, uploaded and failed, plain and as cards, and the completed row."
+/>
+
+<FigmaReference
+  src="/docs/figma/image-upload.png"
+  href="https://www.figma.com/design/7jCMwDng7HF5g7F3tGXf0E/Open-HR?node-id=4939-50113"
+  taken="27 Nov 2026"
+  alt="The image upload in Figma, empty, on error and with an image."
+/>

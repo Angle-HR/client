@@ -354,6 +354,7 @@
   --border-input-filled: var(--color-light-grey-4);
   --border-input-hover: var(--color-black-11);
   --border-input-focus: var(--color-blue-8);
+  --border-blue-accent: var(--color-blue-8);
   --border-input-error: var(--color-red-10);
   --border-input-success: var(--color-green-6);
   --border-input-disabled: var(--color-light-grey-3);
@@ -722,6 +723,7 @@
     --border-input-filled: var(--color-dark-grey-3);
     --border-input-hover: var(--color-white-11);
     --border-input-focus: var(--color-blue-8);
+    --border-blue-accent: var(--color-blue-8);
     --border-input-error: var(--color-red-3);
     --border-input-success: var(--color-green-4);
     --border-input-disabled: var(--color-dark-grey-3);
@@ -1089,6 +1091,7 @@
     --border-input-filled: var(--color-dark-grey-3);
     --border-input-hover: var(--color-white-11);
     --border-input-focus: var(--color-blue-8);
+    --border-blue-accent: var(--color-blue-8);
     --border-input-error: var(--color-red-3);
     --border-input-success: var(--color-green-4);
     --border-input-disabled: var(--color-dark-grey-3);
