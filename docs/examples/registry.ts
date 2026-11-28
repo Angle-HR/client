@@ -75,6 +75,8 @@ import SelectionLabels from './selection/labels'
 import SelectionMultiple from './selection/multiple'
 import SelectionOverview from './selection/overview'
 import SelectionSizes from './selection/sizes'
+import SidebarOverview from './sidebar/overview'
+import SidebarStates from './sidebar/states'
 import SkeletonOverview from './skeleton/overview'
 import SkeletonSizes from './skeleton/sizes'
 import SlotsOverview from './slots/overview'
@@ -180,6 +182,8 @@ const EXAMPLES: Record<string, ComponentType> = {
   'modal/overview': ModalOverview,
   'modal/destructive': ModalDestructive,
   'modal/picker': ModalPicker,
+  'sidebar/overview': SidebarOverview,
+  'sidebar/states': SidebarStates,
   'skeleton/overview': SkeletonOverview,
   'skeleton/sizes': SkeletonSizes,
   'slots/overview': SlotsOverview,

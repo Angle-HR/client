@@ -100,7 +100,10 @@ const DOCS_NAV: DocsNavGroup[] = [
     key: 'navigation',
     title: 'Navigation',
     icon: 'queue-list',
-    items: [{ label: 'Tabs', href: '/docs/components/tabs' }],
+    items: [
+      { label: 'Tabs', href: '/docs/components/tabs' },
+      { label: 'Sidebar', href: '/docs/components/sidebar' },
+    ],
   },
   {
     key: 'feedback',

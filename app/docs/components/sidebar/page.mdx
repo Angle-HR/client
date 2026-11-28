@@ -1,0 +1,152 @@
+import { Example } from '@/docs/components/example'
+import { FigmaReference } from '@/docs/components/figma-reference'
+import { PropsTable } from '@/docs/components/props-table'
+
+export const metadata = { title: 'Sidebar' }
+
+# Sidebar
+
+The app's main navigation: the workspace selector, a few top links, groups of pages under titles that open and close, and a call to action at the bottom. It collapses to a 52px rail of icons. The dashboard uses it, and so does this docs site.
+
+```tsx
+import { CompanySelector, Sidebar, SidebarGroupItem, SidebarItem } from '@/components/ui/sidebar'
+```
+
+<Example name="sidebar/overview" />
+
+## Parts
+
+| Part      | Value                                                                                                                                      |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Sidebar   | 220px open, 52px closed. Padding 12px top and bottom, 8px each side. 8px between the nav, the CTA and the footer (40px closed)             |
+| Nav       | The selector 24px above the items, groups 13px apart, items 2px apart                                                                      |
+| Item      | 27px tall, 7px corners, padding 7px top and bottom and 8px each side, 8px gap. A 13px icon, then the label in Body/S Medium (13/19.5)      |
+| Tag       | Optional, 6px after the label (Figma's "Show Tag")                                                                                         |
+| Count     | The grey plain Notification count (Fira Code, text/Secondary) at the right. Unread with no count is the 4px red dot, centred in a 14px box |
+| Title     | 28px, padding 7px and 8px, Body/xS Medium (12/19.2). A 10px solid caret 4px after it: down when open, turned to point right when closed    |
+| Group     | The title, then its items. On the closed rail there's no title and the items always show                                                   |
+| CTA       | The 24px Secondary Default Button, hugging its label                                                                                       |
+| Collapsed | Items hug to 29px. A count becomes the 4px red dot at the item's top-right corner, and the label shows in a tooltip on hover or focus      |
+
+## States
+
+<Example name="sidebar/states" />
+
+| State   | Fill                                          | Text and icon                        |
+| ------- | --------------------------------------------- | ------------------------------------ |
+| Rest    | None                                          | text/Secondary (#666, #b3b3b3 dark)  |
+| Hover   | bg/Transparent/lighter (black 2%, white 3%)   | text/primary (#333, #ebebeb dark)    |
+| Click   | bg/Transparent/light (black 4%, white 6%)     | text/primary. It keeps this on hover |
+| Loading | The [Skeleton](/docs/components/skeleton) bar | –                                    |
+
+Titles use the same rest and hover colours, with the fill across the whole row.
+
+## Company selector
+
+The workspace's avatar and name, then the sidebar toggle. Clicking the name opens the menu; Theme opens a flyout to its right.
+
+| Part     | Value                                                                                                                                               |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Row      | 28px, 8px corners, padding 8px each side, hugging its content. The 14px square avatar, 8px, the name in Body/S Semibold, a 10px chevron 2px after   |
+| Name     | text/primary, cut off with an ellipsis at 108px (the room the 204px row leaves beside the toggle)                                                   |
+| Chevron  | The outline chevron-down in text/Secondary                                                                                                          |
+| Hover    | bg/Transparent/lighter                                                                                                                              |
+| Toggle   | 12px after the row, in a frame that fills the rest, 3px in from the right. The 24px light Icon Button open, the Tetiary one under the avatar closed |
+| Menu     | [Slots](/docs/components/slots), 246px wide, 4px padding, 12px corners, the small shadow, 32px below the top. 32px List Items                       |
+| Dividers | Divider, padded, across the full row                                                                                                                |
+| Flyout   | 202px of List Item/Selected, 241px from the left and 3px above its row. The Theme row stays at Rest while it is open                                |
+
+## Tooltip
+
+On the closed rail an item's label shows to its right: Figma's "Tool tip", Small, pointing left. bg/black (#171717, #222 dark), 6px corners, 21px tall with 8px each side, Body/S Medium in white, the small shadow, and a 5.69 × 10px arrow on its left edge. It sits 34px from the item's left and 2px down.
+
+## Motion
+
+All from Figma's prototype.
+
+| What                 | Timing                                                             |
+| -------------------- | ------------------------------------------------------------------ |
+| Item and title hover | 50ms, ease in on the way in and ease out on the way out            |
+| Click (current page) | 50ms ease in                                                       |
+| Group opening        | 50ms, `cubic-bezier(0.04, 0.56, 1, 0.61)`. The caret turns with it |
+| Group closing        | 100ms, `cubic-bezier(0.95, -0.04, 0.64, 0.95)`                     |
+| Selector row hover   | 50ms, ease in and out                                              |
+| Menu                 | 50ms ease in, fading in from 5px higher and out the same way       |
+| Theme flyout         | 50ms ease in, fading from 20px to the left and 11px higher         |
+| Tooltip              | 50ms, with the item's hover                                        |
+| Toggle (Icon Button) | Its own hover, 100ms                                               |
+
+## Accessibility
+
+The sidebar is a `nav` named "Primary". The current page's item has `aria-current="page"`. Group titles are buttons with `aria-expanded`, and a closed group's items leave the tab order.
+
+**Not in Figma, kept in code:**
+
+- On the closed rail each item is named by its label (`aria-label`), and the tooltip also shows on keyboard focus.
+- Figma has no focus state for items, titles or the selector row. Keyboard focus shows the browser's own focus ring.
+- Escape and a click outside close the selector's menu.
+- Reduced motion turns off the group and menu motion.
+- Figma doesn't prototype the theme flyout opening; it opens as its close plays in reverse.
+
+**Figma oddities, kept out:**
+
+- The loading row and the not-hoverable title switch to the hover row on mouse enter.
+- In the selector's open state, the toggle shows its hover look.
+- The Help row is a plain frame with Regular text and no hover. The code uses an item, so it behaves like the rows above it.
+- The selector's name is trimmed to cap height in Figma. The code doesn't trim it, because it truncates. In Inter the letters land in the same place.
+
+## Props
+
+### Sidebar
+
+<PropsTable of="Sidebar" />
+
+### SidebarItem
+
+<PropsTable of="SidebarItem" />
+
+### SidebarGroupItem
+
+<PropsTable of="SidebarGroupItem" />
+
+### SidebarTitle
+
+<PropsTable of="SidebarTitle" />
+
+### CompanySelector
+
+<PropsTable of="CompanySelector" />
+
+## Figma
+
+<FigmaReference
+  src="/docs/figma/sidebar.png"
+  href="https://www.figma.com/design/7jCMwDng7HF5g7F3tGXf0E/Open-HR?node-id=7747-274577"
+  taken="28 Nov 2026"
+  alt="The Side-bar component open and closed: the workspace selector, Inbox with a count of 12, Schedule with a red dot, the Hiring and Team groups, and a Send us feedback button."
+  width={555}
+/>
+
+<FigmaReference
+  src="/docs/figma/sidebar-item.png"
+  href="https://www.figma.com/design/7jCMwDng7HF5g7F3tGXf0E/Open-HR?node-id=3913-14767"
+  taken="28 Nov 2026"
+  alt="Side-bar/Item in each state, open and closed: rest, hover, click and loading. The closed hover shows the label in a black tooltip."
+  width={474}
+/>
+
+<FigmaReference
+  src="/docs/figma/sidebar-title.png"
+  href="https://www.figma.com/design/7jCMwDng7HF5g7F3tGXf0E/Open-HR?node-id=3935-37282"
+  taken="28 Nov 2026"
+  alt="Side-bar/Title open, closed and hovered, with and without its caret."
+  width={483}
+/>
+
+<FigmaReference
+  src="/docs/figma/sidebar-company-selector.png"
+  href="https://www.figma.com/design/7jCMwDng7HF5g7F3tGXf0E/Open-HR?node-id=4048-67662"
+  taken="28 Nov 2026"
+  alt="The company selector at rest, with its menu open, and with the theme flyout open; and closed, as an avatar above the toggle."
+  width={1048}
+/>

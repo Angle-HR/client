@@ -22,6 +22,8 @@ interface SidebarItemProps {
   notificationCount?: number
   /** Unread with no count to show — the bare red dot Figma puts on Schedule. */
   unread?: boolean
+  /** Figma's "Show Tag": a Tag (xSmall in Figma) 6px after the label. Open sidebar only. */
+  tag?: ReactNode
   /**
    * Icon-only rail. The label becomes a hover tooltip and any count collapses
    * to a dot, since there is no room for either at 52px wide.
@@ -31,11 +33,13 @@ interface SidebarItemProps {
   className?: string
 }
 
-// Figma's real "Rest" export has no background at all (the docs' claimed
-// bg/flow-btn/sec-hover rest token isn't present in the actual node) —
-// treating the rendered node as ground truth here.
-const stateClasses = 'hover:bg-bg-transparent-lighter hover:text-text-primary'
-const activeClasses = 'bg-bg-transparent-light text-text-primary'
+// Built from sidebar.figma.ts (SIDEBAR_ITEM); sidebar-figma.test.tsx checks it.
+// Rest has no fill. Hover and Click (the current page) fade in over 50ms with
+// Figma's ease in, and back out over 50ms with its ease out. Figma's Click
+// state has no hover, so the current page keeps its look under the pointer.
+const restClasses =
+  'text-text-secondary ease-figma-out hover:bg-bg-transparent-lighter hover:text-text-primary hover:ease-figma-in'
+const activeClasses = 'bg-bg-transparent-light text-text-primary ease-figma-in'
 
 function SidebarItem({
   label,
@@ -45,12 +49,15 @@ function SidebarItem({
   loading = false,
   notificationCount,
   unread = false,
+  tag,
   collapsed = false,
   onClick,
   className = '',
 }: SidebarItemProps) {
-  // Where the collapsed rail's tooltip should sit, or null while hidden.
+  // Where the collapsed rail's tooltip sits (kept after it hides, so it can
+  // fade out in place), and whether it's showing.
   const [tooltipAt, setTooltipAt] = useState<{ top: number; left: number } | null>(null)
+  const [tooltipShown, setTooltipShown] = useState(false)
 
   if (loading) {
     return (
@@ -64,37 +71,47 @@ function SidebarItem({
     )
   }
 
+  const iconBox = icon && (
+    <span
+      className="flex size-[13px] shrink-0 items-center justify-center text-current"
+      aria-hidden="true"
+    >
+      {icon}
+    </span>
+  )
+
   const content = collapsed ? (
     <>
-      {icon && (
-        <span
-          className="flex size-[13px] shrink-0 items-center justify-center text-current"
-          aria-hidden="true"
-        >
-          {icon}
+      {iconBox}
+      {/* A count has nowhere to render on the rail, so it becomes the 4px red
+          dot, pinned to the item's top-right corner as in Figma. */}
+      {(notificationCount !== undefined || unread) && (
+        <span className="absolute top-0 right-0 flex">
+          <Notification size="small" />
         </span>
       )}
-      {/* A count has nowhere to render on the rail, so it degrades to the same
-          4px dot the design uses for unread state. */}
-      {(notificationCount !== undefined || unread) && (
-        <span className="absolute top-0 right-0 size-[4px] rounded-sm-7 border-[0.5px] border-border-notification bg-bg-notification" />
-      )}
-      {/* Tooltip stands in for the hidden label — hidden from AT because the
-          control already carries it as its accessible name. It is fixed to the
-          viewport rather than absolutely placed: the nav list scrolls, and a
-          scroll container clips anything that pokes out sideways. */}
+      {/* Tooltip ("Tool tip" Small, Left) stands in for the hidden label —
+          hidden from AT because the control already carries it as its
+          accessible name. It is fixed to the viewport rather than absolutely
+          placed: the nav list scrolls, and a scroll container clips anything
+          that pokes out sideways. */}
       {tooltipAt ? (
         <span
           aria-hidden="true"
           style={{ top: tooltipAt.top + 2, left: tooltipAt.left + 34 }}
-          className="pointer-events-none fixed z-50 flex h-[21px] items-center rounded-sm-6 bg-dark-grey-1 px-[8px] text-[13px] leading-[19.5px] font-medium whitespace-nowrap text-white shadow-[0_2px_4px_#00000014,0_0_4px_#00000005]"
+          className={`pointer-events-none fixed z-50 flex h-[21px] items-center rounded-sm-6 bg-bg-black px-[8px] text-[13px] leading-[19.5px] font-medium whitespace-nowrap text-text-inverted shadow-[0_2px_4px_#00000014,0_0_4px_#00000005] transition-opacity duration-50 ${
+            tooltipShown
+              ? 'opacity-100 ease-figma-in starting:opacity-0'
+              : 'opacity-0 ease-figma-out'
+          }`}
         >
+          {/* Figma's arrow, 5.69 × 10, on the left edge. */}
           <svg
             aria-hidden="true"
-            viewBox="0 0 6 10"
-            className="absolute top-1/2 -left-[5px] h-[10px] w-[6px] -translate-y-1/2 fill-dark-grey-1"
+            viewBox="0 0 5.694 10"
+            className="absolute top-1/2 -left-[5.694px] h-[10px] w-[5.694px] -translate-y-1/2 fill-bg-black"
           >
-            <path d="M6 0v10L.5 5.7a.9.9 0 0 1 0-1.4L6 0Z" />
+            <path d="M0 5 3.347 2.99 5.44 1.352 5.694 0V10L5.44 8.852 3.347 7.01Z" />
           </svg>
           {label}
         </span>
@@ -102,17 +119,13 @@ function SidebarItem({
     </>
   ) : (
     <>
-      {icon && (
-        <span
-          className="flex size-[13px] shrink-0 items-center justify-center text-current"
-          aria-hidden="true"
-        >
-          {icon}
-        </span>
-      )}
+      {iconBox}
       <span className="flex min-w-0 flex-1 items-center gap-[8px]">
-        <span className="min-w-0 flex-1 truncate text-[13px] leading-[19.5px] font-medium text-current">
-          {label}
+        <span className="flex min-w-0 flex-1 items-center gap-[6px]">
+          <span className="min-w-0 truncate text-[13px] leading-[19.5px] font-medium text-current">
+            {label}
+          </span>
+          {tag && <span className="flex shrink-0">{tag}</span>}
         </span>
         {notificationCount !== undefined && (
           <Notification
@@ -132,11 +145,12 @@ function SidebarItem({
     </>
   )
 
-  const sharedClasses = `group/item relative flex h-[27px] items-center gap-[8px] rounded-sm-7 px-[8px] py-[7px] text-text-secondary transition-colors ${collapsed ? 'w-[29px]' : 'w-full'} ${stateClasses} ${active ? activeClasses : ''} ${className}`
+  const sharedClasses = `group/item relative flex h-[27px] items-center gap-[8px] rounded-sm-7 px-[8px] py-[7px] transition-colors duration-50 ${collapsed ? 'w-[29px]' : 'w-full'} ${active ? activeClasses : restClasses} ${className}`
   const showTooltip = (element: HTMLElement) => {
     if (!collapsed) return
     const rect = element.getBoundingClientRect()
     setTooltipAt({ top: rect.top, left: rect.left })
+    setTooltipShown(true)
   }
   const sharedProps: Pick<
     AnchorHTMLAttributes<HTMLAnchorElement> & ButtonHTMLAttributes<HTMLButtonElement>,
@@ -147,9 +161,9 @@ function SidebarItem({
   } = {
     onClick: onClick as MouseEventHandler<HTMLAnchorElement & HTMLButtonElement>,
     onMouseEnter: (event) => showTooltip(event.currentTarget),
-    onMouseLeave: () => setTooltipAt(null),
+    onMouseLeave: () => setTooltipShown(false),
     onFocus: (event) => showTooltip(event.currentTarget),
-    onBlur: () => setTooltipAt(null),
+    onBlur: () => setTooltipShown(false),
     'aria-current': active ? 'page' : undefined,
     // Collapsed hides the text, so the name has to come from somewhere.
     'aria-label': collapsed ? label : undefined,

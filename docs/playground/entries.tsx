@@ -26,6 +26,7 @@ import { Divider, Notification } from '@/components/ui/notification'
 import { OTPInput } from '@/components/ui/otp-input'
 import { RichTextInput } from '@/components/ui/rich-text-input'
 import { Checkbox, RadioButton, Toggle } from '@/components/ui/selection-controls'
+import { SidebarItem, SidebarTitle } from '@/components/ui/sidebar'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Slots } from '@/components/ui/slots'
 import { TabItem } from '@/components/ui/tabs'
@@ -457,6 +458,27 @@ const ENTRIES: PlaygroundEntry[] = [
         <TabItem {...(p as { label: string })} />
       </div>
     ),
+  },
+  {
+    name: 'SidebarItem',
+    group: 'Navigation',
+    importFrom: '@/components/ui/sidebar',
+    defaults: { label: 'Inbox', notificationCount: 12 },
+    switches: { icon: 'icon={<MaskIcon src="/dashboard/icons/inbox-outline.svg" size={13} />}' },
+    render: (p) => (
+      <div className={p.collapsed ? 'w-[29px]' : 'w-[204px]'}>
+        <SidebarItem {...p} icon={p.icon ? icon('inbox-outline', 13) : undefined} />
+      </div>
+    ),
+  },
+  {
+    name: 'SidebarTitle',
+    group: 'Navigation',
+    importFrom: '@/components/ui/sidebar',
+    component: as(SidebarTitle),
+    defaults: { label: 'Hiring' },
+    hide: ['controls'],
+    width: 204,
   },
 ]
 

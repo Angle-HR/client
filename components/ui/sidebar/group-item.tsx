@@ -20,6 +20,8 @@ interface SidebarGroupItemProps {
 // grid-template-rows 0fr/1fr is the dependency-free way to transition to an
 // intrinsic ("auto") height — no JS measurement needed, and it naturally
 // handles content whose height isn't known ahead of time.
+// Timing from sidebar.figma.ts (SIDEBAR_GROUP): Figma opens a group in 50ms and
+// closes it in 100ms, each on its own curve. CSS uses the new state's timing.
 function SidebarGroupItem({
   title,
   items,
@@ -47,7 +49,11 @@ function SidebarGroupItem({
         // Removed from the tab order while collapsed — visually hiding via
         // height alone would leave the items keyboard-reachable.
         inert={!collapsed && !open}
-        className={`grid w-full transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none ${collapsed || open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}
+        className={`grid w-full transition-[grid-template-rows] motion-reduce:transition-none ${
+          collapsed || open
+            ? 'grid-rows-[1fr] duration-50 ease-[cubic-bezier(0.04,0.56,1,0.61)]'
+            : 'grid-rows-[0fr] duration-100 ease-[cubic-bezier(0.95,-0.04,0.64,0.95)]'
+        }`}
       >
         <ul className="flex min-h-0 flex-col gap-[2px] overflow-hidden">
           {items.map((item, i) => (
