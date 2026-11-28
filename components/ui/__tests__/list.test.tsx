@@ -116,7 +116,7 @@ describe('ListItemLocation', () => {
     const { container } = render(
       <ListItemLocation address="123 Main St" state="selected" showCheckMark />,
     )
-    const check = container.querySelector('svg')
+    const check = container.querySelector('[data-list-item-check]')
     expect(check).toBeInTheDocument()
     expect(check).toHaveClass('text-text-success')
     expect(check).not.toHaveClass('text-text-blue-accent')

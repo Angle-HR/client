@@ -2,7 +2,7 @@
 
 import { forwardRef, type MouseEventHandler } from 'react'
 
-import { MaskIcon } from '../icons/mask-icon'
+import { ListItemCheckMark } from './list-item-check-mark'
 
 type ListItemProdState = 'rest' | 'hover' | 'disabled'
 
@@ -17,7 +17,7 @@ interface ListItemProdProps {
   showNumber?: boolean
   /** The number in that box (Mono/Caption/M Medium). */
   number?: string | number
-  /** Figma "show check mark": a 12px check-circle after the title. */
+  /** Figma "show check mark": a 12px green check-circle after the title. */
   showCheckMark?: boolean
   /** Pins a Figma state (for docs and tests). */
   state?: ListItemProdState
@@ -87,15 +87,9 @@ const ListItemProd = forwardRef<HTMLLIElement, ListItemProdProps>(function ListI
             >
               {title}
             </span>
-            {showCheckMark && (
-              <span
-                data-list-item-check
-                className="inline-flex size-[12px] shrink-0 items-center justify-center text-black"
-                aria-hidden="true"
-              >
-                <MaskIcon src="/dashboard/icons/check-circle-solid.svg" size={12} />
-              </span>
-            )}
+            {/* Figma overrides the icon's default black to text/Success, in
+                every state. */}
+            {showCheckMark && <ListItemCheckMark />}
           </span>
         )}
         {showSubtext && (

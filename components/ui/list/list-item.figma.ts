@@ -8,8 +8,8 @@
 // - 🔁Toggle                 4393:25519  (4)
 // - Radio selection 🔘       2906:32286  (10)
 // - .Subcomponents/Picker    1127:43938  (10)
-// - Prod                     9312:558407 (3)   not built in code yet
-// - Custom illustration      9005:497914 (4)   not built in code yet
+// - Prod                     9312:558407 (3)
+// - Custom illustration      9005:497914 (4)
 // - scrollbar                3478:17263        see scrollbar.figma.ts
 // Values are the token names Figma binds. Tests in
 // components/ui/__tests__/list-item-figma.test.tsx check the code against this.
@@ -118,6 +118,14 @@ const LIST_ITEM_RADIO = {
     main: { style: 'Body/S/Medium', colour: 'text-primary' },
     sub: { style: 'Body/xS/Regular', colour: 'text-secondary' },
   },
+  /**
+   * "show check mark" (off by default): a 12px icon/check-circle Solid, 2px
+   * after the text on the first line in both types (the label when Inline,
+   * the value when Top). The icon's own fill is color/black/black, but every
+   * variant overrides it to text/Success (color/green/5, #4cc38a in both
+   * themes). The check itself is cut out of the 9.6px circle.
+   */
+  check: { icon: 'check-circle-solid', size: 12, glyph: 9.6, gap: 2, colour: 'text-success' },
   states: {
     rest: { bg: null, stroke: null },
     hover: { bg: 'bg-input-hover', stroke: null },
@@ -184,7 +192,13 @@ const LIST_ITEM_PROD = {
   text: { padding: [6, 8, 7, 8], gap: 14, titleRow: 12, subRow: 10, rowGap: 2 },
   title: { style: 'Body/L/Medium' },
   sub: { style: 'Body/M/Regular' },
-  check: { icon: 'check-circle-solid', size: 12, colour: 'black' },
+  /**
+   * "show check mark": 12px icon/check-circle Solid, 2px after the title. As
+   * in Radio selection, the icon's default color/black/black is overridden to
+   * text/Success (color/green/5, #4cc38a in both themes) in every state,
+   * disabled included. The check is cut out of the 9.6px circle.
+   */
+  check: { icon: 'check-circle-solid', size: 12, glyph: 9.6, gap: 2, colour: 'text-success' },
   rest: { bg: null, title: 'text-primary', sub: 'text-secondary', number: 'text-secondary' },
   hover: {
     bg: LIST_ITEM_HOVER,
@@ -247,8 +261,8 @@ const LIST_ITEM_CUSTOM_ILLUSTRATION = {
 //
 // - Prod's number stays text/Secondary when the row is disabled, and Prod's
 //   title row is 12px tall though its text is 10px (it holds a 12px check).
-// - Prod's check mark is the icon's default color/black/black (#141414), in
-//   both themes.
+// - Prod's and Radio selection's check marks stay green when the row is
+//   disabled.
 // - Custom illustration has no disabled state and changes state instantly.
 //
 // Not in Figma, kept in code:

@@ -17,8 +17,13 @@ interface ListItemRadioSelectionProps {
   layout?: ListItemRadioLayout
   selected?: boolean
   disabled?: boolean
+  /** A 12px information icon on the first line. Not in Figma. */
   infoIcon?: boolean
-  /** Any other 12px icon after the label (e.g. a check). */
+  /**
+   * A 12px icon 2px after the first line's text: the label when `inline`, the
+   * value when `top`. Figma's "show check mark" goes here (see
+   * `ListItemLocation`).
+   */
   labelIcon?: ReactNode
   /** Pins the hover look (for docs and tests). */
   state?: ListItemRadioState
@@ -70,7 +75,9 @@ function ListItemRadioSelection({
   const icon =
     labelIcon ?? (infoIcon ? <InformationCircle className="size-[12px] shrink-0" /> : null)
   const [first, second] = layout === 'inline' ? [labelLine, valueLine] : [valueLine, labelLine]
-  const firstHasLabel = layout === 'inline'
+  // Figma: the check mark sits on the first line in both types. Only if that
+  // line is empty does the icon move down.
+  const iconOnFirst = !!first
 
   function select(e: MouseEvent<HTMLDivElement>) {
     // The radio's own change handler covers clicks on the input.
@@ -97,13 +104,13 @@ function ListItemRadioSelection({
         {first && (
           <span className="flex h-[12px] items-center gap-[2px]">
             {first}
-            {firstHasLabel && icon}
+            {iconOnFirst && icon}
           </span>
         )}
         {second && (
           <span className="flex items-center gap-[2px]">
             {second}
-            {!firstHasLabel && icon}
+            {!iconOnFirst && icon}
           </span>
         )}
       </span>
