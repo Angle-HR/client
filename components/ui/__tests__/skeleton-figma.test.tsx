@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest'
 
 import { SidebarItem } from '../sidebar/item'
 import { Skeleton } from '../skeleton/skeleton'
-import { SKELETON, SKELETON_SIDEBAR_ITEM } from '../skeleton/skeleton.figma'
+import { SKELETON, SKELETON_SHIMMER, SKELETON_SIDEBAR_ITEM } from '../skeleton/skeleton.figma'
 
 const globals = readFileSync(join(process.cwd(), 'app/globals.css'), 'utf8')
 const tokens = readFileSync(join(process.cwd(), 'styles/design-system/tokens.css'), 'utf8')
@@ -21,7 +21,7 @@ describe('Skeleton matches Figma (Side-bar/Item loading, 5958:70244)', () => {
     expect(classes(bar)).toEqual(
       expect.arrayContaining([
         `rounded-xs-${SKELETON.radius}`,
-        'bg-gradient-to-r',
+        'bg-linear-to-r',
         `from-${SKELETON.from}`,
         `to-${SKELETON.to}`,
         'h-[17px]',
@@ -35,12 +35,45 @@ describe('Skeleton matches Figma (Side-bar/Item loading, 5958:70244)', () => {
     expect(globals).toContain(`--radius-xs-${SKELETON.radius}:`)
   })
 
-  it('is still, with no fill, stroke, shadow or opacity that Figma lacks', () => {
+  it('no fill, stroke, shadow or opacity that Figma lacks', () => {
     const { container } = render(<Skeleton />)
     const c = classes(container.firstElementChild)
-    expect(c.some((x) => x.startsWith('animate-') || x.startsWith('transition'))).toBe(false)
     expect(c.some((x) => /^(border|shadow|ring|outline|opacity)/.test(x))).toBe(false)
-    expect(c.some((x) => x.startsWith('bg-') && x !== 'bg-gradient-to-r')).toBe(false)
+    expect(c.some((x) => x.startsWith('bg-') && x !== 'bg-linear-to-r')).toBe(false)
+    expect(c.some((x) => x.startsWith('animate-') || x.startsWith('transition'))).toBe(false)
+  })
+
+  // Not in Figma: Figma's bar is still.
+  it(`shimmer: a ${SKELETON_SHIMMER.via} band sweeps across, clipped to the bar, hidden with reduced motion`, () => {
+    const { container } = render(<Skeleton className="h-[17px] w-[188px]" />)
+    const bar = container.firstElementChild!
+    expect(classes(bar)).toEqual(expect.arrayContaining(['relative', 'overflow-hidden']))
+    const sheen = bar.firstElementChild!
+    expect(classes(sheen)).toEqual(
+      expect.arrayContaining([
+        'absolute',
+        'inset-0',
+        SKELETON_SHIMMER.animation,
+        'bg-linear-to-r',
+        'from-transparent',
+        `via-${SKELETON_SHIMMER.via}`,
+        'to-transparent',
+        SKELETON_SHIMMER.reducedMotion,
+      ]),
+    )
+    expect(globals).toContain(
+      `--animate-shimmer: shimmer ${SKELETON_SHIMMER.durationMs / 1000}s ${SKELETON_SHIMMER.easing} infinite`,
+    )
+    // Transform only, so it runs on the compositor.
+    const keyframes = globals.slice(globals.indexOf('@keyframes shimmer'))
+    expect(keyframes.slice(0, keyframes.indexOf('}\n}'))).not.toMatch(
+      /left|width|background-position/,
+    )
+  })
+
+  it('animated={false} draws the bar still', () => {
+    const { container } = render(<Skeleton animated={false} />)
+    expect(container.firstElementChild!.children).toHaveLength(0)
   })
 
   it('is hidden from screen readers', () => {

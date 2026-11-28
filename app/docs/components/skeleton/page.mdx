@@ -6,7 +6,7 @@ export const metadata = { title: 'Skeleton' }
 
 # Skeleton
 
-A still bar that stands in for content while it loads. Figma has no Skeleton component of its own: this is the loading bar from the sidebar item's loading state, the only place Figma's design system draws one.
+A bar that stands in for content while it loads. Figma has no Skeleton component of its own: this is the loading bar from the sidebar item's loading state, the only place Figma's design system draws one.
 
 ```tsx
 import { Skeleton } from '@/components/ui/skeleton'
@@ -14,12 +14,12 @@ import { Skeleton } from '@/components/ui/skeleton'
 
 <Example name="skeleton/overview" />
 
-| Part   | Value                                                                                                                 |
-| ------ | --------------------------------------------------------------------------------------------------------------------- |
-| Fill   | A left-to-right fade from bg/gradient/transparent-light (black 6%, white 8% in dark) to -lighter (black 2%, white 3%) |
-| Corner | 4px                                                                                                                   |
-| Motion | None. Figma's bar is still                                                                                            |
-| Size   | Set with `className`, to the size of what it stands in for                                                            |
+| Part   | Value                                                                                                                                                         |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Fill   | A left-to-right fade from bg/gradient/transparent-light (black 6%, white 8% in dark) to -lighter (black 2%, white 3%)                                         |
+| Corner | 4px                                                                                                                                                           |
+| Motion | Not in Figma: a soft highlight (bg/transparent/light, black 4%, white 6% in dark) sweeps across, left to right, every 1.4s, ease-in-out. Figma's bar is still |
+| Size   | Set with `className`, to the size of what it stands in for                                                                                                    |
 
 Where Figma uses it:
 
@@ -37,6 +37,8 @@ Where Figma uses it:
 
 Each bar is hidden from screen readers. Mark the area that's loading with `aria-busy="true"` and a label, so it's announced once rather than once per bar.
 
+The highlight is hidden when the reader has asked for reduced motion, leaving Figma's still bar. Pass `animated={false}` for a bar that never turns into content, such as the sign-up page's preview of the app.
+
 **Figma oddities, kept out:**
 
 - The section label's bar (on the "Components work shop" page) uses the colours as plain values, not the tokens, so it would stay black in dark mode. The code uses the tokens.
@@ -44,6 +46,7 @@ Each bar is hidden from screen readers. Mark the area that's loading with `aria-
 **Not in Figma, kept in code:**
 
 - Skeleton as a component of its own, usable anywhere, at any size.
+- The sweeping highlight. It moves with a transform only, so it stays smooth while the page is busy loading. The loading Chip uses the same bar.
 
 ## Props
 

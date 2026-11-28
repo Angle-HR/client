@@ -17,7 +17,9 @@ import { Avatar, Skeleton } from '@/components/ui'
 function SkeletonRow() {
   return (
     <div className="flex h-[27px] w-[204px] items-center overflow-hidden rounded-sm-7 px-[8px] py-[5px]">
-      <Skeleton className="h-full w-full" />
+      {/* Still: the preview never finishes loading, so a sweep would only pull
+          the eye from the form. */}
+      <Skeleton animated={false} className="h-full w-full" />
     </div>
   )
 }

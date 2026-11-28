@@ -3,6 +3,7 @@
 import { type MouseEventHandler, type ReactNode } from 'react'
 
 import { showFullTextIfTruncated } from '../shared/overflow-title'
+import { Skeleton } from '../skeleton/skeleton'
 
 import { ChipRemoveButton } from './chip-remove-button'
 
@@ -100,13 +101,8 @@ function Chip({
         aria-label={props['aria-label'] ?? label}
         className={`inline-flex h-[20px] shrink-0 items-center rounded-sm-7 px-[3px] ${className}`}
       >
-        <span className="relative h-[14px] w-[60.09px] overflow-hidden rounded-xs-4 bg-linear-to-r from-bg-gradient-transparent-light to-bg-gradient-transparent-lighter">
-          {/* Not in Figma: a soft highlight sweeps across while loading (off with reduced motion). */}
-          <span
-            aria-hidden
-            className="absolute inset-0 animate-shimmer bg-linear-to-r from-transparent via-bg-transparent-light to-transparent motion-reduce:hidden"
-          />
-        </span>
+        {/* The Skeleton bar, with its sweeping highlight (not in Figma). */}
+        <Skeleton className="h-[14px] w-[60.09px]" />
       </span>
     )
   }

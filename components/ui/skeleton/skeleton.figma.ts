@@ -15,7 +15,7 @@ const SKELETON_FIGMA_NODES = {
  * The bar: 4px corners and a linear gradient from left to right, from
  * bg/gradient/transparent-light (black 6%, white 8% in dark) to
  * bg/gradient/transparent-lighter (black 2%, white 3% in dark). No stroke, no
- * shadow, no opacity, and no motion: Figma's bar is still.
+ * shadow and no opacity. Figma's bar is still; the shimmer below is code only.
  * Figma oddity, kept out: the Section Label bar uses the same colours as raw
  * values, not the tokens, so it wouldn't switch in dark mode. Code uses the
  * tokens everywhere.
@@ -25,6 +25,21 @@ const SKELETON = {
   direction: 'to right',
   from: 'bg-gradient-transparent-light',
   to: 'bg-gradient-transparent-lighter',
+} as const
+
+/**
+ * Not in Figma (decided 28 Nov 2026): a soft highlight sweeps across the bar,
+ * left to right, as on the loading Chip. It's a band of bg/transparent/light
+ * (black 4%, white 6% in dark) fading out to each side, moved with a
+ * transform only, over 1.4s, ease-in-out, on a loop. Hidden with reduced
+ * motion, and off where the bar never resolves (the sign-up preview).
+ */
+const SKELETON_SHIMMER = {
+  animation: 'animate-shimmer',
+  via: 'bg-transparent-light',
+  durationMs: 1400,
+  easing: 'ease-in-out',
+  reducedMotion: 'motion-reduce:hidden',
 } as const
 
 /**
@@ -48,4 +63,10 @@ const SKELETON_SECTION_LABEL = {
   bar: { width: 48, height: 13 },
 } as const
 
-export { SKELETON, SKELETON_FIGMA_NODES, SKELETON_SECTION_LABEL, SKELETON_SIDEBAR_ITEM }
+export {
+  SKELETON,
+  SKELETON_FIGMA_NODES,
+  SKELETON_SECTION_LABEL,
+  SKELETON_SHIMMER,
+  SKELETON_SIDEBAR_ITEM,
+}

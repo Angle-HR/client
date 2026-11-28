@@ -32,7 +32,7 @@ input:-webkit-autofill:active {
      shadow-sm  font-sans  text-body-l  leading-21
    ========================================================================== */
 
-/* Chip loading highlight (not in Figma); used by --animate-shimmer below. */
+/* Skeleton loading highlight (not in Figma); used by --animate-shimmer below. */
 @keyframes shimmer {
   from {
     transform: translateX(-100%);
@@ -56,7 +56,7 @@ input:-webkit-autofill:active {
      dropdown), so it moves straight away and settles softly. */
   --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
 
-  /* Not in Figma: a highlight sweeping across a loading skeleton (Chip). */
+  /* Not in Figma: a highlight sweeping across a loading Skeleton (and Chip). */
   --animate-shimmer: shimmer 1.4s ease-in-out infinite;
 
   /* ══════════════════════════════════════════════════════════════════════════
