@@ -2,7 +2,6 @@ import { Notification, type NotificationSize } from '../notification/notificatio
 
 import type { HTMLAttributes } from 'react'
 
-
 type BadgeSize = 'sm' | 'md' | 'lg' | 'xl'
 
 interface NotificationBadgeProps extends Omit<HTMLAttributes<HTMLSpanElement>, 'color'> {
