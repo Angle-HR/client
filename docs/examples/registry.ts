@@ -5,6 +5,10 @@ import AvatarOverview from './avatar/overview'
 import AvatarSizes from './avatar/sizes'
 import AvatarStackDensity from './avatar-stack/density'
 import AvatarStackOverview from './avatar-stack/overview'
+import BannerInfoExample from './banner/info'
+import BannerLargeExample from './banner/large'
+import LogoExample from './banner/logo'
+import BannerOverview from './banner/overview'
 import ButtonDestructive from './button/destructive'
 import ButtonDisabledReason from './button/disabled-reason'
 import ButtonFormSubmit from './button/form-submit'
@@ -54,6 +58,9 @@ import ListItemProd from './list-item/prod'
 import ListItemRadio from './list-item/radio'
 import ListItemSizes from './list-item/sizes'
 import ListItemTypes from './list-item/types'
+import NotificationContactUs from './notification/contact-us'
+import NotificationDivider from './notification/divider'
+import NotificationOverview from './notification/overview'
 import OTPInputOverview from './otp-input/overview'
 import OTPInputValidation from './otp-input/validation'
 import RadioButtonLabelPosition from './radio-button/label-position'
@@ -65,6 +72,8 @@ import SelectionLabels from './selection/labels'
 import SelectionMultiple from './selection/multiple'
 import SelectionOverview from './selection/overview'
 import SelectionSizes from './selection/sizes'
+import SkeletonOverview from './skeleton/overview'
+import SkeletonSizes from './skeleton/sizes'
 import SlotsOverview from './slots/overview'
 import SlotsScrollable from './slots/scrollable'
 import TabsJobsBar from './tabs/jobs-bar'
@@ -93,6 +102,10 @@ import ToggleSizes from './toggle/sizes'
 import type { ComponentType } from 'react'
 
 const EXAMPLES: Record<string, ComponentType> = {
+  'banner/info': BannerInfoExample,
+  'banner/large': BannerLargeExample,
+  'banner/logo': LogoExample,
+  'banner/overview': BannerOverview,
   'button/destructive': ButtonDestructive,
   'button/disabled-reason': ButtonDisabledReason,
   'button/form-submit': ButtonFormSubmit,
@@ -149,6 +162,9 @@ const EXAMPLES: Record<string, ComponentType> = {
   'group-input/selection': GroupInputSelection,
   'code-input/overview': CodeInputOverview,
   'code-input/validation': CodeInputValidation,
+  'notification/contact-us': NotificationContactUs,
+  'notification/divider': NotificationDivider,
+  'notification/overview': NotificationOverview,
   'otp-input/overview': OTPInputOverview,
   'rich-text/overview': RichTextOverview,
   'rich-text/action': RichTextAction,
@@ -158,6 +174,8 @@ const EXAMPLES: Record<string, ComponentType> = {
   'list-item/radio': ListItemRadio,
   'list-item/prod': ListItemProd,
   'list-item/custom-illustration': ListItemCustomIllustration,
+  'skeleton/overview': SkeletonOverview,
+  'skeleton/sizes': SkeletonSizes,
   'slots/overview': SlotsOverview,
   'slots/scrollable': SlotsScrollable,
   'tabs/jobs-bar': TabsJobsBar,

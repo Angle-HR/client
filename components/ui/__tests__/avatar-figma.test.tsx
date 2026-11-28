@@ -89,9 +89,9 @@ describe('Avatar matches Figma', () => {
       const { el, unmount } = root({ size, text: 'L', showNotification: true })
       const wrap = el.lastElementChild as HTMLElement
       expect(wrap.className).toContain('-top-[1px] -left-[1px]')
-      const dot = wrap.firstElementChild as HTMLElement
+      const dot = wrap.querySelector('.bg-bg-notification') as HTMLElement
       const px = AVATAR_NOTIFICATION[size].px
-      expect(dot.className).toMatch(new RegExp(`h-\\[${px}px\\]|min-h-\\[${px}px\\]`))
+      expect(dot.className).toMatch(new RegExp(`size-\\[${px}px\\]`))
       unmount()
     })
   }

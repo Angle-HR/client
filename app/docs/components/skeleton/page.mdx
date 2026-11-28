@@ -1,0 +1,68 @@
+import { Example } from '@/docs/components/example'
+import { FigmaReference } from '@/docs/components/figma-reference'
+import { PropsTable } from '@/docs/components/props-table'
+
+export const metadata = { title: 'Skeleton' }
+
+# Skeleton
+
+A still bar that stands in for content while it loads. Figma has no Skeleton component of its own: this is the loading bar from the sidebar item's loading state, the only place Figma's design system draws one.
+
+```tsx
+import { Skeleton } from '@/components/ui/skeleton'
+```
+
+<Example name="skeleton/overview" />
+
+| Part   | Value                                                                                                                 |
+| ------ | --------------------------------------------------------------------------------------------------------------------- |
+| Fill   | A left-to-right fade from bg/gradient/transparent-light (black 6%, white 8% in dark) to -lighter (black 2%, white 3%) |
+| Corner | 4px                                                                                                                   |
+| Motion | None. Figma's bar is still                                                                                            |
+| Size   | Set with `className`, to the size of what it stands in for                                                            |
+
+Where Figma uses it:
+
+| Place                   | Row                                                       | Bar                      |
+| ----------------------- | --------------------------------------------------------- | ------------------------ |
+| Sidebar item, open      | 27px tall, 7px corners, 5px top and bottom, 8px each side | Fills the row: 17px tall |
+| Sidebar item, collapsed | 29 × 27px, the same padding                               | 13 × 17px                |
+| Sidebar section label   | 28px tall, 4px from the left                              | 48 × 13px                |
+
+## Sizes
+
+<Example name="skeleton/sizes" />
+
+## Accessibility
+
+Each bar is hidden from screen readers. Mark the area that's loading with `aria-busy="true"` and a label, so it's announced once rather than once per bar.
+
+**Figma oddities, kept out:**
+
+- The section label's bar (on the "Components work shop" page) uses the colours as plain values, not the tokens, so it would stay black in dark mode. The code uses the tokens.
+
+**Not in Figma, kept in code:**
+
+- Skeleton as a component of its own, usable anywhere, at any size.
+
+## Props
+
+<PropsTable of="Skeleton" />
+
+## Figma
+
+<FigmaReference
+  src="/docs/figma/skeleton-sidebar-item.png"
+  href="https://www.figma.com/design/7jCMwDng7HF5g7F3tGXf0E/Open-HR?node-id=5958-70244"
+  taken="28 Nov 2026"
+  alt="Side-bar/Item in its loading state, open: a 27px row with a full-width bar fading from light grey to lighter grey."
+  width={408}
+/>
+
+<FigmaReference
+  src="/docs/figma/skeleton-sidebar-item-collapsed.png"
+  href="https://www.figma.com/design/7jCMwDng7HF5g7F3tGXf0E/Open-HR?node-id=7746-274350"
+  taken="28 Nov 2026"
+  alt="Side-bar/Item in its loading state, collapsed: a 29px square row with a 13px bar."
+  width={58}
+/>

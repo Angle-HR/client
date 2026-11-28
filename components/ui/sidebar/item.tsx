@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useState } from 'react'
 
 import { Notification } from '../notification/notification'
+import { Skeleton } from '../skeleton/skeleton'
 
 import type {
   AnchorHTMLAttributes,
@@ -55,9 +56,10 @@ function SidebarItem({
     return (
       <div
         aria-hidden="true"
-        className={`flex h-[27px] items-center gap-[8px] rounded-sm-7 px-[8px] py-[7px] ${collapsed ? 'w-[29px]' : 'w-full'} ${className}`}
+        // Figma's loading row (skeleton.figma.ts): 5px top and bottom, so the bar is 17px.
+        className={`flex h-[27px] items-center gap-[8px] rounded-sm-7 px-[8px] py-[5px] ${collapsed ? 'w-[29px]' : 'w-full'} ${className}`}
       >
-        <div className="h-full w-full rounded-xs-4 bg-gradient-to-r from-bg-gradient-transparent-light to-bg-gradient-transparent-lighter" />
+        <Skeleton className="h-full w-full" />
       </div>
     )
   }

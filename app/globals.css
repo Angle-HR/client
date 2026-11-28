@@ -758,6 +758,18 @@ body {
   }
 }
 
+/* text-trim-cap for text that wraps: keeps its own line height between lines
+   and trims only above the first line's capitals and below the last line's
+   baseline, as Figma does. Without text-box (Firefox), negative margins do the
+   same for Inter (ascent 0.969em, descent 0.242em, cap height 0.727em). */
+@utility text-trim-cap-lines {
+  margin-block: calc((1.21em - 1lh) / 2 - 0.242em);
+  @supports (text-box: trim-both cap alphabetic) {
+    margin-block: 0;
+    text-box: trim-both cap alphabetic;
+  }
+}
+
 /* truncate for cap-trimmed text: clips only sideways, so descenders below
    the trimmed box (g, p, y) still show. Plain truncate clips them. clip
    isn't a scroll container, so min-width: 0 lets a flex item shrink. */

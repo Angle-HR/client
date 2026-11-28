@@ -187,7 +187,8 @@ function CompanySelector({
                   />
                 ))}
                 <li role="presentation" className="flex h-[4px] items-center">
-                  <Divider padded />
+                  {/* Inset 8px as before; checked against Figma in the Sidebar audit. */}
+                  <Divider padded className="px-[8px]" />
                 </li>
               </>
             )}
@@ -209,7 +210,8 @@ function CompanySelector({
                 <Fragment key={item.key}>
                   {item.dividerBefore && (
                     <li role="presentation" className="flex h-[4px] items-center">
-                      <Divider padded />
+                      {/* Inset 8px as before; checked against Figma in the Sidebar audit. */}
+                      <Divider padded className="px-[8px]" />
                     </li>
                   )}
                   {/* Rows that open a flyout are Figma's "List Item/with Icon",

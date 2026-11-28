@@ -5,6 +5,7 @@
 import { useState, type ComponentType, type ReactNode } from 'react'
 
 import { Avatar, AvatarStack } from '@/components/ui/avatar'
+import { BannerLarge, BannerSmall } from '@/components/ui/banner'
 import { Button, FlowButton, IconButton, LabelButton, TextButton } from '@/components/ui/button'
 import { FileUpload, ImageUpload, type UploadedFile } from '@/components/ui/file-upload'
 import { MaskIcon } from '@/components/ui/icons'
@@ -20,9 +21,11 @@ import {
   ListItemSelected,
   ListItemWithIcon,
 } from '@/components/ui/list'
+import { Divider, Notification } from '@/components/ui/notification'
 import { OTPInput } from '@/components/ui/otp-input'
 import { RichTextInput } from '@/components/ui/rich-text-input'
 import { Checkbox, RadioButton, Toggle } from '@/components/ui/selection-controls'
+import { Skeleton } from '@/components/ui/skeleton'
 import { Slots } from '@/components/ui/slots'
 import { TabItem } from '@/components/ui/tabs'
 import { Chip, Tag } from '@/components/ui/tags'
@@ -364,6 +367,47 @@ const ENTRIES: PlaygroundEntry[] = [
         <ListItemCustomIllustration {...(p as { title: string })} />
       </ul>
     ),
+  },
+  {
+    name: 'BannerSmall',
+    group: 'Feedback',
+    importFrom: '@/components/ui/banner',
+    defaults: { state: 'info', outline: true, withButton: true, showCloseButton: false },
+    children: 'Job reopened',
+    component: as(BannerSmall),
+  },
+  {
+    name: 'BannerLarge',
+    group: 'Feedback',
+    importFrom: '@/components/ui/banner',
+    defaults: {
+      state: 'success',
+      title: 'Job assigned',
+      subText: 'The Data Analyst role has been assigned to Alice',
+    },
+    component: as(BannerLarge),
+  },
+  {
+    name: 'Notification',
+    group: 'Feedback',
+    importFrom: '@/components/ui/notification',
+    defaults: { size: 'xlarge', color: 'red', count: 12 },
+    component: as(Notification),
+  },
+  {
+    name: 'Divider',
+    group: 'Feedback',
+    importFrom: '@/components/ui/notification',
+    defaults: { width: 'medium', dashed: true },
+    width: 240,
+    component: as(Divider),
+  },
+  {
+    name: 'Skeleton',
+    group: 'Feedback',
+    importFrom: '@/components/ui/skeleton',
+    defaults: { className: 'h-[17px] w-[188px]' },
+    component: as(Skeleton),
   },
   {
     name: 'TabItem',

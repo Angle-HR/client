@@ -80,6 +80,13 @@ const documented = [
   { file: 'components/ui/input-selection/selection-field.tsx', name: 'SelectionField' },
   { file: 'components/ui/tabs/tabs.tsx', name: 'Tabs' },
   { file: 'components/ui/tabs/tab-item.tsx', name: 'TabItem' },
+  { file: 'components/ui/banner/banner-small.tsx', name: 'BannerSmall' },
+  { file: 'components/ui/banner/banner-large.tsx', name: 'BannerLarge' },
+  { file: 'components/ui/banner/banner-info.tsx', name: 'BannerInfo' },
+  { file: 'components/ui/notification/notification.tsx', name: 'Notification' },
+  { file: 'components/ui/notification/divider.tsx', name: 'Divider' },
+  { file: 'components/ui/notification/contact-us.tsx', name: 'ContactUsButton' },
+  { file: 'components/ui/skeleton/skeleton.tsx', name: 'Skeleton' },
 ]
 
 const parser = docgen.withCustomConfig(resolve(root, 'tsconfig.json'), {

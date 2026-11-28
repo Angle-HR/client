@@ -101,6 +101,16 @@ const DOCS_NAV: DocsNavGroup[] = [
     icon: 'queue-list',
     items: [{ label: 'Tabs', href: '/docs/components/tabs' }],
   },
+  {
+    key: 'feedback',
+    title: 'Feedback',
+    icon: 'bell',
+    items: [
+      { label: 'Banner', href: '/docs/components/banner' },
+      { label: 'Notification and divider', href: '/docs/components/notification' },
+      { label: 'Skeleton', href: '/docs/components/skeleton' },
+    ],
+  },
 ]
 
 export { DOCS_HOME, DOCS_NAV, DOCS_PLAYGROUND }
