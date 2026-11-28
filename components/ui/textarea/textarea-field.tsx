@@ -369,8 +369,8 @@ const TextareaField = forwardRef<HTMLTextAreaElement, TextareaFieldProps>(functi
       Math.round(drag.current.startHeight + event.clientY - drag.current.startY),
     )
     drag.current.height = next
-      field.style.height = `${next}px`
-      field.style.maxHeight = 'none'
+    field.style.height = `${next}px`
+    field.style.maxHeight = 'none'
   }
 
   function onHandleUp() {

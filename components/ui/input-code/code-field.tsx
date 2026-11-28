@@ -156,7 +156,7 @@ const CodeField = forwardRef<HTMLTextAreaElement, CodeFieldProps>(function CodeF
       Math.round(drag.current.startHeight + event.clientY - drag.current.startY),
     )
     drag.current.height = next
-      field.style.height = `${next}px`
+    field.style.height = `${next}px`
   }
 
   function onHandleUp() {

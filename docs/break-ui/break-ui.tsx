@@ -60,7 +60,20 @@ const LONG_TITLE = 'Senior Product Design Engineer, Platform Infrastructure'
 const GERMAN = 'Benachrichtigungseinstellungen'
 const FRENCH = 'Paramètres de confidentialité et de sécurité'
 const LONG_TAG = 'customer-feedback-from-enterprise-onboarding'
-const TAGS = ['design', 'frontend', 'q3', 'urgent', 'needs-review', 'remote', 'lagos', 'contract', 'visa', 'part-time', 'senior', 'hybrid']
+const TAGS = [
+  'design',
+  'frontend',
+  'q3',
+  'urgent',
+  'needs-review',
+  'remote',
+  'lagos',
+  'contract',
+  'visa',
+  'part-time',
+  'senior',
+  'hybrid',
+]
 const ADDRESS = 'Flat 12B, Wiśniewska-Kowalczyk House, 1284 Ahmadu Bello Way'
 const LONG_TEXT = `${'Responsible for the hiring pipeline across Lagos, Nairobi and London. '.repeat(18)}${EMAIL} https://example.com/workspaces/acme/projects/q3-launch/docs/9f8e7d6c5b4a?tab=comments&filter=unresolved`
 const LONG_JSON = `{\n  "callback": "https://example.com/workspaces/acme/projects/q3-launch/hooks/9f8e7d6c-5b4a-4c3d-8e2f-1a0b9c8d7e6f?token=eyJhbGciOiJIUzI1NiJ9",\n  "name": "${FRENCH}"\n}`
@@ -130,9 +143,10 @@ function BreakUi() {
         ]
   const options = empty
     ? []
-    : (worst ? [LONG_TITLE, GERMAN, FRENCH, EMAIL, ...TAGS] : ['Design', 'Engineering', 'Sales']).map(
-        (o) => ({ value: o, label: o }),
-      )
+    : (worst
+        ? [LONG_TITLE, GERMAN, FRENCH, EMAIL, ...TAGS]
+        : ['Design', 'Engineering', 'Sales']
+      ).map((o) => ({ value: o, label: o }))
 
   return (
     <div className="flex flex-col gap-[32px] pb-[96px]">
@@ -162,7 +176,9 @@ function BreakUi() {
             <Tag label="Design" removable onRemove={() => undefined} />
           )}
         </div>
-        {empty ? null : <Chip label={label('Product designer', LONG_TAG)} removable onRemove={() => undefined} />}
+        {empty ? null : (
+          <Chip label={label('Product designer', LONG_TAG)} removable onRemove={() => undefined} />
+        )}
       </Section>
 
       <Section name="Avatar" width={320}>
@@ -176,7 +192,12 @@ function BreakUi() {
           <Avatar size={24} type="image" src="/does-not-exist.png" text="AO" alt="Ada Obi" />
         </div>
         <AvatarStack size={24} maxVisible={3}>
-          {(empty ? [] : worst ? Array.from({ length: 1284 }, (_, i) => NAMES.worst[i % 7]!) : names).map((n, i) => (
+          {(empty
+            ? []
+            : worst
+              ? Array.from({ length: 1284 }, (_, i) => NAMES.worst[i % 7]!)
+              : names
+          ).map((n, i) => (
             <Avatar key={i} size={24} text={getInitials(n)} />
           ))}
         </AvatarStack>
@@ -199,7 +220,11 @@ function BreakUi() {
       </Section>
 
       <Section name="Selection" width={320}>
-        <InputSelection label={label('Department', LONG_TITLE)} options={options} placeholder="Pick one" />
+        <InputSelection
+          label={label('Department', LONG_TITLE)}
+          options={options}
+          placeholder="Pick one"
+        />
         <InputSelection
           label="Skills"
           multiple
@@ -219,7 +244,10 @@ function BreakUi() {
       </Section>
 
       <Section name="Text area" width={320}>
-        <Textarea label="About" defaultValue={empty ? '' : worst ? LONG_TEXT : 'Hiring for two roles.'} />
+        <Textarea
+          label="About"
+          defaultValue={empty ? '' : worst ? LONG_TEXT : 'Hiring for two roles.'}
+        />
       </Section>
 
       <Section name="Group input" width={320}>
@@ -229,7 +257,9 @@ function BreakUi() {
         </GroupInput>
         <GroupInput label="Email">
           <GroupInputField position="left" defaultValue={worst ? 'bartholomew.fitzgerald' : ''} />
-          <GroupInputRightText text={label('@acme.com', '@northwind-industries-holdings.example.com')} />
+          <GroupInputRightText
+            text={label('@acme.com', '@northwind-industries-holdings.example.com')}
+          />
         </GroupInput>
       </Section>
 
@@ -238,7 +268,10 @@ function BreakUi() {
       </Section>
 
       <Section name="Code input" width={320}>
-        <InputCode label="Payload" defaultValue={empty ? '' : worst ? LONG_JSON : '{ "ok": true }'} />
+        <InputCode
+          label="Payload"
+          defaultValue={empty ? '' : worst ? LONG_JSON : '{ "ok": true }'}
+        />
       </Section>
 
       <Section name="File upload" width={320}>
@@ -249,8 +282,18 @@ function BreakUi() {
               ? []
               : worst
                 ? [
-                    { id: '1', name: 'Q3 Board Deck — FINAL (revised) v12 [approved by legal].pdf', type: 'pdf' },
-                    { id: '2', name: 'IMG_20250914_183022_HDR_portrait_edited_edited.HEIC', type: 'image', state: 'loading', progress: 142 },
+                    {
+                      id: '1',
+                      name: 'Q3 Board Deck — FINAL (revised) v12 [approved by legal].pdf',
+                      type: 'pdf',
+                    },
+                    {
+                      id: '2',
+                      name: 'IMG_20250914_183022_HDR_portrait_edited_edited.HEIC',
+                      type: 'image',
+                      state: 'loading',
+                      progress: 142,
+                    },
                     { id: '3', name: `${GERMAN}${GERMAN}.xlsx`, type: 'excel', state: 'error' },
                     { id: '4', name: 'a.json', type: 'json' },
                   ]
@@ -261,15 +304,40 @@ function BreakUi() {
 
       <Section name="List items" width={252}>
         <ul role="listbox" aria-label="Rows" className="flex flex-col">
-          <ListItemDefault mainText={label('Product', LONG_TITLE)} subText={label('12 roles', EMAIL)} />
+          <ListItemDefault
+            mainText={label('Product', LONG_TITLE)}
+            subText={label('12 roles', EMAIL)}
+          />
           <ListItemDefault mainText={label('Design', 'J')} subText={label('4', '')} />
-          <ListItemSelected type="tag" tagLabel={label('Design', LONG_TAG)} mainText={label('Team', GERMAN)} selected />
-          <ListItemProd number={worst ? 1284 : 1} title={label('12 Allen Avenue', ADDRESS)} subText={label('Ikeja, Lagos', EMAIL)} showCheckMark />
-          <ListItemPicker title={label('Company', GERMAN)} subText={label('Hire for a team', FRENCH)} />
+          <ListItemSelected
+            type="tag"
+            tagLabel={label('Design', LONG_TAG)}
+            mainText={label('Team', GERMAN)}
+            selected
+          />
+          <ListItemProd
+            number={worst ? 1284 : 1}
+            title={label('12 Allen Avenue', ADDRESS)}
+            subText={label('Ikeja, Lagos', EMAIL)}
+            showCheckMark
+          />
+          <ListItemPicker
+            title={label('Company', GERMAN)}
+            subText={label('Hire for a team', FRENCH)}
+          />
         </ul>
-        <ListItemRadioSelection label="Suggested Address:" value={label('12 Allen Avenue', ADDRESS)} labelIcon={<ListItemCheckMark />} selected />
+        <ListItemRadioSelection
+          label="Suggested Address:"
+          value={label('12 Allen Avenue', ADDRESS)}
+          labelIcon={<ListItemCheckMark />}
+          selected
+        />
         <ul role="listbox" aria-label="Start" className="w-[458px] max-w-full">
-          <ListItemCustomIllustration title={label('Create with AI', `${LONG_TITLE} ${GERMAN}`)} subText={label('AI drafts it.', LONG_TEXT.slice(0, 220))} showTag />
+          <ListItemCustomIllustration
+            title={label('Create with AI', `${LONG_TITLE} ${GERMAN}`)}
+            subText={label('AI drafts it.', LONG_TEXT.slice(0, 220))}
+            showTag
+          />
         </ul>
       </Section>
 
@@ -284,7 +352,11 @@ function BreakUi() {
           <Toggle aria-label="Notify" />
           <span className="text-body-s">{label('Notify me', GERMAN)}</span>
         </div>
-        <LabelWrapper label={label('Job title', `${LONG_TITLE} ${GERMAN}`)} required subtext={worst ? EMAIL : undefined} />
+        <LabelWrapper
+          label={label('Job title', `${LONG_TITLE} ${GERMAN}`)}
+          required
+          subtext={worst ? EMAIL : undefined}
+        />
       </Section>
 
       <Toggle3

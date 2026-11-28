@@ -170,7 +170,9 @@ describe('FileUploadedItem file names (not in Figma)', () => {
   })
 
   it('keep whole characters at the split', () => {
-    const { container } = render(<FileUploadedItem fileName="🦊🦊🦊🦊🦊🦊🦊.png" fileType="image" />)
+    const { container } = render(
+      <FileUploadedItem fileName="🦊🦊🦊🦊🦊🦊🦊.png" fileType="image" />,
+    )
     const tail = container.querySelector('[data-truncates]')!.nextElementSibling!
     expect(tail.textContent).toBe('🦊🦊🦊🦊🦊🦊.png')
   })
