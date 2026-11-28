@@ -2,7 +2,10 @@
 
 import { forwardRef, type ComponentPropsWithRef } from 'react'
 
+type TabItemState = 'rest' | 'hover'
+
 interface TabItemProps extends Omit<ComponentPropsWithRef<'button'>, 'children'> {
+  /** The tab's name, 12px medium. Keep it short; it never wraps. */
   label: string
   /**
    * Shown after the label as "· 12". Omit to hide the counter. The separator is
@@ -10,29 +13,51 @@ interface TabItemProps extends Omit<ComponentPropsWithRef<'button'>, 'children'>
    * with, so it would fall back to a wider system glyph.
    */
   count?: number
+  /** Underlined, label in text/primary. `Tabs` sets it from `value`. */
   selected?: boolean
+  /** Pins the hover look, for docs. Real hover works without it. */
+  state?: TabItemState
 }
 
 /**
- * One tab in a `Tabs` bar. Figma: Tab/.Subcomponents/Tab-item (6774:120348).
+ * One tab in a `Tabs` bar. Figma: Tab/.Subcomponents/Tab-item (6774:120348),
+ * values in tabs.figma.ts.
  *
- * The selected tab is marked by a 1px underline that sits on top of the bar's
- * own hairline, which is why the item is as tall as the bar's inner row.
+ * The selected tab's 1px underline is Figma's bottom stroke, drawn over the
+ * item so it doesn't push the label off the centre line. It lands on the
+ * bar's hairline, because the item sits on the bar's bottom edge.
  */
 const TabItem = forwardRef<HTMLButtonElement, TabItemProps>(function TabItem(
-  { label, count, selected = false, className = '', ...props },
+  { label, count, selected = false, state, className = '', ...props },
   ref,
 ) {
+  const pinnedHover = state === 'hover'
   const classes = [
-    'group inline-flex h-[37px] shrink-0 items-center justify-center gap-[6px] px-[12px]',
-    // The underline is drawn over the item, not as a border, so it does not
-    // push the label off the row's centre line.
-    'relative rounded-t-lg-10 transition-colors hover:rounded-t-sm-8 hover:bg-bg-transparent-lighter',
-    'after:absolute after:inset-x-0 after:bottom-0 after:h-px',
-    'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-bg-selection-controls-selected',
-    selected ? 'after:bg-text-secondary' : 'after:bg-transparent',
+    // Figma: 14px top and bottom round 9px cap-height text = 37px; 12px sides.
+    'relative inline-flex h-[37px] shrink-0 cursor-pointer items-center justify-center px-[12px] outline-none',
+    // Figma: top corners 10px at rest and selected, 8px on hover. Hover adds
+    // bg/Transparent/lighter and turns the label text/primary.
+    pinnedHover
+      ? 'rounded-t-sm-8 bg-bg-transparent-lighter'
+      : 'rounded-t-lg-10 hover:rounded-t-sm-8 hover:bg-bg-transparent-lighter',
+    selected || pinnedHover ? 'text-text-primary' : 'text-text-secondary hover:text-text-primary',
+    // Figma: an unselected tab's hover fades in over 50ms (Ease in) and out
+    // over 50ms (Ease out). A selected tab's hover fades in over 300ms (Ease
+    // out) and leaves at once. Selecting is instant (the underline has no
+    // transition, and the label is already text/primary on hover).
+    selected
+      ? 'transition-[background-color,border-radius] duration-0 hover:duration-300 hover:ease-figma-out'
+      : 'transition-[background-color,border-radius,color] duration-[50ms] ease-figma-out hover:ease-figma-in',
+    // Not in Figma: keyboard focus shows the hover look plus a 1px blue
+    // outline, as on the calendar's lists.
+    'focus-visible:rounded-t-sm-8 focus-visible:bg-bg-transparent-lighter focus-visible:text-text-primary focus-visible:outline-solid focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-bg-selection-controls-selected',
+    // Figma: a 1px bottom stroke inside, border/selection-controls/rest.
+    selected &&
+      'after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-border-selection-controls-rest',
     className,
-  ].join(' ')
+  ]
+    .filter(Boolean)
+    .join(' ')
 
   return (
     <button
@@ -44,16 +69,18 @@ const TabItem = forwardRef<HTMLButtonElement, TabItemProps>(function TabItem(
       className={classes}
       {...props}
     >
-      <span className="inline-flex items-end gap-[3px]">
-        <span
-          className={`text-body-xs leading-19_2 font-medium group-hover:text-text-primary ${selected ? 'text-text-primary' : 'text-text-secondary'}`}
-        >
-          {label}
-        </span>
+      {/* Figma: label and counter 3px apart, bottom-aligned, both trimmed to
+          cap height, so their baselines line up. */}
+      <span className="flex items-end gap-[3px] whitespace-nowrap">
+        <span className="text-trim-cap text-body-xs font-medium">{label}</span>
         {count !== undefined ? (
-          <span className="inline-flex items-center gap-[3px] text-caption-m leading-17_6 text-text-tertiary">
-            <span aria-hidden="true">·</span>
-            <span className={selected ? 'text-text-secondary' : ''}>{count}</span>
+          // Figma: Inter/Caption/M/Regular, dot and number 3px apart, both
+          // text/Tetiary in every state.
+          <span className="flex items-center gap-[3px] text-caption-m font-normal text-text-tertiary">
+            <span aria-hidden="true" className="text-trim-cap">
+              ·
+            </span>
+            <span className="text-trim-cap">{count}</span>
           </span>
         ) : null}
       </span>
@@ -62,4 +89,4 @@ const TabItem = forwardRef<HTMLButtonElement, TabItemProps>(function TabItem(
 })
 
 export { TabItem }
-export type { TabItemProps }
+export type { TabItemProps, TabItemState }

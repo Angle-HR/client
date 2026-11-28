@@ -62,32 +62,6 @@ const TAB_STATUSES: Record<JobsTab, JobStatus[]> = {
   templates: [],
 }
 
-// The design sets the bar's actions in secondary text on a 6px hit area, not
-// the text button's default link blue.
-const barAction =
-  'rounded-sm-6 p-[6px] text-text-secondary! hover:bg-bg-transparent-light hover:text-text-primary! disabled:hover:bg-transparent'
-
-/**
- * Icon plus label for a bar action. The icons are 10 or 11px depending on the
- * glyph, which the text button's own fixed 10px icon slot cannot express.
- */
-function BarActionLabel({
-  icon,
-  iconSize,
-  label,
-}: {
-  icon: string
-  iconSize: number
-  label: string
-}) {
-  return (
-    <span className="flex items-center gap-[2px] leading-none">
-      <DashboardIcon name={icon} size={iconSize} />
-      {label}
-    </span>
-  )
-}
-
 function groupJobs(jobs: Job[], statuses: JobStatus[]): JobGroup[] {
   return JOB_STATUS_ORDER.filter((status) => statuses.includes(status))
     .map((status) => ({ status, jobs: jobs.filter((job) => job.status === status) }))
@@ -351,12 +325,16 @@ function JobsPage() {
         }
         trailing={
           <>
+            {/* Figma Tab/Tab: 12px wrapped Text Buttons, never underlined. */}
             <TextButton
               size="sm"
+              wrapped
+              underline="never"
+              iconLeft={<DashboardIcon name="funnel-outline" size={11} />}
+              iconLeftSize={11}
               aria-haspopup="menu"
               // Job filters and sorts do not apply to templates.
               disabled={tab === 'templates'}
-              className={barAction}
               onClick={(event) =>
                 setFilterPopover({
                   type: 'filter-menu',
@@ -365,14 +343,16 @@ function JobsPage() {
                 })
               }
             >
-              <BarActionLabel icon="funnel-outline" iconSize={11} label="Filter" />
+              Filter
             </TextButton>
             <TextButton
               size="sm"
+              wrapped
+              underline="never"
+              iconLeft={<DashboardIcon name="bars-arrow-up-solid" size={10} />}
               aria-haspopup="menu"
               // Job filters and sorts do not apply to templates.
               disabled={tab === 'templates'}
-              className={barAction}
               onClick={(event) =>
                 setFilterPopover({
                   type: 'sort-menu',
@@ -380,19 +360,23 @@ function JobsPage() {
                 })
               }
             >
-              <BarActionLabel icon="bars-arrow-up-solid" iconSize={10} label="Sort" />
+              Sort
             </TextButton>
             {/* The label names the view you would switch to. */}
             <TextButton
               size="sm"
-              className={barAction}
+              wrapped
+              underline="never"
+              iconLeft={
+                <DashboardIcon
+                  name={view === 'list' ? 'view-columns-outline' : 'list-bullet-outline'}
+                  size={11}
+                />
+              }
+              iconLeftSize={11}
               onClick={() => setView(view === 'list' ? 'board' : 'list')}
             >
-              <BarActionLabel
-                icon={view === 'list' ? 'view-columns-outline' : 'list-bullet-outline'}
-                iconSize={11}
-                label={view === 'list' ? 'Grid view' : 'List view'}
-              />
+              {view === 'list' ? 'Grid view' : 'List view'}
             </TextButton>
           </>
         }

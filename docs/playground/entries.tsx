@@ -24,6 +24,7 @@ import { OTPInput } from '@/components/ui/otp-input'
 import { RichTextInput } from '@/components/ui/rich-text-input'
 import { Checkbox, RadioButton, Toggle } from '@/components/ui/selection-controls'
 import { Slots } from '@/components/ui/slots'
+import { TabItem } from '@/components/ui/tabs'
 import { Chip, Tag } from '@/components/ui/tags'
 import { downloadSample } from '@/docs/examples/file-upload/download-sample'
 
@@ -362,6 +363,22 @@ const ENTRIES: PlaygroundEntry[] = [
       <ul role="listbox" aria-label="Example" className="w-[458px] max-w-full">
         <ListItemCustomIllustration {...(p as { title: string })} />
       </ul>
+    ),
+  },
+  {
+    name: 'TabItem',
+    group: 'Navigation',
+    importFrom: '@/components/ui/tabs',
+    defaults: { label: 'Drafts', count: 12, selected: true },
+    // Standing on the bar's 0.5px hairline, as in a Tabs bar.
+    render: (p) => (
+      <div
+        role="tablist"
+        aria-label="Example"
+        className="inline-flex shadow-[inset_0_-0.5px_0_0_var(--color-border-transparent-medium)]"
+      >
+        <TabItem {...(p as { label: string })} />
+      </div>
     ),
   },
 ]

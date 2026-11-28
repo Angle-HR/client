@@ -69,12 +69,17 @@ const documented = [
   { file: 'components/ui/list/list-item-radio-selection.tsx', name: 'ListItemRadioSelection' },
   { file: 'components/ui/list/list-item-picker.tsx', name: 'ListItemPicker' },
   { file: 'components/ui/list/list-item-prod.tsx', name: 'ListItemProd' },
-  { file: 'components/ui/list/list-item-custom-illustration.tsx', name: 'ListItemCustomIllustration' },
+  {
+    file: 'components/ui/list/list-item-custom-illustration.tsx',
+    name: 'ListItemCustomIllustration',
+  },
   { file: 'components/ui/file-upload/image-upload.tsx', name: 'ImageUpload' },
   { file: 'components/ui/file-upload/file-uploaded-item.tsx', name: 'FileUploadedItem' },
   { file: 'components/ui/file-upload/file-dropzone-text.tsx', name: 'FileDropzoneText' },
   { file: 'components/ui/input-selection/input-selection.tsx', name: 'InputSelection' },
   { file: 'components/ui/input-selection/selection-field.tsx', name: 'SelectionField' },
+  { file: 'components/ui/tabs/tabs.tsx', name: 'Tabs' },
+  { file: 'components/ui/tabs/tab-item.tsx', name: 'TabItem' },
 ]
 
 const parser = docgen.withCustomConfig(resolve(root, 'tsconfig.json'), {

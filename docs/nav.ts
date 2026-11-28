@@ -95,6 +95,12 @@ const DOCS_NAV: DocsNavGroup[] = [
       { label: 'List item', href: '/docs/components/list-item' },
     ],
   },
+  {
+    key: 'navigation',
+    title: 'Navigation',
+    icon: 'queue-list',
+    items: [{ label: 'Tabs', href: '/docs/components/tabs' }],
+  },
 ]
 
 export { DOCS_HOME, DOCS_NAV, DOCS_PLAYGROUND }
