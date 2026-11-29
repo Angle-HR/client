@@ -80,6 +80,10 @@ const SIDEBAR_ITEM = {
  * #222 dark), 6px corners, padding 6 top and bottom and 8 each side, Body/S
  * Medium in text/inverted-white, the "general shadow" small. A 5.69 × 10
  * arrow on its left edge, centred. It fades with the item's hover: 50ms.
+ * Not in Figma (asked for on 29 Nov 2026): a 0.5px inside stroke in
+ * border/Transparent/light (black 4%, white 6% dark) round the box, drawn as
+ * an inset shadow since browsers round borders to whole pixels. The arrow has
+ * no stroke.
  */
 const SIDEBAR_TOOLTIP = {
   offset: { left: 34, top: 2 },
@@ -88,6 +92,7 @@ const SIDEBAR_TOOLTIP = {
   paddingX: 8,
   bg: 'bg-black',
   text: 'text-inverted',
+  stroke: { token: 'border-transparent-light', weight: 0.5, align: 'inside' },
   shadow: '0_2px_4px_#00000014,0_0_4px_#00000005',
   arrow: {
     width: 5.694,

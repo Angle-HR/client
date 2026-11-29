@@ -99,7 +99,7 @@ function SidebarItem({
         <span
           aria-hidden="true"
           style={{ top: tooltipAt.top + 2, left: tooltipAt.left + 34 }}
-          className={`pointer-events-none fixed z-50 flex h-[21px] items-center rounded-sm-6 bg-bg-black px-[8px] text-[13px] leading-[19.5px] font-medium whitespace-nowrap text-text-inverted shadow-[0_2px_4px_#00000014,0_0_4px_#00000005] transition-opacity duration-50 ${
+          className={`pointer-events-none fixed z-50 flex h-[21px] items-center rounded-sm-6 bg-bg-black px-[8px] text-[13px] leading-[19.5px] font-medium whitespace-nowrap text-text-inverted shadow-[inset_0_0_0_0.5px_var(--color-border-transparent-light),0_2px_4px_#00000014,0_0_4px_#00000005] transition-opacity duration-50 ${
             tooltipShown
               ? 'opacity-100 ease-figma-in starting:opacity-0'
               : 'opacity-0 ease-figma-out'

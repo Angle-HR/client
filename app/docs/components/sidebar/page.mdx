@@ -58,7 +58,7 @@ The workspace's avatar and name, then the sidebar toggle. Clicking the name open
 
 ## Tooltip
 
-On the closed rail an item's label shows to its right: Figma's "Tool tip", Small, pointing left. bg/black (#171717, #222 dark), 6px corners, 21px tall with 8px each side, Body/S Medium in white, the small shadow, and a 5.69 × 10px arrow on its left edge. It sits 34px from the item's left and 2px down.
+On the closed rail an item's label shows to its right: Figma's "Tool tip", Small, pointing left. bg/black (#171717, #222 dark), 6px corners, 21px tall with 8px each side, Body/S Medium in white, the small shadow, and a 5.69 × 10px arrow on its left edge. It sits 34px from the item's left and 2px down. A 0.5px inside stroke in border/Transparent/light (black 4%, white 6% dark) goes round the box; that isn't in Figma yet.
 
 ## Motion
 
@@ -83,6 +83,7 @@ The sidebar is a `nav` named "Primary". The current page's item has `aria-curren
 **Not in Figma, kept in code:**
 
 - On the closed rail each item is named by its label (`aria-label`), and the tooltip also shows on keyboard focus.
+- The tooltip's 0.5px stroke in border/Transparent/light. Figma's Tool tip has no stroke on any variant.
 - Figma has no focus state for items, titles or the selector row. Keyboard focus shows the browser's own focus ring.
 - Escape and a click outside close the selector's menu.
 - Reduced motion turns off the group and menu motion.

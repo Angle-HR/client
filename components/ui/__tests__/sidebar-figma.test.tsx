@@ -186,7 +186,8 @@ describe('Side-bar/Item matches Figma (3913:14767)', () => {
         `rounded-sm-${SIDEBAR_TOOLTIP.radius}`,
         `h-[${SIDEBAR_TOOLTIP.height}px]`,
         `px-[${SIDEBAR_TOOLTIP.paddingX}px]`,
-        `shadow-[${SIDEBAR_TOOLTIP.shadow}]`,
+        // The 0.5px inside stroke (not in Figma) rides in front of Figma's shadow.
+        `shadow-[inset_0_0_0_${SIDEBAR_TOOLTIP.stroke.weight}px_var(--color-${SIDEBAR_TOOLTIP.stroke.token}),${SIDEBAR_TOOLTIP.shadow}]`,
         'opacity-100',
         'duration-50',
         'ease-figma-in',
