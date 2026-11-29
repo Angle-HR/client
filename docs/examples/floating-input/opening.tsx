@@ -66,34 +66,38 @@ export default function FloatingInputOpening() {
         Office: {office}
       </Button>
       {open ? (
-        <FloatingInput
-          id={panelId}
-          className="absolute top-[36px] left-0 z-10"
-          search={
-            <FloatingInputSearch
-              aria-label="Find an office"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-            />
-          }
-          listProps={{ 'aria-label': 'Pick an office' }}
-        >
-          {offices.length > 0 ? (
-            <FloatingInputSection title="Offices">
-              {offices.map((name) => (
-                <ListItemDefault
-                  key={name}
-                  mainText={name}
-                  selected={office === name}
-                  onClick={() => {
-                    setOffice(name)
-                    close()
-                  }}
-                />
-              ))}
-            </FloatingInputSection>
-          ) : null}
-        </FloatingInput>
+        // Figma's open dropdowns put the panel 3px under the trigger, lined up
+        // on the left: the button is 24px tall, so 27px down. The panel is
+        // positioned by this box, since FloatingInput itself is relative.
+        <div className="absolute top-[27px] left-0 z-10">
+          <FloatingInput
+            id={panelId}
+            search={
+              <FloatingInputSearch
+                aria-label="Find an office"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+              />
+            }
+            listProps={{ 'aria-label': 'Pick an office' }}
+          >
+            {offices.length > 0 ? (
+              <FloatingInputSection title="Offices">
+                {offices.map((name) => (
+                  <ListItemDefault
+                    key={name}
+                    mainText={name}
+                    selected={office === name}
+                    onClick={() => {
+                      setOffice(name)
+                      close()
+                    }}
+                  />
+                ))}
+              </FloatingInputSection>
+            ) : null}
+          </FloatingInput>
+        </div>
       ) : null}
     </div>
   )
