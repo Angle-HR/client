@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { SegmentedControl } from '../segmented-control/segmented-control'
 import { SegmentedControlItem } from '../segmented-control/segmented-control-item'
@@ -11,10 +11,10 @@ import {
   SEGMENTED_COLOURS,
   SEGMENTED_CONTROL,
   SEGMENTED_DIVIDER,
-  SEGMENTED_FIGMA_SLIPS,
   SEGMENTED_ITEM_FIGMA_NAMES,
   SEGMENTED_ITEM_LAYOUT,
   SEGMENTED_ITEM_STATES,
+  SEGMENTED_MOTION,
   type SegmentedItemFigmaState,
 } from '../segmented-control/segmented-control.figma'
 
@@ -94,7 +94,7 @@ describe('SegmentedControl-items matches Figma (9863:63447)', () => {
     )
   })
 
-  it('every change is instant: no transition classes', () => {
+  it('hover is instant: no transition classes on the option', () => {
     for (const state of Object.keys(SEGMENTED_ITEM_STATES) as SegmentedItemFigmaState[]) {
       const { unmount } = render(
         <SegmentedControlItem label="Text" selected={state.startsWith('selected')} />,
@@ -104,6 +104,15 @@ describe('SegmentedControl-items matches Figma (9863:63447)', () => {
       )
       unmount()
     }
+  })
+
+  it('raised={false}: the selected option leaves the fill, shadow and dark text to the sliding box', () => {
+    render(<SegmentedControlItem label="Text" selected raised={false} />)
+    const c = classes(screen.getByRole('radio'))
+    expect(c.some((x) => /^bg-/.test(x))).toBe(false)
+    expect(c).not.toContain('shadow-slots-xsmall')
+    expect(c).toContain('text-text-secondary')
+    expect(c).toContain('hover:shadow-[inset_0_0_0_0.5px_var(--color-border-transparent-medium)]')
   })
 
   it('counter: the tab counter, 4px after the label, centred on it', () => {
@@ -138,7 +147,7 @@ describe('SegmentedControl matches Figma (9863:63492)', () => {
       expect.arrayContaining([
         `p-[${SEGMENTED_CONTROL.padding}px]`,
         `rounded-sm-${SEGMENTED_CONTROL.radius}`,
-        `bg-${SEGMENTED_CONTROL.bg}`,
+        `bg-${SEGMENTED_CONTROL.bg.default}`,
         'overflow-clip',
         'inline-flex',
         'items-center',
@@ -147,8 +156,8 @@ describe('SegmentedControl matches Figma (9863:63492)', () => {
     expect(c.some((x) => x.startsWith('gap-'))).toBe(false)
   })
 
-  it('the selected option is raised; the others are at rest', () => {
-    render(
+  it('the selected option is raised by the sliding box, with its label dark in the label layer', () => {
+    const { container } = render(
       <SegmentedControl
         aria-label="View"
         options={OPTIONS}
@@ -158,18 +167,53 @@ describe('SegmentedControl matches Figma (9863:63492)', () => {
     )
     const radios = screen.getAllByRole('radio')
     expect(radios.map((r) => r.getAttribute('aria-checked'))).toEqual(['false', 'true', 'false'])
-    expect(classes(radios[1]!)).toContain('bg-bg-secondary')
     expect(classes(radios[0]!)).toContain('text-text-secondary')
+    const box = container.querySelector('[data-part="box"]')!
+    expect(box).toHaveAttribute('aria-hidden', 'true')
+    expect(classes(box)).toEqual(
+      expect.arrayContaining([
+        'absolute',
+        'top-[2px]',
+        'h-[22px]',
+        'rounded-xs-4',
+        'bg-bg-secondary',
+        'shadow-slots-xsmall',
+        'pointer-events-none',
+      ]),
+    )
+    const labels = container.querySelector('[data-part="labels"]')!
+    expect(labels).toHaveAttribute('aria-hidden', 'true')
+    expect(classes(labels)).toEqual(
+      expect.arrayContaining(['text-text-primary', 'p-[2px]', 'pointer-events-none']),
+    )
+    expect(labels.textContent).toBe('ListBoardCalendar')
   })
 
-  it('keeps the grey track whichever option is selected (Figma slip not copied)', () => {
+  it('track colour, as Figma: blue with 2 options and the second selected, grey otherwise', () => {
+    const blue = `bg-${SEGMENTED_CONTROL.bg.twoOptionsSecondSelected}`
+    const grey = `bg-${SEGMENTED_CONTROL.bg.default}`
     const two = OPTIONS.slice(0, 2)
-    render(
-      <SegmentedControl aria-label="View" options={two} value="board" onValueChange={() => {}} />,
-    )
-    const c = classes(screen.getByRole('radiogroup'))
-    expect(c).toContain('bg-bg-transparent-light')
-    expect(c).not.toContain(`bg-${SEGMENTED_FIGMA_SLIPS.twoOptionsStateTwoTrack}`)
+    const cases = [
+      { options: two, value: 'list', bg: grey },
+      { options: two, value: 'board', bg: blue },
+      { options: OPTIONS, value: 'list', bg: grey },
+      { options: OPTIONS, value: 'board', bg: grey },
+      { options: OPTIONS, value: 'calendar', bg: grey },
+    ]
+    for (const { options, value, bg } of cases) {
+      const { unmount } = render(
+        <SegmentedControl
+          aria-label="View"
+          options={options}
+          value={value}
+          onValueChange={() => {}}
+        />,
+      )
+      const c = classes(screen.getByRole('radiogroup'))
+      expect(c).toContain(bg)
+      expect(c).not.toContain(bg === blue ? grey : blue)
+      unmount()
+    }
   })
 
   it('dividers: a 1px padded Divider between each pair, 12px tall, none at the ends', () => {
@@ -183,7 +227,9 @@ describe('SegmentedControl matches Figma (9863:63492)', () => {
       />,
     )
     const group = screen.getByRole('radiogroup')
-    const kids = [...group.children]
+    const kids = [...group.children].filter(
+      (k) => k.getAttribute('role') === 'radio' || k.getAttribute('data-part') === 'divider',
+    )
     expect(kids.map((k) => (k.getAttribute('role') === 'radio' ? 'item' : 'divider'))).toEqual([
       'item',
       'divider',
@@ -213,7 +259,9 @@ describe('SegmentedControl matches Figma (9863:63492)', () => {
         onValueChange={() => {}}
       />,
     )
-    expect(screen.getByRole('radiogroup').children).toHaveLength(3)
+    const group = screen.getByRole('radiogroup')
+    expect(group.querySelectorAll('[role="radio"]')).toHaveLength(3)
+    expect(group.querySelectorAll('[data-part="divider"]')).toHaveLength(0)
   })
 
   it('click selects; Tab reaches only the selected option; arrows move and wrap', () => {
@@ -248,6 +296,119 @@ describe('SegmentedControl matches Figma (9863:63492)', () => {
     expect(onChange).toHaveBeenLastCalledWith('calendar')
     fireEvent.keyDown(radios()[2]!, { key: 'Home' })
     expect(onChange).toHaveBeenLastCalledWith('list')
+  })
+})
+
+describe('the selected box slides (not in Figma, asked for 29 Nov 2026)', () => {
+  // jsdom has no layout: each option is 40px wide, side by side from x 2.
+  function fakeLayout() {
+    return vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      const rect = (left: number, width: number) =>
+        ({
+          left,
+          width,
+          x: left,
+          y: 0,
+          top: 0,
+          bottom: 22,
+          right: left + width,
+          height: 22,
+        }) as DOMRect
+      if (this.getAttribute('role') === 'radiogroup') {
+        const count = this.querySelectorAll('[role="radio"]').length
+        return rect(0, 4 + count * 40)
+      }
+      if (this.getAttribute('role') === 'radio') {
+        const radios = [...this.parentElement!.querySelectorAll('[role="radio"]')]
+        return rect(2 + radios.indexOf(this) * 40, 40)
+      }
+      return rect(0, 0)
+    })
+  }
+  afterEach(() => vi.restoreAllMocks())
+
+  function Demo() {
+    const [value, setValue] = useState<string>('list')
+    return (
+      <SegmentedControl
+        aria-label="View"
+        options={OPTIONS}
+        value={value}
+        onValueChange={setValue}
+      />
+    )
+  }
+
+  const SLIDE_BOX = [
+    'transition-[transform,width]',
+    'duration-250',
+    `ease-[${SEGMENTED_MOTION.code.slide.easing}]`,
+    'motion-reduce:transition-none',
+  ]
+
+  it(`a click slides the box and its labels over ${SEGMENTED_MOTION.code.slide.ms}ms on ${SEGMENTED_MOTION.code.slide.easing}`, () => {
+    fakeLayout()
+    const { container } = render(<Demo />)
+    const box = () => container.querySelector<HTMLElement>('[data-part="box"]')!
+    const labels = () => container.querySelector<HTMLElement>('[data-part="labels"]')!
+    // The first placement jumps.
+    expect(box().style.transform).toBe('translateX(2px)')
+    expect(box().style.width).toBe('40px')
+    expect(classes(box()).some((x) => x.startsWith('transition'))).toBe(false)
+
+    act(() => fireEvent.click(screen.getAllByRole('radio')[2]!))
+    expect(box().style.transform).toBe('translateX(82px)')
+    expect(classes(box())).toEqual(expect.arrayContaining(SLIDE_BOX))
+    // The label layer is clipped to the same rectangle, with the same timing.
+    expect(labels().style.clipPath).toBe('inset(0 2px 0 82px round 4px)')
+    expect(classes(labels())).toEqual(
+      expect.arrayContaining([
+        'transition-[clip-path]',
+        'duration-250',
+        `ease-[${SEGMENTED_MOTION.code.slide.easing}]`,
+      ]),
+    )
+    // The options themselves don't animate; the selected one no longer draws its own fill.
+    const selected = screen.getAllByRole('radio')[2]!
+    expect(classes(selected).some((x) => /^bg-/.test(x))).toBe(false)
+  })
+
+  it('keyboard changes jump: no transition', () => {
+    fakeLayout()
+    const { container } = render(<Demo />)
+    const box = () => container.querySelector<HTMLElement>('[data-part="box"]')!
+    act(() => fireEvent.click(screen.getAllByRole('radio')[1]!))
+    expect(classes(box())).toEqual(expect.arrayContaining(SLIDE_BOX))
+    act(() => fireEvent.keyDown(screen.getAllByRole('radio')[1]!, { key: 'ArrowRight' }))
+    expect(box().style.transform).toBe('translateX(82px)')
+    expect(classes(box()).some((x) => x.startsWith('transition'))).toBe(false)
+  })
+
+  it('the track colour fades with the slide', () => {
+    fakeLayout()
+    function TwoDemo() {
+      const [value, setValue] = useState<string>('list')
+      return (
+        <SegmentedControl
+          aria-label="View"
+          options={OPTIONS.slice(0, 2)}
+          value={value}
+          onValueChange={setValue}
+        />
+      )
+    }
+    render(<TwoDemo />)
+    act(() => fireEvent.click(screen.getAllByRole('radio')[1]!))
+    expect(classes(screen.getByRole('radiogroup'))).toEqual(
+      expect.arrayContaining([
+        'bg-bg-transparent-blue-accent-light',
+        'transition-[background-color]',
+        'duration-250',
+        `ease-[${SEGMENTED_MOTION.code.slide.easing}]`,
+      ]),
+    )
   })
 })
 

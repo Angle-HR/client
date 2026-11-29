@@ -27,14 +27,19 @@ const SEGMENTED_ITEM_FIGMA_NAMES: Record<SegmentedItemFigmaState, string> = {
  * The track: 2px padding all round (Spacing/padding/xs-2px), 5px corners
  * (Spacing/radius/sm-5px), no gap, hugs its options, clips its content.
  * 26px tall round the 22px items. Fill bg/Transparent/light (black 4%,
- * white 6% dark).
+ * white 6% dark), except with 2 options and the second selected (State 2):
+ * bg/Transparent/blue-accent light (blue 10%, 20% dark). With 3 options the
+ * track is grey whichever is selected.
  */
 const SEGMENTED_CONTROL = {
   height: 26,
   padding: 2,
   radius: 5,
   gap: 0,
-  bg: 'bg-transparent-light',
+  bg: {
+    default: 'bg-transparent-light',
+    twoOptionsSecondSelected: 'bg-transparent-blue-accent-light',
+  },
   clip: true,
   /** Figma draws 2 or 3 options. */
   options: [2, 3],
@@ -118,30 +123,31 @@ const SEGMENTED_ITEM_STATES: Record<SegmentedItemFigmaState, SegmentedItemStateS
  * Prototype:
  * - Hover in and out, on every option: instant.
  * - Click an unselected option: 2 options instant; 3 options Smart animate
- *   10ms Ease in. 10ms is shorter than a frame (16.7ms at 60Hz), so code
- *   selects instantly in both. Nothing slides: Smart animate matches each
- *   option to itself, so only fills and colours change.
+ *   10ms Ease in. Nothing slides in Figma: Smart animate matches each option
+ *   to itself, so only fills and colours change.
  * - Clicking the selected option does nothing.
+ *
+ * Not in Figma (asked for on 29 Nov 2026): the raised look is one box that
+ * slides to the clicked option, 250ms on a strong ease-in-out
+ * (cubic-bezier(0.77, 0, 0.175, 1)), with the dark labels revealed by a copy
+ * clipped to the box and the track's colour fading with it. Keyboard changes,
+ * the first placement, resizes and reduced motion jump instead. Hover stays
+ * instant.
  */
 const SEGMENTED_MOTION = {
   hover: { ms: 0 },
-  select: { two: { ms: 0 }, three: { ms: 10, easing: 'ease-in' }, code: { ms: 0 } },
-} as const
-
-/**
- * Figma slip, not copied: with 2 options, State 2 (the second option
- * selected) fills the track with bg/Transparent/blue-accent light (blue 10%,
- * 20% dark) instead of bg/Transparent/light. Every other variant, including
- * State 2 with 3 options, uses bg/Transparent/light, so code keeps the grey
- * track whichever option is selected.
- */
-const SEGMENTED_FIGMA_SLIPS = {
-  twoOptionsStateTwoTrack: 'bg-transparent-blue-accent-light',
+  select: { two: { ms: 0 }, three: { ms: 10, easing: 'ease-in' } },
+  code: {
+    slide: { ms: 250, easing: 'cubic-bezier(0.77,0,0.175,1)' },
+    keyboard: { ms: 0 },
+    reducedMotion: { ms: 0 },
+  },
 } as const
 
 /** Light and dark values Figma resolves to (the code tokens match, checked 29 Nov 2026). */
 const SEGMENTED_COLOURS = {
   'bg-transparent-light': ['#000000 4%', '#ffffff 6%'],
+  'bg-transparent-blue-accent-light': ['#3e63dd 10%', '#3e63dd 20%'],
   'bg-transparent-lighter': ['#000000 2%', '#ffffff 3%'],
   'bg-secondary': ['#ffffff', '#171717'],
   'border-transparent-medium': ['#000000 8%', '#ffffff 10%'],
@@ -155,7 +161,6 @@ export {
   SEGMENTED_COLOURS,
   SEGMENTED_CONTROL,
   SEGMENTED_DIVIDER,
-  SEGMENTED_FIGMA_SLIPS,
   SEGMENTED_ITEM_FIGMA_NAMES,
   SEGMENTED_ITEM_LABEL,
   SEGMENTED_ITEM_LAYOUT,
