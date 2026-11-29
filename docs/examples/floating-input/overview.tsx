@@ -34,7 +34,9 @@ export default function FloatingInputOverview() {
   const match = (label: string) => label.toLowerCase().includes(query.trim().toLowerCase())
 
   return (
+    // Always on the page, so it doesn't take focus when the page loads.
     <FloatingInput
+      autoFocusSearch={false}
       search={
         <FloatingInputSearch
           aria-label="Search actions"

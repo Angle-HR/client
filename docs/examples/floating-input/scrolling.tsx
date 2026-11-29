@@ -24,7 +24,9 @@ const CITIES = [
 
 export default function FloatingInputScrolling() {
   return (
+    // Always on the page, so it doesn't take focus when the page loads.
     <FloatingInput
+      autoFocusSearch={false}
       maxHeight={180}
       search={<FloatingInputSearch aria-label="Search offices" />}
       listProps={{ 'aria-label': 'Offices' }}

@@ -19,7 +19,9 @@ export default function FloatingInputFilter() {
   const shown = PEOPLE.filter((name) => name.toLowerCase().includes(query.trim().toLowerCase()))
 
   return (
+    // Always on the page, so it doesn't take focus when the page loads.
     <FloatingInput
+      autoFocusSearch={false}
       width={220}
       header={
         <FloatingHeader title="Created by" navigation="back" onNavigate={() => setQuery('')} />

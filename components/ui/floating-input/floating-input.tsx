@@ -3,10 +3,12 @@
 import {
   useEffect,
   useId,
+  useMemo,
   useRef,
   useState,
   type CSSProperties,
   type HTMLAttributes,
+  type MouseEvent,
   type ReactNode,
 } from 'react'
 
@@ -29,8 +31,17 @@ interface FloatingInputProps extends Omit<HTMLAttributes<HTMLDivElement>, 'child
   header?: ReactNode
   /** Figma's "Show Sub-Header": a `FloatingSubHeader`, under the header. */
   subHeader?: ReactNode
-  /** Figma's "✨ Input": a `FloatingInputSearch`. Medium is 36px tall here. */
+  /**
+   * Figma's "✨ Input": a `FloatingInputSearch`. Medium is 36px tall here, and
+   * it's always Clicked, as in Figma's panels: it takes focus when the panel
+   * opens and keeps it when you click elsewhere in the panel.
+   */
   search?: ReactNode
+  /**
+   * Focus the search when the panel opens. On by default; turn it off for a
+   * panel that's always on the page, so it doesn't take focus on load.
+   */
+  autoFocusSearch?: boolean
   /** The sections (Figma's ✨ ITEM 0–3): `FloatingInputSection`s holding list items. */
   children?: ReactNode
   /** Figma's panel is 246px wide. */
@@ -63,11 +74,14 @@ function FloatingInput({
   width = FLOATING_PANEL.width,
   maxHeight,
   listProps,
+  autoFocusSearch = true,
   className = '',
   style,
+  onMouseDown,
   ...props
 }: FloatingInputProps): ReactNode {
   const listRef = useRef<HTMLDivElement>(null)
+  const panelContext = useMemo(() => ({ autoFocus: autoFocusSearch }), [autoFocusSearch])
   const [overflowing, setOverflowing] = useState(false)
   const [atBottom, setAtBottom] = useState(true)
   const scrolls = maxHeight !== undefined
@@ -93,15 +107,30 @@ function FloatingInput({
   }, [scrolls])
 
   const panelStyle: CSSProperties = { width, ...style }
+
+  // Clicking a list item, a title or the panel's edge keeps the cursor in the
+  // search, so you can carry on typing. Other text fields still take focus.
+  function keepSearchFocused(event: MouseEvent<HTMLDivElement>) {
+    onMouseDown?.(event)
+    if (event.defaultPrevented || event.button !== 0) return
+    const field = event.currentTarget.querySelector<HTMLInputElement>('input[data-floating-search]')
+    if (!field || field.readOnly || field.disabled) return
+    const target = event.target as HTMLElement
+    if (target === field || target.closest('input, textarea, select, [contenteditable="true"]'))
+      return
+    event.preventDefault()
+    if (document.activeElement !== field) field.focus({ preventScroll: true })
+  }
   const { className: listClassName = '', style: listStyle, ...listRest } = listProps ?? {}
 
   return (
-    <FloatingPanelContext.Provider value={true}>
+    <FloatingPanelContext.Provider value={panelContext}>
       {/* Figma: padding 1/1/5/1, corners 10 top and 12 bottom, bg/light, a
           0.5px inside stroke in border/Transparent/medium drawn as an inset
           outline (no layout space), general shadow/small, clipped. */}
       <div
         {...props}
+        onMouseDown={keepSearchFocused}
         className={`relative flex flex-col overflow-clip rounded-t-lg-10 rounded-b-lg-12 bg-bg-light px-[1px] pt-[1px] pb-[5px] shadow-slots-small outline-[0.5px] -outline-offset-[0.5px] outline-border-transparent-medium ${className}`}
         style={panelStyle}
       >

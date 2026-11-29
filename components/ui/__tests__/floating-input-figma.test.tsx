@@ -16,6 +16,7 @@ import {
   FLOATING_COLOURS,
   FLOATING_HEADER,
   FLOATING_PANEL,
+  FLOATING_PANEL_SEARCH,
   FLOATING_SEARCH_FIGMA_NAMES,
   FLOATING_SEARCH_LAYOUT,
   FLOATING_SEARCH_STATES,
@@ -107,13 +108,13 @@ describe('Floating Input Search: every Figma variant', () => {
     expect(renderSearch({ prefixIcon: false }).icon).toBeNull()
   })
 
-  it('draws the pinned caret 1 × 16 in blue/9, 2px in', () => {
+  it('draws the pinned caret 1.5 × 16 in blue/9, 2px in', () => {
     const { row } = renderSearch({ state: 'clicked' })
     expect(classes(row.querySelector('[data-part="caret"]'))).toEqual(
       expect.arrayContaining([
         'left-[2px]',
         'h-[16px]',
-        'w-px',
+        `w-[${FLOATING_CARET.codeWidth}px]`,
         'rounded-full',
         'bg-[var(--color-blue-9)]',
       ]),
@@ -191,20 +192,53 @@ describe('Floating Input Search: live states', () => {
     expect(input).not.toHaveAttribute('placeholder')
   })
 
-  it('uses the browser caret in Figma blue, the selection colour, and no pinned caret', () => {
+  it("hides the browser caret and draws its own, 1.5px wide in Figma's blue", () => {
     const { row, input } = renderSearch()
     expect(classes(input)).toEqual(
       expect.arrayContaining([
-        'caret-[var(--color-blue-9)]',
+        'caret-transparent',
         'selection:bg-bg-transparent-blue-accent-medium',
       ]),
     )
-    expect(row.querySelector('[data-part="caret"]')).toBeNull()
+    const caret = row.querySelector('[data-part="caret"]')
+    expect(caret).toHaveAttribute('aria-hidden', 'true')
+    expect(classes(caret)).toEqual(
+      expect.arrayContaining([
+        'h-[16px]',
+        `w-[${FLOATING_CARET.codeWidth}px]`,
+        'rounded-full',
+        'bg-[var(--color-blue-9)]',
+        'pointer-events-none',
+      ]),
+    )
+    expect(FLOATING_CARET.codeWidth).toBeGreaterThan(FLOATING_CARET.width)
     expect(input).not.toHaveAttribute('readonly')
   })
 
-  it('caret={false} hides the browser caret', () => {
-    expect(classes(renderSearch({ caret: false }).input)).toContain('caret-transparent')
+  it('shows the drawn caret only while the field has focus and nothing is selected', async () => {
+    const { row, input } = renderSearch({ defaultValue: 'Alice' })
+    const caret = row.querySelector<HTMLElement>('[data-part="caret"]')
+    const frame = () => new Promise((resolve) => requestAnimationFrame(resolve))
+    expect(caret?.style.opacity).toBe('0')
+    act(() => input.focus())
+    ;(input as HTMLInputElement).setSelectionRange(2, 2)
+    fireEvent.keyUp(input)
+    await act(frame)
+    expect(caret?.style.opacity).toBe('1')
+    expect(caret?.style.transform).toMatch(/^translateX\(/)
+    ;(input as HTMLInputElement).setSelectionRange(0, 3)
+    fireEvent.select(input)
+    await act(frame)
+    expect(caret?.style.opacity).toBe('0')
+    act(() => input.blur())
+    await act(frame)
+    expect(caret?.style.opacity).toBe('0')
+  })
+
+  it('caret={false} draws no caret', () => {
+    const { row, input } = renderSearch({ caret: false })
+    expect(classes(input)).toContain('caret-transparent')
+    expect(row.querySelector('[data-part="caret"]')).toBeNull()
   })
 
   it('calls the given focus, blur and change handlers', () => {
@@ -268,6 +302,79 @@ describe('Floating Input panel', () => {
     renderPanel()
     const row = screen.getByRole('textbox').closest('[data-state]')
     expect(classes(row)).toContain(`h-[${FLOATING_SEARCH_LAYOUT.inPanelHeight}px]`)
+  })
+
+  it('holds the search at Clicked, as Figma does, with no hover', () => {
+    renderPanel()
+    const row = screen.getByRole('textbox').closest('[data-state]') as HTMLElement
+    expect(FLOATING_PANEL_SEARCH.state).toBe('clicked')
+    expect(row.dataset.state).toBe('clicked')
+    expect(classes(row)).toContain(LINE('border-transparent-medium'))
+    expect(classes(row).some((c) => c.startsWith('hover:'))).toBe(false)
+    act(() => screen.getByRole('textbox').blur())
+    expect(row.dataset.state).toBe('clicked')
+  })
+
+  it('shows Error in the panel when the search is invalid', () => {
+    renderPanel({ search: <FloatingInputSearch aria-label="Search people" invalid /> })
+    expect(screen.getByRole('textbox').closest('[data-state]')).toHaveAttribute(
+      'data-state',
+      'error',
+    )
+  })
+
+  it('focuses the search when it opens', () => {
+    renderPanel()
+    expect(screen.getByRole('textbox')).toHaveFocus()
+  })
+
+  it('autoFocusSearch={false} leaves focus alone', () => {
+    renderPanel({ autoFocusSearch: false })
+    expect(screen.getByRole('textbox')).not.toHaveFocus()
+    expect(screen.getByRole('textbox').closest('[data-state]')).toHaveAttribute(
+      'data-state',
+      'clicked',
+    )
+  })
+
+  it('keeps focus in the search when a list item is pressed, and still clicks it', () => {
+    const onClick = vi.fn()
+    render(
+      <FloatingInput search={<FloatingInputSearch aria-label="Search people" />}>
+        <FloatingInputSection title="Recent">
+          <li role="option" aria-selected={false} onClick={onClick}>
+            Alice
+          </li>
+        </FloatingInputSection>
+      </FloatingInput>,
+    )
+    const search = screen.getByRole('textbox')
+    act(() => search.blur())
+    const option = screen.getByRole('option', { name: 'Alice' })
+    const pressed = fireEvent.mouseDown(option)
+    expect(pressed).toBe(false)
+    expect(search).toHaveFocus()
+    fireEvent.click(option)
+    expect(onClick).toHaveBeenCalledTimes(1)
+  })
+
+  it('lets the search and other text fields take the mouse as usual', () => {
+    const onMouseDown = vi.fn()
+    render(
+      <FloatingInput
+        onMouseDown={onMouseDown}
+        search={<FloatingInputSearch aria-label="Search people" />}
+      >
+        <FloatingInputSection title="Rename">
+          <li>
+            <input aria-label="Name" />
+          </li>
+        </FloatingInputSection>
+      </FloatingInput>,
+    )
+    expect(fireEvent.mouseDown(screen.getByRole('textbox', { name: 'Search people' }))).toBe(true)
+    expect(fireEvent.mouseDown(screen.getByRole('textbox', { name: 'Name' }))).toBe(true)
+    expect(onMouseDown).toHaveBeenCalledTimes(2)
   })
 
   it('keeps a Small search at 24px inside it', () => {

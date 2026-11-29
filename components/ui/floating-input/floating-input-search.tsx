@@ -11,6 +11,7 @@ import {
   type FocusEvent,
   type InputHTMLAttributes,
   type ReactNode,
+  type RefObject,
 } from 'react'
 
 import { MaskIcon } from '../icons/mask-icon'
@@ -25,8 +26,12 @@ import {
   type FloatingSearchStateSpec,
 } from './floating-input.figma'
 
-/** Set by `FloatingInput`, so a Medium search inside it is 36px tall, as in Figma. */
-const FloatingPanelContext = createContext(false)
+/**
+ * Set by `FloatingInput`. Inside the panel a Medium search is 36px tall and
+ * always Clicked, as in Figma, and takes focus when the panel opens unless
+ * `autoFocus` is off.
+ */
+const FloatingPanelContext = createContext<{ autoFocus: boolean } | null>(null)
 
 interface FloatingInputSearchProps extends Omit<
   InputHTMLAttributes<HTMLInputElement>,
@@ -109,39 +114,101 @@ const VALUE: Record<string, string> = {
   default: 'text-text-primary',
 }
 
+// The caret: a 16px line in text/blue-light (the primitive blue/9), 1.5px
+// wide (Figma's is 1px; made thicker on request, 29 Nov 2026). The browser's
+// caret can't be made wider, so the code draws its own.
+const CARET_CLASSES =
+  'pointer-events-none absolute top-1/2 h-[16px] w-[1.5px] -translate-y-1/2 rounded-full bg-[var(--color-blue-9)]'
+
 /**
- * Figma's caret, drawn only when a state is pinned: a 1 × 16 line in
- * text/blue-light at the start of the text. Shown 400ms, hidden 400ms, and
- * back with a 30ms ease-out fade. It stays lit with reduced motion.
+ * Figma's blink: shown 400ms, hidden at once, hidden 400ms, back with a 30ms
+ * ease-out fade. Starting it again keeps the caret lit for 400ms, so it stays
+ * solid while you type or move it. Nothing blinks with reduced motion.
  */
+function startBlink(element: HTMLElement): Animation | null {
+  if (!element.animate) return null
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return null
+  const { on, off, fadeIn } = FLOATING_CARET.blink
+  const total = on + off
+  return element.animate(
+    [
+      { opacity: 1, offset: 0 },
+      { opacity: 1, offset: on / total },
+      { opacity: 0, offset: on / total },
+      { opacity: 0, offset: (total - fadeIn.ms) / total, easing: fadeIn.easing },
+      { opacity: 1, offset: 1 },
+    ],
+    { duration: total, iterations: Infinity },
+  )
+}
+
+/** Figma's caret, drawn when a state is pinned: at the start of the text, blinking. */
 function PinnedCaret() {
   const ref = useRef<HTMLSpanElement>(null)
   useEffect(() => {
-    const element = ref.current
-    if (!element?.animate) return
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
-    const { on, off, fadeIn } = FLOATING_CARET.blink
-    const total = on + off
-    const animation = element.animate(
-      [
-        { opacity: 1, offset: 0 },
-        { opacity: 1, offset: on / total },
-        { opacity: 0, offset: on / total },
-        { opacity: 0, offset: (total - fadeIn.ms) / total, easing: fadeIn.easing },
-        { opacity: 1, offset: 1 },
-      ],
-      { duration: total, iterations: Infinity },
-    )
-    return () => animation.cancel()
+    const animation = ref.current ? startBlink(ref.current) : null
+    return () => animation?.cancel()
   }, [])
   return (
     <span
       ref={ref}
       aria-hidden="true"
       data-part="caret"
-      className="pointer-events-none absolute top-1/2 left-[2px] h-[16px] w-px -translate-y-1/2 rounded-full bg-[var(--color-blue-9)]"
+      className={`left-[2px] ${CARET_CLASSES}`}
     />
   )
+}
+
+/**
+ * The live caret: placed after the text before the cursor, measured with a
+ * hidden copy of it in the same font. Shown while the field has focus and
+ * nothing is selected; a selection shows Figma's Focus colour instead.
+ */
+function useDrawnCaret(enabled: boolean, input: RefObject<HTMLInputElement | null>) {
+  const caret = useRef<HTMLSpanElement>(null)
+  const mirror = useRef<HTMLSpanElement>(null)
+  useEffect(() => {
+    const field = input.current
+    const line = caret.current
+    const copy = mirror.current
+    if (!enabled || !field || !line || !copy) return
+    let blink: Animation | null = null
+    let frame = 0
+
+    function place() {
+      frame = 0
+      if (!field || !line || !copy) return
+      const start = field.selectionStart
+      if (document.activeElement !== field || start === null || start !== field.selectionEnd) {
+        blink?.cancel()
+        blink = null
+        line.style.opacity = '0'
+        return
+      }
+      copy.textContent = field.value.slice(0, start)
+      const x = field.offsetLeft + copy.getBoundingClientRect().width - field.scrollLeft
+      const right = field.offsetLeft + field.clientWidth
+      line.style.transform = `translateX(${Math.min(x, right)}px)`
+      line.style.opacity = '1'
+      blink?.cancel()
+      blink = startBlink(line)
+    }
+    function schedule() {
+      if (!frame) frame = requestAnimationFrame(place)
+    }
+
+    const events = ['focus', 'blur', 'input', 'select', 'scroll', 'keyup', 'pointerup'] as const
+    for (const name of events) field.addEventListener(name, schedule)
+    document.addEventListener('selectionchange', schedule)
+    place()
+    return () => {
+      for (const name of events) field.removeEventListener(name, schedule)
+      document.removeEventListener('selectionchange', schedule)
+      if (frame) cancelAnimationFrame(frame)
+      blink?.cancel()
+    }
+  }, [enabled, input])
+  return { caretRef: caret, mirrorRef: mirror }
 }
 
 /**
@@ -150,8 +217,10 @@ function PinnedCaret() {
  *
  * Live, the states follow the field: Rest, Hover on mouse over, Clicked while
  * it has focus, Filled once it has text, Filled-Chip with `chips`, Error with
- * `invalid`. Figma's Focus is text selected, and the code copies its
- * selection colour. The caret is the browser's, in Figma's blue.
+ * `invalid`. Inside a `FloatingInput` it's always Clicked (or Error), as in
+ * Figma, and takes focus when the panel opens. Figma's Focus is text
+ * selected, and the code copies its selection colour. The caret is drawn by
+ * the code, in Figma's blue.
  */
 const FloatingInputSearch = forwardRef<HTMLInputElement, FloatingInputSearchProps>(
   function FloatingInputSearch(
@@ -175,14 +244,17 @@ const FloatingInputSearch = forwardRef<HTMLInputElement, FloatingInputSearchProp
     },
     ref,
   ) {
-    const inPanel = useContext(FloatingPanelContext)
+    const panel = useContext(FloatingPanelContext)
+    const inPanel = panel !== null
+    const inputRef = useRef<HTMLInputElement | null>(null)
     const [focused, setFocused] = useState(false)
     const [typed, setTyped] = useState(() => String(defaultValue ?? '') !== '')
     const filled = value !== undefined ? String(value) !== '' : typed
 
+    // In the panel the search is always active: Figma's panels hold it at Clicked.
     const live: FloatingSearchState = invalid
       ? 'error'
-      : focused
+      : focused || inPanel
         ? 'clicked'
         : chips
           ? 'filledChip'
@@ -195,6 +267,21 @@ const FloatingInputSearch = forwardRef<HTMLInputElement, FloatingInputSearchProp
     // Figma's prototype goes Rest → Hover on mouse over, and nowhere else.
     const hover =
       !pinned && state === 'rest' ? searchSpec('hover', size, hoverBorder, withButton) : null
+
+    const drawCaret = !pinned && caret
+    const { caretRef, mirrorRef } = useDrawnCaret(drawCaret, inputRef)
+
+    // The panel opening is the search being clicked: focus it. A popover is
+    // often hidden while it's measured, so try again on the next frame.
+    const autoFocus = !pinned && panel?.autoFocus === true
+    useEffect(() => {
+      if (!autoFocus) return
+      const field = inputRef.current
+      field?.focus({ preventScroll: true })
+      if (!field || document.activeElement === field) return
+      const frame = requestAnimationFrame(() => field.focus({ preventScroll: true }))
+      return () => cancelAnimationFrame(frame)
+    }, [autoFocus])
 
     const height = size === 'small' ? 'h-[24px]' : inPanel ? 'h-[36px]' : 'h-[32px]'
     const row = [
@@ -216,9 +303,8 @@ const FloatingInputSearch = forwardRef<HTMLInputElement, FloatingInputSearchProp
       hover ? PLACEHOLDER_HOVER[hover.text] : '',
       // Figma's Focus: the text selected on bg/Transparent/blue-accent medium.
       'selection:bg-bg-transparent-blue-accent-medium',
-      // Figma's caret colour, text/blue-light (the primitive blue/9). Pinned
-      // states draw Figma's own caret instead.
-      pinned || !caret ? 'caret-transparent' : 'caret-[var(--color-blue-9)]',
+      // The code draws the caret, so the browser's is hidden.
+      'caret-transparent',
       pinned ? 'pointer-events-none' : '',
     ]
       .filter(Boolean)
@@ -253,7 +339,12 @@ const FloatingInputSearch = forwardRef<HTMLInputElement, FloatingInputSearchProp
           ) : null}
           <input
             {...inputProps}
-            ref={ref}
+            ref={(element) => {
+              inputRef.current = element
+              if (typeof ref === 'function') ref(element)
+              else if (ref) ref.current = element
+            }}
+            data-floating-search=""
             type="text"
             autoComplete="off"
             spellCheck={false}
@@ -278,6 +369,22 @@ const FloatingInputSearch = forwardRef<HTMLInputElement, FloatingInputSearchProp
             }}
           />
           {pinned && caret && spec.caret ? <PinnedCaret /> : null}
+          {drawCaret ? (
+            <>
+              <span
+                ref={caretRef}
+                aria-hidden="true"
+                data-part="caret"
+                className={`left-0 opacity-0 ${CARET_CLASSES}`}
+              />
+              {/* The text before the cursor, in the field's font, to place the caret. */}
+              <span
+                ref={mirrorRef}
+                aria-hidden="true"
+                className={`pointer-events-none invisible absolute top-0 left-0 whitespace-pre ${size === 'small' ? 'text-body-s' : 'text-body-m'}`}
+              />
+            </>
+          ) : null}
         </div>
         {button}
       </div>

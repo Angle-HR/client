@@ -27,6 +27,12 @@ import {
 
 `FloatingInput` only draws the panel. Put it in a popover to place it next to its trigger, close it on Escape or a click outside, and move between its items with the arrow keys. On the jobs page that's `Floating` in `components/jobs/floating.tsx`.
 
+## Opening it
+
+While the panel is open its search is always active, as in Figma, where 53 of the 56 panels with a search show it Clicked. It takes focus as soon as the panel opens, so you can type straight away, and keeps it when you click a list item, a title or the panel's edge. Other text fields in the panel still take focus. The examples on this page are always shown, so they pass `autoFocusSearch={false}` to leave focus alone when the page loads.
+
+<Example name="floating-input/opening" />
+
 The product's menus and filters (the job row menu, the filter and sort menus) draw this panel themselves for now; they don't use this component yet.
 
 ## Parts
@@ -36,7 +42,7 @@ The product's menus and filters (the job row menu, the filter and sort menus) dr
 | Panel      | 246px wide in Figma (its instances range from 139 to 718), hugs its height. Padding 1px on top and at the sides, 5px at the bottom, no gap. Corners 10px at the top and 12px at the bottom. bg/light (#fff, #222 dark), a 0.5px inside stroke in border/transparent/medium (black 8%, white 10% dark) and general shadow/small (0 2px 4px black 8%, 0 0 4px black 2%). Clips its content |
 | Header     | Optional title bar with a line under it, at least 32px tall (Large) or 29px (Small). Can start with a back or close button and hold an icon and a button                                                                                                                                                                                                                                 |
 | Sub-header | Optional, under the header: Inter/Caption/S/Medium (10px) in text/tertiary (#999, #818181 dark), 10px in from the left                                                                                                                                                                                                                                                                   |
-| Search     | Optional. 36px tall in the panel (Figma stretches its 32px Medium search) with a line under it                                                                                                                                                                                                                                                                                           |
+| Search     | Optional. 36px tall in the panel (Figma stretches its 32px Medium search) with a line under it, and always Clicked                                                                                                                                                                                                                                                                       |
 | Section    | 4px on top, a sub-header as its title, then the list items 4px in from each side with 2px between them. With a border, a line under it and a taller title                                                                                                                                                                                                                                |
 | Scrollbar  | Figma's list scrollbar over the sections' right edge, with `maxHeight`                                                                                                                                                                                                                                                                                                                   |
 | Fade       | Figma's Scrolling-list-item at the bottom while there's more to scroll to, with `maxHeight`                                                                                                                                                                                                                                                                                              |
@@ -79,7 +85,7 @@ Live, the field picks its state: Rest; Hover under the pointer; Clicked while it
 
 With `hoverBorder` the line is clear at rest and when filled, the icon is text/tertiary instead of text/secondary, and hover leaves the placeholder grey.
 
-The caret is Figma's text/blue-light, the blue/9 primitive (#849dff in both themes).
+The caret is Figma's text/blue-light, the blue/9 primitive (#849dff in both themes), 16px tall and 1.5px wide. Figma's is 1px; the code draws it thicker so it's easier to see, and draws it itself because the browser's caret can't be made wider.
 
 ## Sub-header
 
@@ -104,8 +110,8 @@ The back and close buttons are 24px light-w-hover [icon buttons](/docs/component
 | ------------------------------- | --------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
 | Search hover in and out         | Instant                                                   | instant                                                                                   |
 | Search click                    | Instant, to Clicked                                       | instant: focus is Clicked                                                                 |
-| Pointer leaves a clicked search | Back to Rest                                              | stays Clicked until focus leaves                                                          |
-| Caret                           | Shown 400ms, hidden 400ms, back with a 30ms ease-out fade | the browser's own caret and blink rate, in Figma's blue. Pinned states draw Figma's blink |
+| Pointer leaves a clicked search | Back to Rest                                              | stays Clicked until focus leaves; in the panel it stays Clicked                           |
+| Caret                           | Shown 400ms, hidden 400ms, back with a 30ms ease-out fade | the same, and it starts again lit each time the caret moves. No blink with reduced motion |
 | Bottom fade                     | –                                                         | fades out over 120ms at the bottom, as in [Slots](/docs/components/slots)                 |
 
 Nothing else in the panel moves.
@@ -119,7 +125,9 @@ The sections sit in a listbox: name it with `listProps={{ 'aria-label': … }}`,
 - The field keeps focus (and the Clicked look) when the pointer leaves it. Figma's prototype goes back to Rest.
 - Focus with text shows the Clicked look with the typed text in text/primary. Figma has no such variant.
 - Error keeps its look while focused.
-- The browser draws the caret and decides its blink rate.
+- The caret is 1.5px wide; Figma's is 1px. Asked for on 29 Nov 2026.
+- The caret starts its blink again, lit, each time it moves, so it stays solid while you type.
+- Clicking in the panel keeps focus in the search.
 
 **Figma oddities:**
 

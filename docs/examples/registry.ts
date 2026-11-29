@@ -38,6 +38,7 @@ import FileUploadOverview from './file-upload/overview'
 import FileUploadProgress from './file-upload/progress'
 import FileUploadSizes from './file-upload/sizes'
 import FloatingInputFilter from './floating-input/filter'
+import FloatingInputOpening from './floating-input/opening'
 import FloatingInputOverview from './floating-input/overview'
 import FloatingInputScrolling from './floating-input/scrolling'
 import FloatingInputSearchExample from './floating-input/search'
@@ -166,6 +167,7 @@ const EXAMPLES: Record<string, ComponentType> = {
   'date-input/overview': DateInputOverview,
   'date-input/sizes': DateInputSizes,
   'floating-input/filter': FloatingInputFilter,
+  'floating-input/opening': FloatingInputOpening,
   'floating-input/overview': FloatingInputOverview,
   'floating-input/scrolling': FloatingInputScrolling,
   'floating-input/search': FloatingInputSearchExample,

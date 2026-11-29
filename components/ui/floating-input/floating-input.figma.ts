@@ -283,14 +283,25 @@ const FLOATING_SEARCH_ODDITIES = {
  * shown 400ms, then hidden at once; hidden 400ms, then back with Smart
  * animate 30ms Ease out. "Show Caret" is on by default, and Figma draws it in
  * Rest, Hover and Clicked.
+ *
+ * Not in Figma: the code draws it 1.5px wide (`codeWidth`), asked for on
+ * 29 Nov 2026 to make it easier to see.
  */
 const FLOATING_CARET = {
   width: 1,
+  codeWidth: 1.5,
   height: 15,
   colour: 'color-blue-9',
   figmaToken: 'text/blue-light',
   blink: { on: 400, off: 400, fadeIn: { ms: 30, easing: 'ease-out' } },
 } as const
+
+/**
+ * The search inside a panel: 53 of the 56 Floating Input instances that show
+ * a search hold it at Medium / Clicked (2 Hover, 1 Filled), and so does the
+ * main component. So in the panel it's always Clicked (or Error), with focus.
+ */
+const FLOATING_PANEL_SEARCH = { state: 'clicked' } as const
 
 /**
  * Prototype, on the search: mouse enter Rest → Hover, mouse leave back, click
@@ -324,6 +335,7 @@ export {
   FLOATING_HEADER_NAV_ICONS,
   FLOATING_MOTION,
   FLOATING_PANEL,
+  FLOATING_PANEL_SEARCH,
   FLOATING_SCROLL,
   FLOATING_SEARCH_FIGMA_NAMES,
   FLOATING_SEARCH_LAYOUT,
