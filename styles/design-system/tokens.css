@@ -19,6 +19,7 @@
   --bg-danger: var(--color-red-12);
   --bg-light: var(--color-white);
   --bg-inverted: var(--color-dark-grey-4);
+  --bg-black: var(--color-dark-grey-1);
 
   /* ── Background / Transparent ── */
   --bg-transparent-light: var(--color-black-14);
@@ -388,6 +389,7 @@
     --bg-danger: var(--color-red-alpha-1);
     --bg-light: var(--color-dark-grey-3);
     --bg-inverted: var(--color-white);
+    --bg-black: var(--color-dark-grey-3);
 
     /* ── Background / Transparent ── */
     --bg-transparent-light: var(--color-white-13);
@@ -756,6 +758,7 @@
     --bg-danger: var(--color-red-alpha-1);
     --bg-light: var(--color-dark-grey-3);
     --bg-inverted: var(--color-white);
+    --bg-black: var(--color-dark-grey-3);
 
     /* ── Background / Transparent ── */
     --bg-transparent-light: var(--color-white-13);

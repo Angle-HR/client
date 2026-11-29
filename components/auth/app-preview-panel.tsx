@@ -1,6 +1,6 @@
 import Image from 'next/image'
 
-import { Avatar } from '@/components/ui'
+import { Avatar, Skeleton } from '@/components/ui'
 
 /**
  * The right-hand column of the split auth layout: a still preview of the app a
@@ -17,7 +17,9 @@ import { Avatar } from '@/components/ui'
 function SkeletonRow() {
   return (
     <div className="flex h-[27px] w-[204px] items-center overflow-hidden rounded-sm-7 px-[8px] py-[5px]">
-      <div className="h-full w-full rounded-xs-4 bg-gradient-to-r from-bg-gradient-transparent-light to-bg-gradient-transparent-lighter" />
+      {/* Still: the preview never finishes loading, so a sweep would only pull
+          the eye from the form. */}
+      <Skeleton animated={false} className="h-full w-full" />
     </div>
   )
 }

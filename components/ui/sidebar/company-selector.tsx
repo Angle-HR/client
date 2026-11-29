@@ -71,6 +71,22 @@ interface CompanySelectorProps {
   className?: string
 }
 
+// Figma Smart animates the menu and the theme flyout in and out over 50ms
+// (ease in): sidebar.figma.ts, SIDEBAR_COMPANY_SELECTOR.
+const MENU_MS = 50
+
+/** Keeps something mounted for `ms` after it hides, so it can fade out. */
+function usePresence(shown: boolean, ms: number) {
+  const [mounted, setMounted] = useState(shown)
+  if (shown && !mounted) setMounted(true)
+  useEffect(() => {
+    if (shown || !mounted) return
+    const timer = window.setTimeout(() => setMounted(false), ms)
+    return () => window.clearTimeout(timer)
+  }, [shown, mounted, ms])
+  return mounted
+}
+
 function CompanySelector({
   currentCompany,
   menuItems = [],
@@ -114,7 +130,13 @@ function CompanySelector({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
 
-  const activeSubmenu = menuItems.find((item) => item.key === submenuKey)?.submenu
+  const menuMounted = usePresence(open, MENU_MS)
+  // The flyout keeps the last submenu it showed while it fades out.
+  const [flyoutKey, setFlyoutKey] = useState<string | null>(null)
+  if (submenuKey !== null && submenuKey !== flyoutKey) setFlyoutKey(submenuKey)
+  const flyoutShown = open && submenuKey !== null
+  const flyoutMounted = usePresence(flyoutShown, MENU_MS)
+  const activeSubmenu = menuItems.find((item) => item.key === flyoutKey)?.submenu
 
   return (
     <div
@@ -130,8 +152,10 @@ function CompanySelector({
         aria-expanded={open}
         aria-controls={listId}
         aria-label={collapsed ? currentCompany.name : undefined}
-        className={`flex h-[28px] cursor-pointer items-center rounded-sm-8 px-[8px] text-left transition-colors hover:bg-bg-transparent-light ${
-          collapsed ? 'shrink-0' : 'min-w-0 flex-1'
+        // Figma's items row hugs its content (the toggle's frame takes the
+        // rest): hover is bg/Transparent/lighter, 50ms ease in, out ease out.
+        className={`flex h-[28px] cursor-pointer items-center rounded-sm-8 px-[8px] text-left transition-colors duration-50 ease-figma-out hover:bg-bg-transparent-lighter hover:ease-figma-in ${
+          collapsed ? 'shrink-0' : 'min-w-0'
         }`}
       >
         <CompanySelectorItem
@@ -142,13 +166,14 @@ function CompanySelector({
       </button>
 
       {/* The toggle sits in its own 28px-tall box, inset 3px from the edge:
-          right-aligned beside the name when open, under the avatar when
-          collapsed. */}
+          filling the rest of the row and right-aligned when open, under the
+          avatar when collapsed. Figma uses the "light" Icon Button open and
+          the Tetiary one collapsed. */}
       <span
-        className={`flex h-[28px] shrink-0 items-center px-[3px] ${collapsed ? '' : 'justify-end'}`}
+        className={`flex h-[28px] items-center px-[3px] ${collapsed ? 'shrink-0' : 'flex-1 justify-end'}`}
       >
         <IconButton
-          variant="tertiary"
+          variant={collapsed ? 'tertiary' : 'light'}
           size="sm"
           icon={
             onIconButtonIcon ?? <MaskIcon src="/dashboard/icons/sidebar-outline.svg" size={14} />
@@ -158,13 +183,18 @@ function CompanySelector({
         />
       </span>
 
-      {open && (
+      {menuMounted && (
         <Slots
           background="light"
           padding="tight"
-          shadow="medium"
+          shadow="small"
           scrollable
-          className="absolute top-[32px] left-0 z-10 max-h-[240px] w-[246px] rounded-lg-12!"
+          // Fades in from 5px higher, and back out the same way.
+          className={`absolute top-[32px] left-0 z-10 max-h-[240px] w-[246px] rounded-lg-12! transition-[opacity,translate] duration-50 ease-figma-in motion-reduce:transition-none ${
+            open
+              ? 'starting:-translate-y-[5px] starting:opacity-0'
+              : 'pointer-events-none -translate-y-[5px] opacity-0'
+          }`}
         >
           <ul id={listId} role="listbox" className="flex w-full flex-col">
             {companies && companies.length > 0 && (
@@ -187,18 +217,26 @@ function CompanySelector({
                   />
                 ))}
                 <li role="presentation" className="flex h-[4px] items-center">
+                  {/* Figma's Divider, padded, across the full row. */}
                   <Divider padded />
                 </li>
               </>
             )}
             {menuItems.map((item) => {
-              const isActive = submenuKey === item.key
               const handleClick = (event: ReactMouseEvent<HTMLLIElement>) => {
                 if (item.submenu) {
                   // The flyout hangs off the row that opened it, 3px above the
-                  // row's top so its first item lines up with the row.
-                  const wrapperTop = wrapperRef.current?.getBoundingClientRect().top ?? 0
-                  setSubmenuTop(event.currentTarget.getBoundingClientRect().top - wrapperTop - 3)
+                  // row's top so its first item lines up with the row. Measured
+                  // against the menu (the row's offsetParent) and added to the
+                  // menu's layout top, so the menu's slide-in can't shift it.
+                  const row = event.currentTarget
+                  const menu = row.offsetParent as HTMLElement | null
+                  const rowTop = row.getBoundingClientRect().top
+                  setSubmenuTop(
+                    menu
+                      ? menu.offsetTop + rowTop - menu.getBoundingClientRect().top - 3
+                      : rowTop - (wrapperRef.current?.getBoundingClientRect().top ?? 0) - 3,
+                  )
                   setSubmenuKey((k) => (k === item.key ? null : item.key))
                   return
                 }
@@ -209,11 +247,13 @@ function CompanySelector({
                 <Fragment key={item.key}>
                   {item.dividerBefore && (
                     <li role="presentation" className="flex h-[4px] items-center">
+                      {/* Figma's Divider, padded, across the full row. */}
                       <Divider padded />
                     </li>
                   )}
                   {/* Rows that open a flyout are Figma's "List Item/with Icon",
-                      carrying the trailing chevron. */}
+                      carrying the trailing chevron. Figma keeps the row at Rest
+                      while its flyout is open; it only fills on hover. */}
                   {item.submenu ? (
                     <ListItemWithIcon
                       mainText={item.label}
@@ -226,7 +266,6 @@ function CompanySelector({
                           <MaskIcon src="/dashboard/icons/chevron-right-outline.svg" size={14} />
                         </span>
                       }
-                      state={isActive ? 'hover' : 'rest'}
                       onClick={handleClick}
                     />
                   ) : (
@@ -249,12 +288,18 @@ function CompanySelector({
           own content to its rounded corners (needed for the scroll-fade
           mechanism), which would invisibly clip a flyout rendered as its
           child. It overlaps the panel's right edge by 5px, as in the design. */}
-      {open && activeSubmenu && (
+      {menuMounted && flyoutMounted && activeSubmenu && (
         <Slots
           background="light"
           padding="tight"
-          shadow="medium"
-          className="absolute left-[241px] z-20 w-[202px] rounded-lg-12!"
+          shadow="small"
+          // Fades in from 20px left and 11px higher, where Figma's closed
+          // state keeps it, and back out the same way.
+          className={`absolute left-[241px] z-20 w-[202px] rounded-lg-12! transition-[opacity,translate] duration-50 ease-figma-in motion-reduce:transition-none ${
+            flyoutShown
+              ? 'starting:-translate-x-[20px] starting:-translate-y-[11px] starting:opacity-0'
+              : 'pointer-events-none -translate-x-[20px] -translate-y-[11px] opacity-0'
+          }`}
           style={{ top: submenuTop }}
         >
           <ul role="listbox" className="flex w-full flex-col">

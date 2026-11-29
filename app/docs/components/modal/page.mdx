@@ -1,0 +1,92 @@
+import { Example } from '@/docs/components/example'
+import { FigmaReference } from '@/docs/components/figma-reference'
+import { PropsTable } from '@/docs/components/props-table'
+
+export const metadata = { title: 'Modal' }
+
+# Modal
+
+A dialog centred over the page: a grey shell with a title bar, and the content in a white card inside it. Figma has no Modal component. Each modal is drawn as its own frame over the "overlay" component; this is what the 200 or so modal frames share.
+
+```tsx
+import { Modal, ModalActions } from '@/components/ui/modal'
+```
+
+<Example name="modal/overview" />
+
+| Part      | Value                                                                                                                       |
+| --------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Scrim     | Black at 25%, in both themes. No blur                                                                                       |
+| Shell     | bg/primary (#f7f7f7, #1d1d1d dark), 12px corners, no stroke and no shadow. 400px wide unless set                            |
+| Title bar | 42px tall. The title is Body/S Medium, trimmed to cap height, 20px from the left, with a 14px icon 2px before it            |
+| Close     | The 24px Tetiary Icon Button with the 14px x-mark, in a 44px frame at the right of the bar                                  |
+| Card      | bg/secondary (white, #171717 dark), 10px corners, 3px in from the shell's sides and bottom. 18px padding, 28px between rows |
+| Actions   | `ModalActions`: the last row, 6px above it, two Buttons 10px apart that share the width                                     |
+| Motion    | None. Figma has no transitions on any modal: it appears and goes at once                                                    |
+
+## Destructive
+
+Set `titleAccent="red"` for a modal that deletes something. The title and its icon turn text/Error, and the confirm button is the red Button.
+
+<Example name="modal/destructive" />
+
+## Wider modals
+
+Set `width` to one of Figma's widths: 400, 500, 584, 661, 700 or 820. Forms and pickers use the wider ones. A blue title (`titleAccent="blue"`, text/btn-blue/tetiary) reads as an action, as on "Add a question", which also uses 20px padding and 10px between rows.
+
+<Example name="modal/picker" />
+
+| Prop          | Values from Figma            | Default |
+| ------------- | ---------------------------- | ------- |
+| `width`       | 400, 500, 584, 661, 700, 820 | 400     |
+| `titleAccent` | default, red, blue           | default |
+| `gap`         | 10, 14, 24, 28, 32           | 28      |
+| `padding`     | 10, 18, 20                   | 18      |
+
+## Accessibility
+
+The modal is a `dialog` named by its title, and `aria-modal` hides the page behind it from screen readers.
+
+**Not in Figma, kept in code:**
+
+- Escape closes the modal, and so does a click on the scrim. If a dropdown inside it is open, the first Escape closes the dropdown instead.
+- Focus moves into the modal when it opens, Tab and Shift+Tab stay inside it, and focus goes back to what opened it when it closes.
+
+**Figma oddities, kept:**
+
+- The blue title has 12px on each side instead of 20px.
+
+**Figma oddities, kept out:**
+
+- A few modals (such as "Invite a new team member") put 4px between the title's icon and its text. The code uses 2px everywhere, as most modals do.
+- Figma clips most shells to their corners. The code doesn't, so a dropdown inside a modal isn't cut off.
+
+## Props
+
+<PropsTable of="Modal" />
+
+## Figma
+
+<FigmaReference
+  src="/docs/figma/modal-move-to-draft.png"
+  href="https://www.figma.com/design/7jCMwDng7HF5g7F3tGXf0E/Open-HR?node-id=7964-213223"
+  taken="28 Nov 2026"
+  alt="The Move to draft modal: a grey shell with the title and a close button, and a white card with one line of text over Cancel and Draft buttons."
+  width={400}
+/>
+
+<FigmaReference
+  src="/docs/figma/modal-delete-selection.png"
+  href="https://www.figma.com/design/7jCMwDng7HF5g7F3tGXf0E/Open-HR?node-id=8928-561264"
+  taken="28 Nov 2026"
+  alt="The Delete selection modal with a red title and trash icon, a warning, a US recordkeeping notice, and Cancel and red Delete buttons."
+  width={400}
+/>
+
+<FigmaReference
+  src="/docs/figma/modal-add-a-question.png"
+  href="https://www.figma.com/design/7jCMwDng7HF5g7F3tGXf0E/Open-HR?node-id=9270-378041"
+  taken="28 Nov 2026"
+  alt="The Add a question modal, 584px wide, with a blue title and three columns of question types: Input, Choice and Others."
+  width={584}
+/>

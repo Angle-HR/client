@@ -146,6 +146,7 @@ function DisqualifyDialog({
       icon={<DashboardIcon name="minus-circle-solid" size={14} />}
       onClose={onCancel}
       width={500}
+      gap={24}
     >
       <ReasonField value={reason} reasons={reasons} onChange={setReason} />
       <NoteField value={note} onChange={setNote} required={needsNote} />

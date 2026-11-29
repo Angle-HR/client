@@ -10,6 +10,7 @@ import { Overlay, Sidebar, SidebarGroupItem, SidebarItem } from '@/components/ui
 import { DOCS_HOME, DOCS_NAV, DOCS_PLAYGROUND } from '@/docs/nav'
 import { useTheme } from '@/providers/theme'
 
+import { DocsSearch } from './docs-search'
 import { PageToc } from './page-toc'
 
 import type { ThemePreference } from '@/lib/theme'
@@ -275,7 +276,10 @@ function DocsShell({ children }: { children: ReactNode }) {
               </span>
               <span className="body-s-medium text-text-secondary">{pageTitle(pathname)}</span>
             </div>
-            <ThemeSwitch />
+            <div className="flex items-center gap-[12px]">
+              <DocsSearch />
+              <ThemeSwitch />
+            </div>
           </header>
           {/* Fixed column widths per breakpoint (padding included); full width below 1024px. */}
           <article

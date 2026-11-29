@@ -6,3 +6,6 @@ export type { LogoProps, LogoSize } from './logo'
 
 export { BannerInfo } from './banner-info'
 export type { BannerInfoProps } from './banner-info'
+
+export { BannerLarge } from './banner-large'
+export type { BannerLargeAction, BannerLargeProps, BannerLargeState } from './banner-large'

@@ -32,7 +32,7 @@ input:-webkit-autofill:active {
      shadow-sm  font-sans  text-body-l  leading-21
    ========================================================================== */
 
-/* Chip loading highlight (not in Figma); used by --animate-shimmer below. */
+/* Skeleton loading highlight (not in Figma); used by --animate-shimmer below. */
 @keyframes shimmer {
   from {
     transform: translateX(-100%);
@@ -56,7 +56,7 @@ input:-webkit-autofill:active {
      dropdown), so it moves straight away and settles softly. */
   --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
 
-  /* Not in Figma: a highlight sweeping across a loading skeleton (Chip). */
+  /* Not in Figma: a highlight sweeping across a loading Skeleton (and Chip). */
   --animate-shimmer: shimmer 1.4s ease-in-out infinite;
 
   /* ══════════════════════════════════════════════════════════════════════════
@@ -356,6 +356,7 @@ input:-webkit-autofill:active {
   --color-bg-logo: var(--bg-logo);
   --color-bg-danger: var(--bg-danger);
   --color-bg-light: var(--bg-light);
+  --color-bg-black: var(--bg-black);
 
   /* ── Background / Transparent ── */
   --color-bg-transparent-light: var(--bg-transparent-light);
@@ -754,6 +755,18 @@ body {
   line-height: 0.727em;
   @supports (text-box: trim-both cap alphabetic) {
     line-height: normal;
+    text-box: trim-both cap alphabetic;
+  }
+}
+
+/* text-trim-cap for text that wraps: keeps its own line height between lines
+   and trims only above the first line's capitals and below the last line's
+   baseline, as Figma does. Without text-box (Firefox), negative margins do the
+   same for Inter (ascent 0.969em, descent 0.242em, cap height 0.727em). */
+@utility text-trim-cap-lines {
+  margin-block: calc((1.21em - 1lh) / 2 - 0.242em);
+  @supports (text-box: trim-both cap alphabetic) {
+    margin-block: 0;
     text-box: trim-both cap alphabetic;
   }
 }

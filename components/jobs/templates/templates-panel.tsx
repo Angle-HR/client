@@ -692,6 +692,7 @@ function TemplatesPanel({ view, search }: TemplatesPanelProps) {
         <Modal
           open
           title="Delete selection"
+          titleAccent="red"
           icon={<DashboardIcon name="trash-solid" size={14} />}
           onClose={() => setDialog(null)}
         >
