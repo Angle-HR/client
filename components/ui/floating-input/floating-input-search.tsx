@@ -31,7 +31,7 @@ import {
  * always Clicked, as in Figma, and takes focus when the panel opens unless
  * `autoFocus` is off.
  */
-const FloatingPanelContext = createContext<{ autoFocus: boolean } | null>(null)
+const FloatingPanelContext = createContext<{ autoFocus: boolean; listId?: string } | null>(null)
 
 interface FloatingInputSearchProps extends Omit<
   InputHTMLAttributes<HTMLInputElement>,
@@ -246,6 +246,7 @@ const FloatingInputSearch = forwardRef<HTMLInputElement, FloatingInputSearchProp
   ) {
     const panel = useContext(FloatingPanelContext)
     const inPanel = panel !== null
+    const listId = pinned ? undefined : panel?.listId
     const inputRef = useRef<HTMLInputElement | null>(null)
     const [focused, setFocused] = useState(false)
     const [typed, setTyped] = useState(() => String(defaultValue ?? '') !== '')
@@ -354,6 +355,16 @@ const FloatingInputSearch = forwardRef<HTMLInputElement, FloatingInputSearchProp
             readOnly={pinned !== undefined || inputProps.readOnly}
             tabIndex={pinned ? -1 : inputProps.tabIndex}
             aria-invalid={invalid || undefined}
+            // In a panel with a list it's a combobox: the arrow keys move
+            // through the list while focus stays here (see FloatingInput).
+            {...(listId
+              ? {
+                  role: 'combobox',
+                  'aria-controls': listId,
+                  'aria-expanded': true,
+                  'aria-autocomplete': 'list' as const,
+                }
+              : {})}
             className={input}
             onChange={(event: ChangeEvent<HTMLInputElement>) => {
               setTyped(event.target.value !== '')

@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { act, fireEvent, render, screen } from '@testing-library/react'
+import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
 import {
@@ -25,6 +26,7 @@ import {
   type FloatingSearchSize,
   type FloatingSearchState,
 } from '../floating-input/floating-input.figma'
+import { ListItemDefault } from '../list'
 
 const tokens = readFileSync(join(process.cwd(), 'styles/design-system/tokens.css'), 'utf8')
 const primitives = readFileSync(join(process.cwd(), 'styles/design-system/primitives.css'), 'utf8')
@@ -300,24 +302,24 @@ describe('Floating Input panel', () => {
 
   it('stretches a Medium search to 36px inside it, as Figma does', () => {
     renderPanel()
-    const row = screen.getByRole('textbox').closest('[data-state]')
+    const row = screen.getByRole('combobox').closest('[data-state]')
     expect(classes(row)).toContain(`h-[${FLOATING_SEARCH_LAYOUT.inPanelHeight}px]`)
   })
 
   it('holds the search at Clicked, as Figma does, with no hover', () => {
     renderPanel()
-    const row = screen.getByRole('textbox').closest('[data-state]') as HTMLElement
+    const row = screen.getByRole('combobox').closest('[data-state]') as HTMLElement
     expect(FLOATING_PANEL_SEARCH.state).toBe('clicked')
     expect(row.dataset.state).toBe('clicked')
     expect(classes(row)).toContain(LINE('border-transparent-medium'))
     expect(classes(row).some((c) => c.startsWith('hover:'))).toBe(false)
-    act(() => screen.getByRole('textbox').blur())
+    act(() => screen.getByRole('combobox').blur())
     expect(row.dataset.state).toBe('clicked')
   })
 
   it('shows Error in the panel when the search is invalid', () => {
     renderPanel({ search: <FloatingInputSearch aria-label="Search people" invalid /> })
-    expect(screen.getByRole('textbox').closest('[data-state]')).toHaveAttribute(
+    expect(screen.getByRole('combobox').closest('[data-state]')).toHaveAttribute(
       'data-state',
       'error',
     )
@@ -325,13 +327,13 @@ describe('Floating Input panel', () => {
 
   it('focuses the search when it opens', () => {
     renderPanel()
-    expect(screen.getByRole('textbox')).toHaveFocus()
+    expect(screen.getByRole('combobox')).toHaveFocus()
   })
 
   it('autoFocusSearch={false} leaves focus alone', () => {
     renderPanel({ autoFocusSearch: false })
-    expect(screen.getByRole('textbox')).not.toHaveFocus()
-    expect(screen.getByRole('textbox').closest('[data-state]')).toHaveAttribute(
+    expect(screen.getByRole('combobox')).not.toHaveFocus()
+    expect(screen.getByRole('combobox').closest('[data-state]')).toHaveAttribute(
       'data-state',
       'clicked',
     )
@@ -348,7 +350,7 @@ describe('Floating Input panel', () => {
         </FloatingInputSection>
       </FloatingInput>,
     )
-    const search = screen.getByRole('textbox')
+    const search = screen.getByRole('combobox')
     act(() => search.blur())
     const option = screen.getByRole('option', { name: 'Alice' })
     const pressed = fireEvent.mouseDown(option)
@@ -372,14 +374,23 @@ describe('Floating Input panel', () => {
         </FloatingInputSection>
       </FloatingInput>,
     )
-    expect(fireEvent.mouseDown(screen.getByRole('textbox', { name: 'Search people' }))).toBe(true)
+    expect(fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Search people' }))).toBe(true)
     expect(fireEvent.mouseDown(screen.getByRole('textbox', { name: 'Name' }))).toBe(true)
     expect(onMouseDown).toHaveBeenCalledTimes(2)
   })
 
+  it('makes the search a combobox that controls the list', () => {
+    renderPanel()
+    const search = screen.getByRole('combobox', { name: 'Search people' })
+    const list = screen.getByRole('listbox', { name: 'People' })
+    expect(search).toHaveAttribute('aria-controls', list.id)
+    expect(search).toHaveAttribute('aria-expanded', 'true')
+    expect(search).toHaveAttribute('aria-autocomplete', 'list')
+  })
+
   it('keeps a Small search at 24px inside it', () => {
     renderPanel({ search: <FloatingInputSearch aria-label="Search people" size="small" /> })
-    expect(classes(screen.getByRole('textbox').closest('[data-state]'))).toContain('h-[24px]')
+    expect(classes(screen.getByRole('combobox').closest('[data-state]'))).toContain('h-[24px]')
   })
 
   it('holds the sections in a named listbox, each a group named by its title', () => {
@@ -437,6 +448,161 @@ describe('Floating Input panel', () => {
     const { container } = renderPanel()
     expect(classes(screen.getByRole('listbox'))).not.toContain('overflow-y-auto')
     expect(container.querySelector('[data-slots-fade]')).toBeNull()
+  })
+})
+
+describe('Floating Input panel: keyboard (not in Figma)', () => {
+  const PEOPLE = ['Alice', 'Dylan', 'Maya']
+
+  function Picker({ onPick, disabled }: { onPick: (name: string) => void; disabled?: string }) {
+    const [query, setQuery] = useState('')
+    const shown = PEOPLE.filter((name) => name.toLowerCase().includes(query.toLowerCase()))
+    return (
+      <FloatingInput
+        listProps={{ 'aria-label': 'People' }}
+        search={
+          <FloatingInputSearch
+            aria-label="Search people"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        }
+      >
+        <FloatingInputSection>
+          {shown.map((name) => (
+            <ListItemDefault
+              key={name}
+              mainText={name}
+              disabled={name === disabled}
+              onClick={() => onPick(name)}
+            />
+          ))}
+        </FloatingInputSection>
+      </FloatingInput>
+    )
+  }
+
+  const active = () =>
+    screen
+      .queryAllByRole('option')
+      .filter((row) => row.hasAttribute('data-active'))
+      .map((row) => row.textContent)
+
+  it('moves a highlight with ↓ and ↑, wrapping round, while focus stays in the search', () => {
+    render(<Picker onPick={() => {}} />)
+    const search = screen.getByRole('combobox')
+    expect(active()).toEqual([])
+    expect(fireEvent.keyDown(search, { key: 'ArrowDown' })).toBe(false)
+    expect(active()).toEqual(['Alice'])
+    expect(search).toHaveAttribute(
+      'aria-activedescendant',
+      screen.getByRole('option', { name: 'Alice' }).id,
+    )
+    fireEvent.keyDown(search, { key: 'ArrowDown' })
+    expect(active()).toEqual(['Dylan'])
+    fireEvent.keyDown(search, { key: 'ArrowUp' })
+    fireEvent.keyDown(search, { key: 'ArrowUp' })
+    expect(active()).toEqual(['Maya'])
+    fireEvent.keyDown(search, { key: 'ArrowDown' })
+    expect(active()).toEqual(['Alice'])
+    expect(search).toHaveFocus()
+  })
+
+  it('↑ first goes to the last row', () => {
+    render(<Picker onPick={() => {}} />)
+    fireEvent.keyDown(screen.getByRole('combobox'), { key: 'ArrowUp' })
+    expect(active()).toEqual(['Maya'])
+  })
+
+  it('Enter picks the highlighted row', () => {
+    const onPick = vi.fn()
+    render(<Picker onPick={onPick} />)
+    const search = screen.getByRole('combobox')
+    fireEvent.keyDown(search, { key: 'ArrowDown' })
+    fireEvent.keyDown(search, { key: 'ArrowDown' })
+    expect(fireEvent.keyDown(search, { key: 'Enter' })).toBe(false)
+    expect(onPick).toHaveBeenCalledWith('Dylan')
+  })
+
+  it('with one row left, highlights it and Enter picks it', () => {
+    const onPick = vi.fn()
+    render(<Picker onPick={onPick} />)
+    const search = screen.getByRole('combobox')
+    fireEvent.change(search, { target: { value: 'may' } })
+    expect(active()).toEqual(['Maya'])
+    fireEvent.keyDown(search, { key: 'Enter' })
+    expect(onPick).toHaveBeenCalledWith('Maya')
+  })
+
+  it('drops that highlight when more rows come back, and Enter then does nothing', () => {
+    const onPick = vi.fn()
+    render(<Picker onPick={onPick} />)
+    const search = screen.getByRole('combobox')
+    fireEvent.change(search, { target: { value: 'may' } })
+    fireEvent.change(search, { target: { value: 'a' } })
+    expect(active()).toEqual([])
+    expect(search).not.toHaveAttribute('aria-activedescendant')
+    expect(fireEvent.keyDown(search, { key: 'Enter' })).toBe(true)
+    expect(onPick).not.toHaveBeenCalled()
+  })
+
+  it('keeps a highlight made with the keys while its row is still shown', () => {
+    render(<Picker onPick={() => {}} />)
+    const search = screen.getByRole('combobox')
+    fireEvent.keyDown(search, { key: 'ArrowDown' })
+    fireEvent.change(search, { target: { value: 'a' } })
+    expect(active()).toEqual(['Alice'])
+    fireEvent.change(search, { target: { value: 'dy' } })
+    expect(active()).toEqual(['Dylan'])
+  })
+
+  it('skips disabled rows', () => {
+    render(<Picker onPick={() => {}} disabled="Dylan" />)
+    const search = screen.getByRole('combobox')
+    fireEvent.keyDown(search, { key: 'ArrowDown' })
+    fireEvent.keyDown(search, { key: 'ArrowDown' })
+    expect(active()).toEqual(['Maya'])
+  })
+
+  it('hands the highlight to the pointer, and the keys carry on from the pointed row', () => {
+    render(<Picker onPick={() => {}} />)
+    const search = screen.getByRole('combobox')
+    fireEvent.keyDown(search, { key: 'ArrowDown' })
+    fireEvent.pointerMove(screen.getByRole('option', { name: 'Dylan' }))
+    expect(active()).toEqual([])
+    expect(screen.getByRole('listbox')).not.toHaveAttribute('data-keyboard')
+    fireEvent.keyDown(search, { key: 'ArrowDown' })
+    expect(active()).toEqual(['Maya'])
+    expect(screen.getByRole('listbox')).toHaveAttribute('data-keyboard')
+  })
+
+  it("leaves other text fields' arrow keys alone", () => {
+    render(
+      <FloatingInput search={<FloatingInputSearch aria-label="Search people" />}>
+        <FloatingInputSection>
+          <ListItemDefault mainText="Alice" />
+          <li>
+            <input aria-label="Name" />
+          </li>
+        </FloatingInputSection>
+      </FloatingInput>,
+    )
+    expect(
+      fireEvent.keyDown(screen.getByRole('textbox', { name: 'Name' }), { key: 'ArrowDown' }),
+    ).toBe(true)
+  })
+
+  it("gives the highlighted row Figma's hover look, at once", () => {
+    render(<Picker onPick={() => {}} />)
+    fireEvent.keyDown(screen.getByRole('combobox'), { key: 'ArrowDown' })
+    const row = screen.getByRole('option', { name: 'Alice' })
+    expect(classes(row)).toEqual(
+      expect.arrayContaining([
+        'hover:bg-bg-transparent-light',
+        'data-active:bg-bg-transparent-light',
+        'in-data-keyboard:duration-0',
+      ]),
+    )
   })
 })
 

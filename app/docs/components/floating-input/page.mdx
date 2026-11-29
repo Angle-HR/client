@@ -27,7 +27,9 @@ import {
 } from '@/components/ui/floating-input'
 ```
 
-`FloatingInput` only draws the panel. Put it in a popover to place it next to its trigger, close it on Escape or a click outside, and move between its items with the arrow keys. On the jobs page that's `Floating` in `components/jobs/floating.tsx`.
+`FloatingInput` draws the panel and handles its keys. Put it in a popover to place it next to its trigger and close it on Escape or a click outside. On the jobs page that's `Floating` in `components/jobs/floating.tsx`.
+
+The product's menus and filters (the job row menu, the filter and sort menus) draw this panel themselves for now; they don't use this component yet.
 
 ## Opening it
 
@@ -35,7 +37,17 @@ While the panel is open its search is always active, as in Figma, where 53 of th
 
 <Example name="floating-input/opening" />
 
-The product's menus and filters (the job row menu, the filter and sort menus) draw this panel themselves for now; they don't use this component yet.
+## Keys
+
+Type to narrow the list, then use the keys:
+
+| Key | In the search                                                                                |
+| --- | -------------------------------------------------------------------------------------------- |
+| ↓   | Highlights the next row, or the first. After the last row it goes back to the first          |
+| ↑   | Highlights the row before, or the last                                                       |
+| ⏎   | Picks the highlighted row. When only one row is left it's highlighted already, so ⏎ picks it |
+
+The highlighted row has its hover look, straight away rather than with the hover's 100ms fade. Moving the pointer onto another row hands the highlight back to the mouse, and the keys carry on from there. Disabled rows are skipped. Try it in the example above: open it, type "man" and press ⏎.
 
 ## Parts
 
@@ -120,7 +132,7 @@ Nothing else in the panel moves.
 
 ## Accessibility
 
-The sections sit in a listbox: name it with `listProps={{ 'aria-label': … }}`, and add `'aria-multiselectable': true` for checkboxes. Each section with a title is a group named by it. The search needs an `aria-label`; its placeholder isn't a label. The back and close buttons are named "Back" and "Close"; change that with `navigationLabel`.
+The sections sit in a listbox: name it with `listProps={{ 'aria-label': … }}`, and add `'aria-multiselectable': true` for checkboxes. With a list, the search is a combobox that controls it, and points screen readers at the highlighted row with `aria-activedescendant`, so focus never leaves the search. Each section with a title is a group named by it. The search needs an `aria-label`; its placeholder isn't a label. The back and close buttons are named "Back" and "Close"; change that with `navigationLabel`.
 
 **Not in Figma, kept in code:**
 
@@ -130,6 +142,7 @@ The sections sit in a listbox: name it with `listProps={{ 'aria-label': … }}`,
 - The caret is 1.5px wide; Figma's is 1px. Asked for on 29 Nov 2026.
 - The caret starts its blink again, lit, each time it moves, so it stays solid while you type.
 - Clicking in the panel keeps focus in the search.
+- The arrow keys and Enter, and the highlighted row (Figma's hover look, shown at once). Asked for on 29 Nov 2026.
 
 **Figma oddities:**
 

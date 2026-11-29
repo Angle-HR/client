@@ -59,7 +59,7 @@ function ListItemContent({
   const iconColour =
     toned ||
     (hover && 'text-text-secondary') ||
-    'text-text-tertiary group-hover/list-item:text-text-secondary group-hover/list-item:ease-figma-in'
+    'text-text-tertiary group-hover/list-item:text-text-secondary group-hover/list-item:ease-figma-in group-data-active/list-item:text-text-secondary in-data-keyboard:duration-0'
   const mainColour = toned || 'text-text-secondary group-aria-selected/list-item:text-text-primary'
   const sub = 'text-body-xs text-text-light truncate'
   // Each sub-text truncates on its own, so the tooltip checks them too.

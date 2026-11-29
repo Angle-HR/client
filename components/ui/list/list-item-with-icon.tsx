@@ -54,13 +54,13 @@ const ListItemWithIcon = forwardRef<HTMLLIElement, ListItemWithIconProps>(functi
     ROW_SIZE[size],
     PADDING[size],
     // Figma oddity: this row's hover leaves with "Ease in" too.
-    'transition-colors duration-100 ease-figma-in',
+    'transition-colors duration-100 ease-figma-in in-data-keyboard:duration-0',
     isDisabled ? 'pointer-events-none' : 'cursor-pointer',
     isDisabled
       ? ''
       : resolvedState === 'hover'
         ? 'bg-bg-transparent-light'
-        : 'hover:bg-bg-transparent-light',
+        : 'hover:bg-bg-transparent-light data-active:bg-bg-transparent-light',
     className,
   ].join(' ')
 

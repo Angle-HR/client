@@ -54,13 +54,13 @@ const ListItemProd = forwardRef<HTMLLIElement, ListItemProdProps>(function ListI
   const classes = [
     'group/list-item flex w-full items-start rounded-xl-14 p-[8px]',
     // Figma: hover fades in and out over 100ms, ease out both ways.
-    'transition-colors duration-100 ease-figma-out',
+    'transition-colors duration-100 ease-figma-out in-data-keyboard:duration-0',
     isDisabled ? 'pointer-events-none' : 'cursor-pointer',
     isDisabled
       ? ''
       : resolved === 'hover'
         ? 'bg-bg-transparent-light'
-        : 'hover:bg-bg-transparent-light',
+        : 'hover:bg-bg-transparent-light data-active:bg-bg-transparent-light',
     className,
   ].join(' ')
 

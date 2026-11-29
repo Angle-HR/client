@@ -61,8 +61,8 @@ const ListItemDefault = forwardRef<HTMLLIElement, ListItemDefaultProps>(function
     : resolvedState === 'hover'
       ? hoverBg
       : danger
-        ? 'hover:bg-bg-danger'
-        : 'hover:bg-bg-transparent-light'
+        ? 'hover:bg-bg-danger data-active:bg-bg-danger'
+        : 'hover:bg-bg-transparent-light data-active:bg-bg-transparent-light'
 
   const classes = [
     // Figma: rows fill their container; 0/6 padding, 8px gap at both heights.

@@ -8,7 +8,9 @@ import {
   useState,
   type CSSProperties,
   type HTMLAttributes,
+  type KeyboardEvent,
   type MouseEvent,
+  type PointerEvent,
   type ReactNode,
 } from 'react'
 
@@ -63,8 +65,10 @@ interface FloatingInputProps extends Omit<HTMLAttributes<HTMLDivElement>, 'child
  * The panel menus, pickers and filters open in. Figma: Inputs/Floating Input ↕️
  * (7499:174620), values in floating-input.figma.ts.
  *
- * It only draws the panel: put it in a popover (the jobs page's `Floating`)
- * to place it, close it and move between its items with the arrow keys.
+ * With a search, the arrow keys move a highlight through the list items while
+ * focus stays in the search, and Enter picks the highlighted item, or the only
+ * one left. Put it in a popover (the jobs page's `Floating`) to place it and
+ * close it.
  */
 function FloatingInput({
   header,
@@ -78,10 +82,27 @@ function FloatingInput({
   className = '',
   style,
   onMouseDown,
+  onKeyDown,
+  onPointerMove,
   ...props
 }: FloatingInputProps): ReactNode {
   const listRef = useRef<HTMLDivElement>(null)
-  const panelContext = useMemo(() => ({ autoFocus: autoFocusSearch }), [autoFocusSearch])
+  const generatedListId = useId()
+  const listId = listProps?.id ?? generatedListId
+  const hasList = Boolean(children)
+  const panelContext = useMemo(
+    () => ({ autoFocus: autoFocusSearch, listId: hasList ? listId : undefined }),
+    [autoFocusSearch, hasList, listId],
+  )
+  // The row the arrow keys have highlighted. It's marked in the DOM, since the
+  // rows are the caller's: `data-active` gives it the hover look, and the
+  // search points screen readers at it with aria-activedescendant.
+  const active = useRef<{ row: HTMLElement | null; auto: boolean; pointed: HTMLElement | null }>({
+    row: null,
+    auto: false,
+    pointed: null,
+  })
+  const optionCount = useRef(0)
   const [overflowing, setOverflowing] = useState(false)
   const [atBottom, setAtBottom] = useState(true)
   const scrolls = maxHeight !== undefined
@@ -105,6 +126,110 @@ function FloatingInput({
       observer.disconnect()
     }
   }, [scrolls])
+
+  function options(): HTMLElement[] {
+    const list = listRef.current
+    if (!list) return []
+    return Array.from(list.querySelectorAll<HTMLElement>('[role="option"]')).filter(
+      (row) => row.getAttribute('aria-disabled') !== 'true' && !row.closest('[hidden]'),
+    )
+  }
+
+  function searchField(): HTMLInputElement | null {
+    return (
+      listRef.current
+        ?.closest('[data-floating-panel]')
+        ?.querySelector('input[data-floating-search]') ?? null
+    )
+  }
+
+  function highlight(row: HTMLElement | null, { auto = false, reveal = false } = {}) {
+    const current = active.current
+    if (current.row && current.row !== row) current.row.removeAttribute('data-active')
+    current.row = row
+    current.auto = auto && row !== null
+    const field = searchField()
+    if (!row) {
+      field?.removeAttribute('aria-activedescendant')
+      return
+    }
+    if (!row.id) row.id = `${listId}-option-${(optionCount.current += 1)}`
+    // Rows change at once while the keys are in use (see ROW_MOTION).
+    listRef.current?.setAttribute('data-keyboard', '')
+    row.setAttribute('data-active', '')
+    field?.setAttribute('aria-activedescendant', row.id)
+    const list = listRef.current
+    if (!reveal || !list || !scrolls) return
+    // Scroll the list, not the page, to show the row.
+    const box = list.getBoundingClientRect()
+    const rect = row.getBoundingClientRect()
+    if (rect.top < box.top) list.scrollTop -= box.top - rect.top
+    else if (rect.bottom > box.bottom) list.scrollTop += rect.bottom - box.bottom
+  }
+
+  // When the list changes: drop a highlight whose row has gone, and highlight
+  // the only row left, so Enter picks it.
+  useEffect(() => {
+    const list = listRef.current
+    if (!list) return
+    function sync() {
+      const rows = options()
+      const { row, auto } = active.current
+      if (row && (!rows.includes(row) || (auto && rows.length !== 1))) highlight(null)
+      if (!active.current.row && rows.length === 1) highlight(rows[0] ?? null, { auto: true })
+    }
+    sync()
+    if (typeof MutationObserver === 'undefined') return
+    const observer = new MutationObserver(sync)
+    observer.observe(list, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['aria-disabled', 'hidden'],
+    })
+    return () => observer.disconnect()
+  })
+
+  // In the search: ↓ and ↑ move the highlight, wrapping round at the ends as
+  // the jobs page's menus do; Enter clicks the highlighted row, or the only one.
+  function moveWithKeys(event: KeyboardEvent<HTMLDivElement>) {
+    onKeyDown?.(event)
+    if (event.defaultPrevented || event.nativeEvent.isComposing) return
+    if (!(event.target as HTMLElement).matches('input[data-floating-search]')) return
+    const rows = options()
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      if (rows.length === 0) return
+      event.preventDefault()
+      const down = event.key === 'ArrowDown'
+      const { row, pointed } = active.current
+      const from = row ?? (pointed && rows.includes(pointed) ? pointed : null)
+      const index = from ? rows.indexOf(from) : -1
+      const next =
+        index === -1
+          ? down
+            ? 0
+            : rows.length - 1
+          : (index + (down ? 1 : -1) + rows.length) % rows.length
+      highlight(rows[next] ?? null, { reveal: true })
+    } else if (event.key === 'Enter') {
+      const { row } = active.current
+      const pick = row && rows.includes(row) ? row : rows.length === 1 ? rows[0] : null
+      if (!pick) return
+      event.preventDefault()
+      pick.click()
+    }
+  }
+
+  // Moving the pointer onto another row hands the highlight back to the
+  // mouse, so only one row looks hovered; the arrow keys carry on from it.
+  function followPointer(event: PointerEvent<HTMLDivElement>) {
+    onPointerMove?.(event)
+    const row = (event.target as HTMLElement).closest<HTMLElement>('[role="option"]')
+    if (!row || !listRef.current?.contains(row)) return
+    active.current.pointed = row
+    listRef.current?.removeAttribute('data-keyboard')
+    if (active.current.row && active.current.row !== row) highlight(null)
+  }
 
   const panelStyle: CSSProperties = { width, ...style }
 
@@ -130,7 +255,10 @@ function FloatingInput({
           outline (no layout space), general shadow/small, clipped. */}
       <div
         {...props}
+        data-floating-panel=""
         onMouseDown={keepSearchFocused}
+        onKeyDown={moveWithKeys}
+        onPointerMove={followPointer}
         className={`relative flex flex-col overflow-clip rounded-t-lg-10 rounded-b-lg-12 bg-bg-light px-[1px] pt-[1px] pb-[5px] shadow-slots-small outline-[0.5px] -outline-offset-[0.5px] outline-border-transparent-medium ${className}`}
         style={panelStyle}
       >
@@ -143,6 +271,7 @@ function FloatingInput({
             <div
               role="listbox"
               {...listRest}
+              id={listId}
               ref={listRef}
               className={`flex flex-col ${scrolls ? `overflow-y-auto ${HIDE_NATIVE}` : ''} ${listClassName}`}
               style={scrolls ? { maxHeight, ...listStyle } : listStyle}
