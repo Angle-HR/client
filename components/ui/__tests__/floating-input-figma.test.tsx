@@ -401,6 +401,23 @@ describe('Floating Input panel', () => {
     expect(screen.getByRole('option', { name: 'Alice' })).toBeInTheDocument()
   })
 
+  it('is relative, and a position class in className replaces that', () => {
+    const panelOf = (className?: string) => {
+      const { container, unmount } = renderPanel({ className })
+      const list = classes(container.firstElementChild)
+      unmount()
+      return list
+    }
+    expect(panelOf()).toContain('relative')
+    for (const position of ['absolute', 'fixed', 'sticky', 'static', '!absolute']) {
+      const list = panelOf(`${position} top-[27px] left-0`)
+      expect(list).toContain(position)
+      expect(list).not.toContain('relative')
+    }
+    // A position at a breakpoint wins over the base by itself.
+    expect(panelOf('md:absolute')).toEqual(expect.arrayContaining(['relative', 'md:absolute']))
+  })
+
   it('takes a width', () => {
     const { container } = renderPanel({ width: 190 })
     expect(container.firstElementChild).toHaveStyle({ width: '190px' })

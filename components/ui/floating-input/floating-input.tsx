@@ -28,6 +28,9 @@ import {
   type FloatingSubHeaderSize,
 } from './floating-input.figma'
 
+/** An unprefixed position utility, e.g. `absolute` or `!fixed`. */
+const POSITION_CLASS = /(?:^|\s)!?(?:static|fixed|absolute|relative|sticky)(?=\s|$)/
+
 interface FloatingInputProps extends Omit<HTMLAttributes<HTMLDivElement>, 'children'> {
   /** Figma's "Show Header": a `FloatingHeader`. */
   header?: ReactNode
@@ -232,6 +235,10 @@ function FloatingInput({
   }
 
   const panelStyle: CSSProperties = { width, ...style }
+  // The panel is relative, for its scrollbar and fade. A position class in
+  // `className` (absolute, fixed…) replaces it: both are utilities of equal
+  // weight, so passing one alongside `relative` wouldn't reliably win.
+  const position = POSITION_CLASS.test(className) ? '' : 'relative'
 
   // Clicking a list item, a title or the panel's edge keeps the cursor in the
   // search, so you can carry on typing. Other text fields still take focus.
@@ -259,7 +266,7 @@ function FloatingInput({
         onMouseDown={keepSearchFocused}
         onKeyDown={moveWithKeys}
         onPointerMove={followPointer}
-        className={`relative flex flex-col overflow-clip rounded-t-lg-10 rounded-b-lg-12 bg-bg-light px-[1px] pt-[1px] pb-[5px] shadow-slots-small outline-[0.5px] -outline-offset-[0.5px] outline-border-transparent-medium ${className}`}
+        className={`${position} flex flex-col overflow-clip rounded-t-lg-10 rounded-b-lg-12 bg-bg-light px-[1px] pt-[1px] pb-[5px] shadow-slots-small outline-[0.5px] -outline-offset-[0.5px] outline-border-transparent-medium ${className}`}
         style={panelStyle}
       >
         {header}
