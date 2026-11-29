@@ -1,0 +1,113 @@
+import { CodeFieldStates } from '@/docs/components/code-input-states'
+import { DoDont, Guideline } from '@/docs/components/do-dont'
+import { Example } from '@/docs/components/example'
+import { FigmaReference } from '@/docs/components/figma-reference'
+import { PropsTable } from '@/docs/components/props-table'
+
+export const metadata = { title: 'Code input' }
+
+# Code input
+
+A box for code, such as a JSON payload or a webhook body. String values are shown in green.
+
+<Example name="code-input/overview" />
+
+```tsx
+import { InputCode } from '@/components/ui/input-code'
+```
+
+The box grows with the code. Drag the corner handle to set its height, and the code scrolls inside; double-click the handle to let it grow again. The language button in the corner shows the language ("JSON") and calls `onLanguageClick` when pressed.
+
+## Layout
+
+| Part             | Value                                                                       |
+| ---------------- | --------------------------------------------------------------------------- |
+| Field            | 12px padding, 12px between parts, 8px corners, 1px border                   |
+| Tool bar         | A 24px tertiary button with the language and a chevron, top right           |
+| Text box         | 4px above the first line's cap height, 12px below the last; 25px for a line |
+| Text             | Fira Code (Mono Body S), 13px on 23px lines                                 |
+| Secondary action | Off by default; a button under the code, on the right                       |
+| Group            | Label, field and helper 6px apart; the helper isn't inset                   |
+
+Below the `md` breakpoint the text is 16px, so iOS Safari doesn't zoom in (not in Figma).
+
+## States
+
+<CodeFieldStates />
+
+The same colours as the [text area](/docs/components/text-area):
+
+- **Placeholder** (empty): grey "Enter some code".
+- **Hover**: a darker border, only while the field is empty. 100ms, ease in.
+- **Focus**: a blue border. 100ms, ease out.
+- **Selected**: focus, with the selected code highlighted in blue.
+- **Filled**: keys and punctuation dark, string values green.
+- **Error**: a pink border.
+- **Disabled**: a grey fill, and text at 20%. Nothing is faded.
+
+## Secondary action
+
+Pass `secondaryAction` to put a button under the code. Figma's example is a blue tertiary "Generate" button.
+
+<Example name="code-input/validation" />
+
+**Figma oddities, copied as they are:**
+
+- On error the helper stays grey; only the field turns pink.
+- Only the empty field has a hover state.
+
+**Not in Figma, kept in code:**
+
+- The drag handle in the corner, as on the [text area](/docs/components/text-area), with the same 24px hit area.
+- The language button has no menu; `onLanguageClick` is yours to handle.
+- Numbers, `true`, `false` and `null` are dark, like keys. Figma's example only has strings.
+- Languages other than JSON are shown without colours.
+- The 16px text on small screens.
+
+## Usage
+
+<DoDont>
+  <Guideline kind="do">
+    Say what the code is for in the label, and what format it takes in the helper.
+  </Guideline>
+  <Guideline kind="dont">
+    Use it for plain text. Use a [text area](/docs/components/text-area).
+  </Guideline>
+  <Guideline kind="do">
+    Check the code as people type, and say what's wrong in `errorText`.
+  </Guideline>
+  <Guideline kind="dont">
+    Rely on the colours to show the code is valid. They only mark strings.
+  </Guideline>
+</DoDont>
+
+## Accessibility
+
+- The field is a real `<textarea>`, named by the label and described by the helper. Typing, selecting and pasting work as in any text box.
+- The coloured copy underneath is hidden from screen readers, so the code is read once.
+- An error sets `aria-invalid` and is announced as it appears.
+- Tab leaves the field; it doesn't insert a tab.
+
+## Props
+
+<PropsTable of="InputCode" />
+
+### CodeField
+
+<PropsTable of="CodeField" />
+
+## Figma
+
+<FigmaReference
+  src="/docs/figma/code-field.png"
+  href="https://www.figma.com/design/7jCMwDng7HF5g7F3tGXf0E/Open-HR?node-id=997-24057"
+  taken="26 Nov 2026"
+  alt="The code field in Figma: placeholder, hover, focus, selected, filled, error and disabled."
+/>
+
+<FigmaReference
+  src="/docs/figma/code-input.png"
+  href="https://www.figma.com/design/7jCMwDng7HF5g7F3tGXf0E/Open-HR?node-id=1053-47760"
+  taken="26 Nov 2026"
+  alt="The labelled code input in Figma, in the same seven states."
+/>

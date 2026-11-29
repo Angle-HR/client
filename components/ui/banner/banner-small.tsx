@@ -2,9 +2,12 @@
 
 import { type ReactNode } from 'react'
 
-import { type ButtonAccent, Button } from '../button/button'
+import { Button } from '../button/button'
 import { IconButton } from '../button/icon-button'
-import { CheckBadge, ExclamationTriangle, InformationCircle, XCircle } from '../icons'
+import { MaskIcon } from '../icons/mask-icon'
+import { showFullTextIfTruncated } from '../shared/overflow-title'
+
+import { BANNER_SMALL_CLOSE, BANNER_SMALL_ICONS, BANNER_SMALL_UNDO } from './banner.figma'
 
 type BannerSmallState = 'rest' | 'success' | 'error' | 'info'
 
@@ -19,11 +22,15 @@ interface BannerSmallProps {
   className?: string
 }
 
-const stateIcon: Record<BannerSmallState, ReactNode> = {
-  rest: <InformationCircle className="size-[14px]" />,
-  success: <CheckBadge className="size-[14px]" />,
-  error: <ExclamationTriangle className="size-[14px]" />,
-  info: <InformationCircle className="size-[14px]" />,
+// All values from banner.figma.ts (Figma node 2785:34165). Class strings are
+// spelled out so Tailwind can see them.
+
+// The icon has its own colour, not the message's.
+const iconClasses: Record<BannerSmallState, string> = {
+  rest: 'text-text-secondary',
+  success: 'text-text-success',
+  error: 'text-text-error',
+  info: 'text-text-banner-info',
 }
 
 const bgClasses: Record<BannerSmallState, string> = {
@@ -63,13 +70,6 @@ const outlineTextClasses: Record<BannerSmallState, string> = {
   info: 'text-text-banner-info',
 }
 
-const undoAccent: Record<BannerSmallState, ButtonAccent> = {
-  rest: 'default',
-  success: 'default',
-  error: 'red',
-  info: 'blue',
-}
-
 function BannerSmall({
   state = 'rest',
   outline = true,
@@ -81,6 +81,8 @@ function BannerSmall({
   className = '',
 }: BannerSmallProps) {
   const role = state === 'error' ? 'alert' : 'status'
+  // Figma oddity, kept: without an outline, the Undo variants use the outline icons.
+  const icon = BANNER_SMALL_ICONS[state][!outline && withButton ? 'outline' : 'solid']
   const ariaLive = state === 'error' ? ('assertive' as const) : ('polite' as const)
 
   const outerClasses = [
@@ -98,24 +100,32 @@ function BannerSmall({
       <div
         className={`flex min-w-0 flex-1 items-center gap-[4px] p-[8px] ${outline ? outlineTextClasses[state] : textClasses[state]}`}
       >
-        <span className="flex shrink-0" aria-hidden="true">
-          {stateIcon[state]}
-        </span>
-        {/* 14px line box: with the 8px padding it gives the design's 30px bar. */}
-        <span className="min-w-0 flex-1 truncate text-body-s leading-[14px] font-medium">
+        <MaskIcon src={`/dashboard/icons/${icon}.svg`} size={14} className={iconClasses[state]} />
+        {/* Trimmed to cap height (9px) and centred on the 14px icon, as in Figma. */}
+        <span
+          className="min-w-0 flex-1 truncate-cap text-trim-cap text-body-s font-medium"
+          onPointerEnter={showFullTextIfTruncated}
+        >
           {children}
         </span>
       </div>
       {withButton && (
-        <Button variant="secondary" size="sm" accent={undoAccent[state]} onClick={onUndo}>
+        <Button variant="secondary" size="sm" accent={BANNER_SMALL_UNDO[state]} onClick={onUndo}>
           Undo
         </Button>
       )}
       {showCloseButton && (
+        // The light Icon Button that fills on hover, its x-circle glyph 12.16px in
+        // the 14px box.
         <IconButton
-          variant="tertiary"
+          variant={BANNER_SMALL_CLOSE.variant}
           size="sm"
-          icon={<XCircle />}
+          icon={
+            <MaskIcon
+              src={`/dashboard/icons/${BANNER_SMALL_CLOSE.icon}.svg`}
+              size={BANNER_SMALL_CLOSE.maskSize}
+            />
+          }
           aria-label="Dismiss notification"
           onClick={onClose}
         />

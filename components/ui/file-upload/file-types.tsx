@@ -1,4 +1,5 @@
 import { FileTypeItem } from './file-type-item'
+import { FILE_TYPES } from './file-upload.figma'
 
 type FileTypesVariant = 'image' | 'document' | 'spreadsheet'
 
@@ -8,48 +9,21 @@ interface FileTypesProps {
 }
 
 /**
- * The decorative tile cluster at the top of an empty dropzone. Figma's own
- * "📊 JSON-CSV-Excel" variant renders three tiles fanned out, not the two the
- * Outline doc's prose describes — built to match Figma (the visual source of
- * truth) and flagging the mismatch here rather than picking one silently.
+ * Figma's FileType(s) (4937:48058): the tiles above the dropzone text, fanned
+ * out in a 138 × 70 frame. Each tile is placed by its own top-left corner and
+ * turned about it, as Figma does (Figma's angles are anticlockwise).
  */
 function FileTypes({ fileTypes, className = '' }: FileTypesProps) {
   return (
-    <div aria-hidden="true" className={`relative h-[70px] w-[138px] shrink-0 ${className}`}>
-      {fileTypes === 'image' && (
+    <div aria-hidden="true" className={`relative mx-auto h-[70px] w-[138px] shrink-0 ${className}`}>
+      {FILE_TYPES[fileTypes].map(({ type, x, y, rotation }) => (
         <FileTypeItem
-          type="image"
-          className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2"
+          key={type}
+          type={type}
+          className="absolute! origin-top-left"
+          style={{ left: x, top: y, transform: rotation ? `rotate(${-rotation}deg)` : undefined }}
         />
-      )}
-      {fileTypes === 'document' && (
-        <>
-          <FileTypeItem
-            type="word"
-            className="absolute top-1/2 left-1/2 -translate-x-[38px] -translate-y-1/2 -rotate-6"
-          />
-          <FileTypeItem
-            type="pdf"
-            className="absolute top-1/2 left-1/2 z-10 -translate-x-[2px] -translate-y-1/2 rotate-6"
-          />
-        </>
-      )}
-      {fileTypes === 'spreadsheet' && (
-        <>
-          <FileTypeItem
-            type="json"
-            className="absolute top-1/2 left-1/2 -translate-x-[58px] -translate-y-1/2 -rotate-6"
-          />
-          <FileTypeItem
-            type="csv"
-            className="absolute top-1/2 left-1/2 z-10 -translate-x-1/2 -translate-y-1/2"
-          />
-          <FileTypeItem
-            type="excel"
-            className="absolute top-1/2 left-1/2 translate-x-[18px] -translate-y-1/2 rotate-6"
-          />
-        </>
-      )}
+      ))}
     </div>
   )
 }

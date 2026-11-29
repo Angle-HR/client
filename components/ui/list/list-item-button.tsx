@@ -2,14 +2,19 @@
 
 import { forwardRef, type ReactNode, type MouseEventHandler } from 'react'
 
+import { Tag, type TagColor } from '../tags/tag'
+
 import { ListItemContent, type SubTextAlignment } from './list-item-content'
+import { ROW_MOTION, ROW_SIZE, type ListItemSize } from './list-item-shared'
+import { LIST_ITEM_BUTTON } from './list-item.figma'
 
 type ListItemButtonType = 'list-item' | 'tag'
-type ListItemButtonCount = 'one' | 'two'
+type ListItemButtonCount = 'one' | 'two' | 'three'
 type ListItemButtonState = 'rest' | 'hover' | 'disabled'
 
 interface ListItemButtonProps {
   type?: ListItemButtonType
+  /** How many trailing buttons Figma shows ("⦿ Button"). */
   button?: ListItemButtonCount
   mainText?: string
   subText?: string
@@ -18,18 +23,29 @@ interface ListItemButtonProps {
   iconContainer?: boolean
   icon?: ReactNode
   tagLabel?: string
-  tagColor?: string
+  /** Figma's tag is green, Large, removable. */
+  tagColor?: TagColor
+  onTagRemove?: () => void
+  /** Figma "Always display Button": show the buttons at rest, not only on hover. */
   alwaysShowButton?: boolean
+  /** 24px IconButtons: Figma uses variant "light" for one, "light-w-hover" for two or three. */
   trailingButton?: ReactNode
   trailingButton2?: ReactNode
+  trailingButton3?: ReactNode
+  /** Figma "🏗️ Height": 32 (default) or 24. */
+  size?: ListItemSize
   state?: ListItemButtonState
+  /** Not in Figma. */
   disabled?: boolean
   onClick?: MouseEventHandler<HTMLLIElement>
   className?: string
 }
 
+const PADDING: Record<ListItemSize, string> = { 32: 'pl-[6px] pr-[4px]', 24: 'pl-[6px] pr-[1px]' }
+
 const ListItemButton = forwardRef<HTMLLIElement, ListItemButtonProps>(function ListItemButton(
   {
+    type = 'list-item',
     button = 'one',
     mainText = '',
     subText,
@@ -37,9 +53,14 @@ const ListItemButton = forwardRef<HTMLLIElement, ListItemButtonProps>(function L
     withIcon = true,
     iconContainer = false,
     icon,
+    tagLabel,
+    tagColor = LIST_ITEM_BUTTON.tag.color,
+    onTagRemove,
     alwaysShowButton = false,
     trailingButton,
     trailingButton2,
+    trailingButton3,
+    size = 32,
     state,
     disabled = false,
     onClick,
@@ -50,15 +71,28 @@ const ListItemButton = forwardRef<HTMLLIElement, ListItemButtonProps>(function L
   const resolvedState = disabled ? 'disabled' : state || 'rest'
 
   const classes = [
-    'flex items-center justify-between w-[200px] h-[32px] rounded-sm-8 px-[6px] pr-[4px] transition-colors cursor-pointer group',
+    'group/list-item flex w-full items-center gap-[8px] cursor-pointer',
+    ROW_SIZE[size],
+    PADDING[size],
+    ROW_MOTION,
+    // Not in Figma: Button rows have no disabled state there.
     resolvedState === 'disabled' ? 'opacity-40 pointer-events-none' : '',
     resolvedState === 'hover' ? 'bg-bg-transparent-light' : 'hover:bg-bg-transparent-light',
     className,
   ].join(' ')
 
-  const buttonVisibility = alwaysShowButton
-    ? 'opacity-100'
-    : 'opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity'
+  // Figma shows the buttons on hover (or always). They fade rather than
+  // disappear so keyboard users can still tab to them.
+  const buttonVisibility =
+    alwaysShowButton || resolvedState === 'hover'
+      ? 'opacity-100'
+      : 'opacity-0 group-hover/list-item:opacity-100 focus-within:opacity-100 transition-opacity duration-100 ease-figma-out group-hover/list-item:ease-figma-in'
+
+  const buttons = [
+    trailingButton,
+    button !== 'one' ? trailingButton2 : null,
+    button === 'three' ? trailingButton3 : null,
+  ].filter(Boolean)
 
   return (
     <li
@@ -69,26 +103,40 @@ const ListItemButton = forwardRef<HTMLLIElement, ListItemButtonProps>(function L
       onClick={disabled ? undefined : onClick}
       className={classes}
     >
-      <ListItemContent
-        mainText={mainText}
-        subText={subText}
-        subTextAlignment={subTextAlignment}
-        withIcon={withIcon}
-        iconContainer={iconContainer}
-        icon={icon}
-      />
-      <span className={`inline-flex items-center gap-[2px] shrink-0 ${buttonVisibility}`}>
-        {trailingButton && (
-          <span className="inline-flex h-[24px] w-[24px] items-center justify-center">
-            {trailingButton}
-          </span>
-        )}
-        {button === 'two' && trailingButton2 && (
-          <span className="inline-flex h-[24px] w-[24px] items-center justify-center">
-            {trailingButton2}
-          </span>
-        )}
-      </span>
+      {type === 'tag' && tagLabel ? (
+        <span className="flex min-w-0 flex-1 items-center">
+          <Tag
+            label={tagLabel}
+            color={tagColor}
+            size={LIST_ITEM_BUTTON.tag.size}
+            removable={LIST_ITEM_BUTTON.tag.removable}
+            onRemove={onTagRemove}
+          />
+        </span>
+      ) : (
+        <ListItemContent
+          mainText={mainText}
+          subText={subText}
+          subTextAlignment={subTextAlignment}
+          withIcon={withIcon}
+          iconContainer={iconContainer}
+          icon={icon}
+          size={size}
+          hover={resolvedState === 'hover'}
+        />
+      )}
+      {buttons.length > 0 && (
+        <span
+          data-list-item-buttons
+          className={`inline-flex shrink-0 items-center gap-[2px] ${buttonVisibility}`}
+        >
+          {buttons.map((b, i) => (
+            <span key={i} className="inline-flex size-[24px] items-center justify-center">
+              {b}
+            </span>
+          ))}
+        </span>
+      )}
     </li>
   )
 })

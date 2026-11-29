@@ -6,6 +6,7 @@ import { ListItemContent } from '../list/list-item-content'
 import { ListItemDefault } from '../list/list-item-default'
 import { ListItemLocation } from '../list/list-item-location'
 import { ListItemMultiSelect } from '../list/list-item-multi-select'
+import { ListItemPicker } from '../list/list-item-picker'
 import { ListItemSelected } from '../list/list-item-selected'
 import { ListItemToggle } from '../list/list-item-toggle'
 import { ListItemWithIcon } from '../list/list-item-with-icon'
@@ -25,7 +26,8 @@ describe('ListItemContent', () => {
     render(<ListItemContent mainText="Main" subText="A" subText2="B" subTextAlignment="left" />)
     expect(screen.getByText('A')).toBeInTheDocument()
     expect(screen.getByText('B')).toBeInTheDocument()
-    expect(screen.getByText('·')).toBeInTheDocument()
+    // Figma: a "·" before each sub-text ("Main · A · B").
+    expect(screen.getAllByText('·')).toHaveLength(2)
   })
 
   it('renders icon when withIcon=true', () => {
@@ -114,7 +116,7 @@ describe('ListItemLocation', () => {
     const { container } = render(
       <ListItemLocation address="123 Main St" state="selected" showCheckMark />,
     )
-    const check = container.querySelector('svg')
+    const check = container.querySelector('[data-list-item-check]')
     expect(check).toBeInTheDocument()
     expect(check).toHaveClass('text-text-success')
     expect(check).not.toHaveClass('text-text-blue-accent')
@@ -122,12 +124,12 @@ describe('ListItemLocation', () => {
 
   it('reflects selected state', () => {
     render(<ListItemLocation address="123 Main St" state="selected" />)
-    expect(screen.getByRole('radio')).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByRole('radio')).toBeChecked()
   })
 
   it('reflects unselected state', () => {
     render(<ListItemLocation address="123 Main St" state="rest" />)
-    expect(screen.getByRole('radio')).toHaveAttribute('aria-checked', 'false')
+    expect(screen.getByRole('radio')).not.toBeChecked()
   })
 
   it('fires onClick', () => {
@@ -214,5 +216,24 @@ describe('ListItemWithIcon', () => {
   it('sets aria-disabled when disabled', () => {
     render(<ListItemWithIcon mainText="Export" disabled />)
     expect(screen.getByText('Export').closest('li')).toHaveAttribute('aria-disabled', 'true')
+  })
+})
+
+describe('ListItemPicker vertical layout matches Figma (Picker, 1127:43938)', () => {
+  it('is a 188px row, left-aligned, with padding minus the 1px border', () => {
+    render(<ListItemPicker layout="vertical" title="Individual" subText="Just me" />)
+    const card = screen.getByRole('radio')
+    expect(card.className).toContain('w-[188px]')
+    expect(card.className).toContain('text-left')
+    expect(card.className).toContain('px-[17px] py-[13px]')
+    expect(card.className).toContain('duration-100 ease-figma-out')
+  })
+
+  it('trims the title and sub-text to cap height, sub-text at 19.2px', () => {
+    render(<ListItemPicker layout="vertical" title="Individual" subText="Just me" />)
+    expect(screen.getByText('Individual').className).toContain('text-trim-cap')
+    const sub = screen.getByText('Just me').className
+    expect(sub).toContain('leading-[19.2px]')
+    expect(sub).toContain('[text-box:trim-both_cap_alphabetic]')
   })
 })

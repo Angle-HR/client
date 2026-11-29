@@ -15,6 +15,7 @@ import {
   TextInput,
   Toggle,
 } from '@/components/ui'
+import { ListItemContent } from '@/components/ui/list'
 import {
   PURPOSE_MAX_LENGTH,
   QUESTION_SECTIONS,
@@ -129,7 +130,6 @@ function ApplicationFormBuilder({
       <div className="flex h-[24px] items-center">
         <TextButton
           size="md"
-          className="text-text-primary!"
           iconLeft={<DashboardIcon name="chevron-left-solid" size={11} />}
           href={backHref}
         >
@@ -289,27 +289,37 @@ function ApplicationFormBuilder({
         open={pickingFor !== null}
         title="Add a question"
         titleAccent="blue"
-        icon={<DashboardIcon name="plus-solid" size={11} />}
-        width={700}
+        icon={<DashboardIcon name="plus-solid" size={14} />}
+        width={584}
+        padding={20}
+        gap={10}
         onClose={() => setPickingFor(null)}
       >
-        <div className="grid grid-cols-3 gap-[24px]">
+        {/* Figma 9270:378041: three columns 12px apart; in each, a Caption/M
+            Semibold label (cap-trimmed in a 20px row) 12px above List
+            Item/Default rows that touch. The rows stay buttons so they can be
+            reached with the keyboard. */}
+        <div className="grid grid-cols-3 gap-[12px]">
           {(['Input', 'Choice', 'Others'] as const).map((group) => (
-            <div key={group} className="flex flex-col gap-[4px]">
-              <span className="px-[8px] pb-[6px] text-body-xs font-medium text-text-tertiary">
-                {group}
+            <div key={group} className="flex flex-col gap-[12px]">
+              <span className="p-[6px] text-caption-m leading-17_6 font-semibold text-text-secondary">
+                <span className="block text-trim-cap">{group}</span>
               </span>
-              {QUESTION_TYPES.filter((option) => option.group === group).map((option) => (
-                <button
-                  key={option.type}
-                  type="button"
-                  onClick={() => startDraft(option.type)}
-                  className="flex h-[32px] items-center gap-[8px] rounded-[7px] px-[8px] text-left text-body-s text-text-secondary hover:bg-bg-transparent-light"
-                >
-                  <DashboardIcon name={TYPE_ICONS[option.type]} size={12} />
-                  {option.label}
-                </button>
-              ))}
+              <div className="flex flex-col">
+                {QUESTION_TYPES.filter((option) => option.group === group).map((option) => (
+                  <button
+                    key={option.type}
+                    type="button"
+                    onClick={() => startDraft(option.type)}
+                    className="group/list-item flex h-[32px] w-full items-center gap-[8px] rounded-sm-8 px-[6px] text-left transition-colors duration-100 ease-figma-out hover:bg-bg-transparent-light hover:ease-figma-in"
+                  >
+                    <ListItemContent
+                      mainText={option.label}
+                      icon={<DashboardIcon name={TYPE_ICONS[option.type]} size={14} />}
+                    />
+                  </button>
+                ))}
+              </div>
             </div>
           ))}
         </div>

@@ -3,6 +3,7 @@
 import { forwardRef, type ReactNode, type MouseEventHandler } from 'react'
 
 import { ListItemContent, type SubTextAlignment } from './list-item-content'
+import { ROW_MOTION, ROW_SIZE, type ListItemSize } from './list-item-shared'
 
 type ListItemDefaultState = 'rest' | 'hover' | 'disabled'
 
@@ -14,8 +15,10 @@ interface ListItemDefaultProps {
   iconContainer?: boolean
   icon?: ReactNode
   /** A leading visual (e.g. a flag) rendered before the content, outside the
-   * square icon slot so non-square artwork isn't clipped. */
+   * square icon slot so non-square artwork isn't clipped. Not in Figma. */
   leadingVisual?: ReactNode
+  /** Figma "🏗️ Height": 32 (default) or 24. */
+  size?: ListItemSize
   danger?: boolean
   state?: ListItemDefaultState
   disabled?: boolean
@@ -23,6 +26,8 @@ interface ListItemDefaultProps {
    * represents the current value in a listbox. */
   selected?: boolean
   onClick?: MouseEventHandler<HTMLLIElement>
+  /** The row's id, e.g. for a combobox's aria-activedescendant. */
+  id?: string
   className?: string
 }
 
@@ -35,30 +40,37 @@ const ListItemDefault = forwardRef<HTMLLIElement, ListItemDefaultProps>(function
     iconContainer = false,
     icon,
     leadingVisual,
+    size = 32,
     danger = false,
     state,
     disabled = false,
     selected = false,
     onClick,
+    id,
     className = '',
   },
   ref,
 ) {
   const resolvedState = disabled ? 'disabled' : state || 'rest'
+  const isDisabled = resolvedState === 'disabled'
 
   // Full literal class names — Tailwind's JIT scanner cannot see interpolated strings.
-  const bgClass = danger
-    ? resolvedState === 'hover'
-      ? 'bg-bg-danger'
-      : 'hover:bg-bg-danger'
+  const hoverBg = danger ? 'bg-bg-danger' : 'bg-bg-transparent-light'
+  const bgClass = isDisabled
+    ? ''
     : resolvedState === 'hover'
-      ? 'bg-bg-transparent-light'
-      : 'hover:bg-bg-transparent-light'
+      ? hoverBg
+      : danger
+        ? 'hover:bg-bg-danger'
+        : 'hover:bg-bg-transparent-light'
 
   const classes = [
-    'group/list-item flex items-center w-[200px] h-[32px] rounded-sm-8 px-[6px] transition-colors cursor-pointer',
-    leadingVisual ? 'gap-[8px]' : '',
-    resolvedState === 'disabled' ? 'opacity-40 pointer-events-none' : '',
+    // Figma: rows fill their container; 0/6 padding, 8px gap at both heights.
+    'group/list-item flex w-full items-center gap-[8px] px-[6px]',
+    ROW_SIZE[size],
+    ROW_MOTION,
+    // Figma's disabled row isn't faded: its text and icon turn text/Tetiary.
+    isDisabled ? 'pointer-events-none' : 'cursor-pointer',
     bgClass,
     className,
   ].join(' ')
@@ -66,6 +78,7 @@ const ListItemDefault = forwardRef<HTMLLIElement, ListItemDefaultProps>(function
   return (
     <li
       ref={ref}
+      id={id}
       role="option"
       aria-selected={selected}
       aria-disabled={disabled}
@@ -80,7 +93,10 @@ const ListItemDefault = forwardRef<HTMLLIElement, ListItemDefaultProps>(function
         withIcon={withIcon}
         iconContainer={iconContainer}
         icon={icon}
+        size={size}
+        hover={resolvedState === 'hover'}
         danger={danger}
+        disabled={isDisabled}
       />
     </li>
   )

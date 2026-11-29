@@ -1,206 +1,158 @@
 'use client'
 
-import {
-  useId,
-  useRef,
-  useState,
-  type ChangeEvent,
-  type DragEvent,
-  type KeyboardEvent,
-} from 'react'
+import { useId, useRef, type ChangeEvent } from 'react'
 
+import { Avatar } from '../avatar/avatar'
 import { IconButton } from '../button/icon-button'
-import { XMark } from '../icons'
+import { MaskIcon } from '../icons/mask-icon'
 import { HelperText } from '../input/helper-text'
+import { LabelWrapper } from '../input/label-wrapper'
+import { Chip } from '../tags/chip'
 
-import { FileDropzoneText } from './file-dropzone-text'
-import { FileTypes } from './file-types'
+import { IMAGE_UPLOAD } from './file-upload.figma'
+import { UploadDropzone, type UploadSize } from './upload-dropzone'
 
-type ImageUploadSize = 'button' | 'small' | 'medium' | 'large'
+type ImageUploadSize = UploadSize
 
 interface ImageUploadProps {
   label?: string
   helperText?: string
+  /** Sets the error state. Small shows it in the helper; Medium and Large inside the field. */
   errorText?: string
   size?: ImageUploadSize
+  /** The uploaded image. Set it to show the Uploaded state. */
   imageUrl?: string
+  /** The file name in the Medium and Large chip. */
+  imageName?: string
   imageAlt?: string
   onImageSelected?: (file: File) => void
   onRemoveImage?: () => void
   accept?: string
   maxSizeMb?: number
+  required?: boolean
   disabled?: boolean
   id?: string
   className?: string
 }
 
-const emptySizeClasses: Record<ImageUploadSize, string> = {
-  button: 'w-[186px] h-[62px] justify-center px-[12px] py-[8px]',
-  small: 'w-[72px] h-[102px] justify-center px-[8px] py-[12px]',
-  medium: 'w-full max-w-[300px] h-[120px] justify-center px-[12px] py-[16px]',
-  large: 'w-full max-w-[300px] h-[203px] justify-center px-[12px] py-[24px]',
-}
-
-// The Uploaded state collapses to a compact thumbnail footprint rather than
-// keeping the empty dropzone's height — Button has no Uploaded state in Figma.
-const uploadedSizeClasses: Record<Exclude<ImageUploadSize, 'button'>, string> = {
-  small: 'h-[102px] w-[72px]',
-  medium: 'h-[50px] w-[107px]',
-  large: 'h-[50px] w-[127px]',
-}
-
-const showIcons: Record<ImageUploadSize, boolean> = {
-  button: false,
-  small: false,
-  medium: true,
-  large: true,
-}
-
+/** Figma's ImageUpload (4939:50113). */
 function ImageUpload({
   label,
   helperText,
   errorText,
   size = 'large',
   imageUrl,
+  imageName,
   imageAlt,
   onImageSelected,
   onRemoveImage,
   accept = 'image/*',
   maxSizeMb,
+  required,
   disabled = false,
-  id: externalId,
+  id,
   className = '',
 }: ImageUploadProps) {
   const generatedId = useId()
-  const inputId = externalId || generatedId
-  const hintId = `${inputId}-hint`
-  const helperId = `${inputId}-helper`
+  const fieldId = id ?? generatedId
+  const helperId = `${fieldId}-helper`
   const inputRef = useRef<HTMLInputElement>(null)
-  const [dragOver, setDragOver] = useState(false)
-
-  const hasError = Boolean(errorText)
-  const isUploaded = Boolean(imageUrl)
-  const uploadedSize = size === 'button' ? 'medium' : size
-
-  function openPicker() {
+  const error = Boolean(errorText)
+  const helper = error && size === 'small' ? errorText : helperText
+  const name = imageName ?? imageAlt ?? 'Image'
+  const select = (list: File[]) => {
+    if (list[0]) onImageSelected?.(list[0])
+  }
+  const open = () => {
     if (!disabled) inputRef.current?.click()
   }
 
-  function handleKeyDown(e: KeyboardEvent<HTMLDivElement>) {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault()
-      openPicker()
-    }
-  }
-
-  function handleChange(e: ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0]
-    if (file) onImageSelected?.(file)
-    e.target.value = ''
-  }
-
-  function handleDrop(e: DragEvent<HTMLDivElement>) {
-    e.preventDefault()
-    setDragOver(false)
-    if (disabled) return
-    const file = e.dataTransfer.files[0]
-    if (file) onImageSelected?.(file)
-  }
-
-  const hiddenInput = (
-    <input
-      ref={inputRef}
-      id={inputId}
-      type="file"
-      hidden
-      accept={accept}
-      disabled={disabled}
-      onChange={handleChange}
-    />
-  )
+  let body
+  if (!imageUrl)
+    body = (
+      <UploadDropzone
+        size={size}
+        buttonLabel={IMAGE_UPLOAD.button.label}
+        smallIcon={IMAGE_UPLOAD.icon.small}
+        mediumIcon={IMAGE_UPLOAD.icon.medium}
+        tiles="image"
+        formats={[...IMAGE_UPLOAD.formats]}
+        maxSizeMb={maxSizeMb}
+        error={error}
+        errorMessage={size === 'small' ? undefined : errorText}
+        controlLabel={label ? `Upload ${label}` : 'Upload an image'}
+        describedBy={helper ? helperId : undefined}
+        disabled={disabled}
+        onOpen={open}
+        onDropFiles={select}
+      />
+    )
+  else if (size === 'small' || size === 'button')
+    body = (
+      // Figma: the image alone. The remove button on hover and focus is not in Figma.
+      <span className="group/image relative inline-flex w-fit">
+        <Avatar type="image" size={44} circular={false} src={imageUrl} alt={imageAlt ?? name} />
+        <IconButton
+          variant="light"
+          size="xs"
+          icon={<MaskIcon src="/dashboard/icons/x-mark-solid.svg" size={10} />}
+          aria-label={`Remove ${name}`}
+          onClick={onRemoveImage}
+          disabled={disabled}
+          className="absolute -top-[6px] -right-[6px] rounded-full bg-bg-secondary opacity-0 shadow-[0_0_0_0.5px_var(--color-border-transparent-medium)] group-focus-within/image:opacity-100 group-hover/image:opacity-100"
+        />
+      </span>
+    )
+  else
+    body = (
+      <Chip
+        label={name}
+        removable
+        onRemove={onRemoveImage}
+        disabled={disabled}
+        className="w-fit"
+        icon={
+          size === 'large' ? (
+            <Avatar type="image-border" size={14} circular={false} src={imageUrl} alt="" />
+          ) : (
+            <Avatar
+              type="icon"
+              colour="blue"
+              size={14}
+              circular={false}
+              icon={<MaskIcon src="/dashboard/icons/photo-solid.svg" size={10} />}
+            />
+          )
+        }
+      />
+    )
 
   return (
-    <div className={`flex flex-col gap-[6px] ${className}`}>
-      {label && (
-        <label
-          htmlFor={inputId}
-          className="h-[9px] pl-[3px] text-[12px] leading-none font-semibold text-text-tertiary"
-        >
-          {label}
-        </label>
-      )}
-
-      {isUploaded ? (
-        <div
-          className={`group relative overflow-clip rounded-sm-8 bg-bg-transparent-light ${uploadedSizeClasses[uploadedSize]}`}
-        >
-          {/* eslint-disable-next-line @next/next/no-img-element -- framework-agnostic design-system primitive, matches Avatar's convention */}
-          <img
-            src={imageUrl}
-            alt={imageAlt ?? (label ? `${label} preview` : 'Uploaded image preview')}
-            className="size-full object-cover"
-          />
-          <div className="absolute top-[4px] right-[4px] z-10 flex gap-[2px] opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
-            <IconButton
-              variant="light"
-              size="sm"
-              icon={<XMark />}
-              aria-label={label ? `Remove ${label}` : 'Remove image'}
-              onClick={onRemoveImage}
-            />
-          </div>
-          <button
-            type="button"
-            onClick={openPicker}
-            disabled={disabled}
-            aria-label={label ? `Change ${label}` : 'Change image'}
-            className="absolute inset-0 opacity-0 transition-opacity group-hover:bg-black/20 group-hover:opacity-100 group-focus-within:opacity-100"
-          >
-            <span className="text-[12px] font-medium text-white">Change</span>
-          </button>
-          {hiddenInput}
+    <div className={`flex flex-col gap-[6px] ${disabled ? 'opacity-40' : ''} ${className}`}>
+      {label ? <LabelWrapper label={label} required={required} htmlFor={fieldId} /> : null}
+      {body}
+      <input
+        ref={inputRef}
+        id={fieldId}
+        type="file"
+        className="sr-only"
+        tabIndex={-1}
+        aria-hidden="true"
+        accept={accept}
+        required={required && !imageUrl}
+        disabled={disabled}
+        onChange={(event: ChangeEvent<HTMLInputElement>) => {
+          select(Array.from(event.target.files ?? []))
+          event.target.value = ''
+        }}
+      />
+      {helper ? (
+        <div role={error && size === 'small' ? 'alert' : undefined} className="flex">
+          <HelperText id={helperId} state={error && size === 'small' ? 'error' : 'neutral'}>
+            {helper}
+          </HelperText>
         </div>
-      ) : (
-        <div
-          role="button"
-          tabIndex={disabled ? -1 : 0}
-          aria-disabled={disabled}
-          aria-describedby={hintId}
-          onClick={openPicker}
-          onKeyDown={handleKeyDown}
-          onDragEnter={() => !disabled && setDragOver(true)}
-          onDragOver={(e) => e.preventDefault()}
-          onDragLeave={() => setDragOver(false)}
-          onDrop={handleDrop}
-          data-state={hasError ? 'error' : dragOver ? 'hover' : 'rest'}
-          className={`flex cursor-pointer flex-col items-center gap-[14px] rounded-sm-8 border border-dashed bg-bg-transparent-light transition-colors ${
-            hasError ? 'border-border-input-error' : 'border-border-transparent-medium'
-          } ${disabled ? 'pointer-events-none opacity-40' : ''} ${emptySizeClasses[size]}`}
-        >
-          {showIcons[size] && <FileTypes fileTypes="image" />}
-          {size === 'button' ? (
-            <p id={hintId} className="text-[12px] leading-[16px]">
-              <span className="text-[13px] font-medium text-btn-blue-tertiary">Attach</span>{' '}
-              <span className="text-text-secondary">or drag and drop here</span>
-            </p>
-          ) : (
-            <div id={hintId}>
-              <FileDropzoneText
-                state={hasError ? 'error' : 'rest'}
-                formats={['SVG', 'WebP', 'PNG', 'JPEG']}
-                maxSizeMb={maxSizeMb}
-              />
-            </div>
-          )}
-          {hiddenInput}
-        </div>
-      )}
-
-      {(helperText || errorText) && (
-        <HelperText id={helperId} state={hasError ? 'error' : 'neutral'} className="pl-[3px]">
-          {hasError ? errorText : helperText}
-        </HelperText>
-      )}
+      ) : null}
     </div>
   )
 }

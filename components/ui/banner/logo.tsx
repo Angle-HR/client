@@ -24,19 +24,62 @@ function LogoMark({ className }: { className?: string }) {
   )
 }
 
+// All values from banner.figma.ts (LOGO). Class strings are spelled out so
+// Tailwind can see them.
 const markSizeClasses: Record<LogoSize, string> = {
-  sm: 'size-[23px]',
-  lg: 'size-[40px]',
+  sm: 'size-[23.36px]',
+  lg: 'size-[40.06px]',
   favicon: 'size-[32px]',
 }
 
+// The wordmark's 0.5px (0.858px) stroke is an inset shadow: a border that thin
+// would round to a whole pixel, and Figma doesn't count it in the layout.
 const wordmarkClasses: Record<'sm' | 'lg', string> = {
-  sm: 'ml-[4px] gap-[4px] rounded-sm-6 border-[0.5px] px-[4px] py-[4.4px] text-[13px]',
-  lg: 'ml-[6.86px] gap-[6.86px] rounded-[10.29px] border-[0.858px] px-[6.86px] py-[7.55px] text-[22.3px]',
+  sm: 'gap-[4px] rounded-[6px] px-[4px] py-[4.4px] text-[13px] shadow-[inset_0_0_0_0.5px_var(--color-border-transparent-strong)]',
+  lg: 'gap-[6.861px] rounded-[10.291px] px-[6.861px] py-[7.547px] text-[22.297px] shadow-[inset_0_0_0_0.858px_var(--color-border-transparent-strong)]',
+}
+
+// Figma sets each letter as its own layer, rounds its width up to a whole
+// pixel and overlaps the next one by 0.7px (1.2px at 40).
+const LETTERS = {
+  sm: {
+    overlap: '-space-x-[0.7px]',
+    O: 'w-[11px]',
+    P: 'w-[9px]',
+    E: 'w-[8px]',
+    N: 'w-[10px]',
+    H: 'w-[10px]',
+    R: 'w-[9px]',
+  },
+  lg: {
+    overlap: '-space-x-[1.2px]',
+    O: 'w-[18px]',
+    P: 'w-[15px]',
+    E: 'w-[14px]',
+    N: 'w-[17px]',
+    H: 'w-[17px]',
+    R: 'w-[15px]',
+  },
+} as const
+
+function Word({ text, size }: { text: 'OPEN' | 'HR'; size: 'sm' | 'lg' }) {
+  return (
+    <span className={`flex ${LETTERS[size].overlap}`}>
+      {[...text].map((letter, i) => (
+        <span
+          key={i}
+          className={`text-trim-cap ${LETTERS[size][letter as keyof (typeof LETTERS)['sm']]}`}
+        >
+          {letter}
+        </span>
+      ))}
+    </span>
+  )
 }
 
 /**
- * The fixed brand lockup — icon mark + "OPEN HR" wordmark.
+ * The fixed brand lockup — icon mark + "OPEN HR" wordmark, side by side with
+ * no gap.
  *
  * Figma note: two near-identical `logo` component sets exist in the file
  * (node 2672:38472 and node 5165:104242); the second is a superset (it adds
@@ -55,13 +98,18 @@ function Logo({ size = 'sm', className = '' }: LogoProps) {
   const isLg = size === 'lg'
 
   return (
-    <div className={`inline-flex items-center ${isLg ? 'h-[40px]' : 'h-[24px]'} ${className}`}>
+    <div
+      role="img"
+      aria-label="Open HR"
+      className={`inline-flex items-center ${isLg ? 'h-[40px]' : 'h-[24px]'} ${className}`}
+    >
       <LogoMark className={`shrink-0 text-text-primary ${markSizeClasses[size]}`} />
       <div
-        className={`inline-flex items-center border-border-transparent-strong font-semibold whitespace-nowrap text-text-primary ${wordmarkClasses[size]}`}
+        aria-hidden="true"
+        className={`inline-flex items-center font-semibold whitespace-nowrap text-text-primary ${wordmarkClasses[size]}`}
       >
-        <span>OPEN</span>
-        <span>HR</span>
+        <Word text="OPEN" size={size} />
+        <Word text="HR" size={size} />
       </div>
     </div>
   )

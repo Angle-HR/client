@@ -1,6 +1,9 @@
+import { toTag, type Tag } from './pipeline'
+
 import type {
   ApiApplicationAnswer,
   ApiApplicationDetail,
+  ApiApplicationFile,
   ApiApplicationSummary,
   ApplicationListQuery,
 } from './api-types'
@@ -38,25 +41,44 @@ interface Applicant {
   hasFiles: boolean
   isNew: boolean
   submittedAt: string
+  stageId: string
+  followed: boolean
+  noteCount: number
+  tagIds: string[]
 }
 
 interface ApplicantAnswer {
   questionId: string
   label: string
   section: string
+  /** The form's question type, e.g. phone_number or short_text. */
+  type: string
   /** The answer as text. Empty for a file, which shows its link instead. */
   text: string
   fileId?: string
 }
 
+/** A file the candidate uploaded. Its link is asked for when it is opened. */
+interface ApplicantFile {
+  id: string
+  questionId: string
+  filename: string
+  contentType: string
+  sizeBytes: number
+}
+
 interface ApplicantDetail extends Applicant {
   answers: ApplicantAnswer[]
+  files: ApplicantFile[]
   canDecide: boolean
   statusNote: string
   decidedAt: string
   consentGivenAt: string
   retentionUntil: string
   reviewNote: string
+  /** The code of the reason it was disqualified for. */
+  disqualifyReason: string
+  tags: Tag[]
 }
 
 function toStatus(status: string | undefined): ApplicationStatus {
@@ -77,6 +99,10 @@ function toApplicant(row: ApiApplicationSummary): Applicant {
     hasFiles: row.has_files ?? false,
     isNew: row.opened === false,
     submittedAt: row.submitted_at ?? '',
+    stageId: row.stage_id ?? '',
+    followed: row.followed ?? false,
+    noteCount: row.note_count ?? 0,
+    tagIds: row.tag_ids ?? [],
   }
 }
 
@@ -94,8 +120,19 @@ function toAnswer(answer: ApiApplicationAnswer): ApplicantAnswer {
     questionId: answer.question_id ?? '',
     label: answer.label ?? '',
     section: answer.section ?? '',
+    type: answer.type ?? '',
     text: answer.file_id ? '' : answerText(answer.value),
     fileId: answer.file_id || undefined,
+  }
+}
+
+function toFile(file: ApiApplicationFile): ApplicantFile {
+  return {
+    id: file.id ?? '',
+    questionId: file.question_id ?? '',
+    filename: file.filename ?? 'File',
+    contentType: file.content_type ?? '',
+    sizeBytes: file.size_bytes ?? 0,
   }
 }
 
@@ -103,12 +140,15 @@ function toApplicantDetail(row: ApiApplicationDetail): ApplicantDetail {
   return {
     ...toApplicant(row),
     answers: (row.answers ?? []).map(toAnswer),
+    files: (row.files ?? []).map(toFile),
     canDecide: row.can_decide ?? false,
     statusNote: row.status_note ?? '',
     decidedAt: row.decided_at ?? '',
     consentGivenAt: row.consent_given_at ?? '',
     retentionUntil: row.retention_until ?? '',
     reviewNote: row.review?.note ?? '',
+    disqualifyReason: row.disqualify_reason ?? '',
+    tags: (row.tags ?? []).map(toTag),
   }
 }
 
@@ -122,6 +162,9 @@ function applicationListParams(
   if (query.source) params.source = query.source
   if (query.q?.trim()) params.q = query.q.trim()
   if (query.new) params.new = true
+  if (query.stage) params.stage = query.stage
+  if (query.tag) params.tag = query.tag
+  if (query.followed) params.followed = true
   if (query.limit) params.limit = query.limit
   if (cursor) params.cursor = cursor
   return params
@@ -135,4 +178,4 @@ export {
   toApplicant,
   toApplicantDetail,
 }
-export type { Applicant, ApplicantAnswer, ApplicantDetail, ApplicationStatus }
+export type { Applicant, ApplicantAnswer, ApplicantDetail, ApplicantFile, ApplicationStatus }

@@ -1,0 +1,134 @@
+import { DoDont, Guideline } from '@/docs/components/do-dont'
+import { Example } from '@/docs/components/example'
+import { FigmaReference } from '@/docs/components/figma-reference'
+import { PropsTable } from '@/docs/components/props-table'
+import { TabsStates } from '@/docs/components/tabs-states'
+
+export const metadata = { title: 'Tabs' }
+
+# Tabs
+
+A row of tabs that switches what the page below shows, with room for a view icon before the tabs and actions after them. The jobs list, the candidate list and panel, hiring settings, the job preview and the public job page all use it.
+
+<Example name="tabs/overview" />
+
+Each tab can show a count after its label. The selected tab is underlined; the line sits on the bar's own hairline.
+
+```tsx
+import { Tabs } from '@/components/ui/tabs'
+```
+
+## Parts
+
+| Part           | Value                                                                                                                                     |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Bar            | 41px tall, fills its container, clips its content. A 0.5px line along the bottom, border/transparent/medium (black 8%, white 10% dark)    |
+| Row            | 37px, sits on the bottom edge of the bar, so tabs touch the hairline                                                                      |
+| Start          | 7px each side: the `leading` slot, then the tabs, no gap between them                                                                     |
+| Tabs           | 4px apart                                                                                                                                 |
+| End            | the `trailing` slot, 10px each side, actions 2px apart, centred on the row                                                                |
+| Tab            | 37px tall (14px top and bottom, 12px each side round cap-height text), hugs its label. Top corners 10px, 8px on hover                     |
+| Label          | Inter/Body/xS/Medium, 12px, trimmed to cap height. text/secondary (#666, #b3b3b3 dark); text/primary (#333, #ebebeb) on hover or selected |
+| Counter        | 3px after the label, bottom-aligned so the baselines meet. Inter/Caption/M/Regular, 11px, trimmed to cap height                           |
+| Counter dot    | "·", 3px from the number, text/tertiary (#999, #818181 dark)                                                                              |
+| Counter number | text/tertiary in every state, selected included                                                                                           |
+| Hover fill     | bg/transparent/lighter: black 2%, white 3% in dark                                                                                        |
+| Underline      | selected only: 1px along the tab's bottom edge, border/selection-controls/rest (#666, #b3b3b3 dark)                                       |
+
+## States
+
+<TabsStates />
+
+## Motion
+
+| Change                      | Figma prototype                | Code                                         |
+| --------------------------- | ------------------------------ | -------------------------------------------- |
+| Rest → hover                | Smart animate, 50ms, ease in   | fill, corners and label colour, 50ms ease in |
+| Hover → rest                | Smart animate, 50ms, ease out  | 50ms ease out                                |
+| Selected → selected + hover | Smart animate, 300ms, ease out | fill and corners, 300ms ease out             |
+| Selected + hover → selected | Instant                        | instant                                      |
+| Select a tab                | Instant                        | instant: the underline never animates        |
+
+## With slots
+
+The jobs bar from Figma: the current view's icon before the tabs, and Filter, Sort and Grid view after them.
+
+<Example name="tabs/jobs-bar" />
+
+The slots take any content; these are what Figma puts there:
+
+- **Leading**: 10px padding round an 11px icon in text/primary, 31×31. It shows the current view and isn't a button.
+- **Trailing**: [Text Buttons](/docs/components/text-button) at `sm` (12px), `wrapped`, `underline="never"`. Filter and Grid view have 11px icons (`iconLeftSize={11}`), Sort a 10px one.
+
+## Without counters
+
+Leave out `count` and the tab is just its label.
+
+<Example name="tabs/without-counters" />
+
+**Figma oddities:**
+
+- Not copied: in the prototype, clicking the selected tab unselects it. A tab bar always has one tab selected, so clicking it again does nothing.
+- Copied: the counter component's own number is text/secondary, but every tab overrides it to text/tertiary, so the count stays grey even on the selected tab.
+- Figma's dot is "⋅" (U+22C5). The code draws "·" (U+00B7), which looks the same in Inter and is 3px wide like Figma's; U+22C5 isn't in the font subset the app loads.
+- Tabs live on the "Job creation Flow Ready for Dev" page in Figma, not on the Components page.
+
+**Not in Figma, kept in code:**
+
+- Keyboard focus: the hover look plus a 1px blue outline (bg/selection-controls/selected) inside the tab, as on the calendar's lists. Figma has no focus state.
+- Arrow keys, Home and End move between tabs and select as they go.
+- Counts group thousands with commas: 1,284.
+- On phones a long press doesn't select the label, and a tap has no grey flash.
+
+## Usage
+
+<DoDont>
+  <Guideline kind="do">
+    Use tabs to switch between views of the same thing, such as job lists by status.
+  </Guideline>
+  <Guideline kind="dont">
+    Use tabs for steps in a flow; the user can jump to any tab at any time.
+  </Guideline>
+  <Guideline kind="do">
+    Show a count when it helps choose a tab, such as how many jobs each holds.
+  </Guideline>
+  <Guideline kind="dont">
+    Put more tabs in a bar than fit its width; the bar clips, it doesn't scroll.
+  </Guideline>
+</DoDont>
+
+## Accessibility
+
+- The tabs are a `tablist` of `tab`s; name the list with `aria-label`. Point each panel at its tab with `role="tabpanel"`.
+- Only the selected tab is in the Tab order. Arrow keys move and select (the ARIA pattern with automatic activation); Home and End go to the first and last tab.
+- The counter's dot is hidden from screen readers, so a tab reads as "Drafts 12".
+- The label (text/secondary) is 5.7:1 on white; the count (text/tertiary #999) is 2.8:1, under the 4.5:1 for small text. It's already on the open list of colour tokens that need a Figma decision.
+
+## Props
+
+### Tabs
+
+<PropsTable of="Tabs" />
+
+### TabItem
+
+`Tabs` draws these for you; use `TabItem` only to build a tab bar of your own.
+
+<PropsTable of="TabItem" />
+
+## Figma
+
+<FigmaReference
+  src="/docs/figma/tabs.png"
+  href="https://www.figma.com/design/7jCMwDng7HF5g7F3tGXf0E/Open-HR?node-id=7229-133362"
+  taken="28 Nov 2026"
+  alt="Tab/Tab in Figma: the jobs bar four times, each with a different one of All Job Listing, Drafts, Archived and Templates selected."
+/>
+
+<FigmaReference
+  src="/docs/figma/tab-item.png"
+  href="https://www.figma.com/design/7jCMwDng7HF5g7F3tGXf0E/Open-HR?node-id=6774-120348"
+  taken="28 Nov 2026"
+  alt="Tab-item in Figma: selected, rest, selected and hovered, and hovered."
+  width={211}
+/>

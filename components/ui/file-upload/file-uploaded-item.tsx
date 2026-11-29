@@ -1,9 +1,12 @@
 'use client'
 
+import { Avatar } from '../avatar/avatar'
 import { IconButton } from '../button/icon-button'
-import { XMark } from '../icons'
+import { MaskIcon } from '../icons/mask-icon'
+import { graphemes } from '../shared/graphemes'
+import { showFullTextIfTruncated } from '../shared/overflow-title'
 
-import { type FileFormat, FileTypeItem } from './file-type-item'
+import { GLYPH_SRC, type FileFormat } from './file-type-item'
 import { ProgressBar, type ProgressBarState } from './progress-bar'
 import { StatusText, type StatusTextState } from './status-text'
 
@@ -13,25 +16,96 @@ interface FileUploadedItemProps {
   fileName: string
   fileType: FileFormat
   state?: FileUploadedItemState
+  /** 0–100, while loading (and how far it got, on error). */
   progress?: number
+  /** Loading/success/error: a card. Completed: a grey chip that hugs the name. */
   wrapped?: boolean
   onRemove?: () => void
   onRetry?: () => void
+  /** Completed only. Shows the download button (not in Figma without it). */
+  onDownload?: () => void
   className?: string
 }
 
-const statusStateFor: Record<Exclude<FileUploadedItemState, 'completed'>, StatusTextState> = {
+const statusFor: Record<Exclude<FileUploadedItemState, 'completed'>, StatusTextState> = {
   loading: 'neutral',
   success: 'success',
   error: 'error',
 }
 
-const progressStateFor: Record<Exclude<FileUploadedItemState, 'completed'>, ProgressBarState> = {
+const barFor: Record<Exclude<FileUploadedItemState, 'completed'>, ProgressBarState> = {
   loading: 'neutral',
   success: 'success',
   error: 'error',
 }
 
+/** Figma uses Excel's image for CSV files. */
+const glyphFor: Record<Exclude<FileFormat, 'image'>, keyof typeof GLYPH_SRC> = {
+  word: 'word',
+  pdf: 'pdf',
+  excel: 'excel',
+  csv: 'excel',
+  json: 'json',
+}
+
+/** The file's company image as an Avatar (images: a blue photo icon, not in Figma). */
+function FileGlyph({
+  type,
+  size,
+  border = false,
+}: {
+  type: FileFormat
+  size: 14 | 20 | 24
+  border?: boolean
+}) {
+  if (type === 'image')
+    return (
+      <Avatar
+        type="icon"
+        colour="blue"
+        size={size}
+        circular={false}
+        icon={<MaskIcon src="/dashboard/icons/photo-solid.svg" size={size === 14 ? 10 : 14} />}
+      />
+    )
+  return (
+    <Avatar
+      type={border ? 'image-border' : 'image'}
+      size={size}
+      circular={false}
+      src={GLYPH_SRC[glyphFor[type]]}
+      alt=""
+    />
+  )
+}
+
+/**
+ * Not in Figma: a long file name is shortened in the middle, so its end and
+ * extension stay visible ("Quarterly-payr…nal-v2.pdf"), and hovering shows the
+ * whole name. The end is the extension plus the 6 characters before it.
+ */
+function FileName({ name, className }: { name: string; className: string }) {
+  const chars = graphemes(name)
+  const dot = name.lastIndexOf('.')
+  const extension = dot > 0 ? graphemes(name.slice(dot)).length : 0
+  const split = Math.max(0, chars.length - Math.max(extension + 6, 8))
+  return (
+    <span
+      className={`flex min-w-0 whitespace-nowrap ${className}`}
+      onPointerEnter={showFullTextIfTruncated}
+    >
+      <span data-truncates className="truncate-cap text-trim-cap">
+        {chars.slice(0, split).join('')}
+      </span>
+      <span className="shrink-0 text-trim-cap">{chars.slice(split).join('')}</span>
+    </span>
+  )
+}
+
+/**
+ * Figma's FileUploadedItem (4927:10639): a file being uploaded (with its
+ * status and progress), or an uploaded one (Completed: a 24px list item).
+ */
 function FileUploadedItem({
   fileName,
   fileType,
@@ -40,73 +114,89 @@ function FileUploadedItem({
   wrapped = false,
   onRemove,
   onRetry,
+  onDownload,
   className = '',
 }: FileUploadedItemProps) {
-  const showProgress = state !== 'completed'
-  const displayProgress = state === 'success' ? 100 : progress
-  // Same conflict class as Slots' position bug: Tailwind's cascade order (not
-  // class-attribute order) decides the winner when both `w-full` and a
-  // caller-supplied width utility are present, so the default must be
-  // omitted rather than relying on override-by-appending.
-  const needsOwnWidth = !/\bw-/.test(className)
+  if (state === 'completed')
+    return (
+      <div
+        role="listitem"
+        data-state="completed"
+        className={`flex h-[24px] min-w-0 items-center gap-[8px] rounded-sm-7 pr-[1px] pl-[6px] ${wrapped ? 'w-fit max-w-full bg-bg-transparent-light' : 'w-full'} ${className}`}
+      >
+        <FileGlyph type={fileType} size={14} border />
+        <FileName name={fileName} className="flex-1 text-body-s text-text-secondary" />
+        <span className="inline-flex shrink-0 items-center gap-[2px]">
+          {onDownload ? (
+            <IconButton
+              variant="light-w-hover"
+              size="sm"
+              icon={<MaskIcon src="/dashboard/icons/arrow-down-tray-solid.svg" size={14} />}
+              aria-label={`Download ${fileName}`}
+              onClick={onDownload}
+            />
+          ) : null}
+          <IconButton
+            variant="light-w-hover"
+            size="sm"
+            icon={<MaskIcon src="/dashboard/icons/x-mark-solid.svg" size={14} />}
+            aria-label={`Remove ${fileName}`}
+            onClick={onRemove}
+          />
+        </span>
+      </div>
+    )
+
+  const value = state === 'success' ? 100 : Math.min(100, Math.max(0, progress))
 
   return (
     <div
       role="listitem"
-      aria-label={fileName}
-      className={`flex ${needsOwnWidth ? 'w-full ' : ''}flex-col gap-[6px] rounded-lg-12 ${
-        wrapped && showProgress
-          ? 'border-[0.5px] border-border-transparent-medium bg-bg-secondary p-[12px]'
-          : ''
+      data-state={state}
+      className={`flex w-full min-w-0 flex-col ${
+        wrapped
+          ? 'gap-[12px] rounded-lg-12 bg-bg-secondary pt-[12px] pr-[6px] pb-[12px] pl-[12px] shadow-[inset_0_0_0_0.5px_var(--color-border-transparent-medium)]'
+          : 'gap-[6px]'
       } ${className}`}
     >
       <div className="flex w-full items-center gap-[8px]">
-        {/* Figma's actual row icon is a bare glyph on a neutral square, not
-            the full File Type Item card the Outline doc says is reused here
-            — approximated with the shared tile asset at a smaller footprint
-            rather than re-exporting six bare-glyph variants for this
-            decorative row icon. Flagging the Figma/Outline mismatch. */}
-        <FileTypeItem type={fileType} className="h-[32px] w-[23px] shrink-0" />
-        <div className="flex min-w-0 flex-1 flex-col gap-[2px]">
-          <p
-            className={`text-[13px] leading-[19.5px] font-medium text-text-secondary ${
-              wrapped ? 'break-words' : 'truncate'
-            }`}
-          >
-            {fileName}
-          </p>
-          {showProgress && (
-            <StatusText
-              state={statusStateFor[state]}
-              progress={displayProgress}
-              onRetry={onRetry}
-              retryLabel={`Retry upload of ${fileName}`}
-            />
-          )}
-        </div>
+        {wrapped ? (
+          <FileGlyph type={fileType} size={24} />
+        ) : (
+          <span className="inline-flex size-[32px] shrink-0 items-center justify-center rounded-sm-7 bg-bg-transparent-light p-[6px]">
+            <FileGlyph type={fileType} size={20} />
+          </span>
+        )}
+        <span className="flex min-w-0 flex-1 flex-col gap-[8px]">
+          <FileName name={fileName} className="text-body-s font-medium text-text-secondary" />
+          <StatusText
+            state={statusFor[state]}
+            progress={value}
+            onRetry={onRetry}
+            retryLabel={`Retry upload of ${fileName}`}
+          />
+        </span>
         <IconButton
           variant="tertiary"
           size="sm"
-          icon={<XMark />}
+          icon={<MaskIcon src="/dashboard/icons/x-mark-solid.svg" size={14} />}
           aria-label={`Remove ${fileName}`}
           onClick={onRemove}
         />
       </div>
-      {showProgress && (
-        <div
-          role="progressbar"
-          aria-label={`${fileName} upload progress`}
-          aria-valuenow={Math.round(displayProgress)}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          className={wrapped ? '' : 'pr-[30px]'}
-        >
-          <ProgressBar progress={displayProgress} state={progressStateFor[state]} />
-        </div>
-      )}
+      <div
+        role="progressbar"
+        aria-label={`${fileName} upload`}
+        aria-valuenow={Math.round(value)}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        className={wrapped ? 'pr-[6px]' : ''}
+      >
+        <ProgressBar progress={value} state={barFor[state]} />
+      </div>
     </div>
   )
 }
 
-export { FileUploadedItem }
+export { FileGlyph, FileUploadedItem }
 export type { FileUploadedItemProps, FileUploadedItemState }

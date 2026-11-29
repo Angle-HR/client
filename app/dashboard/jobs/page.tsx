@@ -41,6 +41,7 @@ import {
   useMe,
   usePeople,
 } from '@/lib/queries'
+import { toShortId } from '@/lib/short-id'
 
 import type { AnchorRect } from '@/components/jobs/floating'
 import type { FilterPopover } from '@/components/jobs/job-filters'
@@ -60,32 +61,6 @@ const TAB_STATUSES: Record<JobsTab, JobStatus[]> = {
   archived: ['archived'],
   // Templates are their own flow and are not jobs with a status.
   templates: [],
-}
-
-// The design sets the bar's actions in secondary text on a 6px hit area, not
-// the text button's default link blue.
-const barAction =
-  'rounded-sm-6 p-[6px] text-text-secondary! hover:bg-bg-transparent-light hover:text-text-primary! disabled:hover:bg-transparent'
-
-/**
- * Icon plus label for a bar action. The icons are 10 or 11px depending on the
- * glyph, which the text button's own fixed 10px icon slot cannot express.
- */
-function BarActionLabel({
-  icon,
-  iconSize,
-  label,
-}: {
-  icon: string
-  iconSize: number
-  label: string
-}) {
-  return (
-    <span className="flex items-center gap-[2px] leading-none">
-      <DashboardIcon name={icon} size={iconSize} />
-      {label}
-    </span>
-  )
 }
 
 function groupJobs(jobs: Job[], statuses: JobStatus[]): JobGroup[] {
@@ -241,8 +216,9 @@ function JobsPage() {
     else if (action === 'assign') controller.openDialog({ type: 'assign', jobIds: [job.id] })
     else if (action === 'closing-date') {
       controller.openDialog({ type: 'closing-date', jobIds: [job.id] })
-    } else if (action === 'applicants') router.push(`/dashboard/jobs/${job.id}/applications`)
-    else if (action === 'edit') router.push(`/dashboard/jobs/new?job=${job.id}`)
+    } else if (action === 'applicants')
+      router.push(`/dashboard/jobs/${toShortId(job.id)}/applications`)
+    else if (action === 'edit') router.push(`/dashboard/jobs/new?job=${toShortId(job.id)}`)
   }
 
   // Coming back from the job form: confirm the save once, then tidy the URL.
@@ -307,7 +283,7 @@ function JobsPage() {
         <TextButton
           size="sm"
           href="/dashboard/help"
-          className="absolute bottom-[29px] left-1/2 -translate-x-1/2 text-text-primary!"
+          className="absolute bottom-[29px] left-1/2 -translate-x-1/2"
           iconRight={<DashboardIcon name="arrow-top-right-on-square-solid" size={10} />}
         >
           Learn How to create job on OpenHR
@@ -351,12 +327,16 @@ function JobsPage() {
         }
         trailing={
           <>
+            {/* Figma Tab/Tab: 12px wrapped Text Buttons, never underlined. */}
             <TextButton
               size="sm"
+              wrapped
+              underline="never"
+              iconLeft={<DashboardIcon name="funnel-outline" size={11} />}
+              iconLeftSize={11}
               aria-haspopup="menu"
               // Job filters and sorts do not apply to templates.
               disabled={tab === 'templates'}
-              className={barAction}
               onClick={(event) =>
                 setFilterPopover({
                   type: 'filter-menu',
@@ -365,14 +345,16 @@ function JobsPage() {
                 })
               }
             >
-              <BarActionLabel icon="funnel-outline" iconSize={11} label="Filter" />
+              Filter
             </TextButton>
             <TextButton
               size="sm"
+              wrapped
+              underline="never"
+              iconLeft={<DashboardIcon name="bars-arrow-up-solid" size={10} />}
               aria-haspopup="menu"
               // Job filters and sorts do not apply to templates.
               disabled={tab === 'templates'}
-              className={barAction}
               onClick={(event) =>
                 setFilterPopover({
                   type: 'sort-menu',
@@ -380,19 +362,23 @@ function JobsPage() {
                 })
               }
             >
-              <BarActionLabel icon="bars-arrow-up-solid" iconSize={10} label="Sort" />
+              Sort
             </TextButton>
             {/* The label names the view you would switch to. */}
             <TextButton
               size="sm"
-              className={barAction}
+              wrapped
+              underline="never"
+              iconLeft={
+                <DashboardIcon
+                  name={view === 'list' ? 'view-columns-outline' : 'list-bullet-outline'}
+                  size={11}
+                />
+              }
+              iconLeftSize={11}
               onClick={() => setView(view === 'list' ? 'board' : 'list')}
             >
-              <BarActionLabel
-                icon={view === 'list' ? 'view-columns-outline' : 'list-bullet-outline'}
-                iconSize={11}
-                label={view === 'list' ? 'Grid view' : 'List view'}
-              />
+              {view === 'list' ? 'Grid view' : 'List view'}
             </TextButton>
           </>
         }
@@ -475,6 +461,7 @@ function JobsPage() {
             menuJobId={rowMenu?.jobId ?? null}
             onSelect={selectJob}
             onOpenMenu={(jobId, rect) => setRowMenu({ jobId, anchor: toAnchor(rect) })}
+            onOpenJob={(jobId) => router.push(`/dashboard/jobs/${toShortId(jobId)}/applications`)}
           />
         </div>
       ) : (
@@ -569,7 +556,7 @@ function JobsPage() {
             setTab('templates')
           }}
           onClose={() => setStarting(null)}
-          onContinue={(id) => router.push(`/dashboard/jobs/new?template=${id}`)}
+          onContinue={(id) => router.push(`/dashboard/jobs/new?template=${toShortId(id)}`)}
         />
       ) : null}
 

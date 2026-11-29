@@ -32,10 +32,32 @@ input:-webkit-autofill:active {
      shadow-sm  font-sans  text-body-l  leading-21
    ========================================================================== */
 
+/* Skeleton loading highlight (not in Figma); used by --animate-shimmer below. */
+@keyframes shimmer {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
 @theme inline {
   /* Bare `transition-colors` / `transition-all` etc. (no explicit duration-*)
      use this instead of Tailwind's 150ms default. */
   --default-transition-duration: 0.05s;
+
+  /* Figma prototype easings, exactly: "Ease in" and "Ease out" in Figma's
+     transition menu. Tailwind's own ease-in/ease-out curves are different. */
+  --ease-figma-in: cubic-bezier(0.42, 0, 1, 1);
+  --ease-figma-out: cubic-bezier(0, 0, 0.58, 1);
+
+  /* Not in Figma: a strong ease-out for code-only motion (the selection
+     dropdown), so it moves straight away and settles softly. */
+  --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
+
+  /* Not in Figma: a highlight sweeping across a loading Skeleton (and Chip). */
+  --animate-shimmer: shimmer 1.4s ease-in-out infinite;
 
   /* ══════════════════════════════════════════════════════════════════════════
      SPACING — unified scale for p-*, m-*, gap-*, w-*, h-*, inset-*, etc.
@@ -334,15 +356,20 @@ input:-webkit-autofill:active {
   --color-bg-logo: var(--bg-logo);
   --color-bg-danger: var(--bg-danger);
   --color-bg-light: var(--bg-light);
+  --color-bg-black: var(--bg-black);
 
   /* ── Background / Transparent ── */
   --color-bg-transparent-light: var(--bg-transparent-light);
   --color-bg-transparent-lighter: var(--bg-transparent-lighter);
   --color-bg-transparent-medium: var(--bg-transparent-medium);
+  --color-bg-inverted: var(--bg-inverted);
   --color-bg-transparent-strong: var(--bg-transparent-strong);
   --color-bg-transparent-blue-accent-lighter: var(--bg-transparent-blue-accent-lighter);
   --color-bg-transparent-blue-accent-light: var(--bg-transparent-blue-accent-light);
   --color-bg-transparent-blue-accent-medium: var(--bg-transparent-blue-accent-medium);
+  --color-bg-transparent-green-accent-lighter: var(--bg-transparent-green-accent-lighter);
+  --color-bg-transparent-green-accent-light: var(--bg-transparent-green-accent-light);
+  --color-bg-transparent-green-accent-medium: var(--bg-transparent-green-accent-medium);
 
   /* ── Background / Default Button ── */
   --color-bg-btn-default-pri-rest: var(--bg-btn-default-pri-rest);
@@ -498,6 +525,7 @@ input:-webkit-autofill:active {
   --color-text-blue-accent: var(--text-blue-accent);
   --color-text-success: var(--text-success);
   --color-text-inverted: var(--text-inverted);
+  --color-text-inverted-neutral: var(--text-inverted-neutral);
   --color-text-non: var(--text-non);
   --color-text-logo: var(--text-logo);
 
@@ -506,6 +534,7 @@ input:-webkit-autofill:active {
   --color-text-btn-default-secondary: var(--text-btn-default-secondary);
   --color-text-btn-default-tertiary: var(--text-btn-default-tertiary);
   --color-text-btn-default-disabled: var(--text-btn-default-disabled);
+  --color-text-btn-default-light: var(--text-btn-default-light);
 
   /* ── Text / Blue Button ── */
   --color-text-btn-blue-primary: var(--text-btn-blue-primary);
@@ -543,6 +572,7 @@ input:-webkit-autofill:active {
   --color-text-input-hover: var(--text-input-hover);
   --color-text-input-placeholder: var(--text-input-placeholder);
   --color-text-input-sec-items: var(--text-input-sec-items);
+  --color-text-input-with-tags-placeholder: var(--text-input-with-tags-placeholder);
   --color-text-input-disabled: var(--text-input-disabled);
   --color-text-input-focus-selected: var(--text-input-focus-selected);
   --color-text-input-icon-rest: var(--text-input-icon-rest);
@@ -577,6 +607,7 @@ input:-webkit-autofill:active {
 
   /* ── Border / Surface ── */
   --color-border-light: var(--border-light);
+  --color-border-blue-accent: var(--border-blue-accent);
   --color-border-non: var(--border-non);
 
   /* ── Border / Transparent ── */
@@ -686,4 +717,67 @@ body {
   background: var(--bg-secondary);
   color: var(--text-primary);
   font-family: var(--font-sans);
+}
+
+/* Not in Figma: phone basics for every control (the Open HR marketing page had
+   its own copy). No grey flash on tap, since the components draw their own
+   hover and pressed looks; no double-tap-to-zoom wait on controls; and a long
+   press on a button, tab or chip doesn't select its label. In the base layer,
+   so a utility such as touch-none still wins. */
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+  a,
+  button,
+  input,
+  label,
+  select,
+  summary,
+  textarea,
+  [role='button'],
+  [role='option'],
+  [role='tab'] {
+    touch-action: manipulation;
+  }
+  button,
+  [role='button'],
+  [role='tab'] {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+}
+
+/* Trims text to the top of its capitals and its baseline, as Figma does, so
+   icons centre on the letters. Browsers without text-box (Firefox) get a line
+   height equal to Inter's cap height instead, within half a pixel. */
+@utility text-trim-cap {
+  line-height: 0.727em;
+  @supports (text-box: trim-both cap alphabetic) {
+    line-height: normal;
+    text-box: trim-both cap alphabetic;
+  }
+}
+
+/* text-trim-cap for text that wraps: keeps its own line height between lines
+   and trims only above the first line's capitals and below the last line's
+   baseline, as Figma does. Without text-box (Firefox), negative margins do the
+   same for Inter (ascent 0.969em, descent 0.242em, cap height 0.727em). */
+@utility text-trim-cap-lines {
+  margin-block: calc((1.21em - 1lh) / 2 - 0.242em);
+  @supports (text-box: trim-both cap alphabetic) {
+    margin-block: 0;
+    text-box: trim-both cap alphabetic;
+  }
+}
+
+/* truncate for cap-trimmed text: clips only sideways, so descenders below
+   the trimmed box (g, p, y) still show. Plain truncate clips them. clip
+   isn't a scroll container, so min-width: 0 lets a flex item shrink. */
+@utility truncate-cap {
+  min-width: 0;
+  overflow-x: clip;
+  overflow-y: visible;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

@@ -24,6 +24,27 @@ describe('getInitials', () => {
   it('handles empty string', () => {
     expect(getInitials('')).toBe('')
   })
+
+  it('skips suffixes such as III and Jr.', () => {
+    expect(getInitials('Christopher Alexander Montgomery III')).toBe('CM')
+    expect(getInitials('Sam Lee Jr.')).toBe('SL')
+  })
+
+  it('takes whole characters, never half an emoji', () => {
+    expect(getInitials('🦊 Fox')).toBe('F')
+    expect(getInitials('🦊')).toBe('🦊')
+    expect(getInitials('王秀英')).toBe('王')
+    expect(getInitials('Đặng Thị Ngọc Hân')).toBe('ĐH')
+  })
+
+  it('ignores extra spaces and lowercase', () => {
+    expect(getInitials('  Sam   Lee ')).toBe('SL')
+    expect(getInitials('dana')).toBe('D')
+  })
+
+  it('gives one letter when asked', () => {
+    expect(getInitials('Victoria Adetunji', 1)).toBe('V')
+  })
 })
 
 describe('Avatar', () => {
@@ -147,7 +168,7 @@ describe('AvatarStack', () => {
         ]}
       </AvatarStack>,
     )
-    expect(screen.getByText('+2')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: '2 more' })).toBeInTheDocument()
   })
 
   it('hides overflow when showOverflow=false', () => {
@@ -156,7 +177,7 @@ describe('AvatarStack', () => {
         {[<span key="1">A</span>, <span key="2">B</span>, <span key="3">C</span>]}
       </AvatarStack>,
     )
-    expect(screen.queryByText('+1')).not.toBeInTheDocument()
+    expect(screen.queryByRole('img', { name: '1 more' })).not.toBeInTheDocument()
   })
 })
 

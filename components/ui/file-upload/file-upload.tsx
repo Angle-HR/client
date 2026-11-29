@@ -1,23 +1,18 @@
 'use client'
 
-import {
-  useId,
-  useRef,
-  useState,
-  type ChangeEvent,
-  type DragEvent,
-  type KeyboardEvent,
-} from 'react'
+import { useId, useRef, type ChangeEvent } from 'react'
 
 import { HelperText } from '../input/helper-text'
+import { LabelWrapper } from '../input/label-wrapper'
 
-import { FileDropzoneText } from './file-dropzone-text'
-import { FileTypes, type FileTypesVariant } from './file-types'
+import { FILE_UPLOAD } from './file-upload.figma'
 import { FileUploadedItem, type FileUploadedItemState } from './file-uploaded-item'
+import { AddMore, UploadDropzone, type UploadSize } from './upload-dropzone'
 
 import type { FileFormat } from './file-type-item'
+import type { FileTypesVariant } from './file-types'
 
-type FileUploadSize = 'button' | 'small' | 'medium' | 'large'
+type FileUploadSize = UploadSize
 type FileUploadedLayout = 'list' | 'single' | 'grid' | 'list-plain'
 type FileUploadFileType = 'document' | 'spreadsheet' | 'all'
 
@@ -25,74 +20,58 @@ interface UploadedFile {
   id: string
   name: string
   type: FileFormat
-  state: FileUploadedItemState
+  /** Completed (the default) is an uploaded file; the rest show progress. */
+  state?: FileUploadedItemState
   progress?: number
 }
 
 interface FileUploadProps {
   label?: string
   helperText?: string
+  /** Sets the error state. Small shows it in the helper; Medium and Large inside the field. */
   errorText?: string
+  /** Figma's Type while empty. */
   size?: FileUploadSize
+  /** Figma's Type once there are files. */
   uploadedLayout?: FileUploadedLayout
   fileType?: FileUploadFileType
+  /** Single and Grid: a box round the files. Files still uploading: cards. */
   wrapped?: boolean
   files?: UploadedFile[]
+  /** Figma's "Add more upload ?": the Add button under List and List-Plain. */
+  addMore?: boolean
   onFilesSelected?: (files: File[]) => void
   onRemoveFile?: (fileId: string) => void
   onRetryFile?: (fileId: string) => void
+  onDownloadFile?: (fileId: string) => void
   accept?: string
   multiple?: boolean
   maxSizeMb?: number
+  required?: boolean
   disabled?: boolean
   id?: string
   className?: string
 }
 
-// Figma has no room for the File Type(s) illustration or the hint line at
-// these two footprints — both are hidden per the File Type(s) doc's own note.
-const showIcons: Record<FileUploadSize, boolean> = {
-  button: false,
-  small: false,
-  medium: true,
-  large: true,
-}
-
-const sizeClasses: Record<FileUploadSize, string> = {
-  button: 'w-[186px] h-[62px] justify-center px-[12px] py-[8px]',
-  small: 'w-[72px] h-[102px] justify-center px-[8px] py-[12px]',
-  medium: 'w-full max-w-[300px] h-[120px] justify-center px-[12px] py-[16px]',
-  large: 'w-full max-w-[300px] h-[203px] justify-center px-[12px] py-[24px]',
-}
-
-const defaultFormats: Record<FileUploadFileType, string[] | undefined> = {
-  document: ['DOC', 'DOCX', 'PDF'],
-  spreadsheet: ['JSON', 'CSV', 'XLS', 'XLSX'],
-  all: undefined,
-}
-
-const acceptFor: Record<FileUploadFileType, string> = {
-  document: '.doc,.docx,.pdf',
-  spreadsheet: '.json,.csv,.xls,.xlsx',
-  all: '*',
-}
-
-// No Figma variant represents "any format" — showing a specific format pair
-// here would falsely promise only those formats are accepted, so "all" gets
-// no illustration rather than one borrowed from another fileType.
-const fileTypesVariantFor: Record<FileUploadFileType, FileTypesVariant | undefined> = {
+const tilesFor: Record<FileUploadFileType, FileTypesVariant | undefined> = {
   document: 'document',
   spreadsheet: 'spreadsheet',
   all: undefined,
 }
 
-const layoutContainerClasses: Record<FileUploadedLayout, string> = {
-  list: 'flex flex-col gap-[8px]',
-  'list-plain': 'flex flex-col gap-[8px]',
-  grid: 'flex flex-row flex-wrap gap-[8px]',
-  single: 'flex flex-col',
+const formatsFor: Record<FileUploadFileType, readonly string[] | undefined> = {
+  document: FILE_UPLOAD.formats.document,
+  spreadsheet: FILE_UPLOAD.formats.spreadsheet,
+  all: undefined,
 }
 
+const acceptFor: Record<FileUploadFileType, string | undefined> = {
+  document: '.doc,.docx,.dotx,.pdf',
+  spreadsheet: '.json,.csv,.xls,.xlsx',
+  all: undefined,
+}
+
+/** Figma's File Upload (4944:11786). */
 function FileUpload({
   label,
   helperText,
@@ -102,131 +81,166 @@ function FileUpload({
   fileType = 'all',
   wrapped = false,
   files = [],
+  addMore = true,
   onFilesSelected,
   onRemoveFile,
   onRetryFile,
+  onDownloadFile,
   accept,
   multiple = true,
   maxSizeMb,
+  required,
   disabled = false,
-  id: externalId,
+  id,
   className = '',
 }: FileUploadProps) {
   const generatedId = useId()
-  const inputId = externalId || generatedId
-  const hintId = `${inputId}-hint`
-  const helperId = `${inputId}-helper`
+  const fieldId = id ?? generatedId
+  const helperId = `${fieldId}-helper`
   const inputRef = useRef<HTMLInputElement>(null)
-  const [dragOver, setDragOver] = useState(false)
-
-  const hasError = Boolean(errorText)
-  const isUploaded = files.length > 0
-  const visibleFiles = uploadedLayout === 'single' ? files.slice(0, 1) : files
-
-  function openPicker() {
+  const error = Boolean(errorText)
+  const formats = formatsFor[fileType] ? [...formatsFor[fileType]] : undefined
+  const select = (list: File[]) => {
+    if (list.length) onFilesSelected?.(multiple ? list : list.slice(0, 1))
+  }
+  const open = () => {
     if (!disabled) inputRef.current?.click()
   }
+  // Small puts the error in the helper; Medium and Large keep a grey helper.
+  const helper = error && size === 'small' ? errorText : helperText
+  const visible = uploadedLayout === 'single' ? files.slice(0, 1) : files
 
-  function handleKeyDown(e: KeyboardEvent<HTMLDivElement>) {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault()
-      openPicker()
-    }
-  }
+  const item = (file: UploadedFile, plain: boolean, className = '') => (
+    <FileUploadedItem
+      key={file.id}
+      fileName={file.name}
+      fileType={file.type}
+      state={file.state ?? 'completed'}
+      progress={file.progress}
+      wrapped={(file.state ?? 'completed') === 'completed' ? !plain : wrapped}
+      onRemove={() => onRemoveFile?.(file.id)}
+      onRetry={() => onRetryFile?.(file.id)}
+      onDownload={onDownloadFile ? () => onDownloadFile(file.id) : undefined}
+      className={className}
+    />
+  )
 
-  function handleChange(e: ChangeEvent<HTMLInputElement>) {
-    const list = Array.from(e.target.files ?? [])
-    if (list.length) onFilesSelected?.(list)
-    e.target.value = ''
-  }
+  const add = addMore ? <AddMore onOpen={open} onDropFiles={select} disabled={disabled} /> : null
+  const box = `flex rounded-sm-8 py-[6px] pr-[16px] ${wrapped ? 'border border-border-transparent-lighter bg-bg-transparent-lighter py-[5px] pr-[15px] pl-[5px]' : uploadedLayout === 'grid' ? 'pl-[2px]' : 'pl-0'}`
 
-  function handleDrop(e: DragEvent<HTMLDivElement>) {
-    e.preventDefault()
-    setDragOver(false)
-    if (disabled) return
-    const list = Array.from(e.dataTransfer.files)
-    if (list.length) onFilesSelected?.(list)
-  }
-
-  return (
-    <div className={`flex flex-col gap-[6px] ${className}`}>
-      {label && (
-        <label
-          htmlFor={inputId}
-          className="h-[9px] pl-[3px] text-[12px] leading-none font-semibold text-text-tertiary"
-        >
-          {label}
-        </label>
-      )}
-
-      {isUploaded ? (
-        <div role="list" className={layoutContainerClasses[uploadedLayout]}>
-          {visibleFiles.map((file) => (
-            <FileUploadedItem
-              key={file.id}
-              fileName={file.name}
-              fileType={file.type}
-              state={file.state}
-              progress={file.progress}
-              wrapped={wrapped || uploadedLayout === 'list'}
-              onRemove={() => onRemoveFile?.(file.id)}
-              onRetry={() => onRetryFile?.(file.id)}
-              className={uploadedLayout === 'grid' ? 'w-[140px]' : ''}
-            />
-          ))}
-        </div>
-      ) : (
-        <div
-          role="button"
-          tabIndex={disabled ? -1 : 0}
-          aria-disabled={disabled}
-          aria-describedby={hintId}
-          onClick={openPicker}
-          onKeyDown={handleKeyDown}
-          onDragEnter={() => !disabled && setDragOver(true)}
-          onDragOver={(e) => e.preventDefault()}
-          onDragLeave={() => setDragOver(false)}
-          onDrop={handleDrop}
-          data-state={hasError ? 'error' : dragOver ? 'hover' : 'rest'}
-          className={`flex cursor-pointer flex-col items-center gap-[14px] rounded-sm-8 border border-dashed bg-bg-transparent-light transition-colors ${
-            hasError ? 'border-border-input-error' : 'border-border-transparent-medium'
-          } ${disabled ? 'pointer-events-none opacity-40' : ''} ${sizeClasses[size]}`}
-        >
-          {showIcons[size] && fileTypesVariantFor[fileType] && (
-            <FileTypes fileTypes={fileTypesVariantFor[fileType]} />
-          )}
-          {size === 'button' ? (
-            <p id={hintId} className="text-[12px] leading-[16px]">
-              <span className="text-[13px] font-medium text-btn-blue-tertiary">Attach</span>{' '}
-              <span className="text-text-secondary">or drag and drop here</span>
-            </p>
-          ) : (
-            <div id={hintId}>
-              <FileDropzoneText
-                state={hasError ? 'error' : 'rest'}
-                formats={defaultFormats[fileType]}
-                maxSizeMb={maxSizeMb}
-              />
+  let body
+  if (!files.length)
+    body = (
+      <UploadDropzone
+        size={size}
+        buttonLabel={FILE_UPLOAD.button.label}
+        smallIcon={FILE_UPLOAD.small.icon.name}
+        mediumIcon={FILE_UPLOAD.medium.icon.name}
+        tiles={tilesFor[fileType]}
+        formats={formats}
+        maxSizeMb={maxSizeMb}
+        error={error}
+        errorMessage={size === 'small' ? undefined : errorText}
+        controlLabel={label ? `Upload ${label}` : 'Upload a file'}
+        describedBy={helper ? helperId : undefined}
+        disabled={disabled}
+        onOpen={open}
+        onDropFiles={select}
+      />
+    )
+  else if (uploadedLayout === 'list') {
+    // Not in Figma: its lists only show finished files. Files still uploading
+    // sit in their own group below, as Figma's uploading cards, so a 40px row
+    // and its progress bar never squeeze in 2px from the 24px rows.
+    const done = visible.filter((f) => (f.state ?? 'completed') === 'completed')
+    const busy = visible.filter((f) => (f.state ?? 'completed') !== 'completed')
+    body = (
+      <div className="flex flex-col">
+        <div className="flex flex-col gap-[8px]">
+          {done.length > 0 && (
+            <div role="list" className="flex flex-col items-start gap-[2px]">
+              {done.map((file) => item(file, false))}
             </div>
           )}
-          <input
-            ref={inputRef}
-            id={inputId}
-            type="file"
-            hidden
-            multiple={multiple}
-            accept={accept ?? acceptFor[fileType]}
-            disabled={disabled}
-            onChange={handleChange}
-          />
+          {busy.length > 0 && (
+            <div role="list" aria-label="Uploading" className="flex flex-col gap-[8px]">
+              {busy.map((file) => (
+                <FileUploadedItem
+                  key={file.id}
+                  fileName={file.name}
+                  fileType={file.type}
+                  state={file.state}
+                  progress={file.progress}
+                  wrapped
+                  onRemove={() => onRemoveFile?.(file.id)}
+                  onRetry={() => onRetryFile?.(file.id)}
+                />
+              ))}
+            </div>
+          )}
         </div>
-      )}
+        {add}
+      </div>
+    )
+  } else if (uploadedLayout === 'list-plain')
+    body = (
+      <div className="flex flex-col gap-[16px]">
+        <div role="list" className="flex flex-col gap-[2px]">
+          {visible.map((file) => (
+            <div key={file.id} className="contents">
+              {/* Not in Figma: an uploading row sits 6px clear of its dividers. */}
+              {item(file, true, (file.state ?? 'completed') === 'completed' ? '' : 'py-[6px]')}
+              <div
+                aria-hidden="true"
+                className="border-t-[0.5px] border-border-transparent-medium"
+              />
+            </div>
+          ))}
+        </div>
+        {add}
+      </div>
+    )
+  else
+    body = (
+      <div className={`${box} ${uploadedLayout === 'grid' ? 'w-full' : 'w-fit max-w-full'}`}>
+        <div
+          role="list"
+          className={uploadedLayout === 'grid' ? 'flex flex-wrap gap-[4px]' : 'flex min-w-0'}
+        >
+          {visible.map((file) => item(file, false))}
+        </div>
+      </div>
+    )
 
-      {(helperText || errorText) && (
-        <HelperText id={helperId} state={hasError ? 'error' : 'neutral'} className="pl-[3px]">
-          {hasError ? errorText : helperText}
-        </HelperText>
-      )}
+  return (
+    <div
+      className={`flex flex-col ${size === 'button' && !files.length ? 'gap-[8px]' : 'gap-[6px]'} ${disabled ? 'opacity-40' : ''} ${className}`}
+    >
+      {label ? <LabelWrapper label={label} required={required} htmlFor={fieldId} /> : null}
+      {body}
+      <input
+        ref={inputRef}
+        id={fieldId}
+        type="file"
+        className="sr-only"
+        tabIndex={-1}
+        aria-hidden="true"
+        multiple={multiple}
+        accept={accept ?? acceptFor[fileType]}
+        required={required && !files.length}
+        disabled={disabled}
+        onChange={(event: ChangeEvent<HTMLInputElement>) => {
+          select(Array.from(event.target.files ?? []))
+          event.target.value = ''
+        }}
+      />
+      {helper ? (
+        <div role={error && size === 'small' ? 'alert' : undefined} className="flex">
+          <HelperText id={helperId} state={error && size === 'small' ? 'error' : 'neutral'}>
+            {helper}
+          </HelperText>
+        </div>
+      ) : null}
     </div>
   )
 }

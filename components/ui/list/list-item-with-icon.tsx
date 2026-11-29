@@ -2,7 +2,11 @@
 
 import { forwardRef, type ReactNode, type MouseEventHandler } from 'react'
 
+import { MaskIcon } from '../icons/mask-icon'
+
 import { ListItemContent, type SubTextAlignment } from './list-item-content'
+import { ROW_SIZE, type ListItemSize } from './list-item-shared'
+import { LIST_ITEM_WITH_ICON } from './list-item.figma'
 
 type ListItemWithIconState = 'rest' | 'hover' | 'disabled'
 
@@ -13,20 +17,17 @@ interface ListItemWithIconProps {
   withIcon?: boolean
   iconContainer?: boolean
   icon?: ReactNode
+  /** Replaces Figma's trailing icon (no-symbol, 14px, text/light). */
   trailingIcon?: ReactNode
+  /** Figma "🏗️ Height": 32 (default) or 24. */
+  size?: ListItemSize
   state?: ListItemWithIconState
   disabled?: boolean
   onClick?: MouseEventHandler<HTMLLIElement>
   className?: string
 }
 
-function DefaultTrailingIcon() {
-  return (
-    <svg className="h-[14px] w-[14px] text-text-tertiary" viewBox="0 0 14 14" fill="currentColor">
-      <path d="M7 1.75a5.25 5.25 0 100 10.5 5.25 5.25 0 000-10.5zM4.375 7.875a.875.875 0 111.75 0 .875.875 0 01-1.75 0zm3.5 0a.875.875 0 111.75 0 .875.875 0 01-1.75 0zM6.125 5.25l1.75-2.625L9.625 5.25h-3.5z" />
-    </svg>
-  )
-}
+const PADDING: Record<ListItemSize, string> = { 32: 'pl-[6px] pr-[8px]', 24: 'pl-[6px] pr-[5px]' }
 
 const ListItemWithIcon = forwardRef<HTMLLIElement, ListItemWithIconProps>(function ListItemWithIcon(
   {
@@ -37,6 +38,7 @@ const ListItemWithIcon = forwardRef<HTMLLIElement, ListItemWithIconProps>(functi
     iconContainer = false,
     icon,
     trailingIcon,
+    size = 32,
     state,
     disabled = false,
     onClick,
@@ -45,13 +47,24 @@ const ListItemWithIcon = forwardRef<HTMLLIElement, ListItemWithIconProps>(functi
   ref,
 ) {
   const resolvedState = disabled ? 'disabled' : state || 'rest'
+  const isDisabled = resolvedState === 'disabled'
 
   const classes = [
-    'group/list-item flex items-center justify-between w-full h-[32px] rounded-sm-8 pl-[6px] pr-[8px] transition-colors cursor-pointer',
-    resolvedState === 'disabled' ? 'opacity-40 pointer-events-none' : '',
-    resolvedState === 'hover' ? 'bg-bg-transparent-light' : 'hover:bg-bg-transparent-light',
+    'group/list-item flex w-full items-center gap-[8px]',
+    ROW_SIZE[size],
+    PADDING[size],
+    // Figma oddity: this row's hover leaves with "Ease in" too.
+    'transition-colors duration-100 ease-figma-in',
+    isDisabled ? 'pointer-events-none' : 'cursor-pointer',
+    isDisabled
+      ? ''
+      : resolvedState === 'hover'
+        ? 'bg-bg-transparent-light'
+        : 'hover:bg-bg-transparent-light',
     className,
   ].join(' ')
+
+  const { icon: trailing, size: trailingSize } = LIST_ITEM_WITH_ICON.trailing
 
   return (
     <li
@@ -69,9 +82,15 @@ const ListItemWithIcon = forwardRef<HTMLLIElement, ListItemWithIconProps>(functi
         withIcon={withIcon}
         iconContainer={iconContainer}
         icon={icon}
+        size={size}
+        hover={resolvedState === 'hover'}
+        disabled={isDisabled}
       />
-      <span className="inline-flex h-[14px] w-[14px] items-center justify-center shrink-0 ml-[8px]">
-        {trailingIcon || <DefaultTrailingIcon />}
+      <span
+        data-list-item-trailing
+        className="inline-flex size-[14px] shrink-0 items-center justify-center text-text-light"
+      >
+        {trailingIcon || <MaskIcon src={`/dashboard/icons/${trailing}.svg`} size={trailingSize} />}
       </span>
     </li>
   )

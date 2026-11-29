@@ -135,8 +135,8 @@ function StepCredentials({ defaultEmail = '', onContinue }: StepCredentialsProps
             suffixButton={
               <IconButton
                 type="button"
-                variant="tertiary"
-                size="sm"
+                variant="light"
+                size="md"
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
                 icon={showPassword ? <EyeOffIcon /> : <EyeIcon />}
                 onClick={() => setShowPassword((prev) => !prev)}
@@ -165,12 +165,7 @@ function StepCredentials({ defaultEmail = '', onContinue }: StepCredentialsProps
 
           <p className="flex flex-wrap items-center justify-center gap-[2px] text-body-s font-medium leading-19_5 text-text-secondary">
             <span>Already have an account?</span>
-            <TextButton
-              href="/login"
-              size="md"
-              bold
-              className="text-text-primary hover:text-text-primary"
-            >
+            <TextButton href="/login" size="md" bold>
               Login →
             </TextButton>
           </p>

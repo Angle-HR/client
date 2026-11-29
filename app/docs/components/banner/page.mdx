@@ -1,0 +1,111 @@
+import { BannerLargeStates, BannerSmallStates } from '@/docs/components/banner-states'
+import { Example } from '@/docs/components/example'
+import { FigmaReference } from '@/docs/components/figma-reference'
+import { PropsTable } from '@/docs/components/props-table'
+
+export const metadata = { title: 'Banner' }
+
+# Banner
+
+Short messages about something that just happened. `BannerSmall` is a one-line bar for quick outcomes, often with an Undo; `BannerLarge` has a title, a second line and up to three actions; `BannerInfo` is a note that stays on the page.
+
+<Example name="banner/overview" />
+
+```tsx
+import { BannerInfo, BannerLarge, BannerSmall } from '@/components/ui/banner'
+```
+
+## Banner small
+
+| Part    | Value                                                                                                                                             |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Bar     | 30px tall, 10px corners, 3px on the right. 8px between the message, Undo and close, only when there's an Undo                                     |
+| Outline | 1px inside, in the state's border/banner colour. Without it, the bar is just its fill                                                             |
+| Message | 8px all round, 4px between the icon and the text                                                                                                  |
+| Icon    | 14px (11.2px glyph). Its own colour: text/Success, text/Error, text/banner/info, or text/Secondary for Neutral                                    |
+| Text    | Inter/Body/S/Medium, 13px, trimmed to cap height and centred on the icon. text/banner/\* (the `_bd` shade when outlined)                          |
+| Undo    | Secondary [Button](/docs/components/button) at 24px: Default for Neutral and Success, Red for Error, Blue for Info                                |
+| Close   | The light-w-hover [Icon Button](/docs/components/icon-button) at 24px: an x-circle in text/tertiary, 12.16px, and a faint fill on hover and press |
+
+<BannerSmallStates />
+
+## Banner large
+
+<Example name="banner/large" />
+
+| Part         | Value                                                                                                                                      |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Card         | 300px wide, bg/light (#fff, #222 dark), 10px corners, general shadow/medium                                                                |
+| Stroke       | 0.5px inside, border/transparent/medium. Figma counts it in the layout, so the content starts 8.5px in                                     |
+| Icon         | 15px, 3px from the left and 5px from the top, 7px before the text                                                                          |
+| Title        | Inter/Body/S/Semibold, 13px, text/primary, trimmed to cap height. It wraps                                                                 |
+| Sub-text     | 14px under the title. Inter/Body/S/Regular, text/secondary, 240px wide, so it runs on under the top button and close. 6px under it         |
+| Top button   | Tertiary [Button](/docs/components/button) at 24px                                                                                         |
+| Close        | The light-w-hover [Icon Button](/docs/components/icon-button) at 24px: a 14px x-mark in text/tertiary, and a faint fill on hover and press |
+| Button group | Right-aligned, 8px from the right and bottom, 6px apart: a secondary then a primary [Flow Button](/docs/components/flow-button), 24px      |
+
+<BannerLargeStates />
+
+| State   | Icon                 | Colour                                                    |
+| ------- | -------------------- | --------------------------------------------------------- |
+| Success | check-circle         | text/Success (#4cc38a)                                    |
+| Info    | info                 | text/banner/info                                          |
+| Neutral | info                 | text/banner/neutral                                       |
+| Loading | dual spinner         | seven dots in text/banner/neutral, three in text/tertiary |
+| Warning | exclamation-triangle | color/orange/4                                            |
+| Error   | exclamation-triangle | text/banner/error (red, white in dark)                    |
+
+The jobs pages show it at the bottom right for outcomes that can't be undone.
+
+## Banner info
+
+<Example name="banner/info" />
+
+A 1px blue rule (border/banner/info) down the left, inside the note; 4px top and bottom, 10px each side, and 12px between the title (Inter/Body/S/Medium, text/blue-accent) and the body (Inter/Body/xS/Regular 12/19.2, text/secondary). Both are trimmed to cap height. 384px wide in Figma; it fills its container in code.
+
+## Logo
+
+<Example name="banner/logo" />
+
+The mark and the bordered "OPEN HR" wordmark, side by side with no gap: 24px or 40px tall, or the 32px favicon on bg/primary. Each letter keeps Figma's width and overlaps the next by 0.7px (1.2px at 40); the wordmark's 0.5px (0.858px) stroke is border/transparent/strong.
+
+**Figma oddities, kept:**
+
+- Banner small: without an outline, the Undo variants use the outline icons (11.66px); every other variant uses the solid ones.
+- Banner small: the close button's x-circle is 12.16px, not the usual 11.2px.
+- Banner small: Figma's default state is Success; the code's is Neutral (`rest`).
+- Banner large: the button group uses the 25px Flow Buttons, drawn 24px tall.
+- Banner large: the sub-text is 240px wide whatever else is in the row.
+- Banner large: the Error icon is white in dark mode (text/banner/error).
+- Logo: there are two copies of the set in Figma (2672:38472 and 5165:104242); the code follows the second, which adds the favicon.
+
+**Not in Figma, kept in code:**
+
+- The loading spinner turns.
+- Banner small: cut-off text shows in full as a tooltip on hover.
+- Banner small: every close button fills faintly on hover (light-w-hover). Figma has that only on the outlined Info banner with Undo; the other 15 variants there still use light.
+- Banner small and large: an error is announced at once (`role="alert"`); the rest politely (`role="status"`).
+
+## Props
+
+<PropsTable of="BannerSmall" />
+
+<PropsTable of="BannerLarge" />
+
+<PropsTable of="BannerInfo" />
+
+## Figma
+
+<FigmaReference
+  src="/docs/figma/banner-small.png"
+  href="https://www.figma.com/design/7jCMwDng7HF5g7F3tGXf0E/Open-HR?node-id=2785-34165"
+  taken="28 Nov 2026"
+  alt="The Banner/small component set in Figma: four states with and without an outline and an Undo button."
+/>
+
+<FigmaReference
+  src="/docs/figma/banner-large.png"
+  href="https://www.figma.com/design/7jCMwDng7HF5g7F3tGXf0E/Open-HR?node-id=7923-246932"
+  taken="28 Nov 2026"
+  alt="The Banner/Large component set in Figma: Success, Info, Neutral, Loading, Warning and Error."
+/>
