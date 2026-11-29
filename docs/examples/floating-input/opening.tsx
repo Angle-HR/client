@@ -8,6 +8,7 @@ import {
   FloatingInputSearch,
   FloatingInputSection,
 } from '@/components/ui/floating-input'
+import { MaskIcon } from '@/components/ui/icons/mask-icon'
 import { ListItemDefault } from '@/components/ui/list'
 
 const OFFICES = ['London', 'Manchester', 'Bristol', 'Edinburgh', 'Leeds']
@@ -56,6 +57,8 @@ export default function FloatingInputOpening() {
         ref={trigger}
         variant="secondary"
         size="sm"
+        // Figma's Location icon (icon/location pin, Solid), as in the jobs filter.
+        iconPrefix={<MaskIcon src="/dashboard/icons/location-pin-solid.svg" size={14} />}
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
         onClick={() => (open ? close() : setOpen(true))}
