@@ -78,6 +78,11 @@ const documented = [
   { file: 'components/ui/file-upload/file-dropzone-text.tsx', name: 'FileDropzoneText' },
   { file: 'components/ui/input-selection/input-selection.tsx', name: 'InputSelection' },
   { file: 'components/ui/input-selection/selection-field.tsx', name: 'SelectionField' },
+  { file: 'components/ui/segmented-control/segmented-control.tsx', name: 'SegmentedControl' },
+  {
+    file: 'components/ui/segmented-control/segmented-control-item.tsx',
+    name: 'SegmentedControlItem',
+  },
   { file: 'components/ui/tabs/tabs.tsx', name: 'Tabs' },
   { file: 'components/ui/tabs/tab-item.tsx', name: 'TabItem' },
   { file: 'components/ui/banner/banner-small.tsx', name: 'BannerSmall' },

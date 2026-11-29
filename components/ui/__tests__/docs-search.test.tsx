@@ -37,6 +37,8 @@ describe('docs search: matching', () => {
       'Flow Button',
       'Label Button',
       'Radio Button',
+      // "button group" is one of its keywords.
+      'Segmented control',
     ])
     expect(labels('Modal')[0]).toBe('Modal')
   })
@@ -44,7 +46,7 @@ describe('docs search: matching', () => {
   it('finds pages by keyword and by group', () => {
     expect(labels('dialog')).toEqual(['Modal'])
     expect(labels('dropdown')).toEqual(['Selection'])
-    expect(labels('switch')).toEqual(['Toggle'])
+    expect(labels('switch')).toEqual(['Toggle', 'Segmented control'])
     expect(labels('surfaces')).toEqual(['Slots', 'List item', 'Modal'])
   })
 

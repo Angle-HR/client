@@ -25,6 +25,7 @@ import { Modal, ModalActions, type ModalProps } from '@/components/ui/modal'
 import { Divider, Notification } from '@/components/ui/notification'
 import { OTPInput } from '@/components/ui/otp-input'
 import { RichTextInput } from '@/components/ui/rich-text-input'
+import { SegmentedControl } from '@/components/ui/segmented-control'
 import { Checkbox, RadioButton, Toggle } from '@/components/ui/selection-controls'
 import { SidebarItem, SidebarTitle } from '@/components/ui/sidebar'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -87,6 +88,25 @@ function FileUploadDemo({ showFiles, ...props }: Props) {
         const file = files.find((f) => f.id === id)
         if (file) downloadSample(file.name)
       }}
+    />
+  )
+}
+
+const RANGES = [
+  { key: 'day', label: 'Day' },
+  { key: 'week', label: 'Week' },
+  { key: 'month', label: 'Month' },
+]
+
+function SegmentedControlDemo(props: Props) {
+  const [value, setValue] = useState('week')
+  return (
+    <SegmentedControl
+      {...props}
+      aria-label="Calendar range"
+      options={RANGES}
+      value={value}
+      onValueChange={setValue}
     />
   )
 }
@@ -267,6 +287,13 @@ const ENTRIES: PlaygroundEntry[] = [
     hide: ['value', 'options'],
     render: (p) => <InputSelection {...p} options={OPTIONS} />,
     width: 320,
+  },
+  {
+    name: 'SegmentedControl',
+    group: 'Inputs',
+    importFrom: '@/components/ui/segmented-control',
+    hide: ['options', 'value'],
+    render: (p) => <SegmentedControlDemo {...p} />,
   },
   {
     name: 'DateInput',

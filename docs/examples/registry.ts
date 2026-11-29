@@ -71,6 +71,10 @@ import RadioButtonOverview from './radio-button/overview'
 import RadioButtonSizes from './radio-button/sizes'
 import RichTextAction from './rich-text/action'
 import RichTextOverview from './rich-text/overview'
+import SegmentedControlCounters from './segmented-control/counters'
+import SegmentedControlDividers from './segmented-control/dividers'
+import SegmentedControlOverview from './segmented-control/overview'
+import SegmentedControlTwoOptions from './segmented-control/two-options'
 import SelectionLabels from './selection/labels'
 import SelectionMultiple from './selection/multiple'
 import SelectionOverview from './selection/overview'
@@ -157,6 +161,10 @@ const EXAMPLES: Record<string, ComponentType> = {
   'date-input/labels': DateInputLabels,
   'date-input/overview': DateInputOverview,
   'date-input/sizes': DateInputSizes,
+  'segmented-control/counters': SegmentedControlCounters,
+  'segmented-control/dividers': SegmentedControlDividers,
+  'segmented-control/overview': SegmentedControlOverview,
+  'segmented-control/two-options': SegmentedControlTwoOptions,
   'selection/labels': SelectionLabels,
   'selection/multiple': SelectionMultiple,
   'selection/overview': SelectionOverview,

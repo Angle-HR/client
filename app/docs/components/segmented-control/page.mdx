@@ -1,0 +1,114 @@
+import { Example } from '@/docs/components/example'
+import { FigmaReference } from '@/docs/components/figma-reference'
+import { PropsTable } from '@/docs/components/props-table'
+import {
+  SegmentedControlVariants,
+  SegmentedItemStates,
+} from '@/docs/components/segmented-control-states'
+
+export const metadata = { title: 'Segmented control' }
+
+# Segmented control
+
+A small row of options where exactly one is always selected. The selected option is raised in white on a grey track. Use it to switch between a few views or values that sit side by side, such as a calendar's range.
+
+<Example name="segmented-control/overview" />
+
+```tsx
+import { SegmentedControl } from '@/components/ui/segmented-control'
+```
+
+The product doesn't use it yet. It's built from Figma's Inputs/SegmentedControl, so it's ready when a screen needs one.
+
+## Parts
+
+| Part     | Value                                                                                                                                                    |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Track    | 2px padding, 5px corners, no gap, hugs its options and clips them. 26px tall. bg/transparent/light (black 4%, white 6% dark)                             |
+| Option   | 22px tall, 4px corners. Padding 6px top and bottom and 8px each side, plus a 0.5px stroke Figma counts in the layout, so 8.5px each side. Hugs its label |
+| Label    | Inter/Body/xS/Medium, 12px, trimmed to cap height. text/secondary (#666, #b3b3b3 dark); text/primary (#333, #ebebeb) on hover or selected                |
+| Selected | bg/secondary (#fff, #171717 dark) and general shadow/x-small (0 0.5px 1px, black 8%)                                                                     |
+| Hover    | Unselected: bg/transparent/lighter (black 2%, white 3% dark). Selected: a 0.5px inside stroke in border/transparent/medium (black 8%, white 10% dark)    |
+| Counter  | Optional, 4px after the label and centred on it: Figma's tab counter, "· 12" in Inter/Caption/M/Regular, text/tertiary (#999, #818181 dark)              |
+| Divider  | Optional, between each pair of options: the 1px padded [Divider](/docs/components/notification) stood upright, a 4 × 12 box, border/notification         |
+
+## States
+
+<SegmentedItemStates />
+
+## Variants
+
+Figma draws 2 or 3 options, with or without dividers, and one variant for each selected option. The code takes any number of options.
+
+<SegmentedControlVariants />
+
+## Two options
+
+<Example name="segmented-control/two-options" />
+
+## Dividers
+
+`dividers` puts a short line between each pair of options. They stay next to the selected option too, as in Figma. Each adds 4px, so three options are 138px wide instead of 130.
+
+<Example name="segmented-control/dividers" />
+
+## Counters
+
+Give an option a `count` to show it after the label.
+
+<Example name="segmented-control/counters" />
+
+## Motion
+
+| Change            | Figma prototype                                  | Code    |
+| ----------------- | ------------------------------------------------ | ------- |
+| Hover in and out  | Instant                                          | instant |
+| Select, 2 options | Instant                                          | instant |
+| Select, 3 options | Smart animate, 10ms, ease in. Under one frame    | instant |
+| Select again      | Nothing: clicking the selected option is ignored | nothing |
+
+Nothing slides between options: Smart animate pairs each option with itself, so only the fills and colours change.
+
+## Accessibility
+
+The control is a radio group and each option a radio, so screen readers say which option is selected and how many there are. Name the group with `aria-label` or `aria-labelledby`.
+
+**Not in Figma, kept in code:**
+
+- Tab reaches the selected option only. The arrow keys move the selection and wrap at the ends; Home and End jump to the first and last.
+- Keyboard focus shows the hover look plus a 1px blue outline (bg/selection-controls/selected) inside the option, as on tabs. Figma has no focus state.
+
+**Figma oddities:**
+
+- Not copied: with two options, the variants with the second option selected fill the track with bg/transparent/blue-accent light (blue 10%, 20% dark). Every other variant uses the grey track, including the three-option one with the second option selected, so the code keeps the track grey.
+- Copied: the unselected option's rest stroke is bound to "non", a white at 0%, so it never shows. Only the selected option shows a stroke, on hover.
+
+## Props
+
+### SegmentedControl
+
+<PropsTable of="SegmentedControl" />
+
+### SegmentedControlItem
+
+`SegmentedControl` draws these for you; use `SegmentedControlItem` only to build a control of your own.
+
+<PropsTable of="SegmentedControlItem" />
+
+## Figma
+
+<FigmaReference
+  src="/docs/figma/segmented-control.png"
+  href="https://www.figma.com/design/7jCMwDng7HF5g7F3tGXf0E/Open-HR?node-id=9863-63492"
+  taken="29 Nov 2026"
+  alt="Inputs/SegmentedControl in Figma: two options without and with dividers, each with the first and then the second selected, where the second-selected track is pale blue; then three options without and with dividers, each with the first, second and third selected."
+  width={375}
+/>
+
+<FigmaReference
+  src="/docs/figma/segmented-control-items.png"
+  href="https://www.figma.com/design/7jCMwDng7HF5g7F3tGXf0E/Open-HR?node-id=9863-63447"
+  taken="29 Nov 2026"
+  alt="Inputs/SegmentedControl-items in Figma: rest, hover, selected, and selected with hover."
+  width={156}
+/>
