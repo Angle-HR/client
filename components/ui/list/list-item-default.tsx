@@ -26,6 +26,8 @@ interface ListItemDefaultProps {
    * represents the current value in a listbox. */
   selected?: boolean
   onClick?: MouseEventHandler<HTMLLIElement>
+  /** The row's id, e.g. for a combobox's aria-activedescendant. */
+  id?: string
   className?: string
 }
 
@@ -44,6 +46,7 @@ const ListItemDefault = forwardRef<HTMLLIElement, ListItemDefaultProps>(function
     disabled = false,
     selected = false,
     onClick,
+    id,
     className = '',
   },
   ref,
@@ -75,6 +78,7 @@ const ListItemDefault = forwardRef<HTMLLIElement, ListItemDefaultProps>(function
   return (
     <li
       ref={ref}
+      id={id}
       role="option"
       aria-selected={selected}
       aria-disabled={disabled}

@@ -3,6 +3,8 @@
 interface DocsNavItem {
   label: string
   href: string
+  /** Other words people search for it by (⌘K), e.g. "dialog" for Modal. */
+  keywords?: string[]
 }
 
 interface DocsNavGroup {
@@ -13,8 +15,16 @@ interface DocsNavGroup {
   items: DocsNavItem[]
 }
 
-const DOCS_HOME: DocsNavItem = { label: 'Overview', href: '/docs' }
-const DOCS_PLAYGROUND: DocsNavItem = { label: 'Playground', href: '/docs/playground' }
+const DOCS_HOME: DocsNavItem = {
+  label: 'Overview',
+  href: '/docs',
+  keywords: ['home', 'introduction'],
+}
+const DOCS_PLAYGROUND: DocsNavItem = {
+  label: 'Playground',
+  href: '/docs/playground',
+  keywords: ['props', 'try'],
+}
 
 const DOCS_NAV: DocsNavGroup[] = [
   {
@@ -22,11 +32,23 @@ const DOCS_NAV: DocsNavGroup[] = [
     title: 'Foundations',
     icon: 'swatch',
     items: [
-      { label: 'Colours', href: '/docs/foundations/colours' },
-      { label: 'Typography', href: '/docs/foundations/typography' },
-      { label: 'Spacing and radius', href: '/docs/foundations/spacing' },
-      { label: 'Shadows', href: '/docs/foundations/shadows' },
-      { label: 'Icons', href: '/docs/foundations/icons' },
+      {
+        label: 'Colours',
+        href: '/docs/foundations/colours',
+        keywords: ['colors', 'palette', 'tokens'],
+      },
+      {
+        label: 'Typography',
+        href: '/docs/foundations/typography',
+        keywords: ['fonts', 'type', 'text styles'],
+      },
+      {
+        label: 'Spacing and radius',
+        href: '/docs/foundations/spacing',
+        keywords: ['padding', 'gap', 'corners'],
+      },
+      { label: 'Shadows', href: '/docs/foundations/shadows', keywords: ['elevation', 'effects'] },
+      { label: 'Icons', href: '/docs/foundations/icons', keywords: ['glyphs', 'svg'] },
     ],
   },
   {
@@ -36,7 +58,7 @@ const DOCS_NAV: DocsNavGroup[] = [
     items: [
       { label: 'Button', href: '/docs/components/button' },
       { label: 'Icon Button', href: '/docs/components/icon-button' },
-      { label: 'Text Button', href: '/docs/components/text-button' },
+      { label: 'Text Button', href: '/docs/components/text-button', keywords: ['link'] },
       { label: 'Flow Button', href: '/docs/components/flow-button' },
       { label: 'Label Button', href: '/docs/components/label-button' },
     ],
@@ -48,7 +70,7 @@ const DOCS_NAV: DocsNavGroup[] = [
     items: [
       { label: 'Checkbox', href: '/docs/components/checkbox' },
       { label: 'Radio Button', href: '/docs/components/radio-button' },
-      { label: 'Toggle', href: '/docs/components/toggle' },
+      { label: 'Toggle', href: '/docs/components/toggle', keywords: ['switch'] },
     ],
   },
   {
@@ -56,8 +78,8 @@ const DOCS_NAV: DocsNavGroup[] = [
     title: 'Tags',
     icon: 'tag',
     items: [
-      { label: 'Tag', href: '/docs/components/tag' },
-      { label: 'Chip', href: '/docs/components/chip' },
+      { label: 'Tag', href: '/docs/components/tag', keywords: ['badge', 'pill', 'label'] },
+      { label: 'Chip', href: '/docs/components/chip', keywords: ['pill', 'filter'] },
     ],
   },
   {
@@ -65,7 +87,11 @@ const DOCS_NAV: DocsNavGroup[] = [
     title: 'Avatars',
     icon: 'user-circle',
     items: [
-      { label: 'Avatar', href: '/docs/components/avatar' },
+      {
+        label: 'Avatar',
+        href: '/docs/components/avatar',
+        keywords: ['profile picture', 'initials'],
+      },
       { label: 'Avatar stack', href: '/docs/components/avatar-stack' },
     ],
   },
@@ -74,16 +100,40 @@ const DOCS_NAV: DocsNavGroup[] = [
     title: 'Inputs',
     icon: 'pencil-square',
     items: [
-      { label: 'Text input', href: '/docs/components/text-input' },
-      { label: 'Text area', href: '/docs/components/text-area' },
+      {
+        label: 'Text input',
+        href: '/docs/components/text-input',
+        keywords: ['text field', 'search'],
+      },
+      {
+        label: 'Text area',
+        href: '/docs/components/text-area',
+        keywords: ['textarea', 'multiline'],
+      },
       { label: 'Group input', href: '/docs/components/group-input' },
-      { label: 'OTP input', href: '/docs/components/otp-input' },
+      {
+        label: 'OTP input',
+        href: '/docs/components/otp-input',
+        keywords: ['one-time code', 'verification code', 'pin'],
+      },
       { label: 'Code input', href: '/docs/components/code-input' },
-      { label: 'Rich text', href: '/docs/components/rich-text' },
-      { label: 'File upload', href: '/docs/components/file-upload' },
-      { label: 'Selection', href: '/docs/components/selection' },
-      { label: 'Date input', href: '/docs/components/date-input' },
-      { label: 'Calendar', href: '/docs/components/calendar' },
+      {
+        label: 'Rich text',
+        href: '/docs/components/rich-text',
+        keywords: ['editor', 'formatting', 'wysiwyg'],
+      },
+      {
+        label: 'File upload',
+        href: '/docs/components/file-upload',
+        keywords: ['dropzone', 'attachment'],
+      },
+      {
+        label: 'Selection',
+        href: '/docs/components/selection',
+        keywords: ['dropdown', 'select', 'combobox'],
+      },
+      { label: 'Date input', href: '/docs/components/date-input', keywords: ['date picker'] },
+      { label: 'Calendar', href: '/docs/components/calendar', keywords: ['date picker'] },
     ],
   },
   {
@@ -91,9 +141,17 @@ const DOCS_NAV: DocsNavGroup[] = [
     title: 'Surfaces',
     icon: 'square-2-stack',
     items: [
-      { label: 'Slots', href: '/docs/components/slots' },
-      { label: 'List item', href: '/docs/components/list-item' },
-      { label: 'Modal', href: '/docs/components/modal' },
+      {
+        label: 'Slots',
+        href: '/docs/components/slots',
+        keywords: ['menu', 'popover', 'surface', 'card'],
+      },
+      {
+        label: 'List item',
+        href: '/docs/components/list-item',
+        keywords: ['row', 'menu item', 'option'],
+      },
+      { label: 'Modal', href: '/docs/components/modal', keywords: ['dialog', 'popup'] },
     ],
   },
   {
@@ -102,7 +160,11 @@ const DOCS_NAV: DocsNavGroup[] = [
     icon: 'queue-list',
     items: [
       { label: 'Tabs', href: '/docs/components/tabs' },
-      { label: 'Sidebar', href: '/docs/components/sidebar' },
+      {
+        label: 'Sidebar',
+        href: '/docs/components/sidebar',
+        keywords: ['navigation', 'nav', 'company selector', 'tooltip'],
+      },
     ],
   },
   {
@@ -110,9 +172,21 @@ const DOCS_NAV: DocsNavGroup[] = [
     title: 'Feedback',
     icon: 'bell',
     items: [
-      { label: 'Banner', href: '/docs/components/banner' },
-      { label: 'Notification and divider', href: '/docs/components/notification' },
-      { label: 'Skeleton', href: '/docs/components/skeleton' },
+      {
+        label: 'Banner',
+        href: '/docs/components/banner',
+        keywords: ['alert', 'callout', 'message'],
+      },
+      {
+        label: 'Notification and divider',
+        href: '/docs/components/notification',
+        keywords: ['badge', 'count', 'dot', 'separator'],
+      },
+      {
+        label: 'Skeleton',
+        href: '/docs/components/skeleton',
+        keywords: ['loading', 'placeholder', 'shimmer'],
+      },
     ],
   },
 ]
