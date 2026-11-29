@@ -1,0 +1,518 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
+
+import {
+  FloatingHeader,
+  FloatingInput,
+  FloatingInputSection,
+  FloatingSubHeader,
+} from '../floating-input/floating-input'
+import { FloatingInputSearch, searchSpec } from '../floating-input/floating-input-search'
+import {
+  FLOATING_CARET,
+  FLOATING_COLOURS,
+  FLOATING_HEADER,
+  FLOATING_PANEL,
+  FLOATING_SEARCH_FIGMA_NAMES,
+  FLOATING_SEARCH_LAYOUT,
+  FLOATING_SEARCH_STATES,
+  FLOATING_SEARCH_STATES_HOVER_BORDER,
+  FLOATING_SUB_HEADER,
+  type FloatingSearchSize,
+  type FloatingSearchState,
+} from '../floating-input/floating-input.figma'
+
+const tokens = readFileSync(join(process.cwd(), 'styles/design-system/tokens.css'), 'utf8')
+const primitives = readFileSync(join(process.cwd(), 'styles/design-system/primitives.css'), 'utf8')
+const shadows = readFileSync(join(process.cwd(), 'styles/design-system/shadows.css'), 'utf8')
+const classes = (el: Element | null) =>
+  (el?.getAttribute('class') ?? '').split(/\s+/).filter(Boolean)
+
+const STATES = Object.keys(FLOATING_SEARCH_FIGMA_NAMES) as FloatingSearchState[]
+const SIZES: FloatingSearchSize[] = ['medium', 'small']
+const LINE = (token: string) => `shadow-[inset_0_-1px_0_var(--color-${token})]`
+
+function renderSearch(props: Partial<Parameters<typeof FloatingInputSearch>[0]> = {}) {
+  const view = render(<FloatingInputSearch aria-label="Search people" {...props} />)
+  const input = screen.getByRole('textbox', { name: 'Search people' })
+  const row = view.container.firstElementChild as HTMLElement
+  const icon = row.querySelector('[data-part="icon"]')
+  return { ...view, input, row, icon }
+}
+
+describe('Floating Input Search: every Figma variant', () => {
+  for (const size of SIZES)
+    for (const hoverBorder of [false, true])
+      for (const withButton of [false, true])
+        for (const state of STATES) {
+          const name = `${size} / ${FLOATING_SEARCH_FIGMA_NAMES[state]} / button ${withButton} / hover border ${hoverBorder}`
+          it(name, () => {
+            const { row, input, icon } = renderSearch({
+              size,
+              hoverBorder,
+              state,
+              defaultValue:
+                state === 'filled' || state === 'error' || state === 'focus' ? 'Alice' : undefined,
+              chips: state === 'filledChip' ? <span>Tag</span> : undefined,
+              button: withButton ? <button type="button">Go</button> : undefined,
+            })
+            const spec = searchSpec(state, size, hoverBorder, withButton)
+            expect(row.dataset.state).toBe(state)
+            // Height and side padding.
+            expect(classes(row)).toContain(size === 'small' ? 'h-[24px]' : 'h-[32px]')
+            expect(classes(row)).toContain(size === 'small' ? 'px-[4px]' : 'px-[8px]')
+            expect(classes(row)).toContain('gap-[2px]')
+            // The bottom line, or none for Figma's "non".
+            expect(classes(row)).toContain(spec.border ? LINE(spec.border) : 'shadow-none')
+            // A pinned state never shows hover classes.
+            expect(classes(row).some((c) => c.startsWith('hover:'))).toBe(false)
+            expect(classes(icon)).toContain(`text-${spec.icon}`)
+            expect(classes(input)).toContain(`placeholder:text-${spec.text}`)
+            expect(classes(input)).toContain(
+              spec.text === 'text-error' ? 'text-text-error' : 'text-text-primary',
+            )
+            expect(classes(input)).toContain(size === 'small' ? 'text-body-s' : 'text-body-m')
+            // Figma's caret and selection are drawn for pinned states.
+            expect(row.querySelector('[data-part="caret"]') !== null).toBe(spec.caret)
+            expect(row.querySelector('[data-part="selection"]') !== null).toBe(state === 'focus')
+            expect(row.querySelector('[data-part="chips"]') !== null).toBe(state === 'filledChip')
+            expect(input).toHaveAttribute('readonly')
+            expect(input).toHaveAttribute('tabindex', '-1')
+          })
+        }
+
+  it('copies the two odd cells', () => {
+    expect(searchSpec('clicked', 'small', true, false).icon).toBe('text-secondary')
+    expect(searchSpec('clicked', 'medium', true, false).icon).toBe('text-tertiary')
+    expect(searchSpec('clicked', 'small', false, true).text).toBe('text-primary')
+    expect(searchSpec('clicked', 'small', false, false).text).toBe('text-tertiary')
+    expect(searchSpec('clicked', 'medium', false, true).text).toBe('text-tertiary')
+  })
+
+  it('hover border is "non" at rest and when filled, and shows on hover, click and focus', () => {
+    expect(FLOATING_SEARCH_STATES_HOVER_BORDER.rest.border).toBeNull()
+    expect(FLOATING_SEARCH_STATES_HOVER_BORDER.filled.border).toBeNull()
+    expect(FLOATING_SEARCH_STATES_HOVER_BORDER.hover.border).toBe('border-transparent-light')
+    expect(FLOATING_SEARCH_STATES_HOVER_BORDER.clicked.border).toBe('border-transparent-medium')
+    expect(FLOATING_SEARCH_STATES.rest.border).toBe('border-transparent-light')
+  })
+
+  it('draws the prefix icon at 14px, and hides it with prefixIcon={false}', () => {
+    const { icon, unmount } = renderSearch()
+    expect(icon?.querySelector('span')).toHaveStyle({ width: '14px', height: '14px' })
+    unmount()
+    expect(renderSearch({ prefixIcon: false }).icon).toBeNull()
+  })
+
+  it('draws the pinned caret 1 × 16 in blue/9, 2px in', () => {
+    const { row } = renderSearch({ state: 'clicked' })
+    expect(classes(row.querySelector('[data-part="caret"]'))).toEqual(
+      expect.arrayContaining([
+        'left-[2px]',
+        'h-[16px]',
+        'w-px',
+        'rounded-full',
+        'bg-[var(--color-blue-9)]',
+      ]),
+    )
+    expect(FLOATING_CARET.colour).toBe('color-blue-9')
+  })
+
+  it('hides the pinned caret with caret={false}', () => {
+    const { row } = renderSearch({ state: 'rest', caret: false })
+    expect(row.querySelector('[data-part="caret"]')).toBeNull()
+  })
+})
+
+describe('Floating Input Search: live states', () => {
+  it('rest adds Figma Hover on mouse over: line, icon and placeholder', () => {
+    const { row, input, icon } = renderSearch()
+    expect(row.dataset.state).toBe('rest')
+    expect(classes(row)).toContain(`hover:${LINE('border-transparent-light')}`)
+    expect(classes(icon)).toEqual(
+      expect.arrayContaining(['text-text-light', 'group-hover:text-text-secondary']),
+    )
+    expect(classes(input)).toEqual(
+      expect.arrayContaining([
+        'placeholder:text-text-tertiary',
+        'group-hover:placeholder:text-text-primary',
+      ]),
+    )
+  })
+
+  it('with hover border, hover shows the line and keeps the placeholder grey', () => {
+    const { row, input, icon } = renderSearch({ hoverBorder: true })
+    expect(classes(row)).toEqual(
+      expect.arrayContaining(['shadow-none', `hover:${LINE('border-transparent-light')}`]),
+    )
+    expect(classes(icon)).toContain('group-hover:text-text-tertiary')
+    expect(classes(input)).toContain('group-hover:placeholder:text-text-tertiary')
+  })
+
+  it('focus is Clicked, typing keeps it, blur with text is Filled', () => {
+    const { row, input } = renderSearch()
+    act(() => input.focus())
+    expect(row.dataset.state).toBe('clicked')
+    expect(classes(row)).toContain(LINE('border-transparent-medium'))
+    expect(classes(row).some((c) => c.startsWith('hover:'))).toBe(false)
+    fireEvent.change(input, { target: { value: 'Ali' } })
+    expect(row.dataset.state).toBe('clicked')
+    act(() => input.blur())
+    expect(row.dataset.state).toBe('filled')
+    expect(classes(row)).toContain(LINE('border-transparent-light'))
+    fireEvent.change(input, { target: { value: '' } })
+    expect(row.dataset.state).toBe('rest')
+  })
+
+  it('follows a controlled value', () => {
+    const { row, rerender } = renderSearch({ value: '', onChange: () => {} })
+    expect(row.dataset.state).toBe('rest')
+    rerender(<FloatingInputSearch aria-label="Search people" value="Maya" onChange={() => {}} />)
+    expect(row.dataset.state).toBe('filled')
+  })
+
+  it('invalid is Error whatever else is true', () => {
+    const { row, input } = renderSearch({ invalid: true, defaultValue: 'x' })
+    act(() => input.focus())
+    expect(row.dataset.state).toBe('error')
+    expect(classes(row)).toContain(LINE('border-input-error'))
+    expect(classes(input)).toEqual(
+      expect.arrayContaining(['text-text-error', 'placeholder:text-text-error']),
+    )
+    expect(input).toHaveAttribute('aria-invalid', 'true')
+  })
+
+  it('chips are Filled-Chip, with no placeholder', () => {
+    const { row, input } = renderSearch({ chips: <span>Tag</span> })
+    expect(row.dataset.state).toBe('filledChip')
+    expect(input).not.toHaveAttribute('placeholder')
+  })
+
+  it('uses the browser caret in Figma blue, the selection colour, and no pinned caret', () => {
+    const { row, input } = renderSearch()
+    expect(classes(input)).toEqual(
+      expect.arrayContaining([
+        'caret-[var(--color-blue-9)]',
+        'selection:bg-bg-transparent-blue-accent-medium',
+      ]),
+    )
+    expect(row.querySelector('[data-part="caret"]')).toBeNull()
+    expect(input).not.toHaveAttribute('readonly')
+  })
+
+  it('caret={false} hides the browser caret', () => {
+    expect(classes(renderSearch({ caret: false }).input)).toContain('caret-transparent')
+  })
+
+  it('calls the given focus, blur and change handlers', () => {
+    const onFocus = vi.fn()
+    const onBlur = vi.fn()
+    const onChange = vi.fn()
+    const { input } = renderSearch({ onFocus, onBlur, onChange })
+    act(() => input.focus())
+    fireEvent.change(input, { target: { value: 'a' } })
+    act(() => input.blur())
+    expect([onFocus, onChange, onBlur].map((f) => f.mock.calls.length)).toEqual([1, 1, 1])
+  })
+
+  it('placeholder defaults to Figma\'s "Search…"', () => {
+    expect(renderSearch().input).toHaveAttribute('placeholder', 'Search…')
+  })
+})
+
+describe('Floating Input panel', () => {
+  function renderPanel(props: Partial<Parameters<typeof FloatingInput>[0]> = {}) {
+    return render(
+      <FloatingInput
+        listProps={{ 'aria-label': 'People' }}
+        search={<FloatingInputSearch aria-label="Search people" />}
+        {...props}
+      >
+        <FloatingInputSection title="Recent">
+          <li role="option" aria-selected={false}>
+            Alice
+          </li>
+        </FloatingInputSection>
+      </FloatingInput>,
+    )
+  }
+
+  it("draws Figma's panel", () => {
+    const { container } = renderPanel()
+    const panel = container.firstElementChild as HTMLElement
+    expect(panel).toHaveStyle({ width: `${FLOATING_PANEL.width}px` })
+    expect(classes(panel)).toEqual(
+      expect.arrayContaining([
+        'flex',
+        'flex-col',
+        'overflow-clip',
+        'rounded-t-lg-10',
+        'rounded-b-lg-12',
+        'bg-bg-light',
+        'px-[1px]',
+        'pt-[1px]',
+        'pb-[5px]',
+        'shadow-slots-small',
+        'outline-[0.5px]',
+        '-outline-offset-[0.5px]',
+        'outline-border-transparent-medium',
+      ]),
+    )
+    expect(classes(panel).some((c) => c.startsWith('gap-'))).toBe(false)
+  })
+
+  it('stretches a Medium search to 36px inside it, as Figma does', () => {
+    renderPanel()
+    const row = screen.getByRole('textbox').closest('[data-state]')
+    expect(classes(row)).toContain(`h-[${FLOATING_SEARCH_LAYOUT.inPanelHeight}px]`)
+  })
+
+  it('keeps a Small search at 24px inside it', () => {
+    renderPanel({ search: <FloatingInputSearch aria-label="Search people" size="small" /> })
+    expect(classes(screen.getByRole('textbox').closest('[data-state]'))).toContain('h-[24px]')
+  })
+
+  it('holds the sections in a named listbox, each a group named by its title', () => {
+    renderPanel()
+    const list = screen.getByRole('listbox', { name: 'People' })
+    const group = screen.getByRole('group', { name: 'Recent' })
+    expect(list).toContainElement(group)
+    expect(screen.getByRole('option', { name: 'Alice' })).toBeInTheDocument()
+  })
+
+  it('takes a width', () => {
+    const { container } = renderPanel({ width: 190 })
+    expect(container.firstElementChild).toHaveStyle({ width: '190px' })
+  })
+
+  it("puts header, sub-header and search above the sections, in Figma's order", () => {
+    const { container } = renderPanel({
+      header: <FloatingHeader title="Created by" navigation="back" />,
+      subHeader: <FloatingSubHeader underline>by</FloatingSubHeader>,
+    })
+    const panel = container.firstElementChild as HTMLElement
+    const order = Array.from(panel.children).map((child) =>
+      child.querySelector('[role="listbox"]')
+        ? 'list'
+        : child.matches('[data-state]')
+          ? 'search'
+          : child.textContent,
+    )
+    expect(order).toEqual(['Created by', 'by', 'search', 'list'])
+  })
+
+  it('scrolls past maxHeight, with the scrollbar and the bottom fade while there is more', () => {
+    const { container } = renderPanel({ maxHeight: 120 })
+    const list = screen.getByRole('listbox')
+    expect(classes(list)).toContain('overflow-y-auto')
+    expect(list).toHaveStyle({ maxHeight: '120px' })
+    // jsdom has no layout: fake an overflowing list scrolled to the top.
+    Object.defineProperty(list, 'scrollHeight', { configurable: true, value: 300 })
+    Object.defineProperty(list, 'clientHeight', { configurable: true, value: 120 })
+    act(() => {
+      list.dispatchEvent(new Event('scroll'))
+    })
+    const fade = container.querySelector('[data-slots-fade="bottom"]')
+    expect(fade).not.toBeNull()
+    expect(classes(fade)).toContain('opacity-100')
+    expect(container.querySelector('[data-slots-fade="top"]')).toBeNull()
+    Object.defineProperty(list, 'scrollTop', { configurable: true, value: 180 })
+    act(() => {
+      list.dispatchEvent(new Event('scroll'))
+    })
+    expect(classes(container.querySelector('[data-slots-fade="bottom"]'))).toContain('opacity-0')
+  })
+
+  it("doesn't scroll without maxHeight", () => {
+    const { container } = renderPanel()
+    expect(classes(screen.getByRole('listbox'))).not.toContain('overflow-y-auto')
+    expect(container.querySelector('[data-slots-fade]')).toBeNull()
+  })
+})
+
+describe('Floating Input Section', () => {
+  it('without border: 4px on top, a Small title, items 4px in with a 2px gap', () => {
+    render(
+      <FloatingInputSection title="Menu section Title">
+        <li role="option" aria-selected={false}>
+          One
+        </li>
+      </FloatingInputSection>,
+    )
+    const group = screen.getByRole('group', { name: 'Menu section Title' })
+    expect(classes(group)).toContain('pt-[4px]')
+    expect(classes(group)).not.toContain('border-b')
+    expect(classes(group.firstElementChild)).toContain('h-[21px]')
+    expect(classes(group.querySelector('ul'))).toEqual(
+      expect.arrayContaining(['flex-col', 'gap-[2px]', 'px-[4px]']),
+    )
+  })
+
+  it('with border: a line under it and a Medium title', () => {
+    render(
+      <FloatingInputSection title="Menu section Title" border>
+        <li role="option" aria-selected={false}>
+          One
+        </li>
+      </FloatingInputSection>,
+    )
+    const group = screen.getByRole('group', { name: 'Menu section Title' })
+    expect(classes(group)).toEqual(
+      expect.arrayContaining(['border-b', 'border-border-transparent-light']),
+    )
+    expect(classes(group.firstElementChild)).toContain('h-[27px]')
+  })
+
+  it('without a title, there is no title row', () => {
+    render(
+      <FloatingInputSection>
+        <li role="option" aria-selected={false}>
+          One
+        </li>
+      </FloatingInputSection>,
+    )
+    const group = screen.getByRole('group')
+    expect(group.firstElementChild?.tagName).toBe('UL')
+  })
+})
+
+describe('Floating Sub-Header: every Figma variant', () => {
+  const heights: Record<string, number> = {
+    'small-false-false': 21,
+    'small-true-false': 24,
+    'medium-false-false': 27,
+    'medium-true-false': 30,
+    'small-false-true': 22,
+    'small-true-true': 25,
+    'medium-false-true': 28,
+    'medium-true-true': 31,
+  }
+  for (const [key, height] of Object.entries(heights)) {
+    const [size, icon, underline] = key.split('-') as ['small' | 'medium', string, string]
+    it(`${size}, icon ${icon}, underline ${underline}: ${height}px`, () => {
+      const { container } = render(
+        <FloatingSubHeader size={size} icon={icon === 'true'} underline={underline === 'true'}>
+          Menu section Title
+        </FloatingSubHeader>,
+      )
+      const row = container.firstElementChild as HTMLElement
+      expect(classes(row)).toEqual(
+        expect.arrayContaining([
+          `h-[${height}px]`,
+          'pr-[8px]',
+          'pl-[10px]',
+          'gap-[10px]',
+          'items-center',
+        ]),
+      )
+      expect(classes(row).includes('border-b')).toBe(underline === 'true')
+      expect(classes(row.querySelector('span'))).toEqual(
+        expect.arrayContaining([
+          'text-caption-s',
+          'font-medium',
+          'text-text-tertiary',
+          'text-trim-cap',
+          'truncate-cap',
+        ]),
+      )
+      const iconPart = row.querySelector('[data-part="icon"]')
+      expect(iconPart !== null).toBe(icon === 'true')
+      if (iconPart) {
+        expect(classes(iconPart)).toContain('text-text-light')
+        expect(iconPart.firstElementChild).toHaveStyle({
+          width: `${FLOATING_SUB_HEADER.icon.size}px`,
+          maskImage: `url(/dashboard/icons/${FLOATING_SUB_HEADER.icon.name}.svg)`,
+        })
+      }
+    })
+  }
+})
+
+describe('Floating Header: every Figma variant', () => {
+  for (const size of ['large', 'small'] as const)
+    for (const navigation of ['none', 'back', 'close'] as const) {
+      it(`${size}, ${navigation}`, () => {
+        const onNavigate = vi.fn()
+        const { container } = render(
+          <FloatingHeader
+            title="Menu section Title"
+            size={size}
+            navigation={navigation}
+            onNavigate={onNavigate}
+          />,
+        )
+        const row = container.firstElementChild as HTMLElement
+        const spec = FLOATING_HEADER[size]
+        expect(classes(row)).toEqual(
+          expect.arrayContaining([
+            `min-h-[${spec.minHeight}px]`,
+            'border-b',
+            'border-border-transparent-light',
+          ]),
+        )
+        const [top, right, bottom, left] = spec.padding[navigation === 'none' ? 'none' : 'nav']
+        const pad =
+          top === right && right === bottom && bottom === left
+            ? [`p-[${top}px]`]
+            : [`py-[${top}px]`, `pr-[${right}px]`, `pl-[${left}px]`]
+        expect(classes(row)).toEqual(expect.arrayContaining(pad))
+        expect(classes(row)).toContain(
+          `gap-[${spec.gap[navigation === 'none' ? 'none' : 'nav']}px]`,
+        )
+        const title = screen.getByText('Menu section Title')
+        expect(classes(title)).toEqual(
+          expect.arrayContaining([
+            size === 'large' ? 'text-body-s' : 'text-body-xs',
+            `text-${spec.title.colour}`,
+            'font-medium',
+            'truncate-cap',
+            'text-trim-cap',
+          ]),
+        )
+        const button = screen.queryByRole('button')
+        if (navigation === 'none') {
+          expect(button).toBeNull()
+          return
+        }
+        expect(button).toHaveAccessibleName(navigation === 'back' ? 'Back' : 'Close')
+        const icon = button?.querySelector('[aria-hidden="true"]')
+        const name = navigation === 'back' ? 'chevron-left' : 'x-mark'
+        expect(icon).toHaveStyle({
+          maskImage: `url(/dashboard/icons/${name}-${spec.navIcon}.svg)`,
+        })
+        fireEvent.click(button as HTMLElement)
+        expect(onNavigate).toHaveBeenCalledOnce()
+      })
+    }
+
+  it('shows an icon before the title and a button after it', () => {
+    render(
+      <FloatingHeader
+        title="Owner"
+        icon={<span data-testid="icon" />}
+        action={<button type="button">More</button>}
+      />,
+    )
+    const icon = screen.getByTestId('icon').parentElement
+    expect(classes(icon)).toContain('size-[16px]')
+    const title = screen.getByText('Owner')
+    expect(icon?.compareDocumentPosition(title)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(title.compareDocumentPosition(screen.getByRole('button', { name: 'More' }))).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    )
+  })
+})
+
+describe('floating input tokens exist', () => {
+  it('every colour the spec names is a token or primitive, and the shadow matches Figma', () => {
+    for (const name of Object.keys(FLOATING_COLOURS)) {
+      const file = name.startsWith('color-') ? primitives : tokens
+      expect(file).toContain(`--${name}:`)
+    }
+    expect(primitives).toContain('--color-blue-9: #849dff')
+    expect(shadows).toContain('--shadow-slots-small: 0 2px 4px #00000014, 0 0 4px #00000005')
+  })
+})

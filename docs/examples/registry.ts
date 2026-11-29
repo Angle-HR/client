@@ -37,6 +37,10 @@ import FileUploadLayouts from './file-upload/layouts'
 import FileUploadOverview from './file-upload/overview'
 import FileUploadProgress from './file-upload/progress'
 import FileUploadSizes from './file-upload/sizes'
+import FloatingInputFilter from './floating-input/filter'
+import FloatingInputOverview from './floating-input/overview'
+import FloatingInputScrolling from './floating-input/scrolling'
+import FloatingInputSearchExample from './floating-input/search'
 import FlowButtonAttached from './flow-button/attached'
 import FlowButtonLoading from './flow-button/loading'
 import FlowButtonOverview from './flow-button/overview'
@@ -161,6 +165,10 @@ const EXAMPLES: Record<string, ComponentType> = {
   'date-input/labels': DateInputLabels,
   'date-input/overview': DateInputOverview,
   'date-input/sizes': DateInputSizes,
+  'floating-input/filter': FloatingInputFilter,
+  'floating-input/overview': FloatingInputOverview,
+  'floating-input/scrolling': FloatingInputScrolling,
+  'floating-input/search': FloatingInputSearchExample,
   'segmented-control/counters': SegmentedControlCounters,
   'segmented-control/dividers': SegmentedControlDividers,
   'segmented-control/overview': SegmentedControlOverview,

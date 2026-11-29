@@ -157,6 +157,11 @@ const DOCS_NAV: DocsNavGroup[] = [
         keywords: ['row', 'menu item', 'option'],
       },
       { label: 'Modal', href: '/docs/components/modal', keywords: ['dialog', 'popup'] },
+      {
+        label: 'Floating input',
+        href: '/docs/components/floating-input',
+        keywords: ['menu', 'popover', 'dropdown', 'filter', 'search', 'picker'],
+      },
     ],
   },
   {

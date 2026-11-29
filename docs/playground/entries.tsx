@@ -8,6 +8,11 @@ import { Avatar, AvatarStack } from '@/components/ui/avatar'
 import { BannerLarge, BannerSmall } from '@/components/ui/banner'
 import { Button, FlowButton, IconButton, LabelButton, TextButton } from '@/components/ui/button'
 import { FileUpload, ImageUpload, type UploadedFile } from '@/components/ui/file-upload'
+import {
+  FloatingInput,
+  FloatingInputSearch,
+  FloatingInputSection,
+} from '@/components/ui/floating-input'
 import { MaskIcon } from '@/components/ui/icons'
 import { DateInput, EMPTY_DATE, TextInput } from '@/components/ui/input'
 import { InputCode } from '@/components/ui/input-code'
@@ -337,6 +342,37 @@ const ENTRIES: PlaygroundEntry[] = [
           ))}
         </ul>
       </Slots>
+    ),
+  },
+  {
+    name: 'FloatingInput',
+    group: 'Surfaces',
+    importFrom: '@/components/ui/floating-input',
+    hide: ['header', 'subHeader', 'search', 'listProps'],
+    render: (p) => (
+      <FloatingInput
+        {...p}
+        search={<FloatingInputSearch aria-label="Search actions" />}
+        listProps={{ 'aria-label': 'Actions' }}
+      >
+        <FloatingInputSection title="Menu section Title">
+          {['Edit role', 'Duplicate', 'Archive', 'Share', 'Move', 'Rename', 'Delete'].map((t) => (
+            <ListItemDefault key={t} mainText={t} withIcon={false} />
+          ))}
+        </FloatingInputSection>
+      </FloatingInput>
+    ),
+  },
+  {
+    name: 'FloatingInputSearch',
+    group: 'Inputs',
+    importFrom: '@/components/ui/floating-input',
+    defaults: { 'aria-label': 'Search' },
+    hide: ['state', 'button', 'chips'],
+    render: (p) => (
+      <div className="w-[246px] bg-bg-light">
+        <FloatingInputSearch {...(p as { 'aria-label': string })} />
+      </div>
     ),
   },
   {

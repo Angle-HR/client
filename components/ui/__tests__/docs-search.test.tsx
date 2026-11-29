@@ -45,9 +45,9 @@ describe('docs search: matching', () => {
 
   it('finds pages by keyword and by group', () => {
     expect(labels('dialog')).toEqual(['Modal'])
-    expect(labels('dropdown')).toEqual(['Selection'])
+    expect(labels('dropdown')).toEqual(['Selection', 'Floating input'])
     expect(labels('switch')).toEqual(['Toggle', 'Segmented control'])
-    expect(labels('surfaces')).toEqual(['Slots', 'List item', 'Modal'])
+    expect(labels('surfaces')).toEqual(['Slots', 'List item', 'Modal', 'Floating input'])
   })
 
   it('needs every word to match', () => {

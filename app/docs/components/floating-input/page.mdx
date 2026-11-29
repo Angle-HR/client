@@ -1,0 +1,196 @@
+import { Example } from '@/docs/components/example'
+import { FigmaReference } from '@/docs/components/figma-reference'
+import {
+  FloatingHeaderVariants,
+  FloatingSearchStates,
+  FloatingSubHeaderVariants,
+} from '@/docs/components/floating-input-states'
+import { PropsTable } from '@/docs/components/props-table'
+
+export const metadata = { title: 'Floating input' }
+
+# Floating input
+
+The panel that menus, pickers and filters open in: an optional title bar, a search field, and sections of [list items](/docs/components/list-item) under small grey titles. Type to narrow the list, then pick from it.
+
+<Example name="floating-input/overview" />
+
+```tsx
+import {
+  FloatingHeader,
+  FloatingInput,
+  FloatingInputSearch,
+  FloatingInputSection,
+  FloatingSubHeader,
+} from '@/components/ui/floating-input'
+```
+
+`FloatingInput` only draws the panel. Put it in a popover to place it next to its trigger, close it on Escape or a click outside, and move between its items with the arrow keys. On the jobs page that's `Floating` in `components/jobs/floating.tsx`.
+
+The product's menus and filters (the job row menu, the filter and sort menus) draw this panel themselves for now; they don't use this component yet.
+
+## Parts
+
+| Part       | Value                                                                                                                                                                                                                                                                                                                                                                                    |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Panel      | 246px wide in Figma (its instances range from 139 to 718), hugs its height. Padding 1px on top and at the sides, 5px at the bottom, no gap. Corners 10px at the top and 12px at the bottom. bg/light (#fff, #222 dark), a 0.5px inside stroke in border/transparent/medium (black 8%, white 10% dark) and general shadow/small (0 2px 4px black 8%, 0 0 4px black 2%). Clips its content |
+| Header     | Optional title bar with a line under it, at least 32px tall (Large) or 29px (Small). Can start with a back or close button and hold an icon and a button                                                                                                                                                                                                                                 |
+| Sub-header | Optional, under the header: Inter/Caption/S/Medium (10px) in text/tertiary (#999, #818181 dark), 10px in from the left                                                                                                                                                                                                                                                                   |
+| Search     | Optional. 36px tall in the panel (Figma stretches its 32px Medium search) with a line under it                                                                                                                                                                                                                                                                                           |
+| Section    | 4px on top, a sub-header as its title, then the list items 4px in from each side with 2px between them. With a border, a line under it and a taller title                                                                                                                                                                                                                                |
+| Scrollbar  | Figma's list scrollbar over the sections' right edge, with `maxHeight`                                                                                                                                                                                                                                                                                                                   |
+| Fade       | Figma's Scrolling-list-item at the bottom while there's more to scroll to, with `maxHeight`                                                                                                                                                                                                                                                                                              |
+
+## With a title
+
+A header with a back button, a sub-header and a search, over checkboxes: Figma's "Created by" filter on the jobs page.
+
+<Example name="floating-input/filter" />
+
+## Scrolling
+
+Give `maxHeight` and the sections scroll past it, with the scrollbar on the right and a fade at the bottom while there's more below. The header, sub-header and search stay put.
+
+<Example name="floating-input/scrolling" />
+
+## Search
+
+`FloatingInputSearch` works on its own too. Medium is 32px tall (36 in the panel) and Small 24. `hoverBorder` hides the line until you hover or click; `button` adds a 24px tertiary icon button at the end; `chips` shows tags before the text; `invalid` turns it red.
+
+<Example name="floating-input/search" />
+
+### States
+
+Live, the field picks its state: Rest; Hover under the pointer; Clicked while it has focus; Filled once it has text; Filled-Chip with chips; Error with `invalid`. Figma's Focus is the text selected, and the code uses its selection colour.
+
+<FloatingSearchStates size="medium" />
+
+<FloatingSearchStates size="small" />
+
+| State       | Line                                                 | Icon                                | Text                                                                             |
+| ----------- | ---------------------------------------------------- | ----------------------------------- | -------------------------------------------------------------------------------- |
+| Rest        | border/transparent/light (black 4%, white 6% dark)   | text/light (#b3b3b3, #666 dark)     | placeholder text/tertiary                                                        |
+| Hover       | border/transparent/light                             | text/secondary (#666, #b3b3b3 dark) | placeholder text/primary (#333, #ebebeb dark)                                    |
+| Clicked     | border/transparent/medium (black 8%, white 10% dark) | text/secondary                      | placeholder text/tertiary                                                        |
+| Filled      | border/transparent/light                             | text/secondary                      | text/primary                                                                     |
+| Error       | border/input/error (#ffe5e5, #481a1d dark)           | text/secondary                      | text/error (#e5484d)                                                             |
+| Filled-Chip | border/transparent/light                             | text/secondary                      | xSmall green tags                                                                |
+| Focus       | border/transparent/light                             | text/primary                        | text/primary, selected on bg/transparent/blue-accent medium (blue 20%, 30% dark) |
+
+With `hoverBorder` the line is clear at rest and when filled, the icon is text/tertiary instead of text/secondary, and hover leaves the placeholder grey.
+
+The caret is Figma's text/blue-light, the blue/9 primitive (#849dff in both themes).
+
+## Sub-header
+
+<FloatingSubHeaderVariants />
+
+Small is 21px tall and Medium 27; the chevron makes each 3px taller, and the underline adds 1px. The title is one line and ends in an ellipsis.
+
+## Header
+
+<FloatingHeaderVariants />
+
+| Size  | Title                                       | Padding                                                                           |
+| ----- | ------------------------------------------- | --------------------------------------------------------------------------------- |
+| Large | Inter/Body/S/Medium (13px), text/primary    | 8px left, 4px elsewhere; 4px all round with a back or close button                |
+| Small | Inter/Body/xS/Medium (12px), text/secondary | 8px left, 4px elsewhere; 2px all round with a back or close button, and a 2px gap |
+
+The back and close buttons are 24px light-w-hover [icon buttons](/docs/components/icon-button) in text/tertiary: outline icons at Large, solid at Small. `icon` puts a 16px icon before the title, and `action` a button after it.
+
+## Motion
+
+| Change                          | Figma prototype                                           | Code                                                                                      |
+| ------------------------------- | --------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Search hover in and out         | Instant                                                   | instant                                                                                   |
+| Search click                    | Instant, to Clicked                                       | instant: focus is Clicked                                                                 |
+| Pointer leaves a clicked search | Back to Rest                                              | stays Clicked until focus leaves                                                          |
+| Caret                           | Shown 400ms, hidden 400ms, back with a 30ms ease-out fade | the browser's own caret and blink rate, in Figma's blue. Pinned states draw Figma's blink |
+| Bottom fade                     | –                                                         | fades out over 120ms at the bottom, as in [Slots](/docs/components/slots)                 |
+
+Nothing else in the panel moves.
+
+## Accessibility
+
+The sections sit in a listbox: name it with `listProps={{ 'aria-label': … }}`, and add `'aria-multiselectable': true` for checkboxes. Each section with a title is a group named by it. The search needs an `aria-label`; its placeholder isn't a label. The back and close buttons are named "Back" and "Close"; change that with `navigationLabel`.
+
+**Not in Figma, kept in code:**
+
+- The field keeps focus (and the Clicked look) when the pointer leaves it. Figma's prototype goes back to Rest.
+- Focus with text shows the Clicked look with the typed text in text/primary. Figma has no such variant.
+- Error keeps its look while focused.
+- The browser draws the caret and decides its blink rate.
+
+**Figma oddities:**
+
+- Copied: the bottom corners are 12px and the top ones 10px.
+- Copied: hovering a search turns its placeholder dark (text/primary), except with Hover Border.
+- Copied: two of the 56 search variants differ from their neighbours. Small, Clicked with Hover Border has a text/secondary icon (Medium's is text/tertiary), and Small, Clicked with a button has a text/primary placeholder.
+- Copied: Figma draws the caret in Rest and Hover too. Live, the browser shows it only while the field has focus, so the docs grids show it pinned.
+- Copied: the Floating Input's sections have 2px between items, though the Section component on its own has none.
+- Not copied: Focus also turns the icon text/primary and the line border/transparent/light while the text is selected. The browser can't style the row by whether text is selected, so only the selection colour follows.
+- Not copied: Figma's bottom fade in the panel is stretched to 34.47px; the code uses its 28px component, as Slots does.
+- Figma's "With Button" icon is a placeholder magnifying glass; pass the button you need.
+
+## Props
+
+### FloatingInput
+
+<PropsTable of="FloatingInput" />
+
+### FloatingInputSearch
+
+<PropsTable of="FloatingInputSearch" />
+
+### FloatingInputSection
+
+<PropsTable of="FloatingInputSection" />
+
+### FloatingHeader
+
+<PropsTable of="FloatingHeader" />
+
+### FloatingSubHeader
+
+<PropsTable of="FloatingSubHeader" />
+
+## Figma
+
+<FigmaReference
+  src="/docs/figma/floating-input.png"
+  href="https://www.figma.com/design/7jCMwDng7HF5g7F3tGXf0E/Open-HR?node-id=7499-174620"
+  taken="29 Nov 2026"
+  alt="Inputs/Floating Input in Figma: a white panel with a search field reading Search… with a blue caret, then three grey section titles reading Menu section Title."
+  width={254}
+/>
+
+<FigmaReference
+  src="/docs/figma/floating-input-filter.png"
+  href="https://www.figma.com/design/7jCMwDng7HF5g7F3tGXf0E/Open-HR?node-id=8116-379994"
+  taken="29 Nov 2026"
+  alt="The Created by filter in Figma: a header with a back arrow, a small grey 'by', a search field, then Select all and six people with checkboxes, Alice checked."
+  width={228}
+/>
+
+<FigmaReference
+  src="/docs/figma/floating-input-search.png"
+  href="https://www.figma.com/design/7jCMwDng7HF5g7F3tGXf0E/Open-HR?node-id=7344-180917"
+  taken="29 Nov 2026"
+  alt="Inputs/.Subcomponents/Floating Input Search in Figma: all 56 variants of the search field, Medium and Small, in Rest, Hover, Clicked, Filled, Error, Filled-Chip and Focus, with and without a button and hover border."
+/>
+
+<FigmaReference
+  src="/docs/figma/floating-input-header.png"
+  href="https://www.figma.com/design/7jCMwDng7HF5g7F3tGXf0E/Open-HR?node-id=8006-334140"
+  taken="29 Nov 2026"
+  alt="Inputs/.Subcomponents/Header in Figma: the title bar with no button, a back arrow and a close cross, each Large and Small."
+  width={467}
+/>
+
+<FigmaReference
+  src="/docs/figma/floating-input-sub-header.png"
+  href="https://www.figma.com/design/7jCMwDng7HF5g7F3tGXf0E/Open-HR?node-id=8006-334025"
+  taken="29 Nov 2026"
+  alt="Inputs/.Subcomponents/Floating Sub-Header in Figma: the grey section title, Small and Medium, with and without a chevron and an underline."
+  width={555}
+/>
