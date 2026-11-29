@@ -75,19 +75,18 @@ const SIDEBAR_ITEM = {
 } as const
 
 /**
- * The closed item's label on hover. Its shape is the "Union" drawn on the
- * Components page (11659:473530, 29 Nov 2026): the box and its arrow as one
- * outline, so the stroke runs round both with no line where they meet. The
- * box is 22px tall with 6px corners; the arrow, 5.69px deep, points left
- * from the 10px of straight edge between the two left corners and curves
- * into them. bg/black (#171717, #222 dark), a 0.5px inside stroke in
+ * The closed item's label on hover: "Tool tip" Size=Small, Direction=Left
+ * (9233:462982). Tool tip was rebuilt on 29 Nov 2026 from the "Union" drawn on
+ * the Components page (11659:473530): in all 8 variants the box and its arrow
+ * are one shape (Background > Shape, a union of Box and Arrow), so the stroke
+ * runs round both with no line where they meet. The box is 22px tall (Small's
+ * minimum height) with 6px corners; the arrow, 5.69px deep, points left from
+ * the 10px of straight edge between the two left corners and curves into
+ * them. bg/black (#171717, #222 dark), a 0.5px inside stroke in
  * border/Transparent/light (black 4%, white 6% dark), mitred.
  * It sits 34px from the item's left and 2px down, padding 8 each side, Body/S
- * Medium in text/inverted-white, with the "general shadow" small of "Tool tip"
- * Size=Small, Direction=Left (9233:462982). It fades with the item's hover:
- * 50ms.
- * The "Tool tip" component itself is still a 21px box with a separate arrow
- * and no stroke; this follows the Union.
+ * Medium in text/inverted-white, with "general shadow/small". It fades with
+ * the item's hover: 50ms.
  */
 const SIDEBAR_TOOLTIP = {
   offset: { left: 34, top: 2 },

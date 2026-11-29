@@ -165,7 +165,7 @@ function SidebarItem({
 }
 
 /**
- * The closed rail's label: Figma's tooltip "Union" (sidebar.figma.ts,
+ * The closed rail's label: Figma's Tool tip, Small, Left (sidebar.figma.ts,
  * SIDEBAR_TOOLTIP), the box and its arrow drawn as one SVG shape so the 0.5px
  * stroke runs round both with no line where they meet. The box's width comes
  * from the label, measured before paint.
