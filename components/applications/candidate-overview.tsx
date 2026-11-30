@@ -11,6 +11,7 @@ import {
 } from '@/components/applications/candidate-files'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 import { TextButton } from '@/components/ui'
+import { Status } from '@/components/ui/status'
 import { contactFromAnswers, type CandidateLink } from '@/lib/applications/contact'
 import { marketName } from '@/lib/markets'
 
@@ -167,12 +168,7 @@ function CandidateOverview({ jobId, detail, onError }: CandidateOverviewProps): 
             <ContactRow icon="location-pin-solid">{marketName(detail.country)}</ContactRow>
           </Block>
         ) : null}
-        {contact.authorizedToWork ? (
-          <p className="flex items-center gap-[6px] text-body-xs leading-19_2 font-medium text-green-4">
-            <DashboardIcon name="check-badge-solid" size={14} />
-            Authorized to work
-          </p>
-        ) : null}
+        {contact.authorizedToWork ? <Status status="success">Authorized to work</Status> : null}
         <Block title="Assigned" />
       </aside>
     </div>

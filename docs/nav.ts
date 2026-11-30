@@ -202,6 +202,11 @@ const DOCS_NAV: DocsNavGroup[] = [
         href: '/docs/components/skeleton',
         keywords: ['loading', 'placeholder', 'shimmer'],
       },
+      {
+        label: 'Status',
+        href: '/docs/components/status',
+        keywords: ['state', 'compliance', 'success', 'warning', 'error', 'badge'],
+      },
     ],
   },
 ]

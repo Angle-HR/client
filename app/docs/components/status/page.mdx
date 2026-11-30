@@ -1,0 +1,80 @@
+import { Example } from '@/docs/components/example'
+import { FigmaReference } from '@/docs/components/figma-reference'
+import { PropsTable } from '@/docs/components/props-table'
+import { StatusStates } from '@/docs/components/status-states'
+
+export const metadata = { title: 'Status' }
+
+# Status
+
+An icon and a short coloured label for a state, like "Authorized to work" or "Not Compliant". It's a label, not a control: no hover, no focus, no motion.
+
+<Example name="status/overview" />
+
+```tsx
+import { Status } from '@/components/ui/status'
+```
+
+Only Success has its own icon, the check badge. Warning, Error, Info and Neutral all use the warning triangle, as Figma does. Swap it with `icon` where the design does, as the email templates do.
+
+## With subtext
+
+<Example name="status/subtext" />
+
+The Publish step's compliance result. `subtext` takes the details, one bullet each, under the title. Medium only, as in Figma. The bullets can hold links, like the Publish step's "Fix this".
+
+## Small
+
+<Example name="status/small" />
+
+Figma's email templates use Small: an address that won't send, and a message's progress, with the spinner and check circle swapped in.
+
+## States
+
+<StatusStates />
+
+## Parts
+
+| Part    | Medium                                                                                                                           | Small                                                         |
+| ------- | -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| Row     | 14px tall, hugs. Icon to title 4px; 3px with a subtext                                                                           | 11px tall, hugs, 2px each side, no gap between icon and title |
+| Icon    | 14px Solid, in bg/status/icon-\* (Neutral: text/Secondary)                                                                       | 11px Solid, the same colours                                  |
+| Title   | Inter/Body/xS/Medium (12px) in text/status/\* (Neutral: text/Secondary), trimmed to cap height and centred on the icon, one line | Inter/Caption/M/Medium (11px), the same colours               |
+| Subtext | 12px under the row. Inter/Body/xS/Regular in text/Secondary, a bulleted list with no space between items                         | None                                                          |
+| Bullet  | A 3.75px dot in the text's colour, centred in an 18px indent, its bottom 1.33px above the baseline. Wrapped lines start at 18px  | None                                                          |
+
+| Colour                 | Light   | Dark    |
+| ---------------------- | ------- | ------- |
+| bg/status/icon-success | #4cc38a | #4cc38a |
+| bg/status/icon-warning | #f0c000 | #f0c000 |
+| bg/status/icon-error   | #e5484d | #e5484d |
+| bg/status/icon-info    | #3e63dd | #3e63dd |
+| text/status/success    | #18794e | #4cc38a |
+| text/status/warning    | #946800 | #f0c000 |
+| text/status/error      | #e5484d | #e5484d |
+| text/status/info       | #3e63dd | #3e63dd |
+| text/Secondary         | #666    | #b3b3b3 |
+
+## Figma oddities, kept
+
+- Info and Neutral show the warning triangle, like Warning and Error.
+- The gap between icon and title is 4px, but 3px when there's a subtext. Neutral with a subtext keeps 4px, because Figma builds that variant from the one without.
+- Figma's Medium is 75px wide, fixed. Every instance in the designs hugs its title or fills its column, so here it hugs, and the subtext fills the space it's given.
+
+## Accessibility
+
+The icon is hidden from screen readers; the title says the state. The subtext is a list, announced with its count.
+
+## Props
+
+<PropsTable of="Status" />
+
+## Figma
+
+<FigmaReference
+  src="/docs/figma/status.png"
+  href="https://www.figma.com/design/7jCMwDng7HF5g7F3tGXf0E/Open-HR?node-id=9253-302366"
+  taken="30 Nov 2026"
+  alt="🟤 Status in Figma: Status with a green check badge, and with yellow, red, blue and grey warning triangles, in Medium, Medium with a bulleted subtext, and Small."
+  width={355}
+/>

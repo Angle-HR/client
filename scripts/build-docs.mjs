@@ -105,6 +105,7 @@ const documented = [
   { file: 'components/ui/notification/divider.tsx', name: 'Divider' },
   { file: 'components/ui/notification/contact-us.tsx', name: 'ContactUsButton' },
   { file: 'components/ui/skeleton/skeleton.tsx', name: 'Skeleton' },
+  { file: 'components/ui/status/status.tsx', name: 'Status' },
   { file: 'components/ui/modal/modal.tsx', name: 'Modal' },
   { file: 'components/ui/sidebar/sidebar.tsx', name: 'Sidebar' },
   { file: 'components/ui/sidebar/item.tsx', name: 'SidebarItem' },

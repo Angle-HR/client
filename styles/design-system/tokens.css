@@ -164,6 +164,18 @@
   --bg-progress-bar-error: var(--color-red-7);
   --bg-progress-bar-neutral: var(--color-light-grey-2);
 
+  /* ── Background / Status (Figma bg/status/*, the Status component's icons) ── */
+  --bg-status-icon-success: var(--color-green-5);
+  --bg-status-icon-warning: var(--color-yellow-5);
+  --bg-status-icon-error: var(--color-red-7);
+  --bg-status-icon-info: var(--color-blue-8);
+
+  /* ── Text / Status (Figma text/status/*) ── */
+  --text-status-success: var(--color-green-4);
+  --text-status-warning: var(--color-yellow-4);
+  --text-status-error: var(--color-red-7);
+  --text-status-info: var(--color-blue-8);
+
   /* ── Background / Table Status ── */
   --bg-table-icon-open: var(--color-teal-4);
   --bg-table-icon-paused: var(--color-yellow-4);
@@ -534,6 +546,18 @@
     --bg-progress-bar-error: var(--color-red-6);
     --bg-progress-bar-neutral: var(--color-white-12);
 
+    /* ── Background / Status (Figma bg/status/*, the Status component's icons) ── */
+    --bg-status-icon-success: var(--color-green-5);
+    --bg-status-icon-warning: var(--color-yellow-5);
+    --bg-status-icon-error: var(--color-red-7);
+    --bg-status-icon-info: var(--color-blue-8);
+
+    /* ── Text / Status (Figma text/status/*) ── */
+    --text-status-success: var(--color-green-5);
+    --text-status-warning: var(--color-yellow-5);
+    --text-status-error: var(--color-red-7);
+    --text-status-info: var(--color-blue-8);
+
     /* ── Background / Table Status ── */
     --bg-table-icon-open: var(--color-teal-4);
     --bg-table-icon-paused: var(--color-yellow-4);
@@ -902,6 +926,18 @@
     --bg-progress-bar-success: var(--color-green-4);
     --bg-progress-bar-error: var(--color-red-6);
     --bg-progress-bar-neutral: var(--color-white-12);
+
+    /* ── Background / Status (Figma bg/status/*, the Status component's icons) ── */
+    --bg-status-icon-success: var(--color-green-5);
+    --bg-status-icon-warning: var(--color-yellow-5);
+    --bg-status-icon-error: var(--color-red-7);
+    --bg-status-icon-info: var(--color-blue-8);
+
+    /* ── Text / Status (Figma text/status/*) ── */
+    --text-status-success: var(--color-green-5);
+    --text-status-warning: var(--color-yellow-5);
+    --text-status-error: var(--color-red-7);
+    --text-status-info: var(--color-blue-8);
 
     /* ── Background / Table Status ── */
     --bg-table-icon-open: var(--color-teal-4);

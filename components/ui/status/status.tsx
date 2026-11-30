@@ -1,0 +1,132 @@
+import { MaskIcon } from '../icons/mask-icon'
+
+import type { StatusKind, StatusSize } from './status.figma'
+import type { HTMLAttributes, ReactNode } from 'react'
+
+// Class strings are written out so Tailwind sees them; the spec test checks
+// them against status.figma.ts.
+
+const ICON_COLOUR: Record<StatusKind, string> = {
+  success: 'text-bg-status-icon-success',
+  warning: 'text-bg-status-icon-warning',
+  error: 'text-bg-status-icon-error',
+  info: 'text-bg-status-icon-info',
+  neutral: 'text-text-secondary',
+}
+
+const TITLE_COLOUR: Record<StatusKind, string> = {
+  success: 'text-text-status-success',
+  warning: 'text-text-status-warning',
+  error: 'text-text-status-error',
+  info: 'text-text-status-info',
+  neutral: 'text-text-secondary',
+}
+
+const ROW: Record<StatusSize, string> = {
+  medium: 'h-[14px] gap-[4px]',
+  small: 'h-[11px] px-[2px]',
+}
+
+/** Medium with the subtext: 3px, except Neutral, which keeps 4 (as in Figma). */
+const ROW_WITH_SUBTEXT: Record<StatusKind, string> = {
+  success: 'h-[14px] gap-[3px]',
+  warning: 'h-[14px] gap-[3px]',
+  error: 'h-[14px] gap-[3px]',
+  info: 'h-[14px] gap-[3px]',
+  neutral: 'h-[14px] gap-[4px]',
+}
+
+/** Inter/Body/xS/Medium 12px and Inter/Caption/M/Medium 11px, trimmed to cap height. */
+const TITLE: Record<StatusSize, string> = {
+  medium: 'text-body-xs font-medium',
+  small: 'text-caption-m font-medium',
+}
+
+const ICON_SIZE: Record<StatusSize, number> = { medium: 14, small: 11 }
+
+/**
+ * Figma's bullet: a 3.75px dot centred in the 18px indent, its bottom 1.33px
+ * above the baseline. The hanging indent lines wrapped text up with the first.
+ */
+const BULLET =
+  "pl-[18px] -indent-[18px] before:mr-[7.12px] before:ml-[7.13px] before:inline-block before:size-[3.75px] before:rounded-full before:bg-current before:align-[1.33px] before:content-['']"
+
+interface StatusProps extends HTMLAttributes<HTMLElement> {
+  /** Figma's "Status". */
+  status?: StatusKind
+  /** Figma's "Size". Small has no subtext. */
+  size?: StatusSize
+  /** Figma's "✏️ Title". */
+  children: ReactNode
+  /**
+   * Figma's "📝 SubText", shown as a bulleted list under the title, one item
+   * each. Medium only, as in Figma.
+   */
+  subtext?: ReactNode[]
+  /**
+   * Swaps the icon, as Figma's instances do (the email templates' Sending and
+   * Delivered). A Solid icon's file name in /public/dashboard/icons.
+   */
+  icon?: string
+}
+
+/**
+ * An icon and a short coloured label for a state: "✓ Compliant",
+ * "⚠ Invalid email address". With `subtext`, the details follow as bullets.
+ * Figma: 🟤 Status (9253:302366), values in status.figma.ts.
+ */
+function Status({
+  status = 'success',
+  size = 'medium',
+  children,
+  subtext,
+  icon,
+  className = '',
+  ...props
+}: StatusProps) {
+  const glyph = icon ?? (status === 'success' ? 'check-badge-solid' : 'exclamation-triangle-solid')
+  const withSubtext = size === 'medium' && subtext !== undefined && subtext.length > 0
+  const content = (
+    <>
+      <MaskIcon
+        src={`/dashboard/icons/${glyph}.svg`}
+        size={ICON_SIZE[size]}
+        className={ICON_COLOUR[status]}
+      />
+      <span className={`whitespace-nowrap text-trim-cap ${TITLE[size]} ${TITLE_COLOUR[status]}`}>
+        {children}
+      </span>
+    </>
+  )
+  if (!withSubtext) {
+    return (
+      <span
+        {...props}
+        data-status={status}
+        className={`inline-flex w-fit shrink-0 items-center ${ROW[size]} ${className}`}
+      >
+        {content}
+      </span>
+    )
+  }
+  return (
+    <div {...props} data-status={status} className={`flex flex-col gap-[12px] ${className}`}>
+      <span data-part="row" className={`flex items-center ${ROW_WITH_SUBTEXT[status]}`}>
+        {content}
+      </span>
+      <ul
+        role="list"
+        className="text-body-xs leading-19_2 font-normal text-trim-cap-lines text-text-secondary"
+      >
+        {subtext.map((item, index) => (
+          <li key={index} className={BULLET}>
+            {item}
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+export { Status }
+export type { StatusProps }

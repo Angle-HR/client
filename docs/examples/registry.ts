@@ -93,6 +93,9 @@ import SkeletonOverview from './skeleton/overview'
 import SkeletonSizes from './skeleton/sizes'
 import SlotsOverview from './slots/overview'
 import SlotsScrollable from './slots/scrollable'
+import StatusOverview from './status/overview'
+import StatusSmall from './status/small'
+import StatusSubtext from './status/subtext'
 import TabsJobsBar from './tabs/jobs-bar'
 import TabsOverview from './tabs/overview'
 import TabsWithoutCounters from './tabs/without-counters'
@@ -210,6 +213,9 @@ const EXAMPLES: Record<string, ComponentType> = {
   'sidebar/states': SidebarStates,
   'skeleton/overview': SkeletonOverview,
   'skeleton/sizes': SkeletonSizes,
+  'status/overview': StatusOverview,
+  'status/small': StatusSmall,
+  'status/subtext': StatusSubtext,
   'slots/overview': SlotsOverview,
   'slots/scrollable': SlotsScrollable,
   'tabs/jobs-bar': TabsJobsBar,
