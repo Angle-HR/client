@@ -76,51 +76,18 @@ const SIDEBAR_ITEM = {
 
 /**
  * The closed item's label on hover: "Tool tip" Size=Small, Direction=Left
- * (9233:462982). Tool tip was rebuilt on 29 Nov 2026 from the "Union" drawn on
- * the Components page (11659:473530): in all 8 variants the box and its arrow
- * are one shape (Background > Shape, a union of Box and Arrow), so the stroke
- * runs round both with no line where they meet. The box is 22px tall (Small's
- * minimum height) with 6px corners; the arrow, 5.69px deep, points left from
- * the 10px of straight edge between the two left corners and curves into
- * them. bg/black (#171717, #222 dark), a 0.5px inside stroke in
- * border/Transparent/light (black 4%, white 6% dark), mitred.
- * It sits 34px from the item's left and 2px down, padding 8 each side, Body/S
- * Medium in text/inverted-white, with "general shadow/small". It fades with
- * the item's hover: 50ms.
+ * (9233:462982), drawn by the Tooltip component (tooltip.figma.ts has its
+ * shape, box, text and colours). It sits 34px from the item's left and 2px
+ * down, so the box's left edge is 34px in and the arrow's tip 5.69px before
+ * it. It fades with the item's hover: 50ms, ease in on the way in and ease
+ * out on the way out.
  */
 const SIDEBAR_TOOLTIP = {
   offset: { left: 34, top: 2 },
-  height: 22,
-  radius: 6,
-  paddingX: 8,
-  bg: 'bg-black',
-  text: 'text-inverted',
-  stroke: { token: 'border-transparent-light', weight: 0.5, align: 'inside', join: 'miter' },
-  /** Tool tip's two drop shadows, drawn round the whole shape. */
-  shadow: ['0_2px_4px_#00000014', '0_0_4px_#00000005'],
-  outline: {
-    node: '11659:473530',
-    /** How far the arrow reaches left of the box. */
-    arrowWidth: 5.694,
-    /**
-     * Figma's path for the left end, from the bottom edge round the arrow to
-     * the top edge. The box's right end is two 6px corners, placed by width.
-     */
-    left: 'H11.694C8.527 22 5.934 19.546 5.71 16.437C5.689 16.147 5.671 15.854 5.575 15.581C5.371 15.002 5.021 14.483 4.558 14.075L3.755 13.369C3.483 13.13 3.191 12.917 2.881 12.73L0 11 3.347 8.99 4.357 8.199C4.957 7.73 5.393 7.086 5.607 6.361C5.677 6.124 5.691 5.875 5.706 5.628C5.898 2.488 8.505 0 11.693 0',
-  },
+  size: 'small',
+  direction: 'left',
+  fade: 50,
 } as const
-
-/**
- * The tooltip's outline for a box `boxWidth` wide (padding included): the
- * Union's left end, then straight edges to two 6px corners on the right.
- * In the SVG's own coordinates, which start at the arrow's tip.
- */
-function sidebarTooltipOutline(boxWidth: number) {
-  const { height: h, radius: r, outline } = SIDEBAR_TOOLTIP
-  const right = Math.max(boxWidth, 2 * r) + outline.arrowWidth
-  const x = (n: number) => Math.round(n * 1000) / 1000
-  return `M11.693 0H${x(right - r)}A${r} ${r} 0 0 1 ${x(right)} ${r}V${h - r}A${r} ${r} 0 0 1 ${x(right - r)} ${h}${outline.left}Z`
-}
 
 /**
  * Side-bar/Title: a 28px row, 7px corners on hover only (the fill). Body/xS
@@ -230,5 +197,4 @@ export {
   SIDEBAR_NOT_IN_FIGMA,
   SIDEBAR_TITLE,
   SIDEBAR_TOOLTIP,
-  sidebarTooltipOutline,
 }

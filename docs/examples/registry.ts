@@ -122,6 +122,8 @@ import TextInputSizes from './text-input/sizes'
 import TextInputValidation from './text-input/validation'
 import ToggleOverview from './toggle/overview'
 import ToggleSizes from './toggle/sizes'
+import TooltipIconButtons from './tooltip/icon-buttons'
+import TooltipLarge from './tooltip/large'
 
 import type { ComponentType } from 'react'
 
@@ -180,6 +182,8 @@ const EXAMPLES: Record<string, ComponentType> = {
   'editable-item/controls': EditableItemControls,
   'editable-item/overview': EditableItemOverview,
   'linear-scale/overview': LinearScaleOverview,
+  'tooltip/icon-buttons': TooltipIconButtons,
+  'tooltip/large': TooltipLarge,
   'filter/overview': FilterOverview,
   'filter/sort': FilterSort,
   'filter/status': FilterStatus,

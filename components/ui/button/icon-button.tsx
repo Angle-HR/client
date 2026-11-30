@@ -2,6 +2,8 @@
 
 import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from 'react'
 
+import { Tooltip } from '../tooltip/tooltip'
+
 type IconButtonVariant = 'primary' | 'secondary' | 'tertiary' | 'light' | 'light-w-hover' | 'error'
 type IconButtonSize = 'xs' | 'sm' | 'md'
 
@@ -23,6 +25,12 @@ interface IconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   showCounter?: boolean
   /** Badge value. Shown as `99+` above 99, hidden at 0. */
   counter?: number
+  /**
+   * Figma's "Show Tooltip": a small dark label above the button on hover, in
+   * Tool tip, Small, Down. Use the same words as `aria-label`: the tooltip is
+   * hidden from screen readers, which read the label instead.
+   */
+  tooltip?: ReactNode
   /** Names the action, verb first, e.g. "Close dialog". Required: there's no visible label. */
   'aria-label': string
 }
@@ -68,6 +76,7 @@ const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconB
     iconSize,
     showCounter = false,
     counter,
+    tooltip,
     disabled,
     className = '',
     type = 'button',
@@ -80,7 +89,7 @@ const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconB
   const displayCounter = counter !== undefined && counter > 99 ? '99+' : counter
 
   const classes = [
-    'relative inline-flex items-center justify-center border',
+    'group/icon-button relative inline-flex items-center justify-center border',
     // Figma: hover fades in over 100ms (ease in) and out over 100ms (ease out); press takes 50ms (ease out).
     'transition-colors duration-100 ease-figma-out hover:ease-figma-in active:duration-[50ms] active:ease-figma-out',
     // Focus is the blue border from Figma, drawn by the colour classes. No extra outline.
@@ -101,6 +110,21 @@ const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconB
       >
         {icon}
       </span>
+      {tooltip != null && tooltip !== false && (
+        // Figma's Show Tooltip (tooltip.figma.ts, ICON_BUTTON_TOOLTIP): centred,
+        // the box's bottom 7px above the button. Only Hover has it in Figma, so
+        // it fades with the hover (100ms, ease in, out ease out) and goes on
+        // press (50ms) and when disabled. Keyboard focus shows it too: not in Figma.
+        // 100% is the button inside its 1px border, so the border is added back.
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute bottom-[calc(100%+1px+7px)] left-1/2 z-10 flex -translate-x-1/2 opacity-0 transition-opacity duration-100 ease-figma-out group-hover/icon-button:opacity-100 group-hover/icon-button:ease-figma-in group-focus-visible/icon-button:opacity-100 group-active/icon-button:opacity-0 group-active/icon-button:duration-[50ms] group-disabled/icon-button:hidden"
+        >
+          <Tooltip size="small" direction="down">
+            {tooltip}
+          </Tooltip>
+        </span>
+      )}
       {badgeVisible && (
         // Figma: 12px pill at the top-left corner, Inter Semi Bold 9px, 3px side padding.
         <span className="absolute -top-[6.7px] -left-[6.7px] flex h-[12px] min-w-[12px] items-center justify-center rounded-full bg-bg-btn-blue-pri-focus px-[3px] text-[9px] font-semibold leading-none text-text-inverted">

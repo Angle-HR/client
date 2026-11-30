@@ -19,7 +19,6 @@ import {
   SIDEBAR_ITEM,
   SIDEBAR_TITLE,
   SIDEBAR_TOOLTIP,
-  sidebarTooltipOutline,
 } from '../sidebar/sidebar.figma'
 import { SidebarTitle } from '../sidebar/title'
 
@@ -172,74 +171,34 @@ describe('Side-bar/Item matches Figma (3913:14767)', () => {
     )
   })
 
-  it(`closed hover: the tooltip, ${SIDEBAR_TOOLTIP.offset.left}px right and ${SIDEBAR_TOOLTIP.offset.top}px down, drawn as Figma's one-piece Union`, () => {
+  it(`closed hover: Tool tip, Small, Left, ${SIDEBAR_TOOLTIP.offset.left}px right and ${SIDEBAR_TOOLTIP.offset.top}px down, fading ${SIDEBAR_TOOLTIP.fade}ms`, () => {
     render(<SidebarItem label="Inbox" icon={<i />} collapsed />)
     const item = screen.getByRole('button', { name: 'Inbox' })
     item.getBoundingClientRect = () => ({ top: 100, left: 10 }) as DOMRect
     fireEvent.mouseEnter(item)
-    const tip = screen.getByText('Inbox').parentElement!
-    expect(tip.style.top).toBe(`${100 + SIDEBAR_TOOLTIP.offset.top}px`)
-    expect(tip.style.left).toBe(`${10 + SIDEBAR_TOOLTIP.offset.left}px`)
-    expect(classes(tip)).toEqual(
+    // Drawn by Tooltip (tooltip-figma.test.tsx checks it against Figma).
+    const tip = screen.getByText('Inbox').closest('[data-size]')!
+    expect(tip.getAttribute('data-size')).toBe(SIDEBAR_TOOLTIP.size)
+    expect(tip.getAttribute('data-direction')).toBe(SIDEBAR_TOOLTIP.direction)
+    expect(tip.querySelector('svg')).not.toBeNull()
+    // Placed and faded by the item, hidden from AT: the item is named by its label.
+    const place = tip.parentElement as HTMLElement
+    expect(place.getAttribute('aria-hidden')).toBe('true')
+    expect(place.style.top).toBe(`${100 + SIDEBAR_TOOLTIP.offset.top}px`)
+    expect(place.style.left).toBe(`${10 + SIDEBAR_TOOLTIP.offset.left}px`)
+    expect(classes(place)).toEqual(
       expect.arrayContaining([
-        `text-${SIDEBAR_TOOLTIP.text}`,
-        `h-[${SIDEBAR_TOOLTIP.height}px]`,
-        `px-[${SIDEBAR_TOOLTIP.paddingX}px]`,
+        'fixed',
+        'pointer-events-none',
         'opacity-100',
-        'duration-50',
+        `duration-${SIDEBAR_TOOLTIP.fade}`,
         'ease-figma-in',
+        'starting:opacity-0',
       ]),
     )
-    // The box draws nothing itself: the fill, stroke and shadow are the shape's.
-    expect(classes(tip).some((x) => /^(bg-|rounded|shadow|border)/.test(x))).toBe(false)
-
-    const shape = tip.querySelector('svg')!
-    const { arrowWidth } = SIDEBAR_TOOLTIP.outline
-    expect(shape.getAttribute('height')).toBe(`${SIDEBAR_TOOLTIP.height}`)
-    expect(classes(shape)).toEqual(
-      expect.arrayContaining([
-        `-left-[${arrowWidth}px]`,
-        `[filter:${SIDEBAR_TOOLTIP.shadow.map((s) => `drop-shadow(${s})`).join('_')}]`,
-      ]),
-    )
-    // jsdom measures the label as 0 wide, so the box is its two corners.
-    const outline = sidebarTooltipOutline(0)
-    const clip = shape.querySelector('clipPath')!
-    expect(clip.querySelector('path')!.getAttribute('d')).toBe(outline)
-    const [fill, stroke] = shape.querySelectorAll(':scope > path')
-    expect(fill!.getAttribute('d')).toBe(outline)
-    expect(classes(fill!)).toContain(`fill-${SIDEBAR_TOOLTIP.bg}`)
-    // Figma's 0.5px inside stroke: 1px on the path, clipped to the inside.
-    expect(stroke!.getAttribute('d')).toBe(outline)
-    expect(stroke!.getAttribute('clip-path')).toBe(`url(#${clip.id})`)
-    expect(stroke!.getAttribute('stroke-width')).toBe(`${SIDEBAR_TOOLTIP.stroke.weight * 2}`)
-    expect(stroke!.getAttribute('stroke-linejoin')).toBe(SIDEBAR_TOOLTIP.stroke.join)
-    expect(classes(stroke!)).toEqual(
-      expect.arrayContaining(['fill-none', `stroke-${SIDEBAR_TOOLTIP.stroke.token}`]),
-    )
-    expectToken(SIDEBAR_TOOLTIP.stroke.token)
     // Fades out in place on leave.
     fireEvent.mouseLeave(item)
-    expect(classes(screen.getByText('Inbox').parentElement)).toEqual(
-      expect.arrayContaining(['opacity-0', 'ease-figma-out']),
-    )
-  })
-
-  it("the tooltip's outline is the Union's left end, then the box's 6px right corners placed by width", () => {
-    const { arrowWidth, left } = SIDEBAR_TOOLTIP.outline
-    const { height: h, radius: r } = SIDEBAR_TOOLTIP
-    const right = 50 + arrowWidth
-    expect(sidebarTooltipOutline(50)).toBe(
-      `M11.693 0H${right - r}A${r} ${r} 0 0 1 ${right} ${r}V${h - r}A${r} ${r} 0 0 1 ${right - r} ${h}${left}Z`,
-    )
-    // The arrow's tip, from Figma 11659:473530, sits halfway down at x 0.
-    expect(left).toContain(`L0 ${h / 2}`)
-  })
-
-  it('bg/black is #171717 light and #222 dark, as in Figma', () => {
-    expectToken(SIDEBAR_TOOLTIP.bg)
-    const decls = [...tokens.matchAll(/--bg-black: var\(--color-([\w-]+)\)/g)].map((m) => m[1])
-    expect(decls).toEqual(['dark-grey-1', 'dark-grey-3', 'dark-grey-3'])
+    expect(classes(place)).toEqual(expect.arrayContaining(['opacity-0', 'ease-figma-out']))
   })
 })
 

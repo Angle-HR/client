@@ -177,6 +177,11 @@ const DOCS_NAV: DocsNavGroup[] = [
         href: '/docs/components/floating-input',
         keywords: ['menu', 'popover', 'dropdown', 'filter', 'search', 'picker'],
       },
+      {
+        label: 'Tooltip',
+        href: '/docs/components/tooltip',
+        keywords: ['tool tip', 'hint', 'label', 'hover'],
+      },
     ],
   },
   {
@@ -188,7 +193,7 @@ const DOCS_NAV: DocsNavGroup[] = [
       {
         label: 'Sidebar',
         href: '/docs/components/sidebar',
-        keywords: ['navigation', 'nav', 'company selector', 'tooltip'],
+        keywords: ['navigation', 'nav', 'company selector'],
       },
     ],
   },
