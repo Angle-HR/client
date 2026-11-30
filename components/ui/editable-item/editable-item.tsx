@@ -4,6 +4,7 @@ import {
   forwardRef,
   type ButtonHTMLAttributes,
   type InputHTMLAttributes,
+  type ReactElement,
   type ReactNode,
 } from 'react'
 
@@ -48,6 +49,21 @@ const CONTROL_ROW: Record<EditableItemControl, string> = {
   dropdown: 'h-[22px]',
 }
 
+/**
+ * Figma's swap takes any component. A preset brings Figma's control and its
+ * label style; anything else is shown as given, and the label takes the Radio
+ * Button's style (the swap's default).
+ */
+type EditableItemControlProp = EditableItemControl | ReactElement
+
+const isPreset = (control: EditableItemControlProp): control is EditableItemControl =>
+  typeof control === 'string'
+
+/** A swapped-in element's row hugs it, as Figma's auto layout does. */
+const rowFor = (control: EditableItemControlProp) => (isPreset(control) ? CONTROL_ROW[control] : '')
+const labelFor = (control: EditableItemControlProp) =>
+  isPreset(control) ? LABEL[control] : LABEL.radio
+
 /** The label each swap brings: size, colour and side padding. */
 const LABEL: Record<EditableItemControl, string> = {
   radio: 'px-[3px] text-body-m text-text-primary',
@@ -56,16 +72,31 @@ const LABEL: Record<EditableItemControl, string> = {
   dropdown: 'px-[3px] text-body-s text-text-primary',
 }
 
-/** The control's glyph, shown, not used: it can't be clicked or focused. */
+/**
+ * What's in front of the label. Figma's controls are shown, not used: they
+ * can't be clicked or focused. Anything else is shown as given, except in the
+ * Add Option row, which is a button and so can't hold anything interactive.
+ */
 function Glyph({
   control,
   checked,
   faded,
 }: {
-  control: EditableItemControl
+  control: EditableItemControlProp
   checked: boolean
   faded: boolean
 }) {
+  if (!isPreset(control)) {
+    return (
+      <span
+        inert={faded || undefined}
+        data-part="glyph"
+        className={`flex shrink-0 items-center ${faded ? 'pointer-events-none' : ''}`}
+      >
+        {control}
+      </span>
+    )
+  }
   const inner = faded && EDITABLE_ITEM_CONTROLS[control].disabledGlyphOpacity ? 'opacity-30' : ''
   let glyph: ReactNode
   if (control === 'radio') {
@@ -100,11 +131,15 @@ interface EditableItemProps extends Omit<
 > {
   /** The label field's accessible name, e.g. "Option 2". */
   label: string
-  /** What Figma's "🔄 swap" puts in front of the label. Radio by default, as in Figma. */
-  control?: EditableItemControl
+  /**
+   * What Figma's "🔄 swap" puts in front of the label: one of Figma's controls
+   * (`radio`, the default, `checkbox`, `checkbox-large`, `dropdown`), or any
+   * element, as the swap takes any component.
+   */
+  control?: EditableItemControlProp
   /**
    * Whether the radio or checkbox shows selected. Defaults to how the designs
-   * show them: radios selected, checkboxes not.
+   * show them: radios selected, checkboxes not. Not used for other elements.
    */
   checked?: boolean
   /** Figma's "With Padding": 4px round the control (default), or none. */
@@ -129,7 +164,7 @@ const EditableItem = forwardRef<HTMLInputElement, EditableItemProps>(function Ed
   {
     label,
     control = 'radio',
-    checked = EDITABLE_ITEM_CONTROLS[control].checked,
+    checked = isPreset(control) ? EDITABLE_ITEM_CONTROLS[control].checked : false,
     padded = true,
     handle,
     state,
@@ -147,7 +182,7 @@ const EditableItem = forwardRef<HTMLInputElement, EditableItemProps>(function Ed
       data-state={state}
       className={`${BOX} ${padded ? PADDING.padded : PADDING.flush} ${state ? STROKE[state] : `${STROKE.rest} ${LIVE}`} ${handle ? '' : className}`}
     >
-      <span className={`flex items-center ${CONTROL_ROW[control]}`}>
+      <span className={`flex items-center ${rowFor(control)}`}>
         <Glyph control={control} checked={checked} faded={false} />
         <input
           ref={ref}
@@ -158,7 +193,7 @@ const EditableItem = forwardRef<HTMLInputElement, EditableItemProps>(function Ed
           // field-sizing hugs the text, as Figma's label does; size is the
           // fallback where it isn't supported.
           size={Math.max(1, (text || placeholder || '').length)}
-          className={`h-full min-w-0 bg-transparent font-regular outline-none [field-sizing:content] placeholder:text-text-tertiary ${LABEL[control]}`}
+          className={`h-full min-w-0 bg-transparent font-regular outline-none [field-sizing:content] placeholder:text-text-tertiary ${labelFor(control)}`}
           {...props}
         />
       </span>
@@ -180,8 +215,8 @@ const EditableItem = forwardRef<HTMLInputElement, EditableItemProps>(function Ed
 })
 
 interface EditableItemAddProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  /** The control, as on the items above it. */
-  control?: EditableItemControl
+  /** The control, as on the items above it: one of Figma's, or any element. */
+  control?: EditableItemControlProp
   /** Figma's "With Padding". */
   padded?: boolean
   /** The label. Figma's is "Add Option". */
@@ -206,9 +241,9 @@ function EditableItemAdd({
       {...props}
       className={`${BOX} ${padded ? PADDING.padded : PADDING.flush} ${STROKE.rest} cursor-pointer text-left focus-visible:outline-solid focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-bg-selection-controls-selected ${className}`}
     >
-      <span className={`flex items-center opacity-30 ${CONTROL_ROW[control]}`}>
+      <span className={`flex items-center opacity-30 ${rowFor(control)}`}>
         <Glyph control={control} checked={false} faded />
-        <span className={`whitespace-nowrap text-trim-cap font-regular ${LABEL[control]}`}>
+        <span className={`whitespace-nowrap text-trim-cap font-regular ${labelFor(control)}`}>
           {children}
         </span>
       </span>
@@ -217,4 +252,4 @@ function EditableItemAdd({
 }
 
 export { EditableItem, EditableItemAdd }
-export type { EditableItemAddProps, EditableItemProps }
+export type { EditableItemAddProps, EditableItemControlProp, EditableItemProps }

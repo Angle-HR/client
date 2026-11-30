@@ -20,7 +20,7 @@ import {
 } from '@/components/ui/editable-item'
 ```
 
-The control is shown, not used: it can't be clicked or focused. The label is the only thing you type in. It hugs its text, as Figma's label does, and shows the placeholder while it's empty.
+The control is shown, not used: Figma's radio, checkboxes and chevron can't be clicked or focused. The label is the only thing you type in. It hugs its text, as Figma's label does, and shows the placeholder while it's empty.
 
 ## Moving options
 
@@ -57,7 +57,13 @@ Figma's "🔄 swap" puts the control in front of the label. Each question type i
 | `checkbox-large` | Checkbox, 18px, Hoverable = No     | Checkbox        | Body/L 14px, text/Secondary   |
 | `dropdown`       | Dropdown item (the chevron, below) | Dropdown        | Body/S 13px, text/primary     |
 
-Radios show selected and checkboxes empty, as the designs do. Set `checked` to change that.
+Radios show selected and checkboxes empty, as the designs do. Set `checked` to change that. These four are shown, not used: they can't be clicked or focused.
+
+### Anything else
+
+<Example name="editable-item/any-control" />
+
+The swap is an instance swap, so Figma lets you put any component there, not only those four. `control` does the same: pass any element and it goes in front of the label as it is. The row hugs it, and the label takes the Radio Button's style (Body/M 13.8px, text/primary, 3px each side). In the Add Option row it's faded with the row and can't be clicked, since that row is a button.
 
 ## States
 
@@ -120,7 +126,7 @@ Dragging isn't in Figma. While the pointer is down the option moves with it exac
 
 ## Accessibility
 
-The label is a text field named by `label`, such as "Option 2". The control is decoration: it's inert, so it can't be clicked, focused or read out. The grip is a button with its own name. Its description says how to move it, and after a move a polite announcement says where the option went ("Moved to position 2 of 3."). "Add Option" is a button.
+The label is a text field named by `label`, such as "Option 2". Figma's controls are decoration: they're inert, so they can't be clicked, focused or read out. An element you pass yourself is left as it is, so hide it from screen readers if it's decoration (as the avatars above are). The grip is a button with its own name. Its description says how to move it, and after a move a polite announcement says where the option went ("Moved to position 2 of 3."). "Add Option" is a button.
 
 ## Props
 

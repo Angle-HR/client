@@ -6,8 +6,10 @@
 //   the designs use a local copy). Two instance-swap properties: "🔄 swap"
 //   (default Radio Button, Selected, 13.8px) and "🔄 swap-Disabled" (default
 //   Radio Button, unselected, Disabled), whose preferred values are the Radio
-//   Button, Checkbox and Dropdown item sets. Description: "Items marked
-//   🔄swap-disabled must have their state set to disabled."
+//   Button, Checkbox and Dropdown item sets. Being instance swaps, they take
+//   any component, not only those (the label comes with the swapped-in
+//   component). Description: "Items marked 🔄swap-disabled must have their
+//   state set to disabled."
 // - Selection Controls/🔽Dropdown item, 4815:74513: 2 variants, Disabled
 //   Yes | no.
 // In use: the options of a choice question while it's being built, in
@@ -97,8 +99,9 @@ interface EditableItemControlSpec {
 }
 
 /**
- * The controls the swap takes, each with the label it brings. The label is
- * what's edited.
+ * The swap's preferred controls, each with the label it brings. The label is
+ * what's edited. The swap takes any other component too; in code, any element
+ * goes in front of the label, which then takes the Radio Button's style.
  * - radio: Radio Button, 🏗️ Text size = 13.8px (24px round area, 16px circle),
  *   label Inter/Body/M/Regular 13.8px in text/primary, 3px each side.
  *   Selected in the set and in the designs.

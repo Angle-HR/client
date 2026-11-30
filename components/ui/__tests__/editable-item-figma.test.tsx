@@ -322,3 +322,63 @@ describe('Editable-items tokens', () => {
     expect(tokens + globals).toContain('--shadow-slots-xsmall:')
   })
 })
+
+describe('Editable-items: any element in the swap', () => {
+  const icon = <span data-testid="custom" className="size-[20px]" />
+
+  it('shows it as given, in front of the label, which takes the Radio Button’s style', () => {
+    const { container, getByTestId } = render(
+      <EditableItem label="Phone" control={icon} defaultValue="Phone" />,
+    )
+    const { row, input } = parts(container)
+    const glyph = row.querySelector('[data-part="glyph"]') as HTMLElement
+    expect(glyph.contains(getByTestId('custom'))).toBe(true)
+    expect(row.firstElementChild).toBe(glyph)
+    // Left as it is: not made inert, so it can be used.
+    expect(glyph.hasAttribute('inert')).toBe(false)
+    expect(classes(glyph)).not.toContain('pointer-events-none')
+    // The row hugs it: no fixed height, gap or padding from a preset.
+    expect(classes(row).filter((x) => /^(h|gap|p[xl]?)-/.test(x))).toEqual([])
+    const radio = EDITABLE_ITEM_CONTROLS.radio
+    expect(classes(input)).toEqual(
+      expect.arrayContaining([
+        'text-body-m',
+        `text-${radio.text}`,
+        `px-[${radio.labelPaddingX}px]`,
+      ]),
+    )
+    // No radio or checkbox of its own.
+    expect(container.querySelector('input[type="radio"], input[type="checkbox"]')).toBeNull()
+  })
+
+  it('in the Add Option row, fades with the row and can’t be clicked (the row is a button)', () => {
+    const { container, getByTestId } = render(
+      <EditableItemAdd control={icon}>Add type</EditableItemAdd>,
+    )
+    const button = container.querySelector('button')!
+    const row = button.firstElementChild as HTMLElement
+    const glyph = row.querySelector('[data-part="glyph"]') as HTMLElement
+    expect(glyph.contains(getByTestId('custom'))).toBe(true)
+    expect(glyph.hasAttribute('inert')).toBe(true)
+    expect(classes(glyph)).toContain('pointer-events-none')
+    expect(classes(row)).toContain('opacity-30')
+    expect(classes(row.lastElementChild!)).toContain('text-body-m')
+    expect(button.textContent).toBe('Add type')
+  })
+
+  it('keeps the box, states and grip', () => {
+    const { container } = render(
+      <EditableItem
+        label="Phone"
+        control={icon}
+        defaultValue="Phone"
+        state="hover"
+        handle={{ 'aria-label': 'Move Phone' }}
+      />,
+    )
+    const { box, grip } = parts(container)
+    expect(classes(box)).toContain('p-[4px]')
+    expect(classes(box).filter((x) => x.startsWith('shadow-'))).toEqual([strokeClass('hover')])
+    expect(grip?.getAttribute('aria-label')).toBe('Move Phone')
+  })
+})
