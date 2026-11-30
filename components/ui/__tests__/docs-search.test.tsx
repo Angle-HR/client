@@ -45,7 +45,9 @@ describe('docs search: matching', () => {
 
   it('finds pages by keyword and by group', () => {
     expect(labels('dialog')).toEqual(['Modal'])
-    expect(labels('dropdown')).toEqual(['Selection', 'Floating input'])
+    // A whole-keyword match ranks above a keyword that only contains the query.
+    expect(labels('dropdown')).toEqual(['Selection', 'Floating input', 'Editable item'])
+    expect(labels('dropdown item')).toEqual(['Editable item'])
     expect(labels('switch')).toEqual(['Toggle', 'Segmented control'])
     expect(labels('surfaces')).toEqual(['Slots', 'List item', 'Modal', 'Floating input'])
   })

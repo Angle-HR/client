@@ -32,6 +32,8 @@ import CodeInputValidation from './code-input/validation'
 import DateInputLabels from './date-input/labels'
 import DateInputOverview from './date-input/overview'
 import DateInputSizes from './date-input/sizes'
+import EditableItemControls from './editable-item/controls'
+import EditableItemOverview from './editable-item/overview'
 import FileUploadImage from './file-upload/image'
 import FileUploadLayouts from './file-upload/layouts'
 import FileUploadOverview from './file-upload/overview'
@@ -172,6 +174,8 @@ const EXAMPLES: Record<string, ComponentType> = {
   'date-input/labels': DateInputLabels,
   'date-input/overview': DateInputOverview,
   'date-input/sizes': DateInputSizes,
+  'editable-item/controls': EditableItemControls,
+  'editable-item/overview': EditableItemOverview,
   'filter/overview': FilterOverview,
   'filter/sort': FilterSort,
   'filter/status': FilterStatus,

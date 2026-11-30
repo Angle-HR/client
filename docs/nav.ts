@@ -71,6 +71,11 @@ const DOCS_NAV: DocsNavGroup[] = [
       { label: 'Checkbox', href: '/docs/components/checkbox' },
       { label: 'Radio Button', href: '/docs/components/radio-button' },
       { label: 'Toggle', href: '/docs/components/toggle', keywords: ['switch'] },
+      {
+        label: 'Editable item',
+        href: '/docs/components/editable-item',
+        keywords: ['option', 'rename', 'drag', 'reorder', 'dropdown item', 'add option'],
+      },
     ],
   },
   {
