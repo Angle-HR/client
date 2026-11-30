@@ -1,4 +1,8 @@
-import { Avatar } from '@/components/ui/avatar'
+'use client'
+
+import { useState } from 'react'
+
+import { Avatar, getInitials } from '@/components/ui/avatar'
 import { EditableItem, EditableItemAdd } from '@/components/ui/editable-item'
 import { MaskIcon } from '@/components/ui/icons/mask-icon'
 
@@ -19,11 +23,13 @@ const TYPES = [
 ]
 
 const PEOPLE = [
-  { initials: 'AM', colour: 'purple', text: 'Ada Mensah' },
-  { initials: 'JO', colour: 'aqua', text: 'Jon Okafor' },
+  { id: 'ada', colour: 'purple', name: 'Ada Mensah' },
+  { id: 'jon', colour: 'aqua', name: 'Jon Okafor' },
 ] as const
 
 export default function EditableItemAnyControl() {
+  // The avatars follow the names as you type them.
+  const [names, setNames] = useState<string[]>(PEOPLE.map(({ name }) => name))
   return (
     <div className="grid grid-cols-2 gap-x-[40px]">
       <div className="flex flex-col gap-[6px]">
@@ -38,18 +44,34 @@ export default function EditableItemAnyControl() {
         <EditableItemAdd control={<Icon name="plus-outline" />}>Add type</EditableItemAdd>
       </div>
       <div className="flex flex-col gap-[6px]">
-        {PEOPLE.map(({ initials, colour, text }) => (
-          <EditableItem
-            key={text}
-            label={`Interviewer: ${text}`}
-            control={
-              <span className="flex size-[24px] items-center justify-center">
-                <Avatar size={20} text={initials} colour={colour} aria-hidden />
-              </span>
-            }
-            defaultValue={text}
-          />
-        ))}
+        {PEOPLE.map(({ id, colour }, index) => {
+          const name = names[index] ?? ''
+          const initials = getInitials(name)
+          return (
+            <EditableItem
+              key={id}
+              label={`Interviewer ${index + 1}`}
+              control={
+                <span className="flex size-[24px] items-center justify-center">
+                  <Avatar
+                    size={20}
+                    type={initials ? 'initials' : 'icon'}
+                    text={initials}
+                    colour={colour}
+                    aria-hidden
+                  />
+                </span>
+              }
+              placeholder="Name"
+              value={name}
+              onChange={(event) =>
+                setNames((current) =>
+                  current.map((value, i) => (i === index ? event.target.value : value)),
+                )
+              }
+            />
+          )
+        })}
       </div>
     </div>
   )
