@@ -61,14 +61,17 @@ const EDITABLE_ITEM_STATES: Record<EditableItemState | 'next', EditableItemState
 /**
  * Draggable = yes: the box and a grip side by side, 4px apart
  * (Spacing/gap/xs-4px), centred. The grip is Button/⦿ IconButton, 24px small,
- * 💡 light, at Rest, with icon/grip-vertical, drag (Outline, 14px) in
- * text/Tetiary.
+ * 💡 light-w-hover, at Rest, with icon/grip-vertical, drag (Outline, 14px) in
+ * text/Tetiary: bare at rest, bg/Transparent/light behind it on hover and
+ * press, 6px corners (Figma changed it from 💡 light on 30 Nov 2026).
+ * Figma oddity: the local copy for Active/Pressed with padding and the grip
+ * (4815:51195, outside the set) still has 💡 light. Here every grip is the same.
  */
 const EDITABLE_ITEM_DRAG = {
   gap: 4,
   handle: {
     size: 24,
-    variant: 'light',
+    variant: 'light-w-hover',
     icon: 'grip-vertical-outline',
     iconSize: 14,
     token: 'text-tertiary',

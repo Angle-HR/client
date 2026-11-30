@@ -42,7 +42,7 @@ Render each option with the `handle` the list gives you, plus the grip's name. U
 </EditableItemList>
 ```
 
-Rows are 6px apart, as in Figma's Form blocks. The grip is a small light Icon Button.
+Rows are 6px apart, as in Figma's Form blocks. The grip is a small `light-w-hover` Icon Button: bare at rest, with a faint fill behind it on hover and while you hold it.
 
 ## Controls
 
@@ -82,14 +82,14 @@ The chevron and the option's text, as a dropdown question shows its options. `co
 
 ## Parts
 
-| Part               | With Padding = Yes                                                                    | With Padding = no |
-| ------------------ | ------------------------------------------------------------------------------------- | ----------------- |
-| Box                | Hugs, 4px all round, 8px corners, bg/secondary, a 0.5px inside stroke                 | No padding        |
-| Grip               | 4px after the box, a 24px light Icon Button with grip-vertical (14px) in text/Tetiary | The same          |
-| Radio row          | 24px tall: the 24px radio area, then the label with 3px each side                     | The same          |
-| Checkbox row       | 23px tall: 4px each side, the 15px box, 3px gap, the label with 3px each side         | The same          |
-| Large checkbox row | 26px tall: 4px each side, the 18px box, 4px gap, the label with 4px each side         | The same          |
-| Dropdown row       | 22px tall: the chevron's 22px square, then the label with 3px each side               | The same          |
+| Part               | With Padding = Yes                                                                        | With Padding = no |
+| ------------------ | ----------------------------------------------------------------------------------------- | ----------------- |
+| Box                | Hugs, 4px all round, 8px corners, bg/secondary, a 0.5px inside stroke                     | No padding        |
+| Grip               | 4px after the box, a 24px light-w-hover Icon Button: grip-vertical (14px) in text/Tetiary | The same          |
+| Radio row          | 24px tall: the 24px radio area, then the label with 3px each side                         | The same          |
+| Checkbox row       | 23px tall: 4px each side, the 15px box, 3px gap, the label with 3px each side             | The same          |
+| Large checkbox row | 26px tall: 4px each side, the 18px box, 4px gap, the label with 4px each side             | The same          |
+| Dropdown row       | 22px tall: the chevron's 22px square, then the label with 3px each side                   | The same          |
 
 Dropdown item: a 22px square with chevron-down (Outline, 12px) in text/Tetiary, then the text in Inter/Body/S/Regular 13px, text/primary, 3px each side, trimmed to cap height. Disabled fades the item to 30% and the chevron's square to 30% again.
 
@@ -97,6 +97,7 @@ Dropdown item: a 22px square with chevron-down (Outline, 12px) in text/Tetiary, 
 | ------------------------- | -------- | --------- |
 | bg/secondary              | #fff     | #171717   |
 | border/Transparent/light  | black 4% | white 6%  |
+| bg/Transparent/light      | black 4% | white 6%  |
 | border/Transparent/medium | black 8% | white 10% |
 | border/blue-accent        | #3e63dd  | #3e63dd   |
 | text/primary              | #333     | #ebebeb   |
@@ -112,7 +113,7 @@ Dragging isn't in Figma. While the pointer is down the option moves with it exac
 ## Figma oddities, kept
 
 - The prototype jumps from Rest straight to Active/Pressed on mouse enter, and nothing leads to Hover. Here Hover follows the pointer and Active follows editing, which is what the two states describe.
-- The set has no Active/Pressed with both padding and the grip. The designs use a local copy of it, which looks like the others, so this has it.
+- The set has no Active/Pressed with both padding and the grip. The designs use a local copy of it, which looks like the others, so this has it. That copy's grip is still the plain `light` Icon Button, with no hover fill; the set's grips are `light-w-hover`. Here every grip is `light-w-hover`.
 - Radio Button and Dropdown item fade twice when disabled (the control to 30%, the glyph again inside it, so 9%). Checkbox fades once.
 - Form blocks mixes sizes: the first radio row uses a 13px label and the rest 13.8px, Multiple choice uses the 15px checkbox with padding and Checkbox the 18px one without. Labels are text/Secondary beside checkboxes and text/primary beside radios and the chevron.
 

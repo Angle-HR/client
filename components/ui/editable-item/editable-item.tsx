@@ -204,7 +204,7 @@ const EditableItem = forwardRef<HTMLInputElement, EditableItemProps>(function Ed
     <span className={`flex w-fit items-center gap-[4px] ${className}`}>
       {box}
       <IconButton
-        variant="light"
+        variant="light-w-hover"
         size="sm"
         icon={<MaskIcon src="/dashboard/icons/grip-vertical-outline.svg" size={14} />}
         {...handle}

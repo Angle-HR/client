@@ -4,6 +4,8 @@ import { join } from 'node:path'
 import { render } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
+import { IconButton } from '../button/icon-button'
+import { ICON_BUTTON_FIGMA } from '../button/icon-button.figma'
 import { DropdownItem, EditableItem, EditableItemAdd } from '../editable-item'
 import {
   DROPDOWN_ITEM,
@@ -76,11 +78,32 @@ describe('Editable-items: every Figma variant', () => {
           expect(c.filter((x) => x.startsWith('shadow-'))).toEqual([strokeClass(state)])
           expect(c.filter((x) => x.includes(':'))).toEqual([])
           expect(box.dataset.state).toBe(state)
-          // The grip, only when draggable: a 24px light Icon Button, 4px after the box.
+          // The grip, only when draggable: a 24px light-w-hover Icon Button, 4px after the box.
           if (draggable) {
             expect(grip).not.toBeNull()
             expect(grip!.getAttribute('aria-label')).toBe('Move option')
             expect(classes(grip!)).toEqual(expect.arrayContaining(['h-[24px]', 'w-[24px]']))
+            // Every class of that Icon Button, so its hover and press fill too.
+            const { container: reference } = render(
+              <IconButton
+                variant={EDITABLE_ITEM_DRAG.handle.variant}
+                size="sm"
+                icon={null}
+                aria-label="Reference"
+              />,
+            )
+            expect(classes(grip!)).toEqual(
+              expect.arrayContaining(classes(reference.querySelector('button')!)),
+            )
+            const fill = ICON_BUTTON_FIGMA['light-w-hover']
+            expect(classes(grip!)).toEqual(
+              expect.arrayContaining([
+                `hover:bg-${fill.hover.bg}`,
+                `active:bg-${fill.pressed.bg}`,
+                `text-${EDITABLE_ITEM_DRAG.handle.token}`,
+                'rounded-[6px]',
+              ]),
+            )
             const icon = grip!.querySelector('[style*="mask"]') as HTMLElement
             expect(maskOf(icon)).toBe(`url(/dashboard/icons/${EDITABLE_ITEM_DRAG.handle.icon}.svg)`)
             expect(icon.style.width).toBe(`${EDITABLE_ITEM_DRAG.handle.iconSize}px`)
