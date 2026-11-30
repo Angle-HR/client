@@ -103,6 +103,11 @@ const DOCS_NAV: DocsNavGroup[] = [
         keywords: ['profile picture', 'initials'],
       },
       { label: 'Avatar stack', href: '/docs/components/avatar-stack' },
+      {
+        label: 'Icon container',
+        href: '/docs/components/icon-container',
+        keywords: ['avatar container', 'icon or avatar', 'wrapped icon', 'AvatarIcon'],
+      },
     ],
   },
   {

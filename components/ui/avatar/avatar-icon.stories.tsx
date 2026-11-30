@@ -12,7 +12,7 @@ const meta: Meta<typeof AvatarIcon> = {
   title: 'UI/Avatar/AvatarIcon',
   component: AvatarIcon,
   argTypes: {
-    size: { control: 'select', options: ['xs', 'sm', 'md', 'lg'] },
+    size: { control: 'select', options: ['xxs', 'xs', 'sm', 'md', 'lg'] },
     wrapped: { control: 'boolean' },
   },
   args: {
@@ -29,7 +29,7 @@ export const Default: Story = {}
 export const AllSizes: Story = {
   render: () => (
     <div className="flex items-center gap-[16px]">
-      {(['xs', 'sm', 'md', 'lg'] as const).map((size) => (
+      {(['xxs', 'xs', 'sm', 'md', 'lg'] as const).map((size) => (
         <AvatarIcon key={size} size={size}>
           {StarIcon}
         </AvatarIcon>
@@ -41,7 +41,7 @@ export const AllSizes: Story = {
 export const Wrapped: Story = {
   render: () => (
     <div className="flex items-center gap-[16px]">
-      {(['xs', 'sm', 'md', 'lg'] as const).map((size) => (
+      {(['xxs', 'xs', 'sm', 'md', 'lg'] as const).map((size) => (
         <AvatarIcon key={size} size={size} wrapped>
           {StarIcon}
         </AvatarIcon>

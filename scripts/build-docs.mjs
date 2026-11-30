@@ -39,6 +39,7 @@ const documented = [
   { file: 'components/ui/tags/chip.tsx', name: 'Chip' },
   { file: 'components/ui/avatar/avatar.tsx', name: 'Avatar' },
   { file: 'components/ui/avatar/avatar-stack.tsx', name: 'AvatarStack' },
+  { file: 'components/ui/avatar/avatar-icon.tsx', name: 'AvatarIcon' },
   { file: 'components/ui/input/text-input.tsx', name: 'TextInput' },
   { file: 'components/ui/input/input.tsx', name: 'Input' },
   { file: 'components/ui/input/date-input.tsx', name: 'DateInput' },

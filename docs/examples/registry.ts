@@ -61,6 +61,7 @@ import IconButtonCounter from './icon-button/counter'
 import IconButtonOverview from './icon-button/overview'
 import IconButtonSizes from './icon-button/sizes'
 import IconButtonVariants from './icon-button/variants'
+import IconContainerOverview from './icon-container/overview'
 import LabelButtonOverview from './label-button/overview'
 import LabelButtonWithIcons from './label-button/with-icons'
 import LinearScaleOverview from './linear-scale/overview'
@@ -181,6 +182,7 @@ const EXAMPLES: Record<string, ComponentType> = {
   'editable-item/any-control': EditableItemAnyControl,
   'editable-item/controls': EditableItemControls,
   'editable-item/overview': EditableItemOverview,
+  'icon-container/overview': IconContainerOverview,
   'linear-scale/overview': LinearScaleOverview,
   'tooltip/icon-buttons': TooltipIconButtons,
   'tooltip/large': TooltipLarge,
