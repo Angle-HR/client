@@ -1,0 +1,300 @@
+'use client'
+
+import {
+  useId,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+  type PointerEvent,
+  type ReactNode,
+} from 'react'
+import { flushSync } from 'react-dom'
+
+// Not in Figma: Figma's grip has no drag interaction, so the motion here is
+// the code's own. While the pointer is down the row follows it 1:1 (transform
+// written straight onto the row, no React render per move); the rows it passes
+// slide out of the way; on release it settles into its slot, then the list
+// reorders. Keyboard moves are instant.
+
+/** How far rows slide and the dragged row settles. */
+const SLIDE = 'transform 200ms var(--ease-out-strong)'
+/** Past the first or last row, the row moves a fifth of the pointer's distance. */
+const ELASTIC = 0.2
+
+/** Plain props for the grip; the list listens for its pointer and keys. */
+interface ReorderHandleProps {
+  'aria-describedby': string
+  'data-reorder-handle': ''
+  style: CSSProperties
+}
+
+interface ReorderState {
+  /** The handle's props: spread them onto EditableItem's `handle`, with an `aria-label`. */
+  handle: ReorderHandleProps
+  /** True while this row is being dragged. */
+  dragging: boolean
+}
+
+interface EditableItemListProps<T> {
+  items: readonly T[]
+  /** A stable key per item (not its index), so a moved row keeps its field. */
+  getKey: (item: T) => string
+  /** Called once a row is dropped in a new place, or moved with ↑ ↓. */
+  onMove: (from: number, to: number) => void
+  /** Renders a row: usually an EditableItem with `handle={{ ...handle, 'aria-label': … }}`. */
+  children: (item: T, index: number, reorder: ReorderState) => ReactNode
+  /** Space between rows. Figma's Form blocks use 6px. */
+  gap?: 6 | 4 | 8
+  className?: string
+}
+
+interface Drag {
+  index: number
+  target: number
+  pointerId: number
+  startY: number
+  dy: number
+  rows: HTMLElement[]
+  rects: DOMRect[]
+  reduce: boolean
+  settling: boolean
+}
+
+const GAP = { 4: 'gap-[4px]', 6: 'gap-[6px]', 8: 'gap-[8px]' } as const
+
+/** Where a row whose centre is at `centre` lands, given where the rows sit. */
+function slotFor(drag: Drag, centre: number) {
+  const mid = (i: number) => drag.rects[i]!.top + drag.rects[i]!.height / 2
+  let target = drag.index
+  for (let i = drag.index + 1; i < drag.rects.length; i++) if (centre > mid(i)) target = i
+  for (let i = drag.index - 1; i >= 0; i--) if (centre < mid(i)) target = i
+  return target
+}
+
+/** The dragged row's offset in its slot. */
+function slotOffset(drag: Drag) {
+  const { rects, index, target } = drag
+  if (target > index) return rects[target]!.bottom - rects[index]!.bottom
+  if (target < index) return rects[target]!.top - rects[index]!.top
+  return 0
+}
+
+/**
+ * A list of options that can be put in order: drag a row by its grip, or
+ * focus the grip and press ↑ or ↓. Figma's Form blocks lay the options out
+ * this way; the drag itself isn't in Figma.
+ */
+function EditableItemList<T>({
+  items,
+  getKey,
+  onMove,
+  children,
+  gap = 6,
+  className = '',
+}: EditableItemListProps<T>) {
+  const listRef = useRef<HTMLDivElement>(null)
+  const drag = useRef<Drag | null>(null)
+  const [dragging, setDragging] = useState<number | null>(null)
+  const [announcement, setAnnouncement] = useState('')
+  const hintId = useId()
+
+  const rowElements = () =>
+    Array.from(listRef.current?.querySelectorAll<HTMLElement>(':scope > [data-reorder-row]') ?? [])
+
+  function focusHandle(index: number) {
+    rowElements()[index]?.querySelector<HTMLElement>('[data-reorder-handle]')?.focus()
+  }
+
+  function announce(to: number) {
+    setAnnouncement(`Moved to position ${to + 1} of ${items.length}.`)
+  }
+
+  /** Moves the siblings the dragged row has passed out of its way. */
+  function shiftSiblings(current: Drag) {
+    const { rows, rects, index, target } = current
+    const next = rects[index + 1] ?? rects[index - 1]
+    const spacing = next ? Math.abs(next.top - rects[index]!.top) - rects[index]!.height : 0
+    const shift = rects[index]!.height + spacing
+    rows.forEach((row, i) => {
+      if (i === index) return
+      const offset = index < i && i <= target ? -shift : target <= i && i < index ? shift : 0
+      row.style.transform = offset ? `translateY(${offset}px)` : ''
+    })
+  }
+
+  /** Puts every row back in the flow, after the list has reordered. */
+  function finish(current: Drag, commit: boolean) {
+    flushSync(() => {
+      if (commit && current.target !== current.index) onMove(current.index, current.target)
+      setDragging(null)
+    })
+    for (const row of current.rows) {
+      row.style.transition = ''
+      row.style.transform = ''
+      row.style.zIndex = ''
+    }
+    drag.current = null
+    if (commit && current.target !== current.index) {
+      announce(current.target)
+      focusHandle(current.target)
+    }
+  }
+
+  /** Release: the row glides from the pointer into its slot (or back), then the list reorders. */
+  function settle(current: Drag, commit: boolean) {
+    if (!commit) {
+      current.target = current.index
+      shiftSiblings(current)
+    }
+    const offset = slotOffset(current)
+    const row = current.rows[current.index]!
+    if (current.reduce || Math.abs(offset - current.dy) < 0.5) {
+      finish(current, commit)
+      return
+    }
+    current.settling = true
+    row.style.transition = SLIDE
+    row.style.transform = `translateY(${offset}px)`
+    let done = false
+    const end = () => {
+      if (done) return
+      done = true
+      row.removeEventListener('transitionend', end)
+      finish(current, commit)
+    }
+    row.addEventListener('transitionend', end)
+    // In case the transition never ends (tab hidden, element moved).
+    window.setTimeout(end, 260)
+  }
+
+  /** The row a pointer or key event on a grip of this list belongs to, and its index. */
+  function rowOf(target: EventTarget) {
+    const handle = (target as Element).closest?.('[data-reorder-handle]') as HTMLElement | null
+    const row = handle?.closest('[data-reorder-row]')
+    if (!handle || !row || row.parentElement !== listRef.current) return null
+    return { handle, index: rowElements().indexOf(row as HTMLElement) }
+  }
+
+  function onPointerDown(event: PointerEvent<HTMLDivElement>) {
+    const hit = rowOf(event.target)
+    // One pointer at a time, primary button only, and not mid-settle.
+    if (!hit || drag.current || event.button !== 0) return
+    const { handle, index } = hit
+    // Keeps the text fields from selecting while the pointer moves.
+    event.preventDefault()
+    handle.focus()
+    handle.setPointerCapture?.(event.pointerId)
+    const rows = rowElements()
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+    drag.current = {
+      index,
+      target: index,
+      pointerId: event.pointerId,
+      startY: event.clientY,
+      dy: 0,
+      rows,
+      rects: rows.map((row) => row.getBoundingClientRect()),
+      reduce,
+      settling: false,
+    }
+    rows.forEach((row, i) => {
+      row.style.transition = i === index || reduce ? 'none' : SLIDE
+    })
+    rows[index]!.style.zIndex = '1'
+    setDragging(index)
+  }
+
+  /** The drag in progress for this pointer, if it's still following it. */
+  function following(event: PointerEvent<HTMLDivElement>) {
+    const current = drag.current
+    return current && !current.settling && event.pointerId === current.pointerId ? current : null
+  }
+
+  function onPointerMove(event: PointerEvent<HTMLDivElement>) {
+    const current = following(event)
+    if (!current) return
+    const { rects } = current
+    const self = rects[current.index]!
+    const min = rects[0]!.top - self.top
+    const max = rects[rects.length - 1]!.bottom - self.bottom
+    let dy = event.clientY - current.startY
+    if (dy < min) dy = min + (dy - min) * ELASTIC
+    if (dy > max) dy = max + (dy - max) * ELASTIC
+    current.dy = dy
+    current.rows[current.index]!.style.transform = `translateY(${dy}px)`
+    const target = slotFor(current, self.top + self.height / 2 + dy)
+    if (target !== current.target) {
+      current.target = target
+      shiftSiblings(current)
+    }
+  }
+
+  function onPointerUp(event: PointerEvent<HTMLDivElement>) {
+    const current = following(event)
+    if (current) settle(current, true)
+  }
+
+  /** Cancelled, or the grip lost the pointer without a pointerup: the row goes back. */
+  function onPointerCancel(event: PointerEvent<HTMLDivElement>) {
+    const current = following(event)
+    if (current) settle(current, false)
+  }
+
+  function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    const hit = rowOf(event.target)
+    if (!hit) return
+    const current = drag.current
+    if (current) {
+      // Escape puts a dragged row back.
+      if (event.key === 'Escape' && !current.settling) {
+        event.preventDefault()
+        settle(current, false)
+      }
+      return
+    }
+    const { index } = hit
+    const to = event.key === 'ArrowUp' ? index - 1 : event.key === 'ArrowDown' ? index + 1 : -1
+    if (to < 0 || to >= items.length) return
+    event.preventDefault()
+    flushSync(() => onMove(index, to))
+    announce(to)
+    focusHandle(to)
+  }
+
+  const handle: ReorderHandleProps = {
+    'aria-describedby': hintId,
+    'data-reorder-handle': '',
+    style: { touchAction: 'none' },
+  }
+
+  return (
+    <>
+      <div
+        ref={listRef}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerCancel}
+        onLostPointerCapture={onPointerCancel}
+        onKeyDown={onKeyDown}
+        className={`flex flex-col ${GAP[gap]} ${className}`}
+      >
+        {items.map((item, index) => (
+          <div key={getKey(item)} data-reorder-row="" className="relative">
+            {children(item, index, { handle, dragging: dragging === index })}
+          </div>
+        ))}
+      </div>
+      <span id={hintId} hidden>
+        Drag, or press the up and down arrow keys, to move it.
+      </span>
+      <span role="status" aria-live="polite" className="sr-only">
+        {announcement}
+      </span>
+    </>
+  )
+}
+
+export { EditableItemList }
+export type { EditableItemListProps, ReorderHandleProps, ReorderState }

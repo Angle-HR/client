@@ -1,10 +1,20 @@
 'use client'
 
-import { useState, type KeyboardEvent } from 'react'
+import { useState } from 'react'
 
-import { EditableItem, EditableItemAdd } from '@/components/ui/editable-item'
+import { EditableItem, EditableItemAdd, EditableItemList } from '@/components/ui/editable-item'
 
-const PLACEHOLDERS = ['1st Option', '2nd Option']
+interface Option {
+  id: number
+  text: string
+}
+
+/** "1st Option", "2nd Option": Figma's placeholders, by position. */
+function ordinal(n: number) {
+  const tens = n % 100
+  const suffix = tens >= 11 && tens <= 13 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] ?? 'th')
+  return `${n}${suffix} Option`
+}
 
 /** Moves the item at `from` to `to`. */
 function move<T>(list: T[], from: number, to: number): T[] {
@@ -15,58 +25,48 @@ function move<T>(list: T[], from: number, to: number): T[] {
 }
 
 // A single-choice question's options as it's being built, as in Figma's Form
-// blocks: rename in place, drag the grip (or use ↑ ↓ on it) to reorder, and
-// "Add Option" for another.
+// blocks: rename in place, drag a grip (or focus it and press ↑ ↓) to
+// reorder, and "Add Option" for another.
 export default function EditableItemOverview() {
-  const [options, setOptions] = useState(['', ''])
-  const [dragging, setDragging] = useState<number | null>(null)
-
-  function onGripKey(event: KeyboardEvent, index: number) {
-    const to = event.key === 'ArrowUp' ? index - 1 : event.key === 'ArrowDown' ? index + 1 : -1
-    if (to < 0 || to >= options.length) return
-    event.preventDefault()
-    setOptions((current) => move(current, index, to))
-    // Keep focus on the grip that moved.
-    requestAnimationFrame(() =>
-      document.querySelector<HTMLButtonElement>(`[data-grip="${to}"]`)?.focus(),
-    )
-  }
+  const [options, setOptions] = useState<Option[]>([
+    { id: 1, text: 'Full-time' },
+    { id: 2, text: 'Part-time' },
+    { id: 3, text: 'Contract' },
+  ])
 
   return (
     <div className="flex flex-col gap-[6px]">
-      {options.map((option, index) => (
-        <div
-          key={index}
-          onDragOver={(event) => {
-            if (dragging !== null) event.preventDefault()
-          }}
-          onDrop={() => {
-            if (dragging !== null) setOptions((current) => move(current, dragging, index))
-            setDragging(null)
-          }}
-          className={dragging === index ? 'opacity-50' : ''}
-        >
+      <EditableItemList
+        items={options}
+        getKey={(option) => String(option.id)}
+        onMove={(from, to) => setOptions((current) => move(current, from, to))}
+      >
+        {(option, index, { handle, dragging }) => (
           <EditableItem
             label={`Option ${index + 1}`}
-            value={option}
-            placeholder={PLACEHOLDERS[index] ?? 'Option'}
+            value={option.text}
+            placeholder={ordinal(index + 1)}
             onChange={(event) =>
               setOptions((current) =>
-                current.map((item, at) => (at === index ? event.target.value : item)),
+                current.map((item) =>
+                  item.id === option.id ? { ...item, text: event.target.value } : item,
+                ),
               )
             }
-            handle={{
-              'aria-label': `Move option ${index + 1}`,
-              draggable: true,
-              onDragStart: () => setDragging(index),
-              onDragEnd: () => setDragging(null),
-              onKeyDown: (event) => onGripKey(event, index),
-              ...{ 'data-grip': index },
-            }}
+            // While it's held, the row shows Figma's Hover look.
+            state={dragging ? 'hover' : undefined}
+            handle={{ ...handle, 'aria-label': `Move option ${index + 1}` }}
           />
-        </div>
-      ))}
-      <EditableItemAdd onClick={() => setOptions((current) => [...current, ''])} />
+        )}
+      </EditableItemList>
+      <EditableItemAdd
+        onClick={() =>
+          setOptions((current) => [
+            ...current,
+            { id: Math.max(0, ...current.map((option) => option.id)) + 1, text: '' },
+          ])
+        }
+      />
     </div>
   )
 }

@@ -30,6 +30,7 @@ const documented = [
   { file: 'components/ui/selection-controls/toggle.tsx', name: 'Toggle' },
   { file: 'components/ui/editable-item/editable-item.tsx', name: 'EditableItem' },
   { file: 'components/ui/editable-item/editable-item.tsx', name: 'EditableItemAdd' },
+  { file: 'components/ui/editable-item/editable-item-list.tsx', name: 'EditableItemList' },
   { file: 'components/ui/editable-item/dropdown-item.tsx', name: 'DropdownItem' },
   { file: 'components/ui/tags/tag.tsx', name: 'Tag' },
   { file: 'components/ui/tags/chip.tsx', name: 'Chip' },

@@ -12,12 +12,37 @@ An option of a choice question while it's being built: the control it will have,
 <Example name="editable-item/overview" />
 
 ```tsx
-import { DropdownItem, EditableItem, EditableItemAdd } from '@/components/ui/editable-item'
+import {
+  DropdownItem,
+  EditableItem,
+  EditableItemAdd,
+  EditableItemList,
+} from '@/components/ui/editable-item'
 ```
 
 The control is shown, not used: it can't be clicked or focused. The label is the only thing you type in. It hugs its text, as Figma's label does, and shows the placeholder while it's empty.
 
-The grip is a small light Icon Button. Give it an `aria-label` and the handlers that move the item: the example above drags it, and moves it with ↑ and ↓ while the grip has focus.
+## Moving options
+
+`EditableItemList` puts the options in order. Hold a grip and the option follows the pointer; the options it passes slide out of its way, and it settles into its place when you let go. With the grip focused, ↑ and ↓ move it one place at once. Escape, mid-drag, puts it back.
+
+Render each option with the `handle` the list gives you, plus the grip's name. Use a stable key for each option, not its index, so a moved option keeps its text field and focus:
+
+```tsx
+<EditableItemList items={options} getKey={(option) => option.id} onMove={move}>
+  {(option, index, { handle, dragging }) => (
+    <EditableItem
+      label={`Option ${index + 1}`}
+      value={option.text}
+      onChange={…}
+      state={dragging ? 'hover' : undefined}
+      handle={{ ...handle, 'aria-label': `Move option ${index + 1}` }}
+    />
+  )}
+</EditableItemList>
+```
+
+Rows are 6px apart, as in Figma's Form blocks. The grip is a small light Icon Button.
 
 ## Controls
 
@@ -76,6 +101,8 @@ Dropdown item: a 22px square with chevron-down (Outline, 12px) in text/Tetiary, 
 
 Figma's prototype goes to Active/Pressed in 50ms, Ease in, and back to Rest in 50ms, Ease out. The stroke and shadow change with the same timing here. Reduced motion switches it off.
 
+Dragging isn't in Figma. While the pointer is down the option moves with it exactly, with no easing. Past the first or last option it moves a fifth as far. The others slide in 200ms with a strong ease-out, and so does the option settling into its place. Keyboard moves don't animate. With reduced motion the option still follows the pointer, but the others jump rather than slide.
+
 ## Figma oddities, kept
 
 - The prototype jumps from Rest straight to Active/Pressed on mouse enter, and nothing leads to Hover. Here Hover follows the pointer and Active follows editing, which is what the two states describe.
@@ -88,17 +115,20 @@ Figma's prototype goes to Active/Pressed in 50ms, Ease in, and back to Rest in 5
 - The placeholder colour, text/Tetiary. Figma's items always show text.
 - A focus outline on the "Add Option" row, so it shows when you tab to it.
 - The grab cursor on the grip.
-- Keyboard reordering in the example (↑ and ↓ on the grip). Figma has drag only.
+- How dragging moves (above), and Figma's Hover look on the option while it's held.
+- Moving with ↑ and ↓ on the grip, and Escape to cancel a drag. Figma has dragging only.
 
 ## Accessibility
 
-The label is a text field named by `label`, such as "Option 2". The control is decoration: it's inert, so it can't be clicked, focused or read out. The grip is a button with its own name; give it a way to move the item without dragging. "Add Option" is a button.
+The label is a text field named by `label`, such as "Option 2". The control is decoration: it's inert, so it can't be clicked, focused or read out. The grip is a button with its own name. Its description says how to move it, and after a move a polite announcement says where the option went ("Moved to position 2 of 3."). "Add Option" is a button.
 
 ## Props
 
 <PropsTable of="EditableItem" />
 
 <PropsTable of="EditableItemAdd" />
+
+<PropsTable of="EditableItemList" />
 
 <PropsTable of="DropdownItem" />
 
