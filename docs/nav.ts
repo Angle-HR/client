@@ -76,6 +76,11 @@ const DOCS_NAV: DocsNavGroup[] = [
         href: '/docs/components/editable-item',
         keywords: ['option', 'rename', 'drag', 'reorder', 'dropdown item', 'add option'],
       },
+      {
+        label: 'Linear scale',
+        href: '/docs/components/linear-scale',
+        keywords: ['linear selection item', 'rating', 'score', 'nps', '1 to 10'],
+      },
     ],
   },
   {

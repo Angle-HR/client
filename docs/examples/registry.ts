@@ -63,6 +63,7 @@ import IconButtonSizes from './icon-button/sizes'
 import IconButtonVariants from './icon-button/variants'
 import LabelButtonOverview from './label-button/overview'
 import LabelButtonWithIcons from './label-button/with-icons'
+import LinearScaleOverview from './linear-scale/overview'
 import ListItemCustomIllustration from './list-item/custom-illustration'
 import ListItemOverview from './list-item/overview'
 import ListItemProd from './list-item/prod'
@@ -178,6 +179,7 @@ const EXAMPLES: Record<string, ComponentType> = {
   'editable-item/any-control': EditableItemAnyControl,
   'editable-item/controls': EditableItemControls,
   'editable-item/overview': EditableItemOverview,
+  'linear-scale/overview': LinearScaleOverview,
   'filter/overview': FilterOverview,
   'filter/sort': FilterSort,
   'filter/status': FilterStatus,
