@@ -35,6 +35,7 @@ const documented = [
   { file: 'components/ui/linear-scale/linear-scale.tsx', name: 'LinearScale' },
   { file: 'components/ui/linear-scale/linear-selection-item.tsx', name: 'LinearSelectionItem' },
   { file: 'components/ui/tooltip/tooltip.tsx', name: 'Tooltip' },
+  { file: 'components/ui/page-title/page-title.tsx', name: 'PageTitle' },
   { file: 'components/ui/tags/tag.tsx', name: 'Tag' },
   { file: 'components/ui/tags/chip.tsx', name: 'Chip' },
   { file: 'components/ui/avatar/avatar.tsx', name: 'Avatar' },

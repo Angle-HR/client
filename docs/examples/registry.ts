@@ -79,6 +79,7 @@ import NotificationDivider from './notification/divider'
 import NotificationOverview from './notification/overview'
 import OTPInputOverview from './otp-input/overview'
 import OTPInputValidation from './otp-input/validation'
+import PageTitleOverview from './page-title/overview'
 import RadioButtonLabelPosition from './radio-button/label-position'
 import RadioButtonOverview from './radio-button/overview'
 import RadioButtonSizes from './radio-button/sizes'
@@ -184,6 +185,7 @@ const EXAMPLES: Record<string, ComponentType> = {
   'editable-item/overview': EditableItemOverview,
   'icon-container/overview': IconContainerOverview,
   'linear-scale/overview': LinearScaleOverview,
+  'page-title/overview': PageTitleOverview,
   'tooltip/icon-buttons': TooltipIconButtons,
   'tooltip/large': TooltipLarge,
   'filter/overview': FilterOverview,

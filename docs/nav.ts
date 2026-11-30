@@ -203,6 +203,18 @@ const DOCS_NAV: DocsNavGroup[] = [
     ],
   },
   {
+    key: 'document-items',
+    title: 'Document items',
+    icon: 'document-text',
+    items: [
+      {
+        label: 'Page title',
+        href: '/docs/components/page-title',
+        keywords: ['page titles', 'heading', 'label', 'flow'],
+      },
+    ],
+  },
+  {
     key: 'feedback',
     title: 'Feedback',
     icon: 'bell',
