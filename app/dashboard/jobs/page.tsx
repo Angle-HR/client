@@ -411,6 +411,7 @@ function JobsPage() {
             onFiltersChange={setFilters}
             onSortChange={setSort}
             onOpen={setFilterPopover}
+            popover={filterPopover}
           />
         )}
       </div>

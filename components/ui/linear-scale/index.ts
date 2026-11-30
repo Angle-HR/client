@@ -1,0 +1,5 @@
+export { LinearScale } from './linear-scale'
+export type { LinearScaleProps } from './linear-scale'
+export { LinearSelectionItem } from './linear-selection-item'
+export type { LinearSelectionItemProps } from './linear-selection-item'
+export type { LinearSelectionState } from './linear-selection-item.figma'

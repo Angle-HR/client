@@ -77,7 +77,9 @@ const ListItemButton = forwardRef<HTMLLIElement, ListItemButtonProps>(function L
     ROW_MOTION,
     // Not in Figma: Button rows have no disabled state there.
     resolvedState === 'disabled' ? 'opacity-40 pointer-events-none' : '',
-    resolvedState === 'hover' ? 'bg-bg-transparent-light' : 'hover:bg-bg-transparent-light',
+    resolvedState === 'hover'
+      ? 'bg-bg-transparent-light'
+      : 'hover:bg-bg-transparent-light data-active:bg-bg-transparent-light',
     className,
   ].join(' ')
 
@@ -86,7 +88,7 @@ const ListItemButton = forwardRef<HTMLLIElement, ListItemButtonProps>(function L
   const buttonVisibility =
     alwaysShowButton || resolvedState === 'hover'
       ? 'opacity-100'
-      : 'opacity-0 group-hover/list-item:opacity-100 focus-within:opacity-100 transition-opacity duration-100 ease-figma-out group-hover/list-item:ease-figma-in'
+      : 'opacity-0 group-hover/list-item:opacity-100 group-data-active/list-item:opacity-100 focus-within:opacity-100 transition-opacity duration-100 ease-figma-out group-hover/list-item:ease-figma-in in-data-keyboard:duration-0'
 
   const buttons = [
     trailingButton,

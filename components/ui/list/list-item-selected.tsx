@@ -58,7 +58,9 @@ const ListItemSelected = forwardRef<HTMLLIElement, ListItemSelectedProps>(functi
     'group/list-item flex w-full items-center gap-[8px] pl-[6px] pr-[8px] cursor-pointer',
     ROW_SIZE[size],
     ROW_MOTION,
-    state === 'hover' ? 'bg-bg-transparent-light' : 'hover:bg-bg-transparent-light',
+    state === 'hover'
+      ? 'bg-bg-transparent-light'
+      : 'hover:bg-bg-transparent-light data-active:bg-bg-transparent-light',
     className,
   ].join(' ')
 

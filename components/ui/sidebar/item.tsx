@@ -1,12 +1,13 @@
 'use client'
 
 import Link from 'next/link'
-import { useId, useLayoutEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 
 import { Notification } from '../notification/notification'
 import { Skeleton } from '../skeleton/skeleton'
+import { Tooltip } from '../tooltip/tooltip'
 
-import { SIDEBAR_TOOLTIP, sidebarTooltipOutline } from './sidebar.figma'
+import { SIDEBAR_TOOLTIP } from './sidebar.figma'
 
 import type {
   AnchorHTMLAttributes,
@@ -165,10 +166,8 @@ function SidebarItem({
 }
 
 /**
- * The closed rail's label: Figma's Tool tip, Small, Left (sidebar.figma.ts,
- * SIDEBAR_TOOLTIP), the box and its arrow drawn as one SVG shape so the 0.5px
- * stroke runs round both with no line where they meet. The box's width comes
- * from the label, measured before paint.
+ * The closed rail's label: Figma's Tool tip, Small, Left (SIDEBAR_TOOLTIP),
+ * fading with the item's hover.
  */
 function SidebarTooltip({
   label,
@@ -179,57 +178,23 @@ function SidebarTooltip({
   at: { top: number; left: number }
   shown: boolean
 }) {
-  const boxRef = useRef<HTMLSpanElement>(null)
-  const [boxWidth, setBoxWidth] = useState(0)
-  // useId's colons and guillemets aren't safe in url(#…).
-  const clipId = `sidebar-tooltip-${useId().replace(/[^\w-]/g, '')}`
-  const { arrowWidth } = SIDEBAR_TOOLTIP.outline
-
-  useLayoutEffect(() => {
-    // Measured before the first paint, so the outline never shows at the wrong width.
-    setBoxWidth(boxRef.current?.getBoundingClientRect().width ?? 0)
-  }, [label])
-
-  const outline = sidebarTooltipOutline(boxWidth)
-  const svgWidth = Math.max(boxWidth, 2 * SIDEBAR_TOOLTIP.radius) + arrowWidth
-
   return (
     // Hidden from AT: the control already carries the label as its name. Fixed
     // to the viewport rather than absolutely placed: the nav list scrolls, and
     // a scroll container clips anything that pokes out sideways.
     <span
-      ref={boxRef}
       aria-hidden="true"
-      style={{ top: at.top + 2, left: at.left + 34 }}
-      className={`pointer-events-none fixed z-50 flex h-[22px] items-center px-[8px] text-[13px] leading-[19.5px] font-medium whitespace-nowrap text-text-inverted transition-opacity duration-50 ${
+      style={{
+        top: at.top + SIDEBAR_TOOLTIP.offset.top,
+        left: at.left + SIDEBAR_TOOLTIP.offset.left,
+      }}
+      className={`pointer-events-none fixed z-50 flex transition-opacity duration-50 ${
         shown ? 'opacity-100 ease-figma-in starting:opacity-0' : 'opacity-0 ease-figma-out'
       }`}
     >
-      {/* The shape starts at the arrow's tip, 5.69px left of the box. The
-          stroke is 1px on the path, clipped to the inside: Figma's 0.5px
-          inside stroke. Tool tip's shadows follow the whole shape. */}
-      <svg
-        aria-hidden="true"
-        width={svgWidth}
-        height={SIDEBAR_TOOLTIP.height}
-        viewBox={`0 0 ${svgWidth} ${SIDEBAR_TOOLTIP.height}`}
-        className="absolute top-0 -left-[5.694px] overflow-visible [filter:drop-shadow(0_2px_4px_#00000014)_drop-shadow(0_0_4px_#00000005)]"
-      >
-        <defs>
-          <clipPath id={clipId}>
-            <path d={outline} />
-          </clipPath>
-        </defs>
-        <path d={outline} className="fill-bg-black" />
-        <path
-          d={outline}
-          clipPath={`url(#${clipId})`}
-          strokeWidth={1}
-          strokeLinejoin="miter"
-          className="fill-none stroke-border-transparent-light"
-        />
-      </svg>
-      <span className="relative">{label}</span>
+      <Tooltip size={SIDEBAR_TOOLTIP.size} direction={SIDEBAR_TOOLTIP.direction}>
+        {label}
+      </Tooltip>
     </span>
   )
 }

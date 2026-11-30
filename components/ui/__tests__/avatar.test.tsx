@@ -120,7 +120,7 @@ describe('AvatarIcon', () => {
   })
 
   it('supports all sizes', () => {
-    const sizes = ['xs', 'sm', 'md', 'lg'] as const
+    const sizes = ['xxs', 'xs', 'sm', 'md', 'lg'] as const
     sizes.forEach((size) => {
       const { unmount } = render(
         <AvatarIcon size={size}>

@@ -61,6 +61,9 @@ function score(entry: SearchEntry, query: string, words: string[]) {
   if (label.startsWith(query)) return 4
   if (label.split(/\s+/).some((word) => word.startsWith(query))) return 3
   if (label.includes(query)) return 2
+  // A keyword that is the whole query beats one that only contains it:
+  // "dropdown" finds Selection before the page with "dropdown item".
+  if (entry.keywords?.some((keyword) => keyword.toLowerCase() === query)) return 1.5
   const haystack = [label, entry.group, ...(entry.keywords ?? [])].join(' ').toLowerCase()
   return words.every((word) => haystack.includes(word)) ? 1 : 0
 }

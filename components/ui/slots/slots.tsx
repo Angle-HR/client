@@ -140,5 +140,5 @@ function Fade({ edge, hidden }: { edge: 'top' | 'bottom'; hidden: boolean }) {
   )
 }
 
-export { Slots }
+export { Slots, Fade as ScrollFade }
 export type { SlotsProps, SlotsBackground, SlotsShadow, SlotsPadding }

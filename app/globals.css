@@ -502,6 +502,16 @@ input:-webkit-autofill:active {
   --color-bg-progress-bar-error: var(--bg-progress-bar-error);
   --color-bg-progress-bar-neutral: var(--bg-progress-bar-neutral);
 
+  /* ── Status (the Status component) ── */
+  --color-bg-status-icon-success: var(--bg-status-icon-success);
+  --color-bg-status-icon-warning: var(--bg-status-icon-warning);
+  --color-bg-status-icon-error: var(--bg-status-icon-error);
+  --color-bg-status-icon-info: var(--bg-status-icon-info);
+  --color-text-status-success: var(--text-status-success);
+  --color-text-status-warning: var(--text-status-warning);
+  --color-text-status-error: var(--text-status-error);
+  --color-text-status-info: var(--text-status-info);
+
   /* ── Background / Table Status ── */
   --color-bg-table-icon-open: var(--bg-table-icon-open);
   --color-bg-table-icon-paused: var(--bg-table-icon-paused);

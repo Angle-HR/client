@@ -1,68 +1,99 @@
-import type { ReactNode } from 'react'
+import type { AvatarIconSize, AvatarIconType } from './avatar-icon.figma'
+import type { HTMLAttributes, ReactNode } from 'react'
 
-type AvatarIconSize = 'xs' | 'sm' | 'md' | 'lg'
-type AvatarIconType = 'icon' | 'avatar'
+// All values from avatar-icon.figma.ts (Figma 1085:25568). Class strings are
+// spelled out so Tailwind can see them.
 
-interface AvatarIconProps {
+/** The icon's or avatar's box. */
+const CONTENT: Record<AvatarIconType, Record<AvatarIconSize, string>> = {
+  icon: {
+    xxs: 'size-[12px]',
+    xs: 'size-[13px]',
+    sm: 'size-[14px]',
+    md: 'size-[20px]',
+    lg: 'size-[24px]',
+  },
+  avatar: {
+    xxs: 'size-[12px]',
+    xs: 'size-[14px]',
+    sm: 'size-[16px]',
+    md: 'size-[20px]',
+    lg: 'size-[24px]',
+  },
+}
+
+/** Unwrapped: the container is the content's box, except Icon, X-Small. */
+const BARE: Record<AvatarIconType, Record<AvatarIconSize, string>> = {
+  icon: {
+    xxs: 'size-[12px]',
+    // Figma oddity, kept: a 12px box with the 13px icon half a pixel over each edge.
+    xs: 'size-[12px]',
+    sm: 'size-[14px]',
+    md: 'size-[20px]',
+    lg: 'size-[24px]',
+  },
+  avatar: CONTENT.avatar,
+}
+
+/** Wrapped: even padding and corners round the content, on bg/Transparent/light. */
+const WRAPPED: Record<AvatarIconType, Record<AvatarIconSize, string>> = {
+  icon: {
+    xxs: 'p-[1px] rounded-sm-5',
+    xs: 'p-[1px] rounded-sm-5',
+    sm: 'p-[5px] rounded-sm-7',
+    md: 'p-[6px] rounded-sm-7',
+    lg: 'p-[8px] rounded-sm-7',
+  },
+  avatar: {
+    xxs: 'p-[1px] rounded-xs-4',
+    xs: 'p-[1px] rounded-xs-4',
+    sm: 'p-[4px] rounded-sm-7',
+    md: 'p-[6px] rounded-sm-7',
+    lg: 'p-[8px] rounded-sm-7',
+  },
+}
+
+interface AvatarIconProps extends HTMLAttributes<HTMLSpanElement> {
+  /**
+   * Figma's size. The content box is, for an icon and an avatar:
+   * `xxs` 12 and 12, `xs` 13 and 14, `sm` 14 and 16, `md` 20 and 20, `lg` 24 and 24px.
+   */
   size?: AvatarIconSize
+  /** `icon` draws its icon in text/Tetiary; `avatar` holds an Avatar. */
   type?: AvatarIconType
+  /** Puts it on a faint rounded square. */
   wrapped?: boolean
+  /** The icon (a `MaskIcon`) or `Avatar`, at the content size. */
   children: ReactNode
-  className?: string
 }
 
-const containerSizeMap: Record<AvatarIconSize, string> = {
-  xs: 'h-[14px] w-[14px]',
-  sm: 'h-[24px] w-[24px]',
-  md: 'h-[32px] w-[32px]',
-  lg: 'h-[40px] w-[40px]',
-}
-
-// Wrapped container radius is size-aware: xs=5px, sm/md/lg=7px.
-const radiusMap: Record<AvatarIconSize, string> = {
-  xs: 'rounded-sm-5',
-  sm: 'rounded-sm-7',
-  md: 'rounded-sm-7',
-  lg: 'rounded-sm-7',
-}
-
-// Inner content size differs between an icon and an avatar at `sm` (16 vs 14).
-const iconSizeMap: Record<AvatarIconSize, string> = {
-  xs: 'h-[12px] w-[12px]',
-  sm: 'h-[14px] w-[14px]',
-  md: 'h-[20px] w-[20px]',
-  lg: 'h-[24px] w-[24px]',
-}
-
-const avatarSizeMap: Record<AvatarIconSize, string> = {
-  xs: 'h-[12px] w-[12px]',
-  sm: 'h-[16px] w-[16px]',
-  md: 'h-[20px] w-[20px]',
-  lg: 'h-[24px] w-[24px]',
-}
-
+/**
+ * Figma's "avatar/Icon or avatar container": an icon or avatar at a set size,
+ * bare or on a faint rounded square.
+ */
 function AvatarIcon({
-  size = 'sm',
+  size = 'xxs',
   type = 'icon',
   wrapped = false,
   children,
   className = '',
+  ...props
 }: AvatarIconProps) {
-  const innerSize = type === 'avatar' ? avatarSizeMap[size] : iconSizeMap[size]
-
-  if (!wrapped) {
-    return (
-      <span className={`inline-flex items-center justify-center ${innerSize} ${className}`}>
-        {children}
-      </span>
-    )
-  }
+  const colour = type === 'icon' ? 'text-text-tertiary' : ''
+  const box = wrapped
+    ? `${WRAPPED[type][size]} overflow-hidden bg-bg-transparent-light`
+    : BARE[type][size]
 
   return (
     <span
-      className={`inline-flex items-center justify-center ${radiusMap[size]} bg-bg-transparent-light ${containerSizeMap[size]} ${className}`}
+      data-size={size}
+      data-type={type}
+      className={`inline-flex shrink-0 items-center justify-center ${box} ${colour} ${className}`}
+      {...props}
     >
-      <span className={`inline-flex items-center justify-center ${innerSize}`}>{children}</span>
+      <span className={`inline-flex shrink-0 items-center justify-center ${CONTENT[type][size]}`}>
+        {children}
+      </span>
     </span>
   )
 }

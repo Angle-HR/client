@@ -1,0 +1,158 @@
+import { DropdownItemStates, EditableItemStates } from '@/docs/components/editable-item-states'
+import { Example } from '@/docs/components/example'
+import { FigmaReference } from '@/docs/components/figma-reference'
+import { PropsTable } from '@/docs/components/props-table'
+
+export const metadata = { title: 'Editable item' }
+
+# Editable item
+
+An option of a choice question while it's being built: the control it will have, and its label as a text field you rename in place. A grip after it moves it up or down the list, and an "Add Option" row at the end adds another.
+
+<Example name="editable-item/overview" />
+
+```tsx
+import {
+  DropdownItem,
+  EditableItem,
+  EditableItemAdd,
+  EditableItemList,
+} from '@/components/ui/editable-item'
+```
+
+The control is shown, not used: Figma's radio, checkboxes and chevron can't be clicked or focused. The label is the only thing you type in. It hugs its text, as Figma's label does, and shows the placeholder while it's empty.
+
+## Moving options
+
+`EditableItemList` puts the options in order. Hold a grip and the option follows the pointer; the options it passes slide out of its way, and it settles into its place when you let go. With the grip focused, ↑ and ↓ move it one place at once. Escape, mid-drag, puts it back.
+
+Render each option with the `handle` the list gives you, plus the grip's name. Use a stable key for each option, not its index, so a moved option keeps its text field and focus:
+
+```tsx
+<EditableItemList items={options} getKey={(option) => option.id} onMove={move}>
+  {(option, index, { handle, dragging }) => (
+    <EditableItem
+      label={`Option ${index + 1}`}
+      value={option.text}
+      onChange={…}
+      state={dragging ? 'hover' : undefined}
+      handle={{ ...handle, 'aria-label': `Move option ${index + 1}` }}
+    />
+  )}
+</EditableItemList>
+```
+
+Rows are 6px apart, as in Figma's Form blocks. The grip is a small `light-w-hover` Icon Button: bare at rest, with a faint fill behind it on hover and while you hold it.
+
+## Controls
+
+<Example name="editable-item/controls" />
+
+Figma's "🔄 swap" puts the control in front of the label. Each question type in Figma's Form blocks uses a different one, with its own label size and colour:
+
+| `control`        | Figma                              | Used for        | Label                         |
+| ---------------- | ---------------------------------- | --------------- | ----------------------------- |
+| `radio`          | Radio Button, 13.8px, selected     | Single choice   | Body/M 13.8px, text/primary   |
+| `checkbox`       | Checkbox, 15px, Hoverable = No     | Multiple choice | Body/M 13.8px, text/Secondary |
+| `checkbox-large` | Checkbox, 18px, Hoverable = No     | Checkbox        | Body/L 14px, text/Secondary   |
+| `dropdown`       | Dropdown item (the chevron, below) | Dropdown        | Body/S 13px, text/primary     |
+
+Radios show selected and checkboxes empty, as the designs do. Set `checked` to change that. These four are shown, not used: they can't be clicked or focused.
+
+### Anything else
+
+<Example name="editable-item/any-control" />
+
+The swap is an instance swap, so Figma lets you put any component there, not only those four. `control` does the same: pass any element and it goes in front of the label as it is. The row hugs it, and the label takes the Radio Button's style (Body/M 13.8px, text/primary, 3px each side). In the Add Option row it's faded with the row and can't be clicked, since that row is a button.
+
+## States
+
+<EditableItemStates />
+
+- **Rest:** a 0.5px stroke in border/Transparent/light.
+- **Hover:** border/Transparent/medium and the x-small shadow, under the pointer.
+- **Active/Pressed:** border/blue-accent while the label is being edited. It wins over Hover.
+- **Disabled/Next:** the "Add Option" row. Rest's box with the control and label at 30%, and no grip.
+
+## Dropdown item
+
+The chevron and the option's text, as a dropdown question shows its options. `control="dropdown"` uses its chevron; `DropdownItem` is the whole item on its own.
+
+<DropdownItemStates />
+
+## Parts
+
+| Part               | With Padding = Yes                                                                        | With Padding = no |
+| ------------------ | ----------------------------------------------------------------------------------------- | ----------------- |
+| Box                | Hugs, 4px all round, 8px corners, bg/secondary, a 0.5px inside stroke                     | No padding        |
+| Grip               | 4px after the box, a 24px light-w-hover Icon Button: grip-vertical (14px) in text/Tetiary | The same          |
+| Radio row          | 24px tall: the 24px radio area, then the label with 3px each side                         | The same          |
+| Checkbox row       | 23px tall: 4px each side, the 15px box, 3px gap, the label with 3px each side             | The same          |
+| Large checkbox row | 26px tall: 4px each side, the 18px box, 4px gap, the label with 4px each side             | The same          |
+| Dropdown row       | 22px tall: the chevron's 22px square, then the label with 3px each side                   | The same          |
+
+Dropdown item: a 22px square with chevron-down (Outline, 12px) in text/Tetiary, then the text in Inter/Body/S/Regular 13px, text/primary, 3px each side, trimmed to cap height. Disabled fades the item to 30% and the chevron's square to 30% again.
+
+| Colour                    | Light    | Dark      |
+| ------------------------- | -------- | --------- |
+| bg/secondary              | #fff     | #171717   |
+| border/Transparent/light  | black 4% | white 6%  |
+| bg/Transparent/light      | black 4% | white 6%  |
+| border/Transparent/medium | black 8% | white 10% |
+| border/blue-accent        | #3e63dd  | #3e63dd   |
+| text/primary              | #333     | #ebebeb   |
+| text/Secondary            | #666     | #b3b3b3   |
+| text/Tetiary              | #999     | #818181   |
+
+## Motion
+
+Figma's prototype goes to Active/Pressed in 50ms, Ease in, and back to Rest in 50ms, Ease out. The stroke and shadow change with the same timing here. Reduced motion switches it off.
+
+Dragging isn't in Figma. While the pointer is down the option moves with it exactly, with no easing. Past the first or last option it moves a fifth as far. The others slide in 200ms with a strong ease-out, and so does the option settling into its place. Keyboard moves don't animate. With reduced motion the option still follows the pointer, but the others jump rather than slide.
+
+## Figma oddities, kept
+
+- The prototype jumps from Rest straight to Active/Pressed on mouse enter, and nothing leads to Hover. Here Hover follows the pointer and Active follows editing, which is what the two states describe.
+- The set has no Active/Pressed with both padding and the grip. The designs use a local copy of it, which looks like the others, so this has it. That copy's grip is still the plain `light` Icon Button, with no hover fill; the set's grips are `light-w-hover`. Here every grip is `light-w-hover`.
+- Radio Button and Dropdown item fade twice when disabled (the control to 30%, the glyph again inside it, so 9%). Checkbox fades once.
+- Form blocks mixes sizes: the first radio row uses a 13px label and the rest 13.8px, Multiple choice uses the 15px checkbox with padding and Checkbox the 18px one without. Labels are text/Secondary beside checkboxes and text/primary beside radios and the chevron.
+
+## Not in Figma
+
+- The placeholder colour, text/Tetiary. Figma's items always show text.
+- A focus outline on the "Add Option" row, so it shows when you tab to it.
+- The grab cursor on the grip.
+- How dragging moves (above), and Figma's Hover look on the option while it's held.
+- Moving with ↑ and ↓ on the grip, and Escape to cancel a drag. Figma has dragging only.
+
+## Accessibility
+
+The label is a text field named by `label`, such as "Option 2". Figma's controls are decoration: they're inert, so they can't be clicked, focused or read out. An element you pass yourself is left as it is, so hide it from screen readers if it's decoration (as the avatars above are). The grip is a button with its own name. Its description says how to move it, and after a move a polite announcement says where the option went ("Moved to position 2 of 3."). "Add Option" is a button.
+
+## Props
+
+<PropsTable of="EditableItem" />
+
+<PropsTable of="EditableItemAdd" />
+
+<PropsTable of="EditableItemList" />
+
+<PropsTable of="DropdownItem" />
+
+## Figma
+
+<FigmaReference
+  src="/docs/figma/editable-items.png"
+  href="https://www.figma.com/design/7jCMwDng7HF5g7F3tGXf0E/Open-HR?node-id=4815-37842"
+  taken="30 Nov 2026"
+  alt="✏️Editable-items in Figma: an option with a selected radio and the label Option, at Rest, Hover, Active with a typing caret, and Disabled/Next, with and without padding and the grip."
+  width={481}
+/>
+
+<FigmaReference
+  src="/docs/figma/dropdown-item.png"
+  href="https://www.figma.com/design/7jCMwDng7HF5g7F3tGXf0E/Open-HR?node-id=4815-74513"
+  taken="30 Nov 2026"
+  alt="🔽Dropdown item in Figma: a grey chevron and the label Text, and the same faded for Disabled."
+  width={95}
+/>

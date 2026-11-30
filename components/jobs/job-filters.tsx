@@ -8,6 +8,14 @@ import { JOB_STATUS_META } from '@/components/jobs/job-status'
 import { PersonAvatar } from '@/components/jobs/person-avatar'
 import { AvatarStack } from '@/components/ui'
 import {
+  FilterLogic,
+  FilterSelection,
+  FilteringItem,
+  SortItem,
+  SortSelection,
+} from '@/components/ui/filter'
+import { FILTER_MENU, FILTER_SEGMENT } from '@/components/ui/filter/filter.figma'
+import {
   FILTER_FIELDS,
   FILTER_FIELD_ORDER,
   SORT_FIELDS,
@@ -59,6 +67,13 @@ const belowRight = (anchor: AnchorRect) => (size: { width: number }) => ({
 /** Below the trigger, left edges aligned. */
 const belowLeft = (anchor: AnchorRect) => (size: { width: number }) => ({
   top: anchor.bottom + 2,
+  left: clampLeft(anchor.left, size.width),
+})
+// Under a chip's segment: Figma's Filter-selection, Filter-logic and
+// Sort-selection put their menu 25px below the 22px segment's top, so 3px
+// under it, left edges level (FILTER_MENU).
+const belowSegment = (anchor: AnchorRect) => (size: { width: number }) => ({
+  top: anchor.bottom + FILTER_MENU.top - FILTER_SEGMENT.height,
   left: clampLeft(anchor.left, size.width),
 })
 
@@ -502,26 +517,6 @@ function SortMenu({ sort, anchor, onChange, onClose }: SortMenuProps) {
   )
 }
 
-// One segment of a chip: 22px tall inside the chip's 1px border.
-const segment =
-  'flex h-[22px] shrink-0 items-center gap-[2px] px-[6px] text-body-s leading-19_5 text-text-secondary'
-const segmentButton = `${segment} cursor-pointer transition-colors hover:bg-bg-transparent-lighter hover:text-text-primary`
-const chip =
-  'flex h-[24px] shrink-0 items-stretch divide-x divide-border-light overflow-hidden rounded-sm-7 border border-border-light bg-bg-secondary'
-
-function RemoveSegment({ label, onClick }: { label: string; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      onClick={onClick}
-      className={`${segmentButton} w-[24px] justify-center`}
-    >
-      <DashboardIcon name="x-mark-outline" size={12} />
-    </button>
-  )
-}
-
 interface FilterBarProps {
   jobs: Job[]
   filters: JobFilter[]
@@ -529,9 +524,15 @@ interface FilterBarProps {
   onFiltersChange: (filters: JobFilter[]) => void
   onSortChange: (sort: JobSort | null) => void
   onOpen: (popover: FilterPopover) => void
+  /** The popover that's open, so its segment shows Figma's Open fill. */
+  popover?: FilterPopover | null
 }
 
-/** The chip row under the search field. Renders nothing until a filter or sort is set. */
+/**
+ * The chip row under the search field. Renders nothing until a filter or sort
+ * is set. The chips are Figma's Input/Filtering-item and Input/Sort-item
+ * (components/ui/filter).
+ */
 function FilterBar({
   jobs,
   filters,
@@ -539,38 +540,34 @@ function FilterBar({
   onFiltersChange,
   onSortChange,
   onOpen,
+  popover = null,
 }: FilterBarProps): ReactNode {
   if (filters.length === 0 && !sort) return null
+
+  const isOpen = (type: FilterPopover['type'], index?: number) =>
+    popover?.type === type &&
+    (index === undefined || ('index' in popover && popover.index === index))
 
   return (
     <div className="flex items-start gap-[12px]">
       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-[8px]">
         {sort ? (
           <>
-            <div className={chip}>
-              <button
-                type="button"
+            <SortItem aria-label="Sort" onRemove={() => onSortChange(null)}>
+              <SortSelection
+                order={sort.direction === 'asc' ? 'ascending' : 'descending'}
                 aria-haspopup="menu"
+                open={isOpen('direction')}
                 onClick={(event) =>
                   onOpen({
                     type: 'direction',
                     anchor: toAnchor(event.currentTarget.getBoundingClientRect()),
                   })
                 }
-                className={`${segmentButton} gap-[4px]`}
               >
-                <span className="inline-flex text-text-tertiary">
-                  <DashboardIcon
-                    name={
-                      sort.direction === 'asc' ? 'bars-arrow-up-solid' : 'bars-arrow-down-solid'
-                    }
-                    size={14}
-                  />
-                </span>
                 {SORT_FIELDS[sort.field].label}
-              </button>
-              <RemoveSegment label="Remove sort" onClick={() => onSortChange(null)} />
-            </div>
+              </SortSelection>
+            </SortItem>
             {filters.length > 0 ? (
               <span aria-hidden="true" className="h-[12px] w-[1.5px] shrink-0 bg-border-light" />
             ) : null}
@@ -587,18 +584,38 @@ function FilterBar({
           const people = options.filter(
             (option) => option.avatarColour && filter.values.includes(option.value),
           )
+          // One value shows its own avatar or status glyph; several people
+          // show as Figma's 14px avatar-stack: two faces, then the "more" tile.
+          // A status is Figma's Icon segment: the glyph in text/Tetiary.
+          const visual = only?.status ? (
+            <DashboardIcon name={JOB_STATUS_META[only.status].icon} size={14} />
+          ) : only ? (
+            <OptionVisual option={only} onChip />
+          ) : people.length > 0 ? (
+            <AvatarStack size={14} maxVisible={2}>
+              {people.map((person) => (
+                <OptionVisual key={person.value} option={person} onChip />
+              ))}
+            </AvatarStack>
+          ) : undefined
           return (
-            <div key={filter.field} className={chip}>
-              <span className={segment}>
-                <span className="inline-flex text-text-tertiary">
-                  <DashboardIcon name={config.icon} size={14} />
-                </span>
+            <FilteringItem
+              key={filter.field}
+              aria-label={`${config.label} filter`}
+              removeLabel={`Remove ${config.label} filter`}
+              onRemove={() => onFiltersChange(filters.filter((_, i) => i !== index))}
+            >
+              <FilterSelection
+                kind="icon"
+                hoverable={false}
+                visual={<DashboardIcon name={config.icon} size={14} />}
+              >
                 {config.chipLabel}
-              </span>
-              <button
-                type="button"
+              </FilterSelection>
+              <FilterLogic
                 aria-haspopup="menu"
                 aria-label={`Change condition for ${config.label}`}
+                open={isOpen('operator', index)}
                 onClick={(event) =>
                   onOpen({
                     type: 'operator',
@@ -606,17 +623,18 @@ function FilterBar({
                     anchor: toAnchor(event.currentTarget.getBoundingClientRect()),
                   })
                 }
-                className={`${segmentButton} text-text-tertiary`}
               >
                 {filter.operator === 'is'
                   ? config.operatorLabel
                   : filter.operator === 'and'
                     ? 'and'
                     : `not ${config.operatorLabel}`}
-              </button>
-              <button
-                type="button"
+              </FilterLogic>
+              <FilterSelection
+                kind={only?.status ? 'icon' : 'avatar'}
+                visual={visual}
                 aria-haspopup="listbox"
+                open={isOpen('values', index)}
                 onClick={(event) =>
                   onOpen({
                     type: 'values',
@@ -624,27 +642,10 @@ function FilterBar({
                     anchor: toAnchor(event.currentTarget.getBoundingClientRect()),
                   })
                 }
-                className={`${segmentButton} ${people.length > 0 ? 'gap-[3px]' : ''}`}
               >
-                {/* One value shows its own avatar or status glyph; several
-                    people show as a stack of two with a "more" tile. */}
-                {only ? <OptionVisual option={only} onChip /> : null}
-                {!only && people.length > 0 ? (
-                  // Figma avatar/avatar-stack, 14px standard: two faces, then
-                  // the "more" tile when there are more people.
-                  <AvatarStack size={14} maxVisible={2}>
-                    {people.map((person) => (
-                      <OptionVisual key={person.value} option={person} onChip />
-                    ))}
-                  </AvatarStack>
-                ) : null}
                 {summariseValues(options, filter.values)}
-              </button>
-              <RemoveSegment
-                label={`Remove ${config.label} filter`}
-                onClick={() => onFiltersChange(filters.filter((_, i) => i !== index))}
-              />
-            </div>
+              </FilterSelection>
+            </FilteringItem>
           )
         })}
 
@@ -724,7 +725,7 @@ function FilterPopovers({
     return (
       <Floating
         anchor={popover.anchor}
-        place={belowLeft(popover.anchor)}
+        place={belowSegment(popover.anchor)}
         className={`${panel} pt-[5px]`}
         onClose={onClose}
       >
@@ -769,7 +770,7 @@ function FilterPopovers({
     return (
       <Floating
         anchor={popover.anchor}
-        place={belowLeft(popover.anchor)}
+        place={belowSegment(popover.anchor)}
         className={`${panel} pt-[5px]`}
         onClose={onClose}
       >
@@ -807,7 +808,7 @@ function FilterPopovers({
   return (
     <Floating
       anchor={popover.anchor}
-      place={belowLeft(popover.anchor)}
+      place={belowSegment(popover.anchor)}
       className={panel}
       onClose={onClose}
       focusFirstItem={false}

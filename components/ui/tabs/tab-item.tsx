@@ -2,18 +2,14 @@
 
 import { forwardRef, type ComponentPropsWithRef } from 'react'
 
-import { formatCount } from '../shared/format-count'
+import { TabCounter } from './tab-counter'
 
 type TabItemState = 'rest' | 'hover'
 
 interface TabItemProps extends Omit<ComponentPropsWithRef<'button'>, 'children'> {
   /** The tab's name, 12px medium. Keep it short; it never wraps. */
   label: string
-  /**
-   * Shown after the label as "· 12". Omit to hide the counter. The separator is
-   * U+00B7: the design's U+22C5 is outside the Latin subset Inter is loaded
-   * with, so it would fall back to a wider system glyph.
-   */
+  /** Shown after the label as "· 12" (TabCounter). Omit to hide the counter. */
   count?: number
   /** Underlined, label in text/primary. `Tabs` sets it from `value`. */
   selected?: boolean
@@ -75,16 +71,7 @@ const TabItem = forwardRef<HTMLButtonElement, TabItemProps>(function TabItem(
           cap height, so their baselines line up. */}
       <span className="flex items-end gap-[3px] whitespace-nowrap">
         <span className="text-trim-cap text-body-xs font-medium">{label}</span>
-        {count !== undefined ? (
-          // Figma: Inter/Caption/M/Regular, dot and number 3px apart, both
-          // text/Tetiary in every state.
-          <span className="flex items-center gap-[3px] text-caption-m font-normal text-text-tertiary">
-            <span aria-hidden="true" className="text-trim-cap">
-              ·
-            </span>
-            <span className="text-trim-cap">{formatCount(count)}</span>
-          </span>
-        ) : null}
+        {count !== undefined ? <TabCounter count={count} /> : null}
       </span>
     </button>
   )
