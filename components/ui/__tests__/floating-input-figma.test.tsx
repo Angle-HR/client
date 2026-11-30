@@ -621,6 +621,32 @@ describe('Floating Input panel: keyboard (not in Figma)', () => {
       ]),
     )
   })
+
+  it('without a search, the list takes focus and the keys: ↑ ↓ wrap, Enter and Space pick', () => {
+    const picked: string[] = []
+    render(
+      <FloatingInput autoFocusSearch={false} listProps={{ 'aria-label': 'Conditions' }}>
+        <FloatingInputSection>
+          {['Is', 'Is not', 'And'].map((label) => (
+            <ListItemDefault key={label} mainText={label} onClick={() => picked.push(label)} />
+          ))}
+        </FloatingInputSection>
+      </FloatingInput>,
+    )
+    const list = screen.getByRole('listbox', { name: 'Conditions' })
+    expect(list).toHaveAttribute('tabindex', '0')
+    expect(classes(list)).toContain('outline-none')
+    fireEvent.keyDown(list, { key: 'ArrowUp' })
+    expect(list).toHaveAttribute(
+      'aria-activedescendant',
+      screen.getByRole('option', { name: 'And' }).id,
+    )
+    fireEvent.keyDown(list, { key: 'ArrowDown' })
+    fireEvent.keyDown(list, { key: 'Enter' })
+    fireEvent.keyDown(list, { key: 'ArrowDown' })
+    fireEvent.keyDown(list, { key: ' ' })
+    expect(picked).toEqual(['Is', 'Is not'])
+  })
 })
 
 describe('Floating Input Section', () => {

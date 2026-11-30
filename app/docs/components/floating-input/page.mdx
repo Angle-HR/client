@@ -49,6 +49,8 @@ Type to narrow the list, then use the keys:
 
 The highlighted row has its hover look, straight away rather than with the hover's 100ms fade. Moving the pointer onto another row hands the highlight back to the mouse, and the keys carry on from there. Disabled rows are skipped. Try it in the example above: open it, type "man" and press ⏎.
 
+Without a search (`search` left out), the list itself takes focus and the same keys, and Space picks too. The filter chips' condition and status menus work this way.
+
 ## Parts
 
 | Part       | Value                                                                                                                                                                                                                                                                                                                                                                                    |
@@ -143,6 +145,7 @@ The sections sit in a listbox: name it with `listProps={{ 'aria-label': … }}`,
 - The caret starts its blink again, lit, each time it moves, so it stays solid while you type.
 - Clicking in the panel keeps focus in the search.
 - The arrow keys and Enter, and the highlighted row (Figma's hover look, shown at once). Asked for on 29 Nov 2026.
+- Without a search, the list takes focus and the keys, and Space picks too.
 
 **Figma oddities:**
 

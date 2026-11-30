@@ -37,6 +37,9 @@ import FileUploadLayouts from './file-upload/layouts'
 import FileUploadOverview from './file-upload/overview'
 import FileUploadProgress from './file-upload/progress'
 import FileUploadSizes from './file-upload/sizes'
+import FilterOverview from './filter/overview'
+import FilterSort from './filter/sort'
+import FilterStatus from './filter/status'
 import FloatingInputFilter from './floating-input/filter'
 import FloatingInputOpening from './floating-input/opening'
 import FloatingInputOverview from './floating-input/overview'
@@ -166,6 +169,9 @@ const EXAMPLES: Record<string, ComponentType> = {
   'date-input/labels': DateInputLabels,
   'date-input/overview': DateInputOverview,
   'date-input/sizes': DateInputSizes,
+  'filter/overview': FilterOverview,
+  'filter/sort': FilterSort,
+  'filter/status': FilterStatus,
   'floating-input/filter': FloatingInputFilter,
   'floating-input/opening': FloatingInputOpening,
   'floating-input/overview': FloatingInputOverview,

@@ -70,8 +70,9 @@ interface FloatingInputProps extends Omit<HTMLAttributes<HTMLDivElement>, 'child
  *
  * With a search, the arrow keys move a highlight through the list items while
  * focus stays in the search, and Enter picks the highlighted item, or the only
- * one left. Put it in a popover (the jobs page's `Floating`) to place it and
- * close it.
+ * one left. Without a search, the list itself takes focus and the same keys
+ * (and Space). Put it in a popover (the jobs page's `Floating`) to place it
+ * and close it.
  */
 function FloatingInput({
   header,
@@ -93,6 +94,7 @@ function FloatingInput({
   const generatedListId = useId()
   const listId = listProps?.id ?? generatedListId
   const hasList = Boolean(children)
+  const hasSearch = Boolean(search)
   const panelContext = useMemo(
     () => ({ autoFocus: autoFocusSearch, listId: hasList ? listId : undefined }),
     [autoFocusSearch, hasList, listId],
@@ -146,12 +148,18 @@ function FloatingInput({
     )
   }
 
+  // Where the arrow keys are pressed: the search, or the list itself when
+  // there's no search (it's focusable then).
+  function keyTarget(): HTMLElement | null {
+    return searchField() ?? (hasSearch ? null : listRef.current)
+  }
+
   function highlight(row: HTMLElement | null, { auto = false, reveal = false } = {}) {
     const current = active.current
     if (current.row && current.row !== row) current.row.removeAttribute('data-active')
     current.row = row
     current.auto = auto && row !== null
-    const field = searchField()
+    const field = keyTarget()
     if (!row) {
       field?.removeAttribute('aria-activedescendant')
       return
@@ -195,10 +203,13 @@ function FloatingInput({
 
   // In the search: ↓ and ↑ move the highlight, wrapping round at the ends as
   // the jobs page's menus do; Enter clicks the highlighted row, or the only one.
+  // Without a search the list takes focus and the same keys, plus Space.
   function moveWithKeys(event: KeyboardEvent<HTMLDivElement>) {
     onKeyDown?.(event)
     if (event.defaultPrevented || event.nativeEvent.isComposing) return
-    if (!(event.target as HTMLElement).matches('input[data-floating-search]')) return
+    const target = event.target as HTMLElement
+    const onList = !hasSearch && target === listRef.current
+    if (!onList && !target.matches('input[data-floating-search]')) return
     const rows = options()
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       if (rows.length === 0) return
@@ -214,7 +225,7 @@ function FloatingInput({
             : rows.length - 1
           : (index + (down ? 1 : -1) + rows.length) % rows.length
       highlight(rows[next] ?? null, { reveal: true })
-    } else if (event.key === 'Enter') {
+    } else if (event.key === 'Enter' || (onList && event.key === ' ')) {
       const { row } = active.current
       const pick = row && rows.includes(row) ? row : rows.length === 1 ? rows[0] : null
       if (!pick) return
@@ -277,10 +288,13 @@ function FloatingInput({
           <div className="relative flex min-h-0 flex-col">
             <div
               role="listbox"
+              // Not in Figma: with no search, the list itself takes focus
+              // and the arrow keys; the highlighted row shows where you are.
+              tabIndex={hasSearch ? undefined : 0}
               {...listRest}
               id={listId}
               ref={listRef}
-              className={`flex flex-col ${scrolls ? `overflow-y-auto ${HIDE_NATIVE}` : ''} ${listClassName}`}
+              className={`flex flex-col ${hasSearch ? '' : 'outline-none'} ${scrolls ? `overflow-y-auto ${HIDE_NATIVE}` : ''} ${listClassName}`}
               style={scrolls ? { maxHeight, ...listStyle } : listStyle}
             >
               {children}

@@ -137,6 +137,11 @@ const DOCS_NAV: DocsNavGroup[] = [
         href: '/docs/components/segmented-control',
         keywords: ['toggle group', 'button group', 'switcher', 'view switcher'],
       },
+      {
+        label: 'Filter and sort',
+        href: '/docs/components/filter',
+        keywords: ['filter', 'sort', 'chip', 'condition', 'filter bar'],
+      },
       { label: 'Date input', href: '/docs/components/date-input', keywords: ['date picker'] },
       { label: 'Calendar', href: '/docs/components/calendar', keywords: ['date picker'] },
     ],
