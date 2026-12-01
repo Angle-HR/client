@@ -137,9 +137,9 @@ function ApplicationFormPage() {
 
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="flex min-h-full">
-          <div className="w-[640px] max-w-full shrink-0 p-[40px]">
+          <div className="w-[40rem] max-w-full shrink-0 p-40">
             {locked ? (
-              <div className="pb-[24px]">
+              <div className="pb-24">
                 <BannerSmall state="info" outline={false} showCloseButton={false}>
                   This job has been published, so its application form can no longer be changed.
                   Candidates apply with the form it was published with.
@@ -159,7 +159,7 @@ function ApplicationFormPage() {
             ) : null}
           </div>
           {/* Figma 9270:375985: the phone preview sits beside the form on wide screens only. */}
-          <aside className="ml-[95px] hidden w-[283px] shrink-0 pt-[80px] xl:block">
+          <aside className="ml-[5.9375rem] hidden w-[283px] shrink-0 pt-[5rem] xl:block">
             <ApplicationPreview
               job={previewJob}
               questions={form?.questions ?? []}

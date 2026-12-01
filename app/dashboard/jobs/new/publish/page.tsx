@@ -129,7 +129,7 @@ function PublishPage() {
 
       <div className="min-h-0 flex-1 overflow-y-auto">
         {/* A 560px column inside 40px padding, as 9270:377288 lays it out. */}
-        <div className="w-[640px] max-w-full p-[40px]">
+        <div className="w-[40rem] max-w-full p-40">
           <PublishStep
             backHref={backHref}
             view={view}

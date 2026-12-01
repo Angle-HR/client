@@ -102,12 +102,16 @@ function SectionRule({ dashed = false }: { dashed?: boolean }) {
   )
 }
 
-/** A hint card beside a section. `top` is its offset from the section's top in the design. */
+/**
+ * A hint card beside a section. `top` is its offset from the section's top in
+ * the design, in px. Its place and width are in rem (676px = 42.25rem, 277px =
+ * 17.3125rem), so from 1600px wide it moves with the page's grown spacing.
+ */
 function Tips({ top, children }: { top: number; children: ReactNode }) {
   return (
     <aside
-      style={{ top }}
-      className="absolute left-[676px] hidden w-[277px] flex-col gap-[14px] p-[10px] min-[1240px]:flex"
+      style={{ top: `${top / 16}rem` }}
+      className="absolute left-[42.25rem] hidden w-[17.3125rem] flex-col gap-[14px] p-[10px] min-[1240px]:flex"
     >
       <span className="flex h-[10px] items-center gap-[4px] text-body-xs leading-none font-medium-550 text-text-secondary">
         <DashboardIcon name="light-bulb-outline" size={10} />
@@ -245,9 +249,9 @@ function JobDetailsForm({ draft, errors, onChange, ai, onToast }: JobDetailsForm
           onClose={() => setCreatingTeam(false)}
         />
       ) : null}
-      <section className="relative flex flex-col gap-[24px]">
+      <section className="relative flex flex-col gap-24">
         <SectionTitle>Job title &amp; Department</SectionTitle>
-        <div className="flex flex-col gap-[24px]">
+        <div className="flex flex-col gap-24">
           <TextInput
             label="Job title"
             placeholder="e.g. Product designer"
@@ -257,7 +261,7 @@ function JobDetailsForm({ draft, errors, onChange, ai, onToast }: JobDetailsForm
             helperText="No special characters, 70 characters max."
             errorText={errors.title}
           />
-          <div className="flex items-start gap-[16px]">
+          <div className="flex items-start gap-16">
             <div className="min-w-0 flex-1">
               <InputSelection
                 label="Team/Department"
@@ -300,9 +304,9 @@ function JobDetailsForm({ draft, errors, onChange, ai, onToast }: JobDetailsForm
 
       <SectionRule />
 
-      <section className="relative flex flex-col gap-[24px]">
+      <section className="relative flex flex-col gap-24">
         <SectionTitle>Location &amp; Workspace</SectionTitle>
-        <div className="flex flex-col gap-[24px]">
+        <div className="flex flex-col gap-24">
           <Group label="Where are you hiring ?" gapClass="gap-[11px]">
             <div role="radiogroup" aria-label="Where are you hiring ?" className="flex gap-[8px]">
               {HIRING_AREAS.map((area) => (
@@ -350,7 +354,7 @@ function JobDetailsForm({ draft, errors, onChange, ai, onToast }: JobDetailsForm
             ) : null}
 
             {draft.hiringArea === 'timezone' ? (
-              <div className="flex items-start gap-[16px]">
+              <div className="flex items-start gap-16">
                 <div className="min-w-0 flex-1">
                   <InputSelection
                     label="Select a timezone"
@@ -448,7 +452,7 @@ function JobDetailsForm({ draft, errors, onChange, ai, onToast }: JobDetailsForm
 
       <SectionRule />
 
-      <section className="relative flex flex-col gap-[24px]">
+      <section className="relative flex flex-col gap-24">
         <SectionTitle>Description</SectionTitle>
         <DescriptionField
           value={draft.description}
@@ -469,10 +473,10 @@ function JobDetailsForm({ draft, errors, onChange, ai, onToast }: JobDetailsForm
 
       <SectionRule />
 
-      <section className="relative flex flex-col gap-[24px]">
+      <section className="relative flex flex-col gap-24">
         <SectionTitle>Employment details</SectionTitle>
-        <div className="flex flex-col gap-[24px]">
-          <div className="flex items-start gap-[16px]">
+        <div className="flex flex-col gap-24">
+          <div className="flex items-start gap-16">
             <div className="w-[290px] shrink-0">
               <InputSelection
                 label="Industry"
@@ -499,7 +503,7 @@ function JobDetailsForm({ draft, errors, onChange, ai, onToast }: JobDetailsForm
               </div>
             </Group>
           </div>
-          <div className="flex items-start gap-[16px]">
+          <div className="flex items-start gap-16">
             {/* Both lists are fixed: users can only pick from them. */}
             <div className="min-w-0 flex-1">
               <InputSelection
@@ -538,9 +542,9 @@ function JobDetailsForm({ draft, errors, onChange, ai, onToast }: JobDetailsForm
 
       <SectionRule />
 
-      <section className="flex flex-col gap-[24px]">
+      <section className="flex flex-col gap-24">
         <SectionTitle>Compensation</SectionTitle>
-        <div className="flex flex-col gap-[24px]">
+        <div className="flex flex-col gap-24">
           <div role="radiogroup" aria-label="Pay type" className="flex gap-[8px]">
             <RadioButton
               name="pay-type"
@@ -556,7 +560,7 @@ function JobDetailsForm({ draft, errors, onChange, ai, onToast }: JobDetailsForm
             />
           </div>
           <div className="flex flex-col gap-[14px]">
-            <div className="flex items-start gap-[16px]">
+            <div className="flex items-start gap-16">
               <div className="w-[194px] shrink-0">
                 <InputSelection
                   label="Currency"
@@ -610,15 +614,15 @@ function JobDetailsForm({ draft, errors, onChange, ai, onToast }: JobDetailsForm
         <BannerInfo
           title="EU Pay Transparency Directive"
           body='Directive 2023/970 requires a salary range to be disclosed in job postings. Publishing the range is mandatory - you cannot hide it or show "competitive salary".'
-          className="w-[384px]"
+          className="w-[24rem]"
         />
       </section>
 
       <SectionRule />
 
-      <section className="relative flex flex-col gap-[24px]">
+      <section className="relative flex flex-col gap-24">
         <SectionTitle>Data protection</SectionTitle>
-        <div className="flex w-[384px] max-w-full flex-col gap-[16px]">
+        <div className="flex w-[24rem] max-w-full flex-col gap-16">
           <InputSelection
             label="Lawful basis for processing applications"
             placeholder="Select a basis"

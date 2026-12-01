@@ -40,10 +40,13 @@ import type { TemplateDetails } from '@/lib/jobs/templates'
  *   left). What shows runs from the form's text (40px in) to the end of the
  *   tips' text (983px in), 943px, so the column's left edge sits at
  *   (width − 943px) / 2 − 40px = (width − 1023px) / 2, never below 0.
+ * The widths are in rem (693px = 43.3125rem, 1023px = 63.9375rem) and the
+ * gaps are tokens, so from 1600px wide the page grows with its text
+ * (globals.css, "Wide screens").
  */
 const FORM_LAYOUT =
-  'flex w-[693px] max-w-full flex-col gap-40 p-40 ' +
-  'min-[1240px]:ml-[max(0px,calc((100%_-_1023px)/2))] min-[1240px]:gap-44'
+  'flex w-[43.3125rem] max-w-full flex-col gap-40 p-40 ' +
+  'min-[1240px]:ml-[max(0px,calc((100%_-_63.9375rem)/2))] min-[1240px]:gap-44'
 
 /**
  * The "Job details" form, in its three uses. Figma: 8973:613907 for the form,
