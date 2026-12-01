@@ -209,7 +209,7 @@ describe('GroupInput matches Figma (1061:48573)', () => {
         <GroupInputField />
       </GroupInput>,
     )
-    expect(classes(container.firstElementChild!)).toContain(`gap-[${GROUP_INPUT_FIGMA.gap}px]`)
+    expect(classes(container.firstElementChild!)).toContain(`gap-${GROUP_INPUT_FIGMA.gap}`)
     expect(screen.getByRole('textbox', { name: 'Phone' })).toHaveAccessibleDescription(
       'With the area code',
     )

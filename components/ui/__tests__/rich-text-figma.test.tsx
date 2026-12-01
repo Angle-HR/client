@@ -186,7 +186,7 @@ describe('RichTextInput matches Figma (1053:47768)', () => {
     const { container } = render(
       <RichTextInput label="Description" helperText="Clear and specific wins" />,
     )
-    expect(classes(container.firstElementChild!)).toContain(`gap-[${RICH_TEXT_INPUT_FIGMA.gap}px]`)
+    expect(classes(container.firstElementChild!)).toContain(`gap-${RICH_TEXT_INPUT_FIGMA.gap}`)
     expect(editor()).toHaveAccessibleName('Description')
     expect(editor()).toHaveAccessibleDescription('Clear and specific wins')
     expect(screen.getByRole('group', { name: 'Formatting' })).toBeInTheDocument()

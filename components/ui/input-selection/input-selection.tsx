@@ -301,7 +301,7 @@ function InputSelection({
   return (
     <div
       ref={wrapperRef}
-      className={`relative flex flex-col gap-[6px] ${className}`}
+      className={`relative flex flex-col gap-6 ${className}`}
       onPointerDownCapture={() => (pointerDown.current = true)}
       onPointerUpCapture={() => (pointerDown.current = false)}
       // Tabbing on to another control closes the list, as a click outside does.

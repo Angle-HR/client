@@ -121,7 +121,7 @@ function OTPInput({
     (showHelper || hasError) && displayHelperText ? helperId : props['aria-describedby']
 
   return (
-    <div className={`flex flex-col gap-[6px] ${className}`}>
+    <div className={`flex flex-col gap-6 ${className}`}>
       {hasLabel ? <LabelWrapper label={label} required={required} id={labelId} /> : null}
       <div
         role="group"

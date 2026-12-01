@@ -214,7 +214,7 @@ function FileUpload({
 
   return (
     <div
-      className={`flex flex-col ${size === 'button' && !files.length ? 'gap-[8px]' : 'gap-[6px]'} ${disabled ? 'opacity-40' : ''} ${className}`}
+      className={`flex flex-col ${size === 'button' && !files.length ? 'gap-8' : 'gap-6'} ${disabled ? 'opacity-40' : ''} ${className}`}
     >
       {label ? <LabelWrapper label={label} required={required} htmlFor={fieldId} /> : null}
       {body}

@@ -16,7 +16,9 @@ interface LabelWrapperProps {
 /**
  * The field label used above every input (text input, selection, date, …).
  * The line is 12px text trimmed to its 9px cap height and inset 3px; the
- * required asterisk sits 2px after it.
+ * required asterisk sits 2px after it. The 9px height and the subtext's 8px
+ * gap and padding are in rem, so from 1600px wide (globals.css, "Wide
+ * screens") they grow with the text and the label keeps its spacing.
  */
 function LabelWrapper({
   label,
@@ -31,7 +33,7 @@ function LabelWrapper({
     <label
       id={id}
       htmlFor={htmlFor}
-      className={`flex h-[9px] items-center gap-[2px] text-body-xs leading-none font-medium-550 ${prod ? 'text-text-primary' : 'pl-[3px] text-text-tertiary'}`}
+      className={`flex h-[0.5625rem] items-center gap-[2px] text-body-xs leading-none font-medium-550 ${prod ? 'text-text-primary' : 'pl-[3px] text-text-tertiary'}`}
     >
       {label}
       {required && (
@@ -47,11 +49,11 @@ function LabelWrapper({
   if (!prod && !subtext) return <div className={className}>{title}</div>
   return (
     <div
-      className={`flex flex-col gap-[8px] ${prod ? `pl-[3px] ${subtext ? 'pb-[6px]' : 'pb-[4px]'}` : ''} ${className}`}
+      className={`flex flex-col gap-8 ${prod ? `pl-[3px] ${subtext ? 'pb-6' : 'pb-4'}` : ''} ${className}`}
     >
       {title}
       {subtext && (
-        <span className="flex h-[9px] items-center text-body-xs leading-none text-text-secondary">
+        <span className="flex h-[0.5625rem] items-center text-body-xs leading-none text-text-secondary">
           {subtext}
         </span>
       )}

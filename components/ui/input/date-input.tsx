@@ -310,7 +310,7 @@ function DateInput({
         const next = event.relatedTarget as Node | null
         if (open && next && !wrapperRef.current?.contains(next)) setOpen(false)
       }}
-      className={`flex flex-col gap-[6px] ${className}`}
+      className={`flex flex-col gap-6 ${className}`}
     >
       <LabelWrapper label={label} required={required} id={labelId} />
       <div ref={anchorRef} className="relative">

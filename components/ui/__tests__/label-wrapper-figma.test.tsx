@@ -13,7 +13,8 @@ describe('LabelWrapper matches Figma (5117:122194)', () => {
   it(`default: ${LABEL_FIGMA.height}px line, inset ${LABEL_FIGMA.paddingLeft}px, ${LABEL_FIGMA.colour.default}`, () => {
     render(<LabelWrapper label="Name" />)
     const c = classes(screen.getByText('Name'))
-    expect(c).toContain(`h-[${LABEL_FIGMA.height}px]`)
+    // In rem (9px at the normal 16px root) so the label grows with its text from 1600px wide.
+    expect(c).toContain(`h-[${LABEL_FIGMA.height / 16}rem]`)
     expect(c).toContain(`pl-[${LABEL_FIGMA.paddingLeft}px]`)
     expect(c).toContain(LABEL_FIGMA.label.utility)
     expect(c).toContain(LABEL_FIGMA.label.weight)
@@ -40,15 +41,15 @@ describe('LabelWrapper matches Figma (5117:122194)', () => {
     const { container } = render(<LabelWrapper label="Question" subtext="Pick one" prod />)
     expect(classes(screen.getByText('Question'))).toContain(`text-${LABEL_FIGMA.colour.prod}`)
     const root = classes(container.firstElementChild!)
-    expect(root).toContain(`gap-[${LABEL_FIGMA.subtext.gap}px]`)
-    expect(root).toContain(`pb-[${LABEL_FIGMA.prodPaddingBottom.withSubtext}px]`)
+    expect(root).toContain(`gap-${LABEL_FIGMA.subtext.gap}`)
+    expect(root).toContain(`pb-${LABEL_FIGMA.prodPaddingBottom.withSubtext}`)
     expect(classes(screen.getByText('Pick one'))).toContain(`text-${LABEL_FIGMA.subtext.colour}`)
   })
 
   it(`prod without subtext: padding ${LABEL_FIGMA.prodPaddingBottom.without}px`, () => {
     const { container } = render(<LabelWrapper label="Question" prod />)
     expect(classes(container.firstElementChild!)).toContain(
-      `pb-[${LABEL_FIGMA.prodPaddingBottom.without}px]`,
+      `pb-${LABEL_FIGMA.prodPaddingBottom.without}`,
     )
   })
 })

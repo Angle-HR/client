@@ -83,4 +83,31 @@ describe('wide screens: the dashboard text and page spacing are a step bigger fr
       expect(source, file).not.toMatch(/gap-\[(24|40)px\]/)
     }
   })
+
+  it('a field’s label, input and helper keep their spacing as the text grows', () => {
+    // Label, field and helper 6px apart (8px for the file upload button): tokens, in rem.
+    for (const file of [
+      'components/ui/input/text-input.tsx',
+      'components/ui/input/date-input.tsx',
+      'components/ui/rich-text-input/rich-text-input.tsx',
+      'components/ui/textarea/textarea.tsx',
+      'components/ui/group-input/group-input.tsx',
+      'components/ui/file-upload/image-upload.tsx',
+      'components/ui/input-code/input-code.tsx',
+      'components/ui/otp-input/otp-input.tsx',
+      'components/ui/input-selection/input-selection.tsx',
+    ]) {
+      const source = read(file)
+      expect(source, file).toMatch(/flex flex-col gap-6\b/)
+      expect(source, file).not.toContain('flex flex-col gap-[6px]')
+    }
+    expect(read('components/ui/file-upload/file-upload.tsx')).toContain("? 'gap-8' : 'gap-6'")
+    // The label line is 9px trimmed text; the helper trims 5px off a 19.2px line. Both in rem.
+    const label = read('components/ui/input/label-wrapper.tsx')
+    expect(label).toContain('flex h-[0.5625rem] items-center gap-[2px] text-body-xs')
+    expect(label).toContain("flex flex-col gap-8 ${prod ? `pl-[3px] ${subtext ? 'pb-6' : 'pb-4'}` : ''}")
+    expect(label).not.toMatch(/h-\[9px\]|gap-\[8px\]|pb-\[[46]px\]/)
+    expect(read('components/ui/input/helper-text.tsx')).toContain('-my-[0.3125rem] inline-flex')
+    expect(typography).toMatch(/--leading-19-2:\s*1\.2rem;/)
+  })
 })
