@@ -21,6 +21,9 @@ ARG NEXT_PUBLIC_GA_ID
 ENV NEXT_PUBLIC_GA_ID=$NEXT_PUBLIC_GA_ID
 ARG NEXT_PUBLIC_GOOGLE_MAPS_API_KEY
 ENV NEXT_PUBLIC_GOOGLE_MAPS_API_KEY=$NEXT_PUBLIC_GOOGLE_MAPS_API_KEY
+# "true" shows sidebar entries whose pages aren't built yet (staging only).
+ARG NEXT_PUBLIC_SHOW_UNBUILT_NAV
+ENV NEXT_PUBLIC_SHOW_UNBUILT_NAV=$NEXT_PUBLIC_SHOW_UNBUILT_NAV
 RUN bun run build
 
 # run: minimal Node image serving the standalone server

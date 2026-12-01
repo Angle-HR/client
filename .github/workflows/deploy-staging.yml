@@ -4,6 +4,7 @@
 #   API_BASE_URL         https://api.staging.tryopenhr.com/api/v1
 # and these optional environment secrets: NEXT_PUBLIC_GA_ID, NEXT_PUBLIC_GOOGLE_MAPS_API_KEY
 # NEXT_PUBLIC_* values are inlined into the bundle at build time, so they are build args, not runtime env.
+# Staging shows every sidebar entry, pages not built yet included (NEXT_PUBLIC_SHOW_UNBUILT_NAV).
 name: Deploy staging
 
 on:
@@ -54,6 +55,7 @@ jobs:
             NEXT_PUBLIC_API_BASE_URL=${{ vars.API_BASE_URL }}
             NEXT_PUBLIC_GA_ID=${{ secrets.NEXT_PUBLIC_GA_ID }}
             NEXT_PUBLIC_GOOGLE_MAPS_API_KEY=${{ secrets.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY }}
+            NEXT_PUBLIC_SHOW_UNBUILT_NAV=true
           tags: |
             ${{ steps.ecr.outputs.registry }}/${{ env.REPOSITORY }}:staging
             ${{ steps.ecr.outputs.registry }}/${{ env.REPOSITORY }}:${{ github.sha }}
