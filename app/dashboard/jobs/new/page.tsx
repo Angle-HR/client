@@ -5,12 +5,12 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 
 import { DashboardIcon } from '@/components/dashboard/nav-config'
-import { JobDetailsForm } from '@/components/jobs/create/job-details-form'
+import { JobDetailsForm, SectionRule } from '@/components/jobs/create/job-details-form'
 import { JobFlowHeader } from '@/components/jobs/create/job-flow-header'
 import { SaveTemplateModal } from '@/components/jobs/create/save-template-modal'
 import { ChooseTemplateModal } from '@/components/jobs/create/start-modals'
 import { JobToast } from '@/components/jobs/job-toast'
-import { BannerSmall, Button, Divider, ListItemToggle, TextButton } from '@/components/ui'
+import { BannerSmall, Button, ListItemToggle, TextButton } from '@/components/ui'
 import { apiMessage } from '@/lib/jobs/api'
 import { EMPTY_DRAFT, validateDraft } from '@/lib/jobs/draft'
 import { draftErrorsFrom, draftFromView, draftToBody } from '@/lib/jobs/draft-api'
@@ -30,6 +30,19 @@ import type { JobToastState } from '@/components/jobs/job-toast'
 import type { AiAccess } from '@/lib/jobs/ai-description'
 import type { DraftErrors, JobDraft } from '@/lib/jobs/draft'
 import type { TemplateDetails } from '@/lib/jobs/templates'
+
+/**
+ * The form column: 693px with 40px padding, its blocks Gap/2xl-40 (40px)
+ * apart as in Figma. From 1240px wide, where the tips show beside it:
+ * - Gap/3xl-44 (44px) apart (not in Figma, which only has the 40px frame).
+ * - Centred with its tips (not in Figma, whose 1280px frame starts it at the
+ *   left). What shows runs from the form's text (40px in) to the end of the
+ *   tips' text (983px in), 943px, so the column's left edge sits at
+ *   (width − 943px) / 2 − 40px = (width − 1023px) / 2, never below 0.
+ */
+const FORM_LAYOUT =
+  'flex w-[693px] max-w-full flex-col gap-40 p-40 ' +
+  'min-[1240px]:ml-[max(0px,calc((100%_-_1023px)/2))] min-[1240px]:gap-44'
 
 /**
  * The "Job details" form, in its three uses. Figma: 8973:613907 for the form,
@@ -243,7 +256,7 @@ function NewJobPage() {
             event.preventDefault()
             void save(true)
           }}
-          className="flex w-[693px] max-w-full flex-col gap-[40px] p-[40px]"
+          className={FORM_LAYOUT}
         >
           {locked ? (
             <BannerSmall state="info" outline={false} showCloseButton={false}>
@@ -295,9 +308,7 @@ function NewJobPage() {
             </p>
           </div>
 
-          <div className="flex h-[4px] shrink-0 items-center">
-            <Divider />
-          </div>
+          <SectionRule />
 
           <JobDetailsForm
             draft={draft}

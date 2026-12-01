@@ -83,12 +83,22 @@ function SectionTitle({ children }: { children: ReactNode }) {
   )
 }
 
-/** The design's section rule: a hairline centred in a 4px slot. */
-function Rule() {
+/**
+ * The design's section rule (Figma 8973:613924): a padded Divider, 4px tall,
+ * with a 0.5px line 2px down. `dashed` is the rule inside Location &
+ * workspace (8973:613959), 2px on, 2px off.
+ * Figma oddity: the line is unbound black 6%, border/notification's value,
+ * not the .5px Divider's border/transparent/medium (black 8%). The token
+ * gives the same colour and keeps it visible in dark.
+ */
+function SectionRule({ dashed = false }: { dashed?: boolean }) {
   return (
-    <div className="flex h-[4px] shrink-0 items-center">
-      <Divider />
-    </div>
+    <Divider
+      width="hairline"
+      padded
+      dashed={dashed}
+      className="[&>svg]:stroke-border-notification"
+    />
   )
 }
 
@@ -288,7 +298,7 @@ function JobDetailsForm({ draft, errors, onChange, ai, onToast }: JobDetailsForm
         </Tips>
       </section>
 
-      <Rule />
+      <SectionRule />
 
       <section className="relative flex flex-col gap-[24px]">
         <SectionTitle>Location &amp; Workspace</SectionTitle>
@@ -381,7 +391,7 @@ function JobDetailsForm({ draft, errors, onChange, ai, onToast }: JobDetailsForm
             </div>
           </div>
 
-          <Rule />
+          <SectionRule dashed />
 
           <Group label="Workplace type">
             <div className="flex gap-[8px]">
@@ -436,7 +446,7 @@ function JobDetailsForm({ draft, errors, onChange, ai, onToast }: JobDetailsForm
         </Tips>
       </section>
 
-      <Rule />
+      <SectionRule />
 
       <section className="relative flex flex-col gap-[24px]">
         <SectionTitle>Description</SectionTitle>
@@ -457,7 +467,7 @@ function JobDetailsForm({ draft, errors, onChange, ai, onToast }: JobDetailsForm
         </Tips>
       </section>
 
-      <Rule />
+      <SectionRule />
 
       <section className="relative flex flex-col gap-[24px]">
         <SectionTitle>Employment details</SectionTitle>
@@ -526,7 +536,7 @@ function JobDetailsForm({ draft, errors, onChange, ai, onToast }: JobDetailsForm
         <Tips top={97}>Add relevant Keywords to help candidates find this role, on job boards</Tips>
       </section>
 
-      <Rule />
+      <SectionRule />
 
       <section className="flex flex-col gap-[24px]">
         <SectionTitle>Compensation</SectionTitle>
@@ -604,7 +614,7 @@ function JobDetailsForm({ draft, errors, onChange, ai, onToast }: JobDetailsForm
         />
       </section>
 
-      <Rule />
+      <SectionRule />
 
       <section className="relative flex flex-col gap-[24px]">
         <SectionTitle>Data protection</SectionTitle>
@@ -636,4 +646,4 @@ function JobDetailsForm({ draft, errors, onChange, ai, onToast }: JobDetailsForm
   )
 }
 
-export { JobDetailsForm }
+export { JobDetailsForm, SectionRule }
