@@ -102,12 +102,19 @@ const RICH_TEXT_INPUT_FIGMA = {
  * - A 20px square button beside each heading, at 0% opacity (never seen).
  *
  * Not in Figma, kept in code:
- * - Pasted formatting is kept, cleaned to headings, paragraphs, lists, bold,
- *   italic and underline; everything else (styles, links, images) is dropped.
+ * - Pasted formatting is kept, cleaned to headings, paragraphs, lines, lists,
+ *   bold, italic, underline, strikethrough and http/mailto/tel links;
+ *   everything else (colours, fonts, sizes, images) is dropped
+ *   (textarea/paste-html.ts).
+ * - Links show in text/blue-accent, underlined.
  * - Dragging the grip moves the block; Alt+Shift+↑/↓ moves the block at the
  *   cursor, so it works from the keyboard too.
  * - The corner resize handle and scrollbar, from the text area.
  * - 16px text below the md breakpoint, so iOS Safari doesn't zoom on focus.
+ * - The placeholder sits where typing starts: 8px in, on the first
+ *   paragraph's baseline, still Body/S. Figma draws it flush in the text box,
+ *   8px left of and about 8.5px above where the text goes, so the cursor
+ *   showed away from it.
  */
 
 export { RICH_TEXT_BLOCKS, RICH_TEXT_GRIP, RICH_TEXT_INPUT_FIGMA, RICH_TEXT_LAYOUT }

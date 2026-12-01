@@ -18,7 +18,7 @@ import { RichTextInput } from '@/components/ui/rich-text-input'
 
 It's the [text area](/docs/components/text-area) with its toolbar on, plus three things:
 
-- **Pasting keeps the formatting.** Headings, paragraphs, lists, bold, italic and underline come in; colours, fonts, links and images don't.
+- **Pasting keeps the formatting.** From Google Docs, Word, mail, notes or a web page, its headings, paragraphs, lines, lists, bold, italic, underline, strikethrough and links come in; colours, fonts, sizes and images don't.
 - **The text is laid out in blocks.** Each heading, paragraph and list is a block, with space round it.
 - **Blocks can be moved.** Hover over a block and drag the grip on its left, or put the cursor in it and press Alt+Shift+↑ or ↓.
 
@@ -60,10 +60,12 @@ The same states as the [text area](/docs/components/text-area). The text is dark
 
 **Not in Figma, kept in code:**
 
-- Pasted formatting is cleaned to the blocks above.
+- Pasted formatting is kept, cleaned to the blocks above.
+- Links (from pasting) show in text/blue-accent, underlined.
 - Moving blocks with Alt+Shift+↑/↓.
 - The corner resize handle and the scrollbar, from the text area.
 - The 16px text on small screens.
+- The placeholder sits where typing starts, 8px in and on the first paragraph's baseline, so the cursor starts on it. Figma draws it flush in the text box, 8px left of and about 8.5px above the text.
 
 ## Usage
 
