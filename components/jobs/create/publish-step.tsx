@@ -45,7 +45,7 @@ function PublishStep({
   onPublish,
 }: PublishStepProps): ReactNode {
   return (
-    <div className="flex flex-col gap-[40px]">
+    <div className="flex flex-col gap-40">
       <div className="flex h-[24px] items-center">
         <TextButton
           size="md"
@@ -69,7 +69,7 @@ function PublishStep({
         <Divider />
       </div>
 
-      <section className="flex flex-col gap-[24px]">
+      <section className="flex flex-col gap-24">
         <div className="flex flex-col gap-[10px]">
           <h2 className={sectionLabel}>COMPLIANCE CHECK</h2>
           <p className={sectionText}>
@@ -92,7 +92,7 @@ function PublishStep({
         <Divider />
       </div>
 
-      <section className="flex flex-col gap-[24px]">
+      <section className="flex flex-col gap-24">
         <div className="flex flex-col gap-[10px]">
           <h2 className={sectionLabel}>PUBLISHING SETTINGS</h2>
           <p className={sectionText}>Choose where applicants can find this job.</p>

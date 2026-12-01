@@ -201,7 +201,7 @@ function PermissionsStep({
   }
 
   return (
-    <div className="flex flex-col gap-[40px]">
+    <div className="flex flex-col gap-40">
       <div className="flex h-[24px] items-center">
         <TextButton
           size="md"
@@ -230,7 +230,7 @@ function PermissionsStep({
       {suggested.length > 0 ? (
         <section className="flex flex-col gap-[12px]">
           <h2 className={sectionLabel}>Suggested</h2>
-          <ul className="flex flex-wrap gap-[24px]">
+          <ul className="flex flex-wrap gap-24">
             {suggested.map((person) => (
               <li key={person.id}>
                 <button

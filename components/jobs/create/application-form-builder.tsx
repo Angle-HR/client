@@ -126,7 +126,7 @@ function ApplicationFormBuilder({
   }
 
   return (
-    <div className="flex flex-col gap-[40px]">
+    <div className="flex flex-col gap-40">
       <div className="flex h-[24px] items-center">
         <TextButton
           size="md"
@@ -153,7 +153,7 @@ function ApplicationFormBuilder({
       {QUESTION_SECTIONS.map((section) => {
         const rows = questionsInSection(form, section)
         return (
-          <section key={section} className="flex flex-col gap-[24px]">
+          <section key={section} className="flex flex-col gap-24">
             <div className="flex flex-col gap-[8px]">
               <h2 className={SECTION_HEADING}>{SECTION_TITLES[section]}</h2>
               {SECTION_NOTES[section] ? (
@@ -215,7 +215,7 @@ function ApplicationFormBuilder({
         <Divider />
       </div>
 
-      <section className="flex flex-col gap-[24px]">
+      <section className="flex flex-col gap-24">
         <div className="flex flex-col gap-[8px]">
           <h2 className={SECTION_HEADING}>SPECIAL CATEGORY DATA</h2>
           <p className={SECTION_NOTE}>

@@ -6,7 +6,9 @@ export const metadata = { title: 'Spacing and radius' }
 
 Open HR's spacing is flat by design. There is no token layer: spacing primitives are used directly in components. Each one is named `{category}-{scale}-{value}`, for example `gap-sm-8` or `radius-sm-7`, so the name tells you the exact value you get.
 
-In Tailwind the spacing scale is in pixels: `p-8` is 8px, `gap-24` is 24px.
+In Tailwind each step is named by its size in px at the normal 16px root: `p-8` is 8px, `gap-24` is 24px. The values are in rem (`gap-24` is 1.5rem), so they follow the root size.
+
+**Wide screens (not in Figma).** From 1600px wide the dashboard's root is 108.333% (see [typography](/docs/foundations/typography)), so the page's spacing grows with its text: a 40px gap becomes 43px, a 24px one 26px. Use the tokens (`gap-24`, `p-40`) and rem widths (`w-[40rem]` for 640px) for space between sections and fields and for page columns. Inside a component use px (`gap-[8px]`): its boxes are fixed in px by Figma, so their insides stay put.
 
 ```css
 .card {
