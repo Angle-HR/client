@@ -27,7 +27,7 @@ function CompanySelectorItem({
       {!hideName && (
         <span className="inline-flex min-w-0 items-center gap-[2px]">
           {/* 108px is the room Figma's 204px selector leaves beside its 34px toggle. */}
-          <span className="max-w-[108px] truncate text-[13px] leading-[19.5px] font-semibold text-text-primary">
+          <span className="max-w-[108px] truncate text-body-s leading-[19.5px] font-semibold text-text-primary">
             {name}
           </span>
           {/* Figma: the outline chevron-down in text/Secondary. */}

@@ -758,6 +758,18 @@ body {
   }
 }
 
+/* Not in Figma (drawn at 1280px): on screens 1600px and wider the dashboard's
+   text is a step bigger, 12px becoming 13px. Every text size is in rem, so a
+   bigger root grows them all together, portals included; boxes, gaps and
+   icons stay in px as Figma draws them. A percentage keeps a reader's own
+   browser font size. Only pages inside the dashboard shell, so the docs still
+   show components at Figma's size. */
+@media (min-width: 1600px) {
+  html:has([data-dashboard-shell]) {
+    font-size: 108.333%;
+  }
+}
+
 /* Trims text to the top of its capitals and its baseline, as Figma does, so
    icons centre on the letters. Browsers without text-box (Firefox) get a line
    height equal to Inter's cap height instead, within half a pixel. */

@@ -67,7 +67,8 @@ function DashboardLayout({ children }: { children: ReactNode }) {
   if (me.isPending && me.errorUpdateCount === 0) return <DashboardSettingUpState />
 
   return (
-    <div className="flex h-dvh w-full bg-bg-primary">
+    // data-dashboard-shell: from 1600px wide the text is a step bigger (globals.css).
+    <div data-dashboard-shell className="flex h-dvh w-full bg-bg-primary">
       <DashboardSidebar
         workspaceName={workspaceName}
         collapsed={collapsed}

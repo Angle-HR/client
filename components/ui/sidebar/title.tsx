@@ -28,7 +28,7 @@ function SidebarTitle({
   if (!hoverable) {
     return (
       <h3
-        className={`flex h-[28px] w-full items-center gap-[4px] px-[8px] py-[7px] text-[12px] leading-[19.2px] font-medium text-text-secondary ${className}`}
+        className={`flex h-[28px] w-full items-center gap-[4px] px-[8px] py-[7px] text-body-xs leading-[19.2px] font-medium text-text-secondary ${className}`}
       >
         {label}
       </h3>
@@ -41,7 +41,7 @@ function SidebarTitle({
       onClick={onToggle}
       aria-expanded={!closed}
       aria-controls={controls}
-      className={`group flex h-[28px] w-full cursor-pointer items-center gap-[4px] rounded-sm-7 px-[8px] py-[7px] text-left text-[12px] leading-[19.2px] font-medium text-text-secondary transition-colors duration-50 ease-figma-out hover:bg-bg-transparent-lighter hover:text-text-primary hover:ease-figma-in ${className}`}
+      className={`group flex h-[28px] w-full cursor-pointer items-center gap-[4px] rounded-sm-7 px-[8px] py-[7px] text-left text-body-xs leading-[19.2px] font-medium text-text-secondary transition-colors duration-50 ease-figma-out hover:bg-bg-transparent-lighter hover:text-text-primary hover:ease-figma-in ${className}`}
     >
       {label}
       {/* The library's solid caret: chev-down open, chev-right closed (the same
