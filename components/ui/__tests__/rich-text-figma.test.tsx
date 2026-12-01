@@ -12,6 +12,7 @@ import {
   RICH_TEXT_INPUT_FIGMA,
   RICH_TEXT_LAYOUT,
 } from '../rich-text-input/rich-text.figma'
+import { TextareaField } from '../textarea/textarea-field'
 import { TEXTAREA_STATES, TEXTAREA_TOOLBAR } from '../textarea/textarea.figma'
 
 const globals = readFileSync(join(process.cwd(), 'app/globals.css'), 'utf8')
@@ -116,7 +117,7 @@ describe('RichTextField matches Figma (1023:43159)', () => {
     expect(onChange).toHaveBeenLastCalledWith(editor().innerHTML)
   })
 
-  it('pasting keeps headings, lists and bold, italic, underline, and drops the rest', () => {
+  it('pasting keeps the formatting the editor can show and drops the rest (paste-html.test.ts)', () => {
     const exec = vi.fn()
     document.execCommand = exec
     render(<RichTextField aria-label="Notes" />)
@@ -133,6 +134,38 @@ describe('RichTextField matches Figma (1023:43159)', () => {
       false,
       '<h3>Role</h3><p><b>Bold</b> link</p><ul><li>One</li></ul>',
     )
+  })
+
+  it(`the placeholder and the cursor start where the first paragraph's text goes, ${RICH_TEXT_BLOCKS.paragraph.padding.x}px in`, () => {
+    const x = RICH_TEXT_BLOCKS.paragraph.padding.x
+    render(<RichTextField aria-label="Notes" placeholder="Write" />)
+    const placeholder = screen.getByText('Write')
+    expect(placeholder).toHaveAttribute('aria-hidden', 'true')
+    // Body/S (13/19.5) on the Body M (13.8/21) baseline: the paragraph's line
+    // starts 6.5px down (4px + 2.5px), Body/S's baseline sits 1.04px higher in its line.
+    expect(classes(placeholder)).toEqual(
+      expect.arrayContaining([
+        `px-[${x}px]`,
+        'md:pt-[7.54px]',
+        'md:text-body-s',
+        'md:leading-[19.5px]',
+      ]),
+    )
+    expect(classes(placeholder)).not.toContain('-mt-[1px]')
+    // An editor with no block yet puts the cursor on that same line.
+    expect(classes(editor())).toEqual(
+      expect.arrayContaining([
+        `[&:not(:has(>:not(br)))]:px-[${x}px]`,
+        '[&:not(:has(>:not(br)))]:pt-[6.5px]',
+        '[&:not(:has(>:not(br)))]:pb-[9.5px]',
+      ]),
+    )
+  })
+
+  it('a plain text area with a toolbar keeps its placeholder flush, where its text goes', () => {
+    render(<TextareaField aria-label="Notes" placeholder="Write" showToolbar />)
+    expect(classes(screen.getByText('Write'))).toContain('-mt-[1px]')
+    expect(classes(editor()).some((c) => c.startsWith('[&:not(:has('))).toBe(false)
   })
 
   it('an emptied editor reports an empty value', () => {

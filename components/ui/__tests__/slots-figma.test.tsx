@@ -83,7 +83,7 @@ describe('Slots scroll hints match Figma (4983:74482)', () => {
     })
   }
 
-  it(`a ${SLOTS_FADE.height}px fade at each edge from ${SLOTS_FADE.edge} to ${SLOTS_FADE.inner}, with a ${SLOTS_FADE.icon.size}px chevron ${SLOTS_FADE.icon.inset}px in`, () => {
+  it(`a ${SLOTS_FADE.height}px fade at the bottom from ${SLOTS_FADE.edge} to ${SLOTS_FADE.inner}, with a ${SLOTS_FADE.icon.size}px chevron ${SLOTS_FADE.icon.inset}px in; no top fade`, () => {
     const { container } = render(
       <Slots scrollable>
         <p>content</p>
@@ -94,30 +94,28 @@ describe('Slots scroll hints match Figma (4983:74482)', () => {
     act(() => {
       scroller.dispatchEvent(new Event('scroll'))
     })
-    const top = container.querySelector('[data-slots-fade="top"]')!
+    // Left out on request: Figma's top fade, even when scrolled down.
+    expect(container.querySelector('[data-slots-fade="top"]')).toBeNull()
     const bottom = container.querySelector('[data-slots-fade="bottom"]')!
-    for (const fade of [top, bottom])
-      expect(classes(fade)).toEqual(
-        expect.arrayContaining([
-          'absolute',
-          'inset-x-0',
-          'h-[28px]',
-          `from-${SLOTS_FADE.edge}`,
-          `to-${SLOTS_FADE.inner}`,
-          `text-${SLOTS_FADE.icon.colour}`,
-          'opacity-100',
-        ]),
-      )
-    expect(classes(top)).toEqual(expect.arrayContaining(['top-0', 'bg-gradient-to-b', 'pt-[4px]']))
     expect(classes(bottom)).toEqual(
-      expect.arrayContaining(['bottom-0', 'bg-gradient-to-t', 'pb-[4px]']),
+      expect.arrayContaining([
+        'absolute',
+        'inset-x-0',
+        'h-[28px]',
+        `from-${SLOTS_FADE.edge}`,
+        `to-${SLOTS_FADE.inner}`,
+        `text-${SLOTS_FADE.icon.colour}`,
+        'opacity-100',
+        'bottom-0',
+        'bg-gradient-to-t',
+        'pb-[4px]',
+      ]),
     )
-    expect(top.innerHTML).toContain(SLOTS_FADE.icon.top)
     expect(bottom.innerHTML).toContain(SLOTS_FADE.icon.bottom)
-    expect(top.firstElementChild).toHaveStyle({ width: '10px', height: '10px' })
+    expect(bottom.firstElementChild).toHaveStyle({ width: '10px', height: '10px' })
   })
 
-  it('each fade hides at its own end (not in Figma)', () => {
+  it('the bottom fade hides at the end (not in Figma)', () => {
     const { container } = render(
       <Slots scrollable>
         <p>content</p>
@@ -128,8 +126,12 @@ describe('Slots scroll hints match Figma (4983:74482)', () => {
     act(() => {
       scroller.dispatchEvent(new Event('scroll'))
     })
-    expect(container.querySelector('[data-slots-fade="top"]')).toHaveClass('opacity-0')
     expect(container.querySelector('[data-slots-fade="bottom"]')).toHaveClass('opacity-100')
+    overflow(scroller, 300)
+    act(() => {
+      scroller.dispatchEvent(new Event('scroll'))
+    })
+    expect(container.querySelector('[data-slots-fade="bottom"]')).toHaveClass('opacity-0')
   })
 
   it('no fades when the content fits', () => {

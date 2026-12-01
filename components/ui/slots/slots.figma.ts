@@ -167,10 +167,12 @@ const SLOTS_FADE = {
 // - "bg=Nuetral" is spelt that way in Figma.
 //
 // Not in Figma, kept in code:
-// - The fades and scrollbar appear only when the content scrolls, and each
-//   fade only while there is more to scroll towards (Figma has on/off
-//   switches).
+// - The fade and scrollbar appear only when the content scrolls, and the
+//   fade only while there is more below (Figma has on/off switches).
 // - Any shadow works with any padding and background.
+//
+// Left out on request (1 Dec 2026): the top Scrolling-list-item. Only the
+// bottom fade and its down chevron are drawn.
 
 export { SLOTS_BASE, SLOTS_FADE, SLOTS_SHADOWS, SLOTS_VARIANTS }
 export type { SlotsFigmaShadow }
