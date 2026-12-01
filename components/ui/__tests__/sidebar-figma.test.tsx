@@ -94,7 +94,8 @@ describe('Side-bar/Item matches Figma (3913:14767)', () => {
     expect(classes(item.firstElementChild)).toContain(`size-[${icon}px]`)
     const label = screen.getByText('Inbox')
     expect(classes(label)).toEqual(
-      expect.arrayContaining(['text-[13px]', 'leading-[19.5px]', 'font-medium', 'truncate']),
+      // Body/S (13px) as its token, so it grows with the rest on wide screens.
+      expect.arrayContaining(['text-body-s', 'leading-[19.5px]', 'font-medium', 'truncate']),
     )
   })
 
@@ -215,7 +216,7 @@ describe('Side-bar/Title matches Figma (3935:37282)', () => {
         `py-[${paddingY}px]`,
         `gap-[${gap}px]`,
         `rounded-sm-${radius}`,
-        'text-[12px]',
+        'text-body-xs',
         'leading-[19.2px]',
         'font-medium',
         `text-${states.rest.text}`,

@@ -30,6 +30,14 @@ Every style in `typography.css`, rendered with its own class.
 
 <TypeScale />
 
+## Wide screens
+
+From 1600px wide, the dashboard's text is a step bigger: 12px becomes 13px, 13px about 14px, and every other size grows in the same proportion. Boxes, gaps and icons stay the size Figma draws them. Every text size is in rem, so this is one rule in `app/globals.css` that raises the root font size to 108.333% while the dashboard shell (`data-dashboard-shell`) is on the page. It's a percentage, so a reader's own browser font size still counts.
+
+Between 1280 and 1599px nothing changes. These docs keep Figma's sizes at every width.
+
+Use the text tokens (`text-body-s`, `body-s-regular` and so on) rather than px sizes such as `text-[13px]`, or the text won't grow with the rest. Not in Figma, which is drawn at 1280px.
+
 ## Vertical trim
 
 Every font carries invisible space above its capital letters and below its baseline. Vertical trim removes it, so a text box matches the ink on screen. It only affects the outer edges of a text block; line height between lines stays as specified.

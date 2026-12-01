@@ -300,7 +300,7 @@ function NewJobPage() {
           </div>
 
           <div className="flex w-[488px] max-w-full flex-col gap-[16px]">
-            <h1 className="-my-[9px] text-[21.1px] leading-[33.1px] font-semibold text-text-primary">
+            <h1 className="-my-[9px] text-subtitle-l leading-[33.1px] font-semibold text-text-primary">
               About the role
             </h1>
             <p className="-my-[5px] text-body-xs leading-19_2 font-medium text-text-secondary">

@@ -101,7 +101,7 @@ function SidebarItem({
       {iconBox}
       <span className="flex min-w-0 flex-1 items-center gap-[8px]">
         <span className="flex min-w-0 flex-1 items-center gap-[6px]">
-          <span className="min-w-0 truncate text-[13px] leading-[19.5px] font-medium text-current">
+          <span className="min-w-0 truncate text-body-s leading-[19.5px] font-medium text-current">
             {label}
           </span>
           {tag && <span className="flex shrink-0">{tag}</span>}

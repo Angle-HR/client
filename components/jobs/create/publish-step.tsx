@@ -57,7 +57,7 @@ function PublishStep({
       </div>
 
       <div className="flex flex-col gap-[16px]">
-        <h1 className="-my-[9px] text-[21.1px] leading-[33.1px] font-semibold text-text-primary">
+        <h1 className="-my-[9px] text-subtitle-l leading-[33.1px] font-semibold text-text-primary">
           Publish Job
         </h1>
         <p className="-my-[5px] text-body-xs leading-19_2 font-medium text-text-secondary">
