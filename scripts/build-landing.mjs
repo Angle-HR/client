@@ -2,13 +2,14 @@
 //
 // The app proper (dashboard, login, company/[slug], ...) has dynamic routes and client-only session logic that a static
 // export can't serve, and the server bundle for it runs on ECS. So this builds a trimmed copy of the repo in
-// .landing-build/ that keeps only the `(open-hr)` routes, with `output: 'export'`, and leaves the real app untouched.
+// .landing-build/ that keeps only the `(open-hr)` routes and /survey, with `output: 'export'`, and leaves the real app untouched.
 //
 //   node scripts/build-landing.mjs        ->  out-landing/  (sync this to the landing bucket)
 //
-// The static site holds the marketing page at `/` (the landing route, no forms and no API calls) and the legal pages
-// (/terms, /privacy-policy, plus /privacy as an alias). Its buttons link into the app at NEXT_PUBLIC_APP_URL, set at
-// build time (the workflow passes it from the APP_URL variable).
+// The static site holds the waitlist page at `/` (the landing route, with the email form), /success, the /survey
+// that follows it, and the legal pages (/terms, /privacy-policy, plus /privacy as an alias). The form and the survey
+// talk to the waitlist Worker (lib/waitlist/api.ts), not the Open HR API; NEXT_PUBLIC_WAITLIST_API_URL overrides its
+// address at build time.
 import { spawnSync } from 'node:child_process'
 import {
   appendFileSync,
@@ -26,7 +27,7 @@ import { fileURLToPath } from 'node:url'
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const work = join(root, '.landing-build')
 const output = join(root, 'out-landing')
-const KEEP_ROUTES = new Set(['(open-hr)'])
+const KEEP_ROUTES = new Set(['(open-hr)', 'survey'])
 const SKIP_COPY = new Set(['node_modules', '.next', '.git', 'out', 'out-landing', '.landing-build'])
 
 rmSync(work, { recursive: true, force: true })
@@ -70,27 +71,24 @@ const build = spawnSync('npx', ['next', 'build'], {
   stdio: 'inherit',
   env: {
     ...process.env,
-    NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL || process.env.APP_URL || '',
+    NEXT_PUBLIC_WAITLIST_API_URL: process.env.NEXT_PUBLIC_WAITLIST_API_URL || '',
     NEXT_TELEMETRY_DISABLED: '1',
   },
 })
 if (build.status !== 0) process.exit(build.status ?? 1)
 
 cpSync(join(work, 'out'), output, { recursive: true })
-if (!existsSync(join(output, 'terms', 'index.html'))) {
-  console.error('expected out-landing/terms/index.html')
-  process.exit(1)
-}
-if (!existsSync(join(output, 'privacy-policy', 'index.html'))) {
-  console.error('expected out-landing/privacy-policy/index.html')
-  process.exit(1)
+for (const page of ['terms', 'privacy-policy', 'success', 'survey']) {
+  if (!existsSync(join(output, page, 'index.html'))) {
+    console.error(`expected out-landing/${page}/index.html`)
+    process.exit(1)
+  }
 }
 // /privacy is the address the terms text points at; serve the same page there.
 mkdirSync(join(output, 'privacy'), { recursive: true })
 cpSync(join(output, 'privacy-policy', 'index.html'), join(output, 'privacy', 'index.html'))
 
-// `/` is the marketing page (app/(open-hr)/landing). It is a static page that makes no API calls; its buttons link
-// into the app at NEXT_PUBLIC_APP_URL.
+// `/` is the waitlist page (app/(open-hr)/landing).
 if (!existsSync(join(output, 'landing', 'index.html'))) {
   console.error('expected out-landing/landing/index.html')
   process.exit(1)
