@@ -45,8 +45,9 @@ function HelperText({
   return (
     <span
       id={id}
-      // -my trims the line box to the cap height Figma measures spacing from.
-      className={`-my-[5px] inline-flex items-center gap-[2px] ${inset ? 'pl-[3px]' : ''} text-body-xs leading-19_2 ${stateClasses[state]} ${className}`}
+      // -my trims the line box to the cap height Figma measures spacing from:
+      // 5px off a 19.2px line, both in rem so it grows with the text from 1600px.
+      className={`-my-[0.3125rem] inline-flex items-center gap-[2px] ${inset ? 'pl-[3px]' : ''} text-body-xs leading-19_2 ${stateClasses[state]} ${className}`}
     >
       {state === 'success' && <SuccessIcon />}
       <span>{helper ?? children}</span>

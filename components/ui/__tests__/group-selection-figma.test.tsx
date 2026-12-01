@@ -178,7 +178,7 @@ describe('GroupSelectionField in a GroupInput (1066:50424)', () => {
         <GroupInputRightText text="+234" />
       </GroupInput>,
     )
-    expect(classes(container.firstElementChild!)).toContain(`gap-[${GROUP_SELECTION_FIGMA.gap}px]`)
+    expect(classes(container.firstElementChild!)).toContain(`gap-${GROUP_SELECTION_FIGMA.gap}`)
     expect(combo()).toHaveAccessibleName('Country')
     expect(combo()).toHaveAccessibleDescription('Where you live')
     expect(classes(combo())).toContain('h-[25px]')

@@ -128,7 +128,7 @@ function ImageUpload({
     )
 
   return (
-    <div className={`flex flex-col gap-[6px] ${disabled ? 'opacity-40' : ''} ${className}`}>
+    <div className={`flex flex-col gap-6 ${disabled ? 'opacity-40' : ''} ${className}`}>
       {label ? <LabelWrapper label={label} required={required} htmlFor={fieldId} /> : null}
       {body}
       <input

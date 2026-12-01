@@ -251,7 +251,7 @@ describe('TextareaField matches Figma (946:25327)', () => {
 describe('Textarea matches Figma (1053:47776)', () => {
   it(`label, field and helper ${TEXT_AREA_FIGMA.gap}px apart; toolbar off`, () => {
     const { container } = render(<Textarea label="Notes" helperText="Keep it short" />)
-    expect(classes(container.firstElementChild!)).toContain(`gap-[${TEXT_AREA_FIGMA.gap}px]`)
+    expect(classes(container.firstElementChild!)).toContain(`gap-${TEXT_AREA_FIGMA.gap}`)
     expect(screen.getByRole('textbox', { name: 'Notes' }).tagName).toBe('TEXTAREA')
     expect(screen.queryByRole('group', { name: 'Formatting' })).toBeNull()
   })

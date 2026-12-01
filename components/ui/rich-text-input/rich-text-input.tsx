@@ -92,7 +92,7 @@ function RichTextInput({
     ) : undefined)
 
   return (
-    <div className={`flex flex-col gap-[6px] ${className}`}>
+    <div className={`flex flex-col gap-6 ${className}`}>
       {showLabel && label ? (
         <LabelWrapper label={label} required={required} id={`${fieldId}-label`} />
       ) : null}

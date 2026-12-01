@@ -189,7 +189,7 @@ describe('CodeField matches Figma (997:24057)', () => {
 describe('InputCode matches Figma (1053:47760)', () => {
   it(`label, field and an un-inset helper ${INPUT_CODE_FIGMA.gap}px apart; the label names the field`, () => {
     const { container } = render(<InputCode label="Payload" helperText="Valid JSON only" />)
-    expect(classes(container.firstElementChild!)).toContain(`gap-[${INPUT_CODE_FIGMA.gap}px]`)
+    expect(classes(container.firstElementChild!)).toContain(`gap-${INPUT_CODE_FIGMA.gap}`)
     expect(box()).toHaveAccessibleName('Payload')
     expect(box()).toHaveAccessibleDescription('Valid JSON only')
     const helper = screen.getByText('Valid JSON only').closest('[id]')!
