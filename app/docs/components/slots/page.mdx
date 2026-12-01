@@ -37,7 +37,7 @@ import { Slots } from '@/components/ui/slots'
 
 ## Scrolling
 
-`scrollable` scrolls the content with the [list scrollbar](/docs/components/selection) on the right. While there's more above or below, a 28px fade with a 10px chevron shows at that edge: white to clear in light mode, 60% black to clear in dark.
+`scrollable` scrolls the content with the [list scrollbar](/docs/components/selection) on the right. While there's more below, a 28px fade with a 10px down chevron shows at the bottom: white to clear in light mode, 60% black to clear in dark.
 
 <Example name="slots/scrollable" />
 
@@ -49,9 +49,11 @@ import { Slots } from '@/components/ui/slots'
 
 **Not in Figma, kept in code:**
 
-- The fades and scrollbar show only when the content scrolls, and each fade hides at its own end. Figma has on/off switches.
-- The fades fade in and out over 120ms.
+- The fade and scrollbar show only when the content scrolls, and the fade hides at the end. Figma has on/off switches.
+- The fade fades in and out over 120ms.
 - Any shadow works with any padding and background; Figma only has ten of the combinations.
+
+**Left out:** Figma's top fade and up chevron. With content above, the list just scrolls under the top edge.
 
 ## Usage
 
@@ -64,14 +66,14 @@ import { Slots } from '@/components/ui/slots'
   </Guideline>
   <Guideline kind="do">Set a height or max height with `scrollable` for long lists.</Guideline>
   <Guideline kind="dont">
-    Put interactive content in the fades' 28px; they cover it until you scroll.
+    Put interactive content in the bottom fade's 28px; it covers it until you scroll.
   </Guideline>
 </DoDont>
 
 ## Accessibility
 
 - Slots is only a container: give what's inside its own roles, such as `listbox` and `option`.
-- The fades and chevrons are hidden from screen readers; the content scrolls with the keyboard as usual.
+- The fade and chevron are hidden from screen readers; the content scrolls with the keyboard as usual.
 
 ## Props
 
