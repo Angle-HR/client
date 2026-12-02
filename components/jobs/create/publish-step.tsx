@@ -135,7 +135,8 @@ function PublishStep({
         <Divider />
       </div>
 
-      <div className="flex items-center gap-[12px]">
+      {/* Wraps on a narrow screen (not in Figma). */}
+      <div className="flex flex-wrap items-center gap-[12px]">
         <Button
           variant="secondary"
           accent="blue"

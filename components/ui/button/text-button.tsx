@@ -86,7 +86,7 @@ const TextButton = forwardRef<HTMLElement, TextButtonProps>(function TextButton(
     underline === true ? 'always' : underline === false ? 'hover' : underline
 
   const classes = [
-    'group/text-button inline-flex items-center',
+    'group/text-button inline-flex items-center whitespace-nowrap',
     // Figma: hover and press fade in over 100ms (ease in), out over 100ms (ease out).
     'transition-[color,text-decoration-color,background-color] duration-100 ease-figma-out hover:ease-figma-in active:ease-figma-in',
     // Figma: grey at rest, darker grey on hover, blue accent on press and focus.

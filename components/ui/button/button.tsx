@@ -93,7 +93,7 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
 
   const classes = [
     // Figma's 8px inset is measured from the edge, so 7px inside the 1px border.
-    'inline-flex items-center justify-center font-medium rounded-sm-7 border',
+    'inline-flex items-center justify-center whitespace-nowrap font-medium rounded-sm-7 border',
     // Figma: hover dissolves in over 100ms (ease in) and out over 100ms (ease out); press takes 50ms.
     'transition-colors duration-100 ease-figma-out hover:ease-figma-in active:duration-[50ms] active:ease-figma-out',
     // Focus is drawn by the colour classes (blue border, or a 1px ring), as in Figma. No extra outline.

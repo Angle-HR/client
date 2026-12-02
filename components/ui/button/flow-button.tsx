@@ -131,7 +131,7 @@ const FlowButton = forwardRef<HTMLButtonElement, FlowButtonProps>(function FlowB
   const isLoading = loading && !disabled
 
   const classes = [
-    'inline-flex items-center justify-center font-medium border',
+    'inline-flex items-center justify-center whitespace-nowrap font-medium border',
     getMotionClasses(variant, size),
     // Figma's focus is the fill and border above; no outline on top.
     'focus-visible:outline-none',

@@ -20,6 +20,17 @@ function DashboardLayout({ children }: { children: ReactNode }) {
   const hiringMe = useHiringMe()
   const [collapsed, setCollapsed] = useState(false)
 
+  // Not in Figma, which is only drawn on desktop: below 768px the sidebar
+  // starts as its icon rail so the page keeps the width. It follows the
+  // screen each time it crosses 768px; in between, the toggle decides.
+  useEffect(() => {
+    const narrow = window.matchMedia('(max-width: 767px)')
+    const follow = () => setCollapsed(narrow.matches)
+    follow()
+    narrow.addEventListener('change', follow)
+    return () => narrow.removeEventListener('change', follow)
+  }, [])
+
   // Nothing signed in: the API answers the account request with a 401 when the
   // session cookie is missing or expired.
   useEffect(() => {
