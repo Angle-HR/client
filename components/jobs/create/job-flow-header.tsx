@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { useEffect, useRef } from 'react'
 
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 import { Button } from '@/components/ui'
@@ -39,6 +40,35 @@ const stepText = 'text-body-xs leading-19_2'
 function JobFlowHeader({ current, mode, onSave, saveDisabled, avatars }: JobFlowHeaderProps) {
   const steps = mode === 'edit-template' ? STEPS.slice(0, 1) : STEPS
   const currentIndex = steps.indexOf(current)
+  const trailRef = useRef<HTMLElement>(null)
+
+  // Keep the open step in view when the trail is cut off.
+  useEffect(() => {
+    const trail = trailRef.current
+    if (!trail) return
+    // Fade only while more of the trail is hidden to the right.
+    const fade = () =>
+      trail.toggleAttribute(
+        'data-overflow',
+        trail.scrollLeft + trail.clientWidth < trail.scrollWidth - 1,
+      )
+    const update = () => {
+      const open = trail.querySelector<HTMLElement>('[aria-current="step"]')
+      if (open && trail.scrollWidth > trail.clientWidth + 1) {
+        const end = open.offsetLeft + open.offsetWidth + 24
+        if (end > trail.scrollLeft + trail.clientWidth) trail.scrollLeft = end - trail.clientWidth
+      }
+      fade()
+    }
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(trail)
+    trail.addEventListener('scroll', fade, { passive: true })
+    return () => {
+      observer.disconnect()
+      trail.removeEventListener('scroll', fade)
+    }
+  }, [current])
   const root =
     mode === 'edit-template'
       ? { label: 'Job Templates', href: '/dashboard/jobs?tab=templates' }
@@ -46,7 +76,14 @@ function JobFlowHeader({ current, mode, onSave, saveDisabled, avatars }: JobFlow
 
   return (
     <header className="flex h-[44px] shrink-0 items-center justify-between border-b-[0.5px] border-border-transparent-medium">
-      <nav aria-label="Job creation steps" className="flex items-center pl-[18px]">
+      {/* Not in Figma, which is drawn at 1280px: when the trail and the
+          buttons don't fit, the trail scrolls sideways (no bar) and fades at
+          its right edge, rather than wrapping steps onto two lines. */}
+      <nav
+        ref={trailRef}
+        aria-label="Job creation steps"
+        className="relative flex min-w-0 items-center overflow-x-auto pl-[18px] whitespace-nowrap [scrollbar-width:none] data-overflow:mask-[linear-gradient(to_right,black_calc(100%-24px),transparent)] [&::-webkit-scrollbar]:hidden"
+      >
         <ol className="flex items-center">
           <li className="flex items-center">
             <Link href={root.href} className={`${stepText} text-text-primary hover:underline`}>
@@ -84,7 +121,7 @@ function JobFlowHeader({ current, mode, onSave, saveDisabled, avatars }: JobFlow
           ) : null}
         </ol>
       </nav>
-      <div className="flex items-center gap-[10px] p-[10px]">
+      <div className="flex shrink-0 items-center gap-[10px] p-[10px]">
         {avatars}
         <Button
           variant="primary"

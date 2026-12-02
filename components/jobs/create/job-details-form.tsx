@@ -170,6 +170,20 @@ const PAY_PERIODS: { value: PayPeriod; label: string }[] = [
   { value: 'annually', label: 'Annually' },
 ]
 
+/**
+ * Rows of fields side by side. Not in Figma, which is only drawn 693px wide:
+ * on a narrower column the fields shrink towards their minimum, then the last
+ * ones move to a new line, 24px under (the gap between fields stacked in a
+ * section), instead of running past the form.
+ */
+const WRAP_ROW = 'flex flex-wrap items-start gap-x-16 gap-y-24'
+
+/**
+ * Currency, minimum and maximum: they start at 8rem and grow to Figma's 194px,
+ * so they shrink before they wrap (flex-wrap breaks lines on the start size).
+ */
+const PAY_FIELD = 'min-w-0 max-w-[194px] flex-[1_1_8rem]'
+
 const named = (items: { name?: string }[] | undefined) =>
   (items ?? []).flatMap((item) => (item.name ? [{ value: item.name, label: item.name }] : []))
 
@@ -261,8 +275,8 @@ function JobDetailsForm({ draft, errors, onChange, ai, onToast }: JobDetailsForm
             helperText="No special characters, 70 characters max."
             errorText={errors.title}
           />
-          <div className="flex items-start gap-16">
-            <div className="min-w-0 flex-1">
+          <div className={WRAP_ROW}>
+            <div className="min-w-[10rem] flex-1">
               <InputSelection
                 label="Team/Department"
                 placeholder="Select a team"
@@ -284,7 +298,7 @@ function JobDetailsForm({ draft, errors, onChange, ai, onToast }: JobDetailsForm
               onChange={(closingDate) => onChange({ closingDate })}
               errorText={errors.closingDate}
               min={toIsoDate(new Date())}
-              className="w-[182px] shrink-0"
+              className="min-w-0 flex-[1_1_10rem] max-w-[182px]"
             />
             <div className="w-[100px] shrink-0">
               <TextInput
@@ -308,7 +322,11 @@ function JobDetailsForm({ draft, errors, onChange, ai, onToast }: JobDetailsForm
         <SectionTitle>Location &amp; Workspace</SectionTitle>
         <div className="flex flex-col gap-24">
           <Group label="Where are you hiring ?" gapClass="gap-[11px]">
-            <div role="radiogroup" aria-label="Where are you hiring ?" className="flex gap-[8px]">
+            <div
+              role="radiogroup"
+              aria-label="Where are you hiring ?"
+              className="flex flex-wrap gap-[8px]"
+            >
               {HIRING_AREAS.map((area) => (
                 <ListItemPicker
                   key={area.value}
@@ -354,8 +372,8 @@ function JobDetailsForm({ draft, errors, onChange, ai, onToast }: JobDetailsForm
             ) : null}
 
             {draft.hiringArea === 'timezone' ? (
-              <div className="flex items-start gap-16">
-                <div className="min-w-0 flex-1">
+              <div className={WRAP_ROW}>
+                <div className="min-w-[12rem] flex-1">
                   <InputSelection
                     label="Select a timezone"
                     placeholder="Search for a timezone"
@@ -365,7 +383,7 @@ function JobDetailsForm({ draft, errors, onChange, ai, onToast }: JobDetailsForm
                     onChange={(value) => onChange({ timezone: single(value) })}
                   />
                 </div>
-                <div className="w-[197px] shrink-0">
+                <div className="min-w-0 max-w-[197px] flex-[1_1_9rem]">
                   <InputSelection
                     label="Timezone offset"
                     placeholder="Select"
@@ -398,7 +416,7 @@ function JobDetailsForm({ draft, errors, onChange, ai, onToast }: JobDetailsForm
           <SectionRule dashed />
 
           <Group label="Workplace type">
-            <div className="flex gap-[8px]">
+            <div className="flex flex-wrap gap-[8px]">
               {WORKPLACES.map((workplace) => (
                 <LabelButton
                   key={workplace.value}
@@ -476,8 +494,8 @@ function JobDetailsForm({ draft, errors, onChange, ai, onToast }: JobDetailsForm
       <section className="relative flex flex-col gap-24">
         <SectionTitle>Employment details</SectionTitle>
         <div className="flex flex-col gap-24">
-          <div className="flex items-start gap-16">
-            <div className="w-[290px] shrink-0">
+          <div className={WRAP_ROW}>
+            <div className="min-w-0 max-w-[290px] flex-[1_1_10rem]">
               <InputSelection
                 label="Industry"
                 placeholder="Select an industry"
@@ -489,7 +507,7 @@ function JobDetailsForm({ draft, errors, onChange, ai, onToast }: JobDetailsForm
               />
             </div>
             <Group label="Employment type">
-              <div className="flex gap-[6px]">
+              <div className="flex flex-wrap gap-[6px]">
                 {EMPLOYMENT_TYPES.map((type) => (
                   <LabelButton
                     key={type.value}
@@ -503,9 +521,9 @@ function JobDetailsForm({ draft, errors, onChange, ai, onToast }: JobDetailsForm
               </div>
             </Group>
           </div>
-          <div className="flex items-start gap-16">
+          <div className={WRAP_ROW}>
             {/* Both lists are fixed: users can only pick from them. */}
-            <div className="min-w-0 flex-1">
+            <div className="min-w-[11rem] flex-1">
               <InputSelection
                 label="Seniority Level"
                 placeholder="Select a level"
@@ -514,7 +532,7 @@ function JobDetailsForm({ draft, errors, onChange, ai, onToast }: JobDetailsForm
                 onChange={(value) => onChange({ seniority: single(value) })}
               />
             </div>
-            <div className="min-w-0 flex-1">
+            <div className="min-w-[11rem] flex-1">
               <InputSelection
                 label="Years of Experience"
                 placeholder="Select a range"
@@ -545,7 +563,7 @@ function JobDetailsForm({ draft, errors, onChange, ai, onToast }: JobDetailsForm
       <section className="flex flex-col gap-24">
         <SectionTitle>Compensation</SectionTitle>
         <div className="flex flex-col gap-24">
-          <div role="radiogroup" aria-label="Pay type" className="flex gap-[8px]">
+          <div role="radiogroup" aria-label="Pay type" className="flex flex-wrap gap-[8px]">
             <RadioButton
               name="pay-type"
               label="Exact Amount"
@@ -560,8 +578,8 @@ function JobDetailsForm({ draft, errors, onChange, ai, onToast }: JobDetailsForm
             />
           </div>
           <div className="flex flex-col gap-[14px]">
-            <div className="flex items-start gap-16">
-              <div className="w-[194px] shrink-0">
+            <div className={WRAP_ROW}>
+              <div className={PAY_FIELD}>
                 <InputSelection
                   label="Currency"
                   placeholder="Select Currency"
@@ -571,7 +589,7 @@ function JobDetailsForm({ draft, errors, onChange, ai, onToast }: JobDetailsForm
                   onChange={(value) => onChange({ currency: single(value) })}
                 />
               </div>
-              <div className="w-[194px] shrink-0">
+              <div className={PAY_FIELD}>
                 <TextInput
                   label={draft.payType === 'range' ? 'Minimum' : 'Pay amount'}
                   placeholder="0"
@@ -581,7 +599,7 @@ function JobDetailsForm({ draft, errors, onChange, ai, onToast }: JobDetailsForm
                 />
               </div>
               {/* An exact amount has no maximum: the field stays, switched off. */}
-              <div className="w-[194px] shrink-0">
+              <div className={PAY_FIELD}>
                 <TextInput
                   label="Maximum"
                   placeholder={draft.payType === 'range' ? '0' : '-'}
@@ -591,7 +609,7 @@ function JobDetailsForm({ draft, errors, onChange, ai, onToast }: JobDetailsForm
                 />
               </div>
             </div>
-            <div className="flex gap-[6px]">
+            <div className="flex flex-wrap gap-[6px]">
               {PAY_PERIODS.map((period) => (
                 <LabelButton
                   key={period.value}
@@ -614,7 +632,7 @@ function JobDetailsForm({ draft, errors, onChange, ai, onToast }: JobDetailsForm
         <BannerInfo
           title="EU Pay Transparency Directive"
           body='Directive 2023/970 requires a salary range to be disclosed in job postings. Publishing the range is mandatory - you cannot hide it or show "competitive salary".'
-          className="w-[24rem]"
+          className="w-[24rem] max-w-full"
         />
       </section>
 

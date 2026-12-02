@@ -189,9 +189,11 @@ const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(function Checkbox(
       {input}
       {hoverable ? <span className={hoverAreaClassName}>{boxEl}</span> : boxEl}
       {labelled && (
+        // Figma's label hugs one line; a label longer than its column wraps
+        // rather than running past it (not in Figma).
         <span
           className={[
-            'text-trim-cap whitespace-nowrap text-text-secondary',
+            'text-trim-cap min-w-0 text-text-secondary',
             labelClasses[labelSize][mode],
             labelFont,
             labelWeight,
