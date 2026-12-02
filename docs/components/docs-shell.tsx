@@ -223,7 +223,9 @@ function DocsShell({ children }: { children: ReactNode }) {
   }, [menuOpen])
 
   return (
-    <div className="flex h-dvh w-full bg-bg-primary">
+    // data-docs-shell: from 1600px wide the text is a step bigger, as in the
+    // dashboard, so components look the same in both (globals.css).
+    <div data-docs-shell className="flex h-dvh w-full bg-bg-primary">
       <a
         href="#docs-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-[8px] focus:left-[8px] focus:z-[60] focus:rounded-sm-8 focus:bg-bg-light focus:px-[12px] focus:py-[8px] focus:body-s-medium focus:text-text-primary focus:shadow-sm"

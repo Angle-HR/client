@@ -32,11 +32,9 @@ Every style in `typography.css`, rendered with its own class.
 
 ## Wide screens
 
-From 1600px wide, the dashboard's text is a step bigger: 12px becomes 13px, 13px about 14px, and every other size grows in the same proportion. The page's spacing grows with it (see [spacing](/docs/foundations/spacing)). Component boxes and icons stay the size Figma draws them. Every text size is in rem, so this is one rule in `app/globals.css` that raises the root font size to 108.333% while the dashboard shell (`data-dashboard-shell`) is on the page. It's a percentage, so a reader's own browser font size still counts.
+From 1600px wide, the dashboard's text is a step bigger, and so is the text in these docs: 12px becomes 13px, 13px about 14px, and every other size grows in the same proportion. The page's spacing grows with it (see [spacing](/docs/foundations/spacing)). Component boxes and icons stay the size Figma draws them. Every text size is in rem, so this is one rule in `app/globals.css` that raises the root font size to 108.333% while the dashboard shell (`data-dashboard-shell`) or the docs shell (`data-docs-shell`) is on the page. It's a percentage, so a reader's own browser font size still counts.
 
-Between 1280 and 1599px nothing changes. These docs keep Figma's sizes at every width.
-
-The sidebar doesn't grow: its boxes are fixed px, so it keeps the audited Figma sizes at every width. Inside an element marked `data-fixed-type`, the text and spacing tokens are pinned back to px.
+Between 1280 and 1599px nothing changes. A component looks the same here as in the dashboard at every width; the landing, sign-in and onboarding pages keep the normal size.
 
 Use the text tokens (`text-body-s`, `body-s-regular` and so on) rather than px sizes such as `text-[13px]`, or the text won't grow with the rest. Not in Figma, which is drawn at 1280px.
 

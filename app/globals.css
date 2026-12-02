@@ -763,110 +763,17 @@ body {
 }
 
 /* Wide screens. Not in Figma (drawn at 1280px): on screens 1600px and wider
-   the dashboard's text and page spacing are a step bigger, 12px becoming 13px
-   and a 40px gap 43px. Every text size and spacing token is in rem, so a
-   bigger root grows them all together, portals included; component boxes,
-   their insides and icons stay in px as Figma draws them. A percentage keeps
-   a reader's own browser font size. Only pages inside the dashboard shell, so
-   the docs still show components at Figma's size. Outside any @layer: nested
-   in @layer base, the dev server's CSS build dropped it. */
+   the text and page spacing are a step bigger, 12px becoming 13px and a 40px
+   gap 43px. Every text size and spacing token is in rem, so a bigger root
+   grows them all together, portals included; component boxes, their insides
+   and icons stay in px as Figma draws them. A percentage keeps a reader's own
+   browser font size. The dashboard and the docs both follow it, so a
+   component looks the same in each at every width; the landing, sign-in and
+   onboarding pages don't. Outside any @layer: nested in @layer base, the dev
+   server's CSS build dropped it. */
 @media (min-width: 1600px) {
-  html:has([data-dashboard-shell]) {
+  html:has([data-dashboard-shell], [data-docs-shell]) {
     font-size: 108.333%;
-  }
-}
-
-/* Keeps a component at Figma's size on wide screens, where the rule above
-   grows every rem. Used by the Sidebar (data-fixed-type): its boxes are fixed
-   px, so text that grew would no longer fit them as audited. The type and
-   spacing primitives go back to px here, and the tokens built on them are
-   declared again so they pick the px values up (a var() is resolved where it
-   is declared, so :root's copies keep the grown ones). Generated from
-   typography.css and the @theme above; add any new rem token here too. */
-@media (min-width: 1600px) {
-  html:has([data-dashboard-shell]) [data-fixed-type] {
-    --text-size-9: 9px;
-    --text-size-10: 10px;
-    --text-size-11: 11px;
-    --text-size-12: 12px;
-    --text-size-13: 13px;
-    --text-size-13-8: 13.8px;
-    --text-size-14: 14px;
-    --text-size-15-9: 15.9px;
-    --text-size-18-6: 18.6px;
-    --text-size-20-9: 20.9px;
-    --text-size-21-1: 21.1px;
-    --text-size-21-2: 21.2px;
-    --text-size-21-4: 21.4px;
-    --text-size-25-3: 25.3px;
-    --text-size-34-9: 34.9px;
-    --text-size-41-2: 41.2px;
-    --text-size-41-7: 41.7px;
-    --leading-14-4: 14.4px;
-    --leading-16: 16px;
-    --leading-17-6: 17.6px;
-    --leading-19-2: 19.2px;
-    --leading-19-5: 19.5px;
-    --leading-21: 21px;
-    --leading-23: 23px;
-    --leading-24: 24px;
-    --leading-26-5: 26.5px;
-    --leading-33-1: 33.1px;
-    --leading-39-7: 39.7px;
-    --leading-49-7: 49.7px;
-    --leading-57-6: 57.6px;
-    --spacing-0: 0px;
-    --spacing-1: 1px;
-    --spacing-2: 2px;
-    --spacing-3: 3px;
-    --spacing-4: 4px;
-    --spacing-5: 5px;
-    --spacing-5_5: 5.5px;
-    --spacing-6: 6px;
-    --spacing-7: 7px;
-    --spacing-8: 8px;
-    --spacing-10: 10px;
-    --spacing-12: 12px;
-    --spacing-14: 14px;
-    --spacing-16: 16px;
-    --spacing-18: 18px;
-    --spacing-20: 20px;
-    --spacing-24: 24px;
-    --spacing-28: 28px;
-    --spacing-32: 32px;
-    --spacing-40: 40px;
-    --spacing-44: 44px;
-    --spacing-78: 78px;
-    --text-label: var(--text-size-9);
-    --text-caption-s: var(--text-size-10);
-    --text-caption-m: var(--text-size-11);
-    --text-body-xs: var(--text-size-12);
-    --text-body-s: var(--text-size-13);
-    --text-body-m: var(--text-size-13-8);
-    --text-body-l: var(--text-size-14);
-    --text-body-xl: var(--text-size-15-9);
-    --text-subtitle-s: var(--text-size-18-6);
-    --text-subtitle-m: var(--text-size-20-9);
-    --text-subtitle-l: var(--text-size-21-1);
-    --text-subtitle-xl: var(--text-size-21-2);
-    --text-heading-5: var(--text-size-21-4);
-    --text-heading-4: var(--text-size-25-3);
-    --text-heading-3: var(--text-size-34-9);
-    --text-heading-2: var(--text-size-41-2);
-    --text-heading-1: var(--text-size-41-7);
-    --leading-14_4: var(--leading-14-4);
-    --leading-16: var(--leading-16);
-    --leading-17_6: var(--leading-17-6);
-    --leading-19_2: var(--leading-19-2);
-    --leading-19_5: var(--leading-19-5);
-    --leading-21: var(--leading-21);
-    --leading-23: var(--leading-23);
-    --leading-24: var(--leading-24);
-    --leading-26_5: var(--leading-26-5);
-    --leading-33_1: var(--leading-33-1);
-    --leading-39_7: var(--leading-39-7);
-    --leading-49_7: var(--leading-49-7);
-    --leading-57_6: var(--leading-57-6);
   }
 }
 

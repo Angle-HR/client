@@ -36,8 +36,6 @@ function Sidebar({
   return (
     <nav
       aria-label="Primary"
-      // Stays at Figma's size on wide screens (globals.css, "Wide screens").
-      data-fixed-type=""
       className={`flex h-full shrink-0 flex-col px-[8px] py-[12px] transition-[width] duration-200 ease-out motion-reduce:transition-none ${
         collapsed ? 'w-[52px] gap-[40px]' : 'w-[220px] gap-[8px]'
       } ${className}`}
