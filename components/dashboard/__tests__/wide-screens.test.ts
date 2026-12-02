@@ -6,32 +6,57 @@ import { describe, expect, it } from 'vitest'
 const read = (path: string) => readFileSync(join(process.cwd(), path), 'utf8')
 const globals = read('app/globals.css')
 const typography = read('styles/design-system/typography.css')
+/** The @theme block, where the tokens are defined. */
+const theme = globals.slice(
+  globals.indexOf('@theme'),
+  globals.indexOf('\n}\n', globals.indexOf('@theme')),
+)
 
 describe('wide screens: the dashboard text and page spacing are a step bigger from 1600px (not in Figma)', () => {
   it('from 1600px, the root font size is 13/12 of the reader’s own, only with the dashboard shell on the page', () => {
-    const rule = /@media \(min-width: 1600px\) \{\s*html:has\(\[data-dashboard-shell\]\) \{\s*font-size: ([\d.]+)%;/.exec(
-      globals,
-    )
+    const rule =
+      /@media \(min-width: 1600px\) \{\s*html:has\(\[data-dashboard-shell\]\) \{\s*font-size: ([\d.]+)%;/.exec(
+        globals,
+      )
     expect(rule).not.toBeNull()
     // 12px text becomes 13px.
     expect(Number(rule![1]) / 100).toBeCloseTo(13 / 12, 4)
   })
 
   it('the dashboard shell carries the marker', () => {
-    expect(read('app/dashboard/layout.tsx')).toMatch(/<div data-dashboard-shell className="flex h-dvh/)
+    expect(read('app/dashboard/layout.tsx')).toMatch(
+      /<div data-dashboard-shell className="flex h-dvh/,
+    )
   })
 
   it('every text size is in rem, so all of them follow the root', () => {
-    const sizes = [...typography.matchAll(/--text-size-[\d-]+:\s*([^;]+);/g)].map((m) => m[1]!.trim())
+    const sizes = [...typography.matchAll(/--text-size-[\d-]+:\s*([^;]+);/g)].map((m) =>
+      m[1]!.trim(),
+    )
     expect(sizes.length).toBeGreaterThan(10)
     for (const size of sizes) expect(size).toMatch(/^[\d.]+rem$/)
   })
 
-  it('the sidebar sets its text with tokens, not px, so it grows with the page', () => {
+  it('the sidebar sets its text with tokens, not px', () => {
     const dir = join(process.cwd(), 'components/ui/sidebar')
     for (const file of readdirSync(dir).filter((f) => f.endsWith('.tsx'))) {
       expect(read(`components/ui/sidebar/${file}`), file).not.toMatch(/\btext-\[[\d.]+px\]/)
     }
+  })
+
+  it('the sidebar stays at Figma’s size: every rem type and spacing token is pinned back to px inside it', () => {
+    expect(read('components/ui/sidebar/sidebar.tsx')).toContain('data-fixed-type=""')
+    const start = globals.indexOf('html:has([data-dashboard-shell]) [data-fixed-type] {')
+    expect(start).toBeGreaterThan(-1)
+    const block = globals.slice(start, globals.indexOf('}', start))
+    const rem = /^\s*(--(?:text|leading|spacing)-[\w-]+):\s*([\d.]+)rem;/gm
+    const tokens = [...typography.matchAll(rem), ...theme.matchAll(rem)]
+    expect(tokens.length).toBeGreaterThan(40)
+    for (const [, name, value] of tokens) {
+      expect(block, name).toContain(`${name}: ${Number(value) * 16}px;`)
+    }
+    // Tokens built on them are declared again, so they resolve to the px values.
+    expect(block).toContain('--text-body-s: var(--text-size-13);')
   })
 
   it('each job step’s title is Subtitle/L (21.1px) as its token, so it grows too', () => {
@@ -49,8 +74,8 @@ describe('wide screens: the dashboard text and page spacing are a step bigger fr
   })
 
   it('every spacing token is in rem and is its px name at the normal 16px root', () => {
-    const tokens = [...globals.matchAll(/--spacing-([\d_]+):\s*([\d.]+)rem;/g)]
-    expect(tokens.length).toBe([...globals.matchAll(/--spacing-[\d_]+:/g)].length)
+    const tokens = [...theme.matchAll(/--spacing-([\d_]+):\s*([\d.]+)rem;/g)]
+    expect(tokens.length).toBe([...theme.matchAll(/--spacing-[\d_]+:/g)].length)
     expect(tokens.length).toBeGreaterThan(20)
     for (const [, name, rem] of tokens) {
       expect(Number(rem) * 16, `--spacing-${name}`).toBeCloseTo(Number(name!.replace('_', '.')), 6)
@@ -61,7 +86,9 @@ describe('wide screens: the dashboard text and page spacing are a step bigger fr
     const details = read('app/dashboard/jobs/new/page.tsx')
     // 693px column, 40/44px gaps and padding, centred on 1023px.
     expect(details).toContain("'flex w-[43.3125rem] max-w-full flex-col gap-40 p-40 '")
-    expect(details).toContain('min-[1240px]:ml-[max(0px,calc((100%_-_63.9375rem)/2))] min-[1240px]:gap-44')
+    expect(details).toContain(
+      'min-[1240px]:ml-[max(0px,calc((100%_-_63.9375rem)/2))] min-[1240px]:gap-44',
+    )
     const form = read('components/jobs/create/job-details-form.tsx')
     // The tips 676px in and 277px wide; sections 24px and fields 16px apart.
     expect(form).toContain('left-[42.25rem] hidden w-[17.3125rem]')
@@ -105,7 +132,9 @@ describe('wide screens: the dashboard text and page spacing are a step bigger fr
     // The label line is 9px trimmed text; the helper trims 5px off a 19.2px line. Both in rem.
     const label = read('components/ui/input/label-wrapper.tsx')
     expect(label).toContain('flex h-[0.5625rem] items-center gap-[2px] text-body-xs')
-    expect(label).toContain("flex flex-col gap-8 ${prod ? `pl-[3px] ${subtext ? 'pb-6' : 'pb-4'}` : ''}")
+    expect(label).toContain(
+      "flex flex-col gap-8 ${prod ? `pl-[3px] ${subtext ? 'pb-6' : 'pb-4'}` : ''}",
+    )
     expect(label).not.toMatch(/h-\[9px\]|gap-\[8px\]|pb-\[[46]px\]/)
     expect(read('components/ui/input/helper-text.tsx')).toContain('-my-[0.3125rem] inline-flex')
     expect(typography).toMatch(/--leading-19-2:\s*1\.2rem;/)
