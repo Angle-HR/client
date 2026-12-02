@@ -36,6 +36,8 @@ From 1600px wide, the dashboard's text is a step bigger: 12px becomes 13px, 13px
 
 Between 1280 and 1599px nothing changes. These docs keep Figma's sizes at every width.
 
+The sidebar doesn't grow: its boxes are fixed px, so it keeps the audited Figma sizes at every width. Inside an element marked `data-fixed-type`, the text and spacing tokens are pinned back to px.
+
 Use the text tokens (`text-body-s`, `body-s-regular` and so on) rather than px sizes such as `text-[13px]`, or the text won't grow with the rest. Not in Figma, which is drawn at 1280px.
 
 ## Vertical trim
