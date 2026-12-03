@@ -120,7 +120,11 @@ const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(function Checkbox(
     box === 11 && !isFilled && !hoverable && disabled ? 'text-body-s' : labelClasses[labelSize].font
 
   const rootClasses = [
-    'group/checkbox inline-flex items-center',
+    // `relative` keeps the visually hidden input (absolutely positioned by
+    // sr-only) inside the checkbox. Without it the input is placed against the
+    // nearest positioned ancestor, which can sit outside a scroll area and
+    // stretch the page around it.
+    'group/checkbox relative inline-flex items-center',
     labelled && rootLabelled[labelSize][mode],
     textPosition === 'left' && 'flex-row-reverse',
     disabled ? `${disabledOpacity} cursor-not-allowed` : 'cursor-pointer',

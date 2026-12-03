@@ -171,10 +171,14 @@ function PermissionsPage() {
       <JobFlowHeader
         current="Permissions"
         mode="create"
+        jobId={jobId}
         onSave={() => router.push('/dashboard/jobs?saved=draft')}
       />
 
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      {/* `relative` makes this scroll area the box absolutely placed things
+          inside it are measured from, so nothing in the step can poke out
+          below it and make the dashboard card scroll as well. */}
+      <div className="relative min-h-0 flex-1 overflow-y-auto">
         {/* A 560px column inside 40px padding, as 9270:376943 lays it out. */}
         <div className="w-[40rem] max-w-full p-40">
           <PermissionsStep

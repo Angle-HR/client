@@ -249,11 +249,15 @@ function NewJobPage() {
       <JobFlowHeader
         current="Job details"
         mode={mode}
+        jobId={jobId}
         onSave={() => void save(false)}
         saveDisabled={locked}
       />
 
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      {/* `relative` makes this scroll area the box absolutely placed things
+          inside it are measured from, so nothing in the step can poke out
+          below it and make the dashboard card scroll as well. */}
+      <div className="relative min-h-0 flex-1 overflow-y-auto">
         <form
           noValidate
           onSubmit={(event) => {
@@ -339,8 +343,11 @@ function NewJobPage() {
             {mode === 'create' ? (
               <ListItemToggle
                 mainText="Save as template"
-                // The design sets this row flush with the form edge, at its own width.
-                className="w-[138px]! px-0!"
+                // The design sets this row flush with the form edge, at its own
+                // width: 138px in Figma. Hugging the text rather than fixing
+                // 138px keeps "Save as template" whole when the browser's font
+                // renders a pixel or two wider than Figma's.
+                className="w-fit! px-0!"
                 checked={draft.saveAsTemplate}
                 // Switching it on asks for the template's details; they are
                 // saved from that dialog, and cancelling switches it back off.

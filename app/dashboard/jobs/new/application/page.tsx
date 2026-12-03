@@ -131,11 +131,15 @@ function ApplicationFormPage() {
       <JobFlowHeader
         current="Application form"
         mode="create"
+        jobId={jobId}
         onSave={() => void save()}
         saveDisabled={saveDisabled}
       />
 
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      {/* `relative` makes this scroll area the box absolutely placed things
+          inside it are measured from, so nothing in the step can poke out
+          below it and make the dashboard card scroll as well. */}
+      <div className="relative min-h-0 flex-1 overflow-y-auto">
         <div className="flex min-h-full">
           <div className="w-[40rem] max-w-full shrink-0 p-40">
             {locked ? (
