@@ -592,6 +592,11 @@ function useOnboardingStep<TPayload, TData extends { onboarding?: OnboardingProg
         queryKeys.onboardingStatus,
         (previous) => ({ ...previous, ...data.onboarding }) as ProductOnboardingStatusData,
       )
+      // The progress above is all a save returns. The saved answers themselves
+      // (`profile`, `address`) come with the full status, which a step shows
+      // again when someone goes Back to it, so fetch that too. The cache already
+      // holds the new progress, so no page waits on this.
+      void queryClient.invalidateQueries({ queryKey: queryKeys.onboardingStatus })
     },
   })
 }
