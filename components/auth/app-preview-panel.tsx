@@ -85,18 +85,27 @@ function AppPreviewPanel({ workspaceName }: AppPreviewPanelProps) {
           <div className="flex w-[220px] shrink-0 flex-col gap-[8px] px-[8px] py-[12px]">
             {/* Company selector */}
             <div className="flex w-[204px] items-center gap-[12px]">
-              <div className="flex items-center gap-[8px] rounded-sm-8 p-[7px]">
+              <div className="flex min-w-0 items-center gap-[8px] rounded-sm-8 p-[7px]">
                 {initial ? (
                   <Avatar size={16} circular={false} colour="aqua" text={initial} />
                 ) : (
                   // Before a name is typed: an empty skeleton tile the avatar's size.
-                  <span className="size-[16px] rounded-xs-4 border-[0.5px] border-border-transparent-lighter bg-bg-gradient-transparent-light" />
+                  <span className="size-[16px] shrink-0 rounded-xs-4 border-[0.5px] border-border-transparent-lighter bg-bg-gradient-transparent-light" />
                 )}
-                <span className="flex items-center gap-[2px]">
-                  <span className="text-body-s font-semibold leading-19_5 text-text-primary">
+                <span className="flex min-w-0 items-center gap-[2px]">
+                  {/* One line, cut with "…" at the real sidebar's 108px
+                      (CompanySelectorItem), so a long business name previews
+                      as it will look once the workspace exists. */}
+                  <span className="max-w-[108px] truncate text-body-s leading-19_5 font-semibold text-text-primary">
                     {name}
                   </span>
-                  <Image src="/auth/preview/chevron-down-sm.svg" alt="" width={10} height={10} />
+                  <Image
+                    src="/auth/preview/chevron-down-sm.svg"
+                    alt=""
+                    width={10}
+                    height={10}
+                    className="shrink-0"
+                  />
                 </span>
               </div>
               <span className="flex flex-1 justify-end px-[3px] py-[2px]">
