@@ -7,8 +7,28 @@ import { isUnauthorized } from '@/lib/api-error'
 import { routeForOnboarding } from '@/lib/auth-session'
 import { useMe, useOnboardingStatus } from '@/lib/queries'
 
+/** The gated onboarding pages, in the order the flow visits them. */
+const ONBOARDING_ORDER = ['/onboarding', '/onboarding/workspace', '/onboarding/compliance']
+
 /**
- * Keeps every onboarding page on the step the server says the user is on.
+ * Where a visitor on `pathname` should be sent, given the step the server says
+ * they are on (`target`), or `null` to stay.
+ *
+ * Earlier steps stay open: Back on a step takes you to one you have already
+ * done, to check or change it, and its Continue saves again (the profile and
+ * address saves are upserts). Only skipping ahead, a finished onboarding
+ * (`/dashboard`) and the setup screen move you on.
+ */
+function resumeRedirect(pathname: string, target: string): string | null {
+  if (target === pathname) return null
+  const here = ONBOARDING_ORDER.indexOf(pathname)
+  const there = ONBOARDING_ORDER.indexOf(target)
+  if (here !== -1 && there !== -1 && here < there) return null
+  return target
+}
+
+/**
+ * Keeps every onboarding page on a step the server says the user has reached.
  *
  * This is the *only* gate on these pages. The draft in sessionStorage supplies
  * form defaults and nothing else: it is a convenience for one sitting, and it
@@ -29,16 +49,16 @@ function useOnboardingResume(): { checking: boolean } {
   const signedOut = isUnauthorized(me.error) || isUnauthorized(status.error)
 
   const target = status.data ? routeForOnboarding(status.data) : null
-  const redirecting = target !== null && target !== pathname
+  const redirect = target ? resumeRedirect(pathname, target) : null
 
   useEffect(() => {
     if (signedOut) router.replace('/login')
-    else if (redirecting && target) router.replace(target)
-  }, [signedOut, redirecting, target, router])
+    else if (redirect) router.replace(redirect)
+  }, [signedOut, redirect, router])
 
   // Any other failed call leaves the page rendered rather than stuck: it is a
   // transient error the step's own submit will surface.
-  return { checking: status.isPending || redirecting || signedOut }
+  return { checking: status.isPending || redirect !== null || signedOut }
 }
 
-export { useOnboardingResume }
+export { resumeRedirect, useOnboardingResume }

@@ -16,8 +16,46 @@ import { BannerSmall } from '@/components/ui'
 import { applyApiError } from '@/lib/api-error'
 import { routeForOnboarding } from '@/lib/auth-session'
 import { useUpsertProfile } from '@/lib/mutations'
+import { useOnboardingStatus } from '@/lib/queries'
 
 import type { AccountType } from '@/components/auth/onboarding-options'
+import type { ProductProfilePayload } from '@/lib/types'
+
+/**
+ * The answers to show when someone comes back to this step (Back from the next
+ * one, or a reload). This sitting's draft is the newest copy; the server's saved
+ * profile covers a new tab or device.
+ */
+function savedAnswers(
+  draftProfile: IndividualValues | BusinessValues | undefined,
+  saved: ProductProfilePayload | undefined,
+): { individual?: Partial<IndividualValues>; business?: Partial<BusinessValues> } {
+  if (draftProfile) {
+    return 'businessName' in draftProfile
+      ? { business: draftProfile }
+      : { individual: draftProfile }
+  }
+  if (saved?.account_type === 'individual') {
+    return {
+      individual: {
+        firstName: saved.first_name,
+        lastName: saved.last_name,
+        countryId: saved.country_id,
+      },
+    }
+  }
+  if (saved?.account_type === 'business') {
+    return {
+      business: {
+        businessName: saved.legal_business_name,
+        countryId: saved.country_id,
+        legalFullName: saved.legal_full_name,
+        roleId: saved.company_role_id,
+      },
+    }
+  }
+  return {}
+}
 
 function OnboardingAccountPage() {
   const router = useRouter()
@@ -25,9 +63,13 @@ function OnboardingAccountPage() {
   const draft = useOnboardingDraft()
   // The server decides which step a returning user belongs on.
   const { checking } = useOnboardingResume()
-  // The saved draft is the starting point; a pick this visit takes precedence.
+  const status = useOnboardingStatus()
+  const saved = status.data?.profile
+  // The saved draft is the starting point, then what the server has saved; a
+  // pick this visit takes precedence.
   const [picked, setPicked] = useState<AccountType>()
-  const accountType = picked ?? draft.accountType
+  const accountType = picked ?? draft.accountType ?? saved?.account_type
+  const defaults = savedAnswers(draft.profile, saved)
   const [fallbackError, setFallbackError] = useState<string>()
   // Mirrored into the workspace preview beside the form.
   const [previewName, setPreviewName] = useState('')
@@ -100,6 +142,8 @@ function OnboardingAccountPage() {
           onAccountTypeChange={handleAccountTypeChange}
           onIndividualContinue={handleIndividualContinue}
           onBusinessContinue={handleBusinessContinue}
+          individualDefaults={defaults.individual}
+          businessDefaults={defaults.business}
         />
       </div>
     </AuthShell>
