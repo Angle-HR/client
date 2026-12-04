@@ -1,6 +1,7 @@
 'use client'
 
 import { usePathname, useRouter } from 'next/navigation'
+import { useState } from 'react'
 
 import {
   DashboardIcon,
@@ -50,6 +51,15 @@ function DashboardSidebar({
   onSignOut,
 }: DashboardSidebarProps) {
   const pathname = usePathname()
+  // Groups start open; a group's title closes and reopens it.
+  const [closedGroups, setClosedGroups] = useState<ReadonlySet<string>>(() => new Set())
+  const toggleGroup = (key: string, open: boolean) =>
+    setClosedGroups((current) => {
+      const next = new Set(current)
+      if (open) next.delete(key)
+      else next.add(key)
+      return next
+    })
   const router = useRouter()
   const { theme, setTheme } = useTheme()
 
@@ -171,6 +181,8 @@ function DashboardSidebar({
           key={group.key}
           title={group.title}
           collapsed={collapsed}
+          open={!closedGroups.has(group.key)}
+          onToggle={(open) => toggleGroup(group.key, open)}
           items={group.items.map((item) => ({
             label: item.label,
             href: item.href,

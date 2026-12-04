@@ -19,6 +19,7 @@ import {
   formToApi,
 } from '@/lib/jobs/application-form'
 import { previewJobFrom } from '@/lib/jobs/application-preview'
+import { openJobPreview } from '@/lib/jobs/job-preview'
 import { useApplicationForm, useHiringMe, useJob } from '@/lib/queries'
 import { queryKeys } from '@/lib/query-keys'
 import { requests } from '@/lib/requests'
@@ -127,13 +128,14 @@ function ApplicationFormPage() {
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
-      {/* Save as draft and Save & continue both save the form. Preview has no screen yet. */}
+      {/* Save as draft and Save & continue both save the form. Preview shows the questions as edited. */}
       <JobFlowHeader
         current="Application form"
         mode="create"
         jobId={jobId}
         onSave={() => void save()}
         saveDisabled={saveDisabled}
+        onPreview={() => openJobPreview(jobId, form ? { form } : {})}
       />
 
       {/* `relative` makes this scroll area the box absolutely placed things

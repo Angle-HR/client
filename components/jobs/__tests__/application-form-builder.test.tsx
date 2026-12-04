@@ -30,21 +30,21 @@ const order = () =>
     .map((button) => button.getAttribute('aria-label')!.replace('Reorder ', ''))
 
 describe('ApplicationFormBuilder questions', () => {
-  it('asks before deleting a question, and Cancel keeps it', () => {
+  it('asks before removing a question, and Cancel keeps it', () => {
     render(<Harness />)
     const [first] = order()
-    fireEvent.click(screen.getByRole('button', { name: `Delete ${first}` }))
+    fireEvent.click(screen.getByRole('button', { name: `Remove ${first}` }))
     const dialog = screen.getByRole('dialog')
-    expect(within(dialog).getByText(/Are you sure you want to delete/)).toBeTruthy()
+    expect(within(dialog).getByText(/Are you sure you want to remove/)).toBeTruthy()
 
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(order()).toContain(first)
 
-    fireEvent.click(screen.getByRole('button', { name: `Delete ${first}` }))
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }))
+    fireEvent.click(screen.getByRole('button', { name: `Remove ${first}` }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove' }))
     expect(order()).not.toContain(first)
-    expect(screen.getByText('Question deleted')).toBeTruthy()
+    expect(screen.getByText('Question removed')).toBeTruthy()
   })
 
   it('moves a question within its section with the arrow keys on its grip', () => {

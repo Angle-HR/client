@@ -22,8 +22,9 @@ interface CareersJob {
   team: string
   /** Country the job is open in. The Location row is left out when absent. */
   location?: string
-  workplace: CareersWorkplace
-  employmentType: CareersEmploymentType
+  /** Empty only in the job creation flow's preview, before one is chosen; its row is then left out. */
+  workplace: CareersWorkplace | ''
+  employmentType: CareersEmploymentType | ''
   /** Pay as a display string, e.g. "GBP 50,000 - 70,000 per year". Absent when the employer hides it. */
   pay?: string
   seniority?: string

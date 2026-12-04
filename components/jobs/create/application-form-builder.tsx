@@ -52,7 +52,7 @@ import type { Dispatch, SetStateAction } from 'react'
  * The left column of "Create Application Form": the rows of each section, the
  * inline editor, the Add a question modal and the footer. Figma: 9270:375985
  * (default), 9270:376125 (type dropdown), 9270:377879 (Add a question), 9270:377778
- * (Question deleted toast).
+ * (Question removed toast).
  *
  * The page saves the form; this column only reports the footer's clicks.
  */
@@ -113,7 +113,7 @@ function ApplicationFormBuilder({
     setToast({
       id: toastIds.current,
       kind: 'undoable',
-      message: 'Question deleted',
+      message: 'Question removed',
       onUndo: () => setForm((current) => restoreQuestion(current, question, index)),
     })
   }
@@ -172,6 +172,7 @@ function ApplicationFormBuilder({
               items={rows}
               getKey={(question) => question.key}
               gap={10}
+              dropIndicator
               onMove={(from, to) => {
                 const moving = rows[from]
                 if (moving) setForm((current) => moveQuestion(current, moving.key, to))
@@ -227,7 +228,9 @@ function ApplicationFormBuilder({
         <ul className="flex flex-col gap-[10px]">
           {SPECIAL_CATEGORIES.map((category) => (
             <li key={category.key}>
+              {/* Figma 1267:42709: the 15px box with its label on the right, hoverable. */}
               <Checkbox
+                size={15}
                 label={category.label}
                 checked={isSpecialCategoryChecked(form, category.key)}
                 onChange={(event) =>
@@ -329,13 +332,13 @@ function ApplicationFormBuilder({
       {confirmingDelete ? (
         <Modal
           open
-          title="Delete question"
+          title="Remove question"
           titleAccent="red"
           icon={<DashboardIcon name="trash-solid" size={14} />}
           onClose={() => setConfirmingDelete(null)}
         >
           <p className="-my-[5px] text-body-s leading-19_5 font-medium text-text-secondary">
-            {`Are you sure you want to delete "${confirmingDelete.label}"? Candidates won't be asked it.`}
+            {`Are you sure you want to remove "${confirmingDelete.label}"?`}
           </p>
           <ModalActions>
             <Button
@@ -355,7 +358,7 @@ function ApplicationFormBuilder({
                 setConfirmingDelete(null)
               }}
             >
-              Delete
+              Remove
             </Button>
           </ModalActions>
         </Modal>
@@ -383,9 +386,11 @@ function QuestionRow({ question, handle, dragging, onRequiredChange, onRemove }:
 
   return (
     <div
-      // While dragged the row lifts onto its own surface so it reads above the rows it passes.
-      className={`group flex h-[28px] items-center gap-[10px] rounded-[7px] px-[8px] hover:bg-bg-transparent-lighter ${
-        dragging ? 'bg-bg-secondary shadow-slots-small hover:bg-bg-secondary' : ''
+      // While dragged the row lifts onto its own solid card above the rows it
+      // passes. The hover tint is left off then: it is translucent and would
+      // win over the card's fill under the pointer.
+      className={`group flex h-[28px] items-center gap-[10px] rounded-[7px] px-[8px] ${
+        dragging ? 'bg-bg-secondary shadow-slots-small' : 'hover:bg-bg-transparent-lighter'
       }`}
     >
       {question.locked ? (
@@ -432,7 +437,7 @@ function QuestionRow({ question, handle, dragging, onRequiredChange, onRemove }:
         type="button"
         onClick={onRemove}
         disabled={question.locked}
-        aria-label={`Delete ${question.label}`}
+        aria-label={`Remove ${question.label}`}
         className="flex size-[24px] shrink-0 items-center justify-center rounded-[7px] text-text-secondary hover:bg-bg-transparent-light disabled:cursor-not-allowed disabled:text-text-light disabled:hover:bg-transparent"
       >
         <DashboardIcon name="trash-solid" size={14} />
@@ -456,7 +461,7 @@ function DeclarationFields({ form, category, issues, onChange }: DeclarationFiel
   const declaration = form.declarations.find((item) => item.category === category)
   if (!declaration) return null
   return (
-    <div className="mt-[10px] ml-[26px] flex flex-col gap-[12px]">
+    <div className="mt-[10px] ml-[24px] flex flex-col gap-[12px]">
       <InputSelection
         label={category === 'criminal_records' ? 'Art. 10 condition' : 'Art. 9 condition'}
         required

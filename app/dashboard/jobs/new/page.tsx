@@ -14,6 +14,7 @@ import { BannerSmall, Button, ListItemToggle, TextButton } from '@/components/ui
 import { apiMessage } from '@/lib/jobs/api'
 import { EMPTY_DRAFT, validateDraft } from '@/lib/jobs/draft'
 import { draftErrorsFrom, draftFromView, draftToBody } from '@/lib/jobs/draft-api'
+import { openJobPreview } from '@/lib/jobs/job-preview'
 import {
   useDepartments,
   useHiringCatalog,
@@ -252,6 +253,8 @@ function NewJobPage() {
         jobId={jobId}
         onSave={() => void save(false)}
         saveDisabled={locked}
+        // The preview shows the details as typed, saved or not.
+        onPreview={() => openJobPreview(jobId ?? created?.id ?? null, { draft })}
       />
 
       {/* `relative` makes this scroll area the box absolutely placed things
