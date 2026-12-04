@@ -1,12 +1,18 @@
 'use client'
 
-import { useState, type ReactNode } from 'react'
+import { useState, type PointerEvent, type ReactNode } from 'react'
 
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 import { Floating, clampLeft, toAnchor } from '@/components/jobs/floating'
 import { JOB_STATUS_META } from '@/components/jobs/job-status'
 import { PersonAvatar } from '@/components/jobs/person-avatar'
-import { AvatarStack } from '@/components/ui'
+import {
+  AvatarStack,
+  ListItemDefault,
+  ListItemMultiSelect,
+  ListItemSelected,
+  ListItemWithIcon,
+} from '@/components/ui'
 import {
   FilterLogic,
   FilterSelection,
@@ -15,6 +21,13 @@ import {
   SortSelection,
 } from '@/components/ui/filter'
 import { FILTER_MENU, FILTER_SEGMENT } from '@/components/ui/filter/filter.figma'
+import {
+  FloatingHeader,
+  FloatingInput,
+  FloatingInputSearch,
+  FloatingInputSection,
+  FloatingSubHeader,
+} from '@/components/ui/floating-input'
 import {
   FILTER_FIELDS,
   FILTER_FIELD_ORDER,
@@ -50,13 +63,8 @@ type FilterPopover =
   | { type: 'operator'; index: number; anchor: AnchorRect }
   | { type: 'direction'; anchor: AnchorRect }
 
-// The floating panel every picker shares: 220px, hairline, 10/12 radii.
-const panel = 'w-[220px] rounded-t-lg-10 rounded-b-lg-12 px-px pt-px pb-[5px] shadow-md'
-const rowBase =
-  'group flex h-[32px] w-full cursor-pointer items-center gap-[6px] rounded-sm-8 pr-[8px] pl-[6px] text-left transition-colors hover:bg-bg-transparent-light focus-visible:bg-bg-transparent-light focus-visible:outline-none'
-const rowText =
-  'min-w-0 flex-1 truncate text-body-s leading-19_5 text-text-secondary group-hover:text-text-primary group-focus-visible:text-text-primary'
-const hairline = 'border-b border-border-transparent-light'
+// Field rows' ids, so a hover can tell which field it is over.
+const FIELD_ROW = 'job-filter-field-'
 
 /** Below the trigger, right edges aligned — where the design hangs the Filter and Sort menus. */
 const belowRight = (anchor: AnchorRect) => (size: { width: number }) => ({
@@ -76,47 +84,6 @@ const belowSegment = (anchor: AnchorRect) => (size: { width: number }) => ({
   top: anchor.bottom + FILTER_MENU.top - FILTER_SEGMENT.height,
   left: clampLeft(anchor.left, size.width),
 })
-
-function PanelHeader({
-  title,
-  icon,
-  iconLabel,
-  onIconClick,
-}: {
-  title: string
-  icon: string
-  iconLabel: string
-  onIconClick: () => void
-}) {
-  return (
-    <div className={`flex h-[33px] shrink-0 items-center gap-[4px] p-[4px] ${hairline}`}>
-      <button
-        type="button"
-        aria-label={iconLabel}
-        onClick={onIconClick}
-        className="inline-flex size-[24px] cursor-pointer items-center justify-center rounded-sm-7 text-text-tertiary transition-colors hover:bg-bg-transparent-light hover:text-text-primary"
-      >
-        <DashboardIcon name={icon} size={14} />
-      </button>
-      <span className="min-w-0 flex-1 truncate text-body-s leading-19_5 font-medium text-text-primary">
-        {title}
-      </span>
-    </div>
-  )
-}
-
-/** The tick box inside an option row. Drawn, not an input: the row is the control. */
-function CheckMark({ checked }: { checked: boolean }) {
-  // Rows space their icon 6px from the label; a tick box sits 8px away.
-  return (
-    <span
-      aria-hidden="true"
-      className={`mr-[2px] flex size-[14px] shrink-0 items-center justify-center rounded-sm-5 transition-colors ${checked ? 'bg-bg-selection-controls-selected text-white' : 'border border-border-selection-controls-rest'}`}
-    >
-      {checked ? <DashboardIcon name="check-outline" size={12} /> : null}
-    </span>
-  )
-}
 
 function OptionVisual({ option, onChip = false }: { option: FilterOption; onChip?: boolean }) {
   if (option.status) {
@@ -143,10 +110,14 @@ interface OptionsListProps {
   options: FilterOption[]
   values: string[]
   onChange: (values: string[]) => void
+  /** A `FloatingHeader`, for the filter menu's second page. */
+  header?: ReactNode
+  /** A `FloatingSubHeader`, under the header. */
+  subHeader?: ReactNode
 }
 
-/** Search box, "Select all" and the tick-list of values for one field. */
-function OptionsList({ field, options, values, onChange }: OptionsListProps) {
+/** Search box, "Select all" and the tick-list of values for one field, in the design system's floating panel. */
+function OptionsList({ field, options, values, onChange, header, subHeader }: OptionsListProps) {
   const [query, setQuery] = useState('')
   const config = FILTER_FIELDS[field]
   const term = query.trim().toLowerCase()
@@ -169,66 +140,51 @@ function OptionsList({ field, options, values, onChange }: OptionsListProps) {
   }
 
   return (
-    <>
-      {config.searchable ? (
-        <div className={`flex h-[36px] shrink-0 items-center px-[10px] ${hairline}`}>
-          <input
+    <FloatingInput
+      width={220}
+      maxHeight={304}
+      header={header}
+      subHeader={subHeader}
+      search={
+        config.searchable ? (
+          <FloatingInputSearch
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder={`${config.label.replace('…', '')}…`}
             aria-label={`Search ${config.label}`}
-            className="w-full bg-transparent text-body-m leading-21 text-text-primary outline-none placeholder:text-text-tertiary"
           />
-        </div>
-      ) : null}
-      <ul
-        role="listbox"
-        aria-multiselectable="true"
-        aria-label={config.label}
-        className="flex max-h-[304px] flex-col gap-[2px] overflow-y-auto px-[4px] pt-[4px]"
-      >
+        ) : undefined
+      }
+      listProps={{ 'aria-label': config.label, 'aria-multiselectable': true }}
+    >
+      <FloatingInputSection>
         {config.searchable && shown.length > 1 ? (
-          <li role="none">
-            <button
-              type="button"
-              role="option"
-              aria-selected={allSelected}
-              onClick={toggleAll}
-              className={rowBase}
-            >
-              <CheckMark checked={allSelected} />
-              <span className={rowText}>Select all</span>
-            </button>
-          </li>
+          <ListItemMultiSelect
+            withIcon={false}
+            mainText="Select all"
+            selected={allSelected}
+            onChange={toggleAll}
+          />
         ) : null}
-        {shown.map((option) => {
-          const checked = values.includes(option.value)
-          return (
-            <li key={option.value} role="none">
-              <button
-                type="button"
-                role="option"
-                aria-selected={checked}
-                onClick={() => toggle(option.value)}
-                className={`${rowBase} ${checked ? 'bg-bg-transparent-light' : ''}`}
-              >
-                <CheckMark checked={checked} />
-                <span className="flex min-w-0 flex-1 items-center gap-[6px]">
-                  <OptionVisual option={option} />
-                  <span className={rowText}>{option.label}</span>
-                </span>
-              </button>
-            </li>
-          )
-        })}
-        {shown.length === 0 ? (
-          <li className="px-[6px] py-[8px] text-body-s leading-19_5 text-text-tertiary">
-            No matches
-          </li>
-        ) : null}
-      </ul>
-    </>
+        {shown.map((option) => (
+          <ListItemMultiSelect
+            key={option.value}
+            icon={<OptionVisual option={option} />}
+            withIcon={Boolean(option.status || option.avatarColour)}
+            mainText={option.label}
+            selected={values.includes(option.value)}
+            onChange={() => toggle(option.value)}
+          />
+        ))}
+        {shown.length === 0 ? <NoMatches /> : null}
+      </FloatingInputSection>
+    </FloatingInput>
   )
+}
+
+/** The row an empty search leaves: the design system's disabled list item. */
+function NoMatches() {
+  return <ListItemDefault withIcon={false} mainText="No matches" disabled />
 }
 
 interface FilterMenuProps {
@@ -278,147 +234,120 @@ function FilterMenu({ jobs, filters, anchor, align, onChange, onClose }: FilterM
     ? (filters.find((filter) => filter.field === flyout.field)?.values ?? [])
     : []
 
+  // Hovering a field with a fly-out opens it beside its row; any other row closes it.
+  function followPointer(event: PointerEvent<HTMLDivElement>) {
+    const row = (event.target as HTMLElement).closest<HTMLElement>('[role="option"]')
+    const key = row?.id.startsWith(FIELD_ROW)
+      ? (row.id.slice(FIELD_ROW.length) as FilterField)
+      : null
+    if (!row || !key || field) return
+    if (FILTER_FIELDS[key].flyout) {
+      if (flyout?.field !== key) openFlyout(key, row)
+    } else if (flyout) setFlyout(null)
+  }
+
+  // The flyout hangs 6px above its row, measured from the panel.
+  function openFlyout(key: FilterField, row: HTMLElement) {
+    const panelTop = row.closest('[data-floating-panel]')?.getBoundingClientRect().top ?? 0
+    setFlyout({ field: key, top: row.getBoundingClientRect().top - panelTop - 6 })
+  }
+
   return (
-    <Floating
-      anchor={anchor}
-      place={place}
-      // `fixed` already anchors the absolutely placed flyout below.
-      className={panel}
-      onClose={onClose}
-      focusFirstItem={false}
-    >
+    <Floating anchor={anchor} place={place} onClose={onClose} focusFirstItem={false}>
       {field ? (
-        <>
-          <PanelHeader
-            title={FILTER_FIELDS[field].label.replace('…', '')}
-            icon="chevron-left-outline"
-            iconLabel="Back to filters"
-            onIconClick={() => setField(null)}
-          />
-          <div
-            className={`flex h-[22px] shrink-0 items-center px-[8px] text-caption-s leading-none font-medium text-text-tertiary ${hairline}`}
-          >
-            {FILTER_FIELDS[field].operatorLabel}
-          </div>
-          <OptionsList
-            field={field}
-            options={filterOptions(jobs, field)}
-            values={current?.values ?? []}
-            onChange={(values) => setValues(field, values)}
-          />
-        </>
+        <OptionsList
+          field={field}
+          options={filterOptions(jobs, field)}
+          values={current?.values ?? []}
+          onChange={(values) => setValues(field, values)}
+          header={
+            <FloatingHeader
+              title={FILTER_FIELDS[field].label.replace('…', '')}
+              navigation="back"
+              navigationLabel="Back to filters"
+              onNavigate={() => setField(null)}
+            />
+          }
+          subHeader={
+            <FloatingSubHeader underline>{FILTER_FIELDS[field].operatorLabel}</FloatingSubHeader>
+          }
+        />
       ) : (
         <>
-          <PanelHeader
-            title="Filter"
-            icon="x-mark-outline"
-            iconLabel="Close"
-            onIconClick={onClose}
-          />
-          <div className={`flex h-[36px] shrink-0 items-center px-[10px] ${hairline}`}>
-            <input
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Filter by…"
-              aria-label="Find a filter"
-              className="w-full bg-transparent text-body-m leading-21 text-text-primary outline-none placeholder:text-text-tertiary"
-            />
-          </div>
-          <ul
-            role="menu"
-            aria-label="Filter by"
-            className="flex flex-col gap-[2px] px-[4px] pt-[4px]"
+          <FloatingInput
+            width={220}
+            header={<FloatingHeader title="Filter" navigation="close" onNavigate={onClose} />}
+            search={
+              <FloatingInputSearch
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Filter by…"
+                aria-label="Find a filter"
+              />
+            }
+            listProps={{ 'aria-label': 'Filter by' }}
+            onPointerMove={followPointer}
           >
-            {fields.map((key) => {
-              const config = FILTER_FIELDS[key]
-              const count = filters.find((filter) => filter.field === key)?.values.length ?? 0
-              const open = flyout?.field === key
-              // The flyout hangs 6px above its row, measured from the panel.
-              const openFlyout = (row: HTMLElement) => {
-                const panelTop = row.closest('.fixed')?.getBoundingClientRect().top ?? 0
-                setFlyout({ field: key, top: row.getBoundingClientRect().top - panelTop - 6 })
-              }
-              return (
-                <li key={key} role="none">
-                  <button
-                    type="button"
-                    role="menuitem"
-                    aria-haspopup={config.flyout ? 'menu' : undefined}
-                    aria-expanded={config.flyout ? open : undefined}
-                    onMouseEnter={(event) =>
-                      config.flyout ? openFlyout(event.currentTarget) : setFlyout(null)
-                    }
-                    onFocus={(event) =>
-                      config.flyout ? openFlyout(event.currentTarget) : setFlyout(null)
-                    }
-                    onClick={(event) =>
-                      config.flyout ? openFlyout(event.currentTarget) : setField(key)
-                    }
-                    className={`${rowBase} ${open ? 'bg-bg-transparent-light' : ''}`}
-                  >
-                    <span
-                      className={`inline-flex ${open ? 'text-text-secondary' : 'text-text-tertiary'}`}
-                    >
-                      <DashboardIcon name={config.icon} size={14} />
-                    </span>
-                    <span className={rowText}>{config.label}</span>
-                    {count > 0 ? (
-                      <span className="text-caption-s leading-none font-medium text-text-primary">
-                        {count}
-                      </span>
-                    ) : null}
-                    {config.flyout ? null : (
-                      <span className="inline-flex text-text-light">
-                        <DashboardIcon name="chevron-right-solid" size={14} />
-                      </span>
-                    )}
-                  </button>
-                </li>
-              )
-            })}
-            {fields.length === 0 ? (
-              <li className="px-[6px] py-[8px] text-body-s leading-19_5 text-text-tertiary">
-                No matches
-              </li>
-            ) : null}
-          </ul>
-
-          {flyout ? (
-            <ul
-              role="menu"
-              aria-label={FILTER_FIELDS[flyout.field].label}
-              style={{ top: flyout.top }}
-              className="absolute right-full flex w-[165px] flex-col gap-[2px] rounded-t-lg-10 rounded-b-lg-12 bg-bg-secondary p-[5px] shadow-md outline-[0.5px] -outline-offset-[0.5px] outline-border-transparent-medium"
-            >
-              {filterOptions(jobs, flyout.field).map((option) => {
-                const checked = flyoutValues.includes(option.value)
-                return (
-                  <li key={option.value} role="none">
-                    <button
-                      type="button"
-                      role="menuitemcheckbox"
-                      aria-checked={checked}
-                      onClick={() => toggleValue(flyout.field, option.value)}
-                      className={`${rowBase} ${checked ? 'bg-bg-transparent-light' : ''}`}
-                    >
-                      {option.status ? (
-                        <span
-                          className={`inline-flex ${checked ? 'text-text-secondary' : 'text-text-tertiary'}`}
-                        >
-                          <DashboardIcon name={JOB_STATUS_META[option.status].icon} size={14} />
-                        </span>
-                      ) : null}
-                      <span className={rowText}>{option.label}</span>
-                      {checked ? (
-                        <span className="inline-flex text-text-secondary">
-                          <DashboardIcon name="check-outline" size={14} />
-                        </span>
-                      ) : null}
-                    </button>
-                  </li>
+            <FloatingInputSection>
+              {fields.map((key) => {
+                const config = FILTER_FIELDS[key]
+                const count = filters.find((filter) => filter.field === key)?.values.length ?? 0
+                const row = {
+                  id: `${FIELD_ROW}${key}`,
+                  icon: <DashboardIcon name={config.icon} size={14} />,
+                  mainText: config.label,
+                  // How many values the field is filtered by.
+                  subText: count > 0 ? String(count) : undefined,
+                  subTextAlignment: 'right' as const,
+                }
+                return config.flyout ? (
+                  <ListItemDefault
+                    key={key}
+                    {...row}
+                    state={flyout?.field === key ? 'hover' : undefined}
+                    onClick={(event) => openFlyout(key, event.currentTarget)}
+                  />
+                ) : (
+                  <ListItemWithIcon
+                    key={key}
+                    {...row}
+                    trailingIcon={<DashboardIcon name="chevron-right-solid" size={14} />}
+                    onClick={() => setField(key)}
+                  />
                 )
               })}
-            </ul>
+              {fields.length === 0 ? <NoMatches /> : null}
+            </FloatingInputSection>
+          </FloatingInput>
+
+          {flyout ? (
+            <FloatingInput
+              width={165}
+              style={{ top: flyout.top }}
+              className="absolute right-full"
+              listProps={{
+                'aria-label': FILTER_FIELDS[flyout.field].label,
+                'aria-multiselectable': true,
+              }}
+            >
+              <FloatingInputSection>
+                {filterOptions(jobs, flyout.field).map((option) => (
+                  <ListItemSelected
+                    key={option.value}
+                    size={32}
+                    withIcon={Boolean(option.status)}
+                    icon={
+                      option.status ? (
+                        <DashboardIcon name={JOB_STATUS_META[option.status].icon} size={14} />
+                      ) : undefined
+                    }
+                    mainText={option.label}
+                    selected={flyoutValues.includes(option.value)}
+                    onClick={() => toggleValue(flyout.field, option.value)}
+                  />
+                ))}
+              </FloatingInputSection>
+            </FloatingInput>
           ) : null}
         </>
       )}
@@ -445,74 +374,45 @@ function DirectionRows({
     { value: 'desc', label: 'Descending Order', icon: 'bars-arrow-down-solid' },
   ]
   return (
-    <>
+    <FloatingInputSection>
       {rows.map((row) => (
-        <li key={row.value} role="none">
-          <button
-            type="button"
-            role="menuitemradio"
-            aria-checked={direction === row.value}
-            onClick={() => onPick(row.value)}
-            className={rowBase}
-          >
-            <span className="inline-flex text-text-tertiary">
-              <DashboardIcon name={row.icon} size={14} />
-            </span>
-            <span className={rowText}>{row.label}</span>
-            {direction === row.value ? (
-              <span className="inline-flex text-text-secondary">
-                <DashboardIcon name="check-outline" size={14} />
-              </span>
-            ) : null}
-          </button>
-        </li>
+        <ListItemSelected
+          key={row.value}
+          icon={<DashboardIcon name={row.icon} size={14} />}
+          mainText={row.label}
+          selected={direction === row.value}
+          onClick={() => onPick(row.value)}
+        />
       ))}
-    </>
+    </FloatingInputSection>
   )
 }
 
 /** The "Sort by" menu: a field list, then the direction. */
 function SortMenu({ sort, anchor, onChange, onClose }: SortMenuProps) {
   return (
-    <Floating
-      anchor={anchor}
-      place={belowRight(anchor)}
-      className={panel}
-      onClose={onClose}
-      focusFirstItem={false}
-    >
-      <PanelHeader title="Sort by" icon="x-mark-outline" iconLabel="Close" onIconClick={onClose} />
-      <ul role="menu" aria-label="Sort by" className="flex flex-col gap-[2px] px-[4px] pt-[4px]">
-        {SORT_FIELD_ORDER.map((key) => {
-          const active = sort?.field === key
-          return (
-            <li key={key} role="none">
-              <button
-                type="button"
-                role="menuitemradio"
-                aria-checked={active}
-                onClick={() => onChange({ field: key, direction: sort?.direction ?? 'asc' })}
-                className={`${rowBase} ${active ? 'bg-bg-transparent-light' : ''}`}
-              >
-                <span
-                  className={`inline-flex ${active ? 'text-text-secondary' : 'text-text-tertiary'}`}
-                >
-                  <DashboardIcon name={SORT_FIELDS[key].icon} size={14} />
-                </span>
-                <span className={rowText}>{SORT_FIELDS[key].label}</span>
-              </button>
-            </li>
-          )
-        })}
-        <li
-          role="separator"
-          className="mx-[-4px] -mt-[2px] mb-[2px] h-px bg-border-transparent-light"
-        />
+    <Floating anchor={anchor} place={belowRight(anchor)} onClose={onClose}>
+      <FloatingInput
+        width={220}
+        header={<FloatingHeader title="Sort by" navigation="close" onNavigate={onClose} />}
+        listProps={{ 'aria-label': 'Sort by' }}
+      >
+        <FloatingInputSection border>
+          {SORT_FIELD_ORDER.map((key) => (
+            <ListItemSelected
+              key={key}
+              icon={<DashboardIcon name={SORT_FIELDS[key].icon} size={14} />}
+              mainText={SORT_FIELDS[key].label}
+              selected={sort?.field === key}
+              onClick={() => onChange({ field: key, direction: sort?.direction ?? 'asc' })}
+            />
+          ))}
+        </FloatingInputSection>
         <DirectionRows
           direction={sort?.direction ?? null}
           onPick={(direction) => onChange({ field: sort?.field ?? 'datePosted', direction })}
         />
-      </ul>
+      </FloatingInput>
     </Floating>
   )
 }
@@ -723,17 +623,8 @@ function FilterPopovers({
 
   if (popover.type === 'direction') {
     return (
-      <Floating
-        anchor={popover.anchor}
-        place={belowSegment(popover.anchor)}
-        className={`${panel} pt-[5px]`}
-        onClose={onClose}
-      >
-        <ul
-          role="menu"
-          aria-label="Sort direction"
-          className="flex flex-col gap-[2px] px-[4px] pt-[4px]"
-        >
+      <Floating anchor={popover.anchor} place={belowSegment(popover.anchor)} onClose={onClose}>
+        <FloatingInput width={220} listProps={{ 'aria-label': 'Sort direction' }}>
           <DirectionRows
             direction={sort?.direction ?? null}
             onPick={(direction) => {
@@ -741,7 +632,7 @@ function FilterPopovers({
               onClose()
             }}
           />
-        </ul>
+        </FloatingInput>
       </Floating>
     )
   }
@@ -768,39 +659,23 @@ function FilterPopovers({
         ? (operators.find((o) => o.label.toLowerCase() === config.operatorLabel)?.key ?? 'is')
         : filter.operator
     return (
-      <Floating
-        anchor={popover.anchor}
-        place={belowSegment(popover.anchor)}
-        className={`${panel} pt-[5px]`}
-        onClose={onClose}
-      >
-        <ul
-          role="menu"
-          aria-label="Condition"
-          className="flex flex-col gap-[2px] px-[4px] pt-[4px]"
-        >
-          {operators.map((operator) => (
-            <li key={operator.key} role="none">
-              <button
-                type="button"
-                role="menuitemradio"
-                aria-checked={activeKey === operator.key}
+      <Floating anchor={popover.anchor} place={belowSegment(popover.anchor)} onClose={onClose}>
+        <FloatingInput width={220} listProps={{ 'aria-label': 'Condition' }}>
+          <FloatingInputSection>
+            {operators.map((operator) => (
+              <ListItemSelected
+                key={operator.key}
+                mainText={operator.label}
+                withIcon={false}
+                selected={activeKey === operator.key}
                 onClick={() => {
                   update({ operator: operator.value })
                   onClose()
                 }}
-                className={rowBase}
-              >
-                <span className={rowText}>{operator.label}</span>
-                {activeKey === operator.key ? (
-                  <span className="inline-flex text-text-secondary">
-                    <DashboardIcon name="check-outline" size={14} />
-                  </span>
-                ) : null}
-              </button>
-            </li>
-          ))}
-        </ul>
+              />
+            ))}
+          </FloatingInputSection>
+        </FloatingInput>
       </Floating>
     )
   }
@@ -809,7 +684,6 @@ function FilterPopovers({
     <Floating
       anchor={popover.anchor}
       place={belowSegment(popover.anchor)}
-      className={panel}
       onClose={onClose}
       focusFirstItem={false}
     >
@@ -829,6 +703,5 @@ function FilterPopovers({
   )
 }
 
-// The panel pieces are shared with the other floating menus of the jobs screens.
-export { FilterBar, FilterPopovers, PanelHeader, panel, rowBase, rowText }
+export { FilterBar, FilterPopovers }
 export type { FilterPopover }

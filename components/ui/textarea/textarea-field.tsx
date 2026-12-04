@@ -39,6 +39,12 @@ interface TextareaFieldProps extends Omit<TextareaHTMLAttributes<HTMLTextAreaEle
   /** Figma's ✨ show-sec_actions: a button pinned to the top right (Tertiary, Blue, 24px). */
   action?: ReactNode
   /**
+   * The text's own height in px, inside the toolbar and padding: it starts at
+   * `min` and scrolls past `max`. Not in Figma, whose field grows from 80px;
+   * for long text such as a job description. Rich text only.
+   */
+  editorHeight?: { min?: number; max?: number }
+  /**
    * Figma's Input/Rich-text: pasted formatting is kept, the text is laid out
    * in blocks (headings, paragraphs, lists) that can be dragged into a new
    * order, and there's no 500px cap. See rich-text.figma.ts.
@@ -170,6 +176,7 @@ const TextareaField = forwardRef<HTMLTextAreaElement, TextareaFieldProps>(functi
     onValueChange,
     action,
     richText = false,
+    editorHeight,
     disabled,
     readOnly,
     rows = 2,
@@ -485,6 +492,11 @@ const TextareaField = forwardRef<HTMLTextAreaElement, TextareaFieldProps>(functi
             onPointerMove={onEditorPointerMove}
             onKeyDown={onEditorKeyDown}
             dangerouslySetInnerHTML={initialHtml}
+            style={
+              editorHeight
+                ? { minHeight: editorHeight.min, maxHeight: editorHeight.max }
+                : undefined
+            }
             // Preflight strips list markers, so the editor puts them back.
             className={`min-h-0 w-full flex-1 overflow-y-auto break-words whitespace-pre-wrap outline-none [&_ol]:list-decimal [&_ol]:pl-[20px] [&_ul]:list-disc [&_ul]:pl-[20px] ${HIDE_NATIVE} ${textBox}`}
           />

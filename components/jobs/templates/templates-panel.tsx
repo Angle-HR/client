@@ -5,8 +5,8 @@ import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { DashboardIcon } from '@/components/dashboard/nav-config'
-import { Floating, clampLeft, toAnchor } from '@/components/jobs/floating'
-import { MenuRow } from '@/components/jobs/job-menus'
+import { clampLeft, toAnchor } from '@/components/jobs/floating'
+import { FloatingMenu, MenuRow } from '@/components/jobs/job-menus'
 import { GroupLabel, formatPostedDate, dotted } from '@/components/jobs/job-status'
 import { JobToast } from '@/components/jobs/job-toast'
 import { CARD_SURFACE, ChipGlyph } from '@/components/jobs/jobs-board'
@@ -22,6 +22,7 @@ import {
   RadioButton,
   TextInput,
 } from '@/components/ui'
+import { FloatingInputSection } from '@/components/ui/floating-input'
 import { apiMessage } from '@/lib/jobs/api'
 import { exportTemplates, groupTemplates, searchTemplates } from '@/lib/jobs/templates'
 import { useJobTemplates } from '@/lib/queries'
@@ -608,20 +609,17 @@ function TemplatesPanel({ view, search }: TemplatesPanelProps) {
       ) : null}
 
       {menu && menuTemplate ? (
-        <Floating
+        <FloatingMenu
+          label={`Actions for ${menuTemplate.title}`}
           anchor={menu.anchor}
           onClose={() => setMenu(null)}
           place={({ width, height }) => ({
             left: clampLeft(menu.anchor.left - width - 3, width),
             top: Math.max(8, Math.min(menu.anchor.top, window.innerHeight - height - 6)),
           })}
-          className="w-[190px] rounded-t-lg-10 rounded-b-lg-12 p-[5px] shadow-md"
+          width={190}
         >
-          <ul
-            role="menu"
-            aria-label={`Actions for ${menuTemplate.title}`}
-            className="flex flex-col gap-[2px]"
-          >
+          <FloatingInputSection>
             <MenuRow
               icon="rectangle-group-solid"
               label="Use"
@@ -673,10 +671,10 @@ function TemplatesPanel({ view, search }: TemplatesPanelProps) {
                 setDialog({ type: 'export', ids: [menuTemplate.id] })
               }}
             />
-            <li role="presentation" className="h-px" />
+          </FloatingInputSection>
+          <FloatingInputSection>
             <MenuRow
               icon="trash-solid"
-              iconSize={14}
               label="Delete"
               danger
               onClick={() => {
@@ -684,8 +682,8 @@ function TemplatesPanel({ view, search }: TemplatesPanelProps) {
                 setDialog({ type: 'delete', ids: [menuTemplate.id] })
               }}
             />
-          </ul>
-        </Floating>
+          </FloatingInputSection>
+        </FloatingMenu>
       ) : null}
 
       {dialog?.type === 'delete' ? (

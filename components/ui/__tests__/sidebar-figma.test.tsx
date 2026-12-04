@@ -424,3 +424,20 @@ describe('Side-bar/Company Selector matches Figma (4048:67662, items 4048:67434)
     expect(classes(themeRow)).not.toContain('bg-bg-transparent-light')
   })
 })
+
+describe('SidebarItem disabled (not in Figma)', () => {
+  it('renders plain text that cannot be clicked or focused, with no hover', () => {
+    const onClick = vi.fn()
+    render(
+      <SidebarItem label="Candidates" href="/dashboard/candidates" disabled onClick={onClick} />,
+    )
+    const item = screen.getByText('Candidates').closest('[aria-disabled="true"]')
+    expect(item).not.toBeNull()
+    expect(item?.tagName).toBe('SPAN')
+    expect(screen.queryByRole('link')).toBeNull()
+    expect(classes(item)).toContain('text-text-tertiary')
+    expect(classes(item).some((c) => c.startsWith('hover:'))).toBe(false)
+    fireEvent.click(item!)
+    expect(onClick).not.toHaveBeenCalled()
+  })
+})

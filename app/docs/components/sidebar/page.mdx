@@ -32,12 +32,13 @@ import { CompanySelector, Sidebar, SidebarGroupItem, SidebarItem } from '@/compo
 
 <Example name="sidebar/states" />
 
-| State   | Fill                                          | Text and icon                        |
-| ------- | --------------------------------------------- | ------------------------------------ |
-| Rest    | None                                          | text/Secondary (#666, #b3b3b3 dark)  |
-| Hover   | bg/Transparent/lighter (black 2%, white 3%)   | text/primary (#333, #ebebeb dark)    |
-| Click   | bg/Transparent/light (black 4%, white 6%)     | text/primary. It keeps this on hover |
-| Loading | The [Skeleton](/docs/components/skeleton) bar | –                                    |
+| State                   | Fill                                          | Text and icon                             |
+| ----------------------- | --------------------------------------------- | ----------------------------------------- |
+| Rest                    | None                                          | text/Secondary (#666, #b3b3b3 dark)       |
+| Hover                   | bg/Transparent/lighter (black 2%, white 3%)   | text/primary (#333, #ebebeb dark)         |
+| Click                   | bg/Transparent/light (black 4%, white 6%)     | text/primary. It keeps this on hover      |
+| Loading                 | The [Skeleton](/docs/components/skeleton) bar | –                                         |
+| Disabled (not in Figma) | None, and no hover                            | text/tertiary. Not clickable or focusable |
 
 Titles use the same rest and hover colours, with the fill across the whole row.
 
@@ -83,6 +84,7 @@ The sidebar is a `nav` named "Primary". The current page's item has `aria-curren
 **Not in Figma, kept in code:**
 
 - On the closed rail each item is named by its label (`aria-label`), and the tooltip also shows on keyboard focus.
+- `disabled` greys out an item whose page isn't built yet. It renders as plain text with `aria-disabled`, so it can't be clicked or tabbed to. On staging every entry except Jobs is disabled.
 - Figma has no focus state for items, titles or the selector row. Keyboard focus shows the browser's own focus ring.
 - Escape and a click outside close the selector's menu.
 - Reduced motion turns off the group and menu motion.

@@ -15,6 +15,8 @@ const ROWS = [
   { state: 'Unread', props: { unread: true } },
   { state: 'With a tag', props: { tag: <Tag label="New" color="blue" size="xs" /> } },
   { state: 'Loading', props: { loading: true } },
+  // Not in Figma: a page that isn't ready yet.
+  { state: 'Disabled (not in Figma)', props: { disabled: true } },
 ]
 
 export default function SidebarStates() {

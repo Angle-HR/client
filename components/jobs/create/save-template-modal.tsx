@@ -72,8 +72,6 @@ function SaveTemplateModal({
           setErrors((current) => ({ ...current, description: undefined }))
         }}
         showToolbar={false}
-        // 80px tall in the design, edge to edge.
-        className="[&_textarea]:h-[54px] [&_textarea]:resize-none"
         showHelper
         helperText="No special characters, 30 words max."
         errorText={errors.description}

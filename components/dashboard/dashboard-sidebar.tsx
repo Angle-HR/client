@@ -144,6 +144,7 @@ function DashboardSidebar({
             label="Help"
             href="/dashboard/help"
             icon={<NavIcon name="question-mark" />}
+            disabled
             collapsed={collapsed}
           />
         ) : undefined
@@ -158,6 +159,7 @@ function DashboardSidebar({
             icon={<NavIcon name={link.icon} />}
             notificationCount={link.notificationCount}
             unread={link.unread}
+            disabled={link.disabled}
             active={pathname === link.href}
             collapsed={collapsed}
           />
@@ -174,6 +176,7 @@ function DashboardSidebar({
             href: item.href,
             icon: <NavIcon name={item.icon} />,
             active: pathname === item.href,
+            disabled: item.disabled,
             collapsed,
           }))}
         />

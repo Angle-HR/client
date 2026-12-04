@@ -360,7 +360,7 @@ function QuestionRow({
     <li
       onDragOver={onDragOver}
       onDrop={onDrop}
-      className={`group flex h-[28px] items-center gap-[10px] rounded-[7px] px-[8px] transition-opacity hover:bg-light-grey-2 ${dragging ? 'opacity-40' : ''}`}
+      className={`group flex h-[28px] items-center gap-[10px] rounded-[7px] px-[8px] transition-opacity hover:bg-bg-transparent-lighter ${dragging ? 'opacity-40' : ''}`}
     >
       <span
         draggable={!question.locked}
@@ -372,9 +372,7 @@ function QuestionRow({
         onDragEnd={onDragEnd}
         aria-label={question.locked ? undefined : 'Drag to reorder'}
         className={`flex size-[14px] shrink-0 items-center justify-center text-text-tertiary ${
-          question.locked
-            ? 'cursor-default text-light-grey-7'
-            : 'cursor-grab active:cursor-grabbing'
+          question.locked ? 'cursor-default text-text-light' : 'cursor-grab active:cursor-grabbing'
         }`}
       >
         <DashboardIcon name="grip-vertical-solid" size={12} />
@@ -385,7 +383,7 @@ function QuestionRow({
       </span>
 
       {rightText ? (
-        <span className="max-w-[260px] shrink truncate text-body-xs text-light-grey-7">
+        <span className="max-w-[260px] shrink truncate text-body-xs text-text-light">
           {rightText}
         </span>
       ) : null}
@@ -405,7 +403,7 @@ function QuestionRow({
         onClick={onRemove}
         disabled={question.locked}
         aria-label={`Delete ${question.label}`}
-        className="flex size-[24px] shrink-0 items-center justify-center rounded-[7px] text-text-secondary hover:bg-bg-transparent-light disabled:cursor-not-allowed disabled:text-light-grey-7 disabled:hover:bg-transparent"
+        className="flex size-[24px] shrink-0 items-center justify-center rounded-[7px] text-text-secondary hover:bg-bg-transparent-light disabled:cursor-not-allowed disabled:text-text-light disabled:hover:bg-transparent"
       >
         <DashboardIcon name="trash-solid" size={14} />
       </button>
