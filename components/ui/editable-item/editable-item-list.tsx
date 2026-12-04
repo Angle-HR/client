@@ -44,8 +44,8 @@ interface EditableItemListProps<T> {
   onMove: (from: number, to: number) => void
   /** Renders a row: usually an EditableItem with `handle={{ ...handle, 'aria-label': … }}`. */
   children: (item: T, index: number, reorder: ReorderState) => ReactNode
-  /** Space between rows. Figma's Form blocks use 6px. */
-  gap?: 6 | 4 | 8
+  /** Space between rows. Figma's Form blocks use 6px; the application form's question rows 10px. */
+  gap?: 6 | 4 | 8 | 10
   className?: string
 }
 
@@ -61,7 +61,7 @@ interface Drag {
   settling: boolean
 }
 
-const GAP = { 4: 'gap-[4px]', 6: 'gap-[6px]', 8: 'gap-[8px]' } as const
+const GAP = { 4: 'gap-[4px]', 6: 'gap-[6px]', 8: 'gap-[8px]', 10: 'gap-[10px]' } as const
 
 /** Where a row whose centre is at `centre` lands, given where the rows sit. */
 function slotFor(drag: Drag, centre: number) {
