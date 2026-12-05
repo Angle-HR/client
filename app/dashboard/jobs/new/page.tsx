@@ -14,6 +14,7 @@ import { BannerSmall, Button, ListItemToggle, TextButton } from '@/components/ui
 import { apiMessage } from '@/lib/jobs/api'
 import { EMPTY_DRAFT, validateDraft } from '@/lib/jobs/draft'
 import { draftErrorsFrom, draftFromView, draftToBody } from '@/lib/jobs/draft-api'
+import { openJobPreview } from '@/lib/jobs/job-preview'
 import {
   useDepartments,
   useHiringCatalog,
@@ -252,6 +253,8 @@ function NewJobPage() {
         jobId={jobId}
         onSave={() => void save(false)}
         saveDisabled={locked}
+        // The preview shows the details as typed, saved or not.
+        onPreview={() => openJobPreview(jobId ?? created?.id ?? null, { draft })}
       />
 
       {/* `relative` makes this scroll area the box absolutely placed things
@@ -341,22 +344,24 @@ function NewJobPage() {
           {/* One block in the design: the toggle, then the actions 10px below. */}
           <div className="flex flex-col items-start gap-[10px] pt-[10px] pb-[32px]">
             {mode === 'create' ? (
-              <ListItemToggle
-                mainText="Save as template"
-                // The design sets this row flush with the form edge, at its own
-                // width: 138px in Figma. Hugging the text rather than fixing
-                // 138px keeps "Save as template" whole when the browser's font
-                // renders a pixel or two wider than Figma's.
-                className="w-fit! px-0!"
-                checked={draft.saveAsTemplate}
-                // Switching it on asks for the template's details; they are
-                // saved from that dialog, and cancelling switches it back off.
-                onChange={(saveAsTemplate) => {
-                  change({ saveAsTemplate })
-                  if (saveAsTemplate) setSavingTemplate(true)
-                  else setPendingTemplate(null)
-                }}
-              />
+              // The row hugs its text (138px in Figma) rather than fixing 138px,
+              // so "Save as template" stays whole when the browser's font
+              // renders a pixel or two wider than Figma's.
+              <div className="w-fit">
+                <ListItemToggle
+                  mainText="Save as template"
+                  // Flush with the form edge: Figma's unpadded row.
+                  padded={false}
+                  checked={draft.saveAsTemplate}
+                  // Switching it on asks for the template's details; they are
+                  // saved from that dialog, and cancelling switches it back off.
+                  onChange={(saveAsTemplate) => {
+                    change({ saveAsTemplate })
+                    if (saveAsTemplate) setSavingTemplate(true)
+                    else setPendingTemplate(null)
+                  }}
+                />
+              </div>
             ) : null}
             <div className="flex gap-[12px]">
               <Button

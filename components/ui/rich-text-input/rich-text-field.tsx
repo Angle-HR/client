@@ -1,6 +1,5 @@
 'use client'
 
-
 import { TextareaField } from '../textarea/textarea-field'
 
 import { RICH_TEXT_LAYOUT, type RichTextState } from './rich-text.figma'
@@ -24,6 +23,12 @@ interface RichTextFieldProps {
   /** Figma's ✨ show-sec_actions: a button pinned to the top right. */
   showActionButton?: boolean
   actionButton?: ReactNode
+  /**
+   * The text's own height in px, inside the toolbar and padding: it starts at
+   * `min` and scrolls past `max`. Not in Figma, whose field grows from 80px;
+   * for long text such as a job description. Rich text only.
+   */
+  editorHeight?: { min?: number; max?: number }
   disabled?: boolean
   readOnly?: boolean
   required?: boolean

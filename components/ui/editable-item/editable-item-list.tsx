@@ -15,7 +15,9 @@ import { flushSync } from 'react-dom'
 // the code's own. While the pointer is down the row follows it 1:1 (transform
 // written straight onto the row, no React render per move); the rows it passes
 // slide out of the way; on release it settles into its slot, then the list
-// reorders. Keyboard moves are instant.
+// reorders. With `dropIndicator` a blue line also marks the top of the space
+// opened for the row.
+// Keyboard moves are instant.
 
 /** How far rows slide and the dragged row settles. */
 const SLIDE = 'transform 200ms var(--ease-out-strong)'
@@ -44,8 +46,13 @@ interface EditableItemListProps<T> {
   onMove: (from: number, to: number) => void
   /** Renders a row: usually an EditableItem with `handle={{ ...handle, 'aria-label': … }}`. */
   children: (item: T, index: number, reorder: ReorderState) => ReactNode
-  /** Space between rows. Figma's Form blocks use 6px. */
-  gap?: 6 | 4 | 8
+  /** Space between rows. Figma's Form blocks use 6px; the application form's question rows 10px. */
+  gap?: 6 | 4 | 8 | 10
+  /**
+   * While dragging, draw a blue line, with a pointer at each end, along the
+   * top of the space the rows open for the dragged one.
+   */
+  dropIndicator?: boolean
   className?: string
 }
 
@@ -57,11 +64,13 @@ interface Drag {
   dy: number
   rows: HTMLElement[]
   rects: DOMRect[]
+  /** The list's top when the drag began, for placing the drop line. */
+  listTop: number
   reduce: boolean
   settling: boolean
 }
 
-const GAP = { 4: 'gap-[4px]', 6: 'gap-[6px]', 8: 'gap-[8px]' } as const
+const GAP = { 4: 'gap-[4px]', 6: 'gap-[6px]', 8: 'gap-[8px]', 10: 'gap-[10px]' } as const
 
 /** Where a row whose centre is at `centre` lands, given where the rows sit. */
 function slotFor(drag: Drag, centre: number) {
@@ -91,9 +100,11 @@ function EditableItemList<T>({
   onMove,
   children,
   gap = 6,
+  dropIndicator = false,
   className = '',
 }: EditableItemListProps<T>) {
   const listRef = useRef<HTMLDivElement>(null)
+  const lineRef = useRef<HTMLDivElement>(null)
   const drag = useRef<Drag | null>(null)
   const [dragging, setDragging] = useState<number | null>(null)
   const [announcement, setAnnouncement] = useState('')
@@ -110,8 +121,28 @@ function EditableItemList<T>({
     setAnnouncement(`Moved to position ${to + 1} of ${items.length}.`)
   }
 
+  /** Puts the drop line in the gap the dragged row would land in, or hides it. */
+  function placeLine(current: Drag | null) {
+    const line = lineRef.current
+    if (!line) return
+    if (!current || current.target === current.index) {
+      line.style.opacity = '0'
+      return
+    }
+    const { rects, index, target, listTop } = current
+    const half = (parseFloat(getComputedStyle(listRef.current!).rowGap) || 0) / 2
+    // The open slot's top: moving down, the rows passed shift up and the slot
+    // ends where the target row ended; moving up, it starts where the target started.
+    const slotTop =
+      target > index ? rects[target]!.bottom - rects[index]!.height : rects[target]!.top
+    const y = slotTop - half
+    line.style.transform = `translateY(${y - listTop}px)`
+    line.style.opacity = '1'
+  }
+
   /** Moves the siblings the dragged row has passed out of its way. */
   function shiftSiblings(current: Drag) {
+    if (dropIndicator) placeLine(current)
     const { rows, rects, index, target } = current
     const next = rects[index + 1] ?? rects[index - 1]
     const spacing = next ? Math.abs(next.top - rects[index]!.top) - rects[index]!.height : 0
@@ -134,6 +165,7 @@ function EditableItemList<T>({
       row.style.transform = ''
       row.style.zIndex = ''
     }
+    placeLine(null)
     drag.current = null
     if (commit && current.target !== current.index) {
       announce(current.target)
@@ -195,6 +227,7 @@ function EditableItemList<T>({
       dy: 0,
       rows,
       rects: rows.map((row) => row.getBoundingClientRect()),
+      listTop: listRef.current!.getBoundingClientRect().top,
       reduce,
       settling: false,
     }
@@ -278,8 +311,22 @@ function EditableItemList<T>({
         onPointerCancel={onPointerCancel}
         onLostPointerCapture={onPointerCancel}
         onKeyDown={onKeyDown}
-        className={`flex flex-col ${GAP[gap]} ${className}`}
+        className={`relative flex flex-col ${GAP[gap]} ${className}`}
       >
+        {dropIndicator ? (
+          // Out of the flex flow, centred on its own top so translateY lands its middle on the gap.
+          // Below the dragged row (z-index 1), so the lifted card covers it.
+          <div
+            ref={lineRef}
+            aria-hidden="true"
+            style={{ opacity: 0 }}
+            className="pointer-events-none absolute inset-x-0 top-0 z-0 -mt-[4px] flex h-[8px] items-center text-border-blue-accent"
+          >
+            <span className="size-0 border-y-[4px] border-l-[5px] border-y-transparent border-l-current" />
+            <span className="h-[2px] flex-1 bg-current" />
+            <span className="size-0 border-y-[4px] border-r-[5px] border-y-transparent border-r-current" />
+          </div>
+        ) : null}
         {items.map((item, index) => (
           <div key={getKey(item)} data-reorder-row="" className="relative">
             {children(item, index, { handle, dragging: dragging === index })}

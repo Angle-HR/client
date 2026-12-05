@@ -6,8 +6,15 @@ import { createPortal } from 'react-dom'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 import { Floating, toAnchor } from '@/components/jobs/floating'
 import { DescribeArt } from '@/components/jobs/job-art'
-import { PanelHeader, panel, rowBase, rowText } from '@/components/jobs/job-filters'
-import { Button, Modal, ModalActions, RichTextInput } from '@/components/ui'
+import {
+  Button,
+  ListItemDefault,
+  ListItemWithIcon,
+  Modal,
+  ModalActions,
+  RichTextInput,
+} from '@/components/ui'
+import { FloatingHeader, FloatingInput, FloatingInputSection } from '@/components/ui/floating-input'
 import {
   CONNECT_ERRORS,
   GENERATE_STEPS,
@@ -67,8 +74,6 @@ const underRight = (anchor: AnchorRect) => (size: { width: number }) => ({
   top: anchor.bottom + 1,
   left: Math.max(8, anchor.right - size.width),
 })
-
-const separator = 'mx-[-4px] h-px bg-border-transparent-light'
 
 function ProgressList({ run }: { run: Run }) {
   return (
@@ -205,12 +210,7 @@ function DescribePanel({ onClose }: { onClose: () => void }) {
       className="fixed top-[49px] right-[5px] bottom-[5px] z-40 flex w-[350px] flex-col border-l-[0.5px] border-border-transparent-medium bg-bg-secondary"
     >
       <div className="relative">
-        <PanelHeader
-          title="Describe what to improve"
-          icon="chevron-left-outline"
-          iconLabel="Back"
-          onIconClick={onClose}
-        />
+        <FloatingHeader title="Describe what to improve" navigation="back" onNavigate={onClose} />
         <button
           type="button"
           aria-label="Close"
@@ -345,8 +345,10 @@ function DescriptionField({
   }
 
   const trigger = (
-    <button
-      type="button"
+    <Button
+      variant="tertiary"
+      accent="blue"
+      size="sm"
       aria-haspopup={hasDraft ? 'menu' : undefined}
       aria-expanded={hasDraft ? menu !== null : undefined}
       disabled={run !== null}
@@ -362,12 +364,12 @@ function DescriptionField({
         )
       }}
       // Sits 2px into the editor's padding, so its right edge is 10px from the border.
-      className={`-mr-[2px] flex h-[24px] shrink-0 cursor-pointer items-center gap-[4px] rounded-sm-7 px-[8px] text-body-s leading-none font-medium text-text-btn-blue-tertiary transition-colors hover:bg-bg-transparent-light disabled:cursor-default disabled:opacity-60 ${menu ? 'bg-bg-transparent-light' : ''}`}
+      className="-mr-[2px]"
+      iconPrefix={<DashboardIcon name="sparkles-solid" size={14} />}
+      iconSuffix={hasDraft ? <DashboardIcon name="chevron-down-solid" size={14} /> : undefined}
     >
-      <DashboardIcon name="sparkles-solid" size={14} />
       {hasDraft ? 'Edit with AI' : 'Generate'}
-      {hasDraft ? <DashboardIcon name="chevron-down-solid" size={14} /> : null}
-    </button>
+    </Button>
   )
 
   return (
@@ -385,8 +387,9 @@ function DescriptionField({
         toolbarAction={trigger}
         showHelper
         helperText="Clear and specific wins"
-        // Height limits are the designer's: 237px minimum, 500px maximum.
-        className="[&_[contenteditable]]:max-h-[444px] [&_[contenteditable]]:min-h-[181px] [&_[contenteditable]]:overflow-y-auto"
+        // Height limits are the designer's: 237px minimum, 500px maximum for
+        // the field, so 181px to 444px for the text inside its toolbar and padding.
+        editorHeight={{ min: 181, max: 444 }}
       />
       {run ? <ProgressList run={run} /> : null}
 
@@ -402,103 +405,54 @@ function DescriptionField({
         <Floating
           anchor={menu.anchor}
           place={underRight(menu.anchor)}
-          className={panel}
           onClose={() => setMenu(null)}
         >
-          <ul role="menu" aria-label="Edit with AI" className="flex flex-col px-[4px] pt-[4px]">
-            <li role="none">
-              <button
-                type="button"
-                role="menuitem"
+          <FloatingInput width={220} listProps={{ 'aria-label': 'Edit with AI' }}>
+            <FloatingInputSection border>
+              <ListItemDefault
+                icon={<DashboardIcon name="sparkles-solid" size={14} />}
+                mainText="Regenerate from scratch"
                 onClick={() =>
                   start(GENERATE_STEPS, draftDescription({ title, team, context: '' }))
                 }
-                className={rowBase}
-              >
-                <span className="inline-flex text-text-tertiary">
-                  <DashboardIcon name="sparkles-solid" size={14} />
-                </span>
-                <span className={rowText}>Regenerate from scratch</span>
-              </button>
-            </li>
-            <li role="separator" className={`my-[2px] ${separator}`} />
-            <li role="none">
-              <button
-                type="button"
-                role="menuitem"
+              />
+            </FloatingInputSection>
+            <FloatingInputSection border>
+              <ListItemDefault
+                icon={<DashboardIcon name="scissors-solid" size={14} />}
+                mainText="Make it shorter"
                 onClick={() => start(editSteps('Making it shorter'), shortenDescription(value))}
-                className={rowBase}
-              >
-                <span className="inline-flex text-text-tertiary">
-                  <DashboardIcon name="scissors-solid" size={14} />
-                </span>
-                <span className={rowText}>Make it shorter</span>
-              </button>
-            </li>
-            <li role="none">
-              <button
-                type="button"
-                role="menuitem"
+              />
+              <ListItemDefault
+                icon={<DashboardIcon name="bars-3-bottom-left-solid" size={14} />}
+                mainText="Make it Longer"
                 onClick={() => start(editSteps('Making it longer'), lengthenDescription(value))}
-                className={rowBase}
-              >
-                <span className="inline-flex text-text-tertiary">
-                  <DashboardIcon name="bars-3-bottom-left-solid" size={14} />
-                </span>
-                <span className={rowText}>Make it Longer</span>
-              </button>
-            </li>
-            <li role="none">
-              <button
-                type="button"
-                role="menuitem"
-                aria-haspopup="menu"
+              />
+              <ListItemWithIcon
+                icon={<DashboardIcon name="arrow-trending-up-outline" size={14} />}
+                mainText="Improve the content"
+                trailingIcon={<DashboardIcon name="chevron-right-outline" size={14} />}
                 onClick={() => setMenu({ type: 'improve', anchor: menu.anchor })}
-                className={rowBase}
-              >
-                <span className="inline-flex text-text-tertiary">
-                  <DashboardIcon name="arrow-trending-up-outline" size={14} />
-                </span>
-                <span className={rowText}>Improve the content</span>
-                <span className="inline-flex text-text-light">
-                  <DashboardIcon name="chevron-right-outline" size={14} />
-                </span>
-              </button>
-            </li>
-            <li role="none">
-              <button
-                type="button"
-                role="menuitem"
+              />
+              <ListItemDefault
+                icon={<DashboardIcon name="pencil-square-solid" size={14} />}
+                mainText="Describe a change"
                 onClick={() => setMenu({ type: 'describe' })}
-                className={rowBase}
-              >
-                <span className="inline-flex text-text-tertiary">
-                  <DashboardIcon name="pencil-square-solid" size={14} />
-                </span>
-                <span className={rowText}>Describe a change</span>
-              </button>
-            </li>
-            <li role="separator" className={`my-[2px] ${separator}`} />
-            <li role="none">
-              <button
-                type="button"
-                role="menuitem"
+              />
+            </FloatingInputSection>
+            <FloatingInputSection>
+              <ListItemDefault
+                danger
+                icon={<DashboardIcon name="trash-solid" size={14} />}
+                mainText="Clear description"
                 onClick={() => {
                   setMenu(null)
                   setDrafted(false)
                   onChange('')
                 }}
-                className={`${rowBase} text-text-error`}
-              >
-                <span className="inline-flex">
-                  <DashboardIcon name="trash-solid" size={14} />
-                </span>
-                <span className="min-w-0 flex-1 truncate text-body-s leading-19_5">
-                  Clear description
-                </span>
-              </button>
-            </li>
-          </ul>
+              />
+            </FloatingInputSection>
+          </FloatingInput>
         </Floating>
       ) : null}
 
@@ -506,52 +460,39 @@ function DescriptionField({
         <Floating
           anchor={menu.anchor}
           place={underRight(menu.anchor)}
-          className={panel}
           onClose={() => setMenu(null)}
         >
-          <PanelHeader
-            title="Improve the content"
-            icon="chevron-left-outline"
-            iconLabel="Back"
-            onIconClick={() => setMenu({ type: 'edits', anchor: menu.anchor })}
-          />
-          <ul
-            role="menu"
-            aria-label="Improve the content"
-            className="flex flex-col gap-[2px] px-[4px] pt-[4px]"
+          <FloatingInput
+            width={220}
+            header={
+              <FloatingHeader
+                title="Improve the content"
+                navigation="back"
+                onNavigate={() => setMenu({ type: 'edits', anchor: menu.anchor })}
+              />
+            }
+            listProps={{ 'aria-label': 'Improve the content' }}
           >
-            {IMPROVEMENTS.map((improvement) => (
-              <li key={improvement.value} role="none">
-                <button
-                  type="button"
-                  role="menuitem"
+            <FloatingInputSection border>
+              {IMPROVEMENTS.map((improvement) => (
+                <ListItemDefault
+                  key={improvement.value}
+                  icon={<DashboardIcon name="circle-empty-solid" size={14} />}
+                  mainText={improvement.label}
                   onClick={() =>
                     start(editSteps(improvement.step), improveDescription(value, improvement.value))
                   }
-                  className={rowBase}
-                >
-                  <span className="inline-flex text-text-tertiary">
-                    <DashboardIcon name="circle-empty-solid" size={14} />
-                  </span>
-                  <span className={rowText}>{improvement.label}</span>
-                </button>
-              </li>
-            ))}
-            <li role="separator" className={`-mt-[2px] mb-[2px] ${separator}`} />
-            <li role="none">
-              <button
-                type="button"
-                role="menuitem"
+                />
+              ))}
+            </FloatingInputSection>
+            <FloatingInputSection>
+              <ListItemDefault
+                icon={<DashboardIcon name="pencil-square-solid" size={14} />}
+                mainText="Describe what to improve"
                 onClick={() => setMenu({ type: 'describe' })}
-                className={rowBase}
-              >
-                <span className="inline-flex text-text-tertiary">
-                  <DashboardIcon name="pencil-square-solid" size={14} />
-                </span>
-                <span className={rowText}>Describe what to improve</span>
-              </button>
-            </li>
-          </ul>
+              />
+            </FloatingInputSection>
+          </FloatingInput>
         </Floating>
       ) : null}
 

@@ -7,7 +7,16 @@ import { Floating, clampLeft, toAnchor } from '@/components/jobs/floating'
 import { StartThumbnail } from '@/components/jobs/job-art'
 import { dotted } from '@/components/jobs/job-status'
 import { PersonAvatar } from '@/components/jobs/person-avatar'
-import { Button, Chip, Modal, ModalActions, Tag, TextInput } from '@/components/ui'
+import {
+  Button,
+  Chip,
+  ListItemSelected,
+  Modal,
+  ModalActions,
+  Tag,
+  TextInput,
+} from '@/components/ui'
+import { FloatingInput, FloatingInputSection } from '@/components/ui/floating-input'
 import { TEMPLATE_SORTS, searchTemplates, sortTemplates } from '@/lib/jobs/templates'
 
 import type { AnchorRect } from '@/components/jobs/floating'
@@ -297,33 +306,22 @@ function ChooseTemplateModal({
             top: sortAnchor.bottom + 3,
             left: clampLeft(sortAnchor.right - width, width),
           })}
-          className="w-[146px] rounded-t-lg-10 rounded-b-lg-12 p-[5px] shadow-md"
         >
-          <ul role="menu" aria-label="Sort templates" className="flex flex-col gap-[2px]">
-            {TEMPLATE_SORTS.map((item) => (
-              <li key={item.value} role="none">
-                <button
-                  type="button"
-                  role="menuitemradio"
-                  aria-checked={item.value === sort}
+          <FloatingInput width={146} listProps={{ 'aria-label': 'Sort templates' }}>
+            <FloatingInputSection>
+              {TEMPLATE_SORTS.map((item) => (
+                <ListItemSelected
+                  key={item.value}
+                  mainText={item.label}
+                  selected={item.value === sort}
                   onClick={() => {
                     setSort(item.value)
                     setSortAnchor(null)
                   }}
-                  className="group flex h-[32px] w-full cursor-pointer items-center justify-between rounded-sm-8 px-[6px] text-left transition-colors hover:bg-bg-transparent-light focus-visible:bg-bg-transparent-light focus-visible:outline-none"
-                >
-                  <span className="text-body-s leading-19_5 text-text-secondary group-hover:text-text-primary">
-                    {item.label}
-                  </span>
-                  {item.value === sort ? (
-                    <span className="inline-flex text-text-secondary">
-                      <DashboardIcon name="check-outline" size={14} />
-                    </span>
-                  ) : null}
-                </button>
-              </li>
-            ))}
-          </ul>
+                />
+              ))}
+            </FloatingInputSection>
+          </FloatingInput>
         </Floating>
       ) : null}
     </Modal>

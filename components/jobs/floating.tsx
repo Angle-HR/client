@@ -4,12 +4,15 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { createPortal } from 'react-dom'
 
 /**
- * A popover fixed to the viewport and portalled to the body. The jobs page's
- * triggers sit inside scroll containers that would clip an absolutely
+ * Places a popover: fixed to the viewport and portalled to the body. The jobs
+ * page's triggers sit inside scroll containers that would clip an absolutely
  * positioned popover, so every menu and picker on the page goes through this.
  *
- * It closes on Escape, on a press outside, and on resize; arrow keys move
- * between any `[role="menuitem"]` or `[role="option"]` inside it.
+ * It draws nothing itself: put the design system's `FloatingInput` inside, so
+ * the panel looks as it does in /docs. It closes on Escape, on a press outside,
+ * and on resize. The panel's own list takes focus and the arrow keys; for any
+ * other content, arrow keys move between its `[role="menuitem"]` or
+ * `[role="option"]` elements.
  */
 
 interface AnchorRect {
@@ -23,7 +26,8 @@ interface FloatingProps {
   anchor: AnchorRect
   /** Given the popover's measured size, where its top-left corner goes. */
   place: (size: { width: number; height: number }) => { top: number; left: number }
-  className: string
+  /** Layout only (an absolutely placed flyout, say); the panel inside draws the surface. */
+  className?: string
   onClose: () => void
   children: ReactNode
   /** Focus the first item on open. Off for popovers that own a text field. */
@@ -31,6 +35,7 @@ interface FloatingProps {
 }
 
 const ITEMS = '[role="menuitem"], [role="option"], [role="menuitemcheckbox"]'
+const PANEL_LIST = '[data-floating-panel] [role="listbox"][tabindex="0"]'
 
 function toAnchor(rect: DOMRect): AnchorRect {
   return { top: rect.top, left: rect.left, right: rect.right, bottom: rect.bottom }
@@ -44,7 +49,7 @@ function clampLeft(left: number, width: number): number {
 function Floating({
   anchor,
   place,
-  className,
+  className = '',
   onClose,
   children,
   focusFirstItem = true,
@@ -75,7 +80,9 @@ function Floating({
   const placed = position !== null
   useEffect(() => {
     if (!placed || !focusFirstItem) return
-    ref.current?.querySelector<HTMLElement>(ITEMS)?.focus({ preventScroll: true })
+    // A FloatingInput's list takes focus itself and highlights its rows.
+    const list = ref.current?.querySelector<HTMLElement>(PANEL_LIST)
+    ;(list ?? ref.current?.querySelector<HTMLElement>(ITEMS))?.focus({ preventScroll: true })
   }, [placed, focusFirstItem])
 
   useEffect(() => {
@@ -86,6 +93,8 @@ function Floating({
         return
       }
       if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+      // A FloatingInput moves its own highlight.
+      if (ref.current?.querySelector('[data-floating-panel]')) return
       const items = [...(ref.current?.querySelectorAll<HTMLElement>(ITEMS) ?? [])]
       if (items.length === 0) return
       const index = items.indexOf(document.activeElement as HTMLElement)
@@ -112,7 +121,7 @@ function Floating({
     <div
       ref={ref}
       style={position ?? { top: 0, left: 0, visibility: 'hidden' }}
-      className={`fixed z-50 flex flex-col bg-bg-secondary outline-[0.5px] -outline-offset-[0.5px] outline-border-transparent-medium ${className}`}
+      className={`fixed z-50 flex flex-col ${className}`}
     >
       {children}
     </div>,

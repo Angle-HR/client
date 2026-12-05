@@ -8,12 +8,19 @@ import { EditableItem, EditableItemList } from '../editable-item'
 const ROW = 32
 const SLOT = 38
 
-function List({ onMove = () => {} }: { onMove?: (from: number, to: number) => void }) {
+function List({
+  onMove = () => {},
+  dropIndicator = false,
+}: {
+  onMove?: (from: number, to: number) => void
+  dropIndicator?: boolean
+}) {
   const [items, setItems] = useState(['Full-time', 'Part-time', 'Contract'])
   return (
     <EditableItemList
       items={items}
       getKey={(item) => item}
+      dropIndicator={dropIndicator}
       onMove={(from, to) => {
         onMove(from, to)
         setItems((current) => {
@@ -265,5 +272,37 @@ describe('EditableItemList: dragging', () => {
     fireEvent.pointerDown(grips()[0]!, pointer(16))
     expect(rows().map((row) => row.style.transition)).toEqual(['none', 'none', 'none'])
     fireEvent.pointerUp(grips()[0]!, pointer(16))
+  })
+})
+
+describe('EditableItemList: drop line', () => {
+  it('slides the passed row away and draws the line along the top of the opened space', () => {
+    const onMove = vi.fn()
+    render(<List onMove={onMove} dropIndicator />)
+    layout()
+    const list = rows()[0]!.parentElement!
+    list.getBoundingClientRect = () => ({ top: 0 }) as DOMRect
+    const line = list.querySelector<HTMLElement>(':scope > div[aria-hidden="true"]')!
+    expect(line.style.opacity).toBe('0')
+
+    fireEvent.pointerDown(grips()[0]!, pointer(10))
+    // Past the middle of the second row: it would land second.
+    fireEvent.pointerMove(grips()[0]!, pointer(10 + SLOT + 5))
+    // The second row moves up into the first slot; the third stays.
+    expect(rows()[1]!.style.transform).toBe(`translateY(-${SLOT}px)`)
+    expect(rows()[2]!.style.transform).toBe('')
+    expect(line.style.opacity).toBe('1')
+    // The opened space is the second slot (top 38); jsdom reports no row gap, so the line sits on its edge.
+    expect(line.style.transform).toBe(`translateY(${SLOT}px)`)
+
+    fireEvent.pointerUp(grips()[0]!, pointer(10 + SLOT + 5))
+    expect(onMove).toHaveBeenCalledWith(0, 1)
+    expect(values()).toEqual(['Part-time', 'Full-time', 'Contract'])
+    expect(line.style.opacity).toBe('0')
+  })
+
+  it('is not drawn without dropIndicator', () => {
+    render(<List />)
+    expect(rows()[0]!.parentElement!.querySelector(':scope > div[aria-hidden="true"]')).toBeNull()
   })
 })

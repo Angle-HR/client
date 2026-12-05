@@ -5,6 +5,7 @@ import { useEffect, useRef } from 'react'
 
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 import { Button } from '@/components/ui'
+import { openJobPreview } from '@/lib/jobs/job-preview'
 import { toShortId } from '@/lib/short-id'
 
 import type { ReactNode } from 'react'
@@ -13,7 +14,7 @@ import type { ReactNode } from 'react'
  * The top bar of the job creation flow: the step trail on the left, Save as
  * draft and Preview on the right. Figma: main-top-container in 8973:613907.
  *
- * Once the job is saved, the other steps in the trail are links (not in Figma).
+ * The other steps in the trail are links (not in Figma), carrying the job once it is saved.
  */
 
 const STEPS = ['Job details', 'Application form', 'Permissions', 'Publish'] as const
@@ -40,13 +41,18 @@ interface JobFlowHeaderProps {
   onSave?: () => void
   /** Greys the save button while a save is in flight. */
   saveDisabled?: boolean
+  /**
+   * Opens the job's careers page preview (Figma 11913:426209). The step hands
+   * over its unsaved edits; left unset, the button opens the saved job's preview.
+   */
+  onPreview?: () => void
   /** The job's team, drawn left of the buttons on the Publish step. Figma: 9270:377327. */
   avatars?: ReactNode
   /**
-   * The saved job this flow is working on. Once there is one, every other step
-   * in the trail is a link to that step for the same job. A job that hasn't
-   * been saved yet has nothing for the later steps to open, so the trail stays
-   * plain text.
+   * The saved job this flow is working on. Every other step in the trail is a
+   * link; once there is a job, the link opens that step for the same job.
+   * Before the first save the steps open on their own, as each page does
+   * without a job.
    */
   jobId?: string | null
 }
@@ -58,6 +64,7 @@ function JobFlowHeader({
   mode,
   onSave,
   saveDisabled,
+  onPreview,
   avatars,
   jobId,
 }: JobFlowHeaderProps) {
@@ -109,7 +116,7 @@ function JobFlowHeader({
       >
         <ol className="flex items-center">
           <li className="flex items-center">
-            <Link href={root.href} className={`${stepText} text-text-primary hover:underline`}>
+            <Link href={root.href} className={`${stepText} text-text-primary`}>
               {root.label}
             </Link>
           </li>
@@ -117,10 +124,14 @@ function JobFlowHeader({
             // Figma 9270:377326: the Publish step reads as not yet reached while it is open.
             const reached =
               index < currentIndex || (index === currentIndex && current !== 'Publish')
-            // Not in Figma: the other steps of a saved job are links, so the
-            // trail moves around the flow as well as showing where you are.
+            // Not in Figma: the other steps are links, so the trail moves
+            // around the flow as well as showing where you are.
             const href =
-              jobId && step !== current ? `${STEP_PATHS[step]}?job=${toShortId(jobId)}` : undefined
+              step === current
+                ? undefined
+                : jobId
+                  ? `${STEP_PATHS[step]}?job=${toShortId(jobId)}`
+                  : STEP_PATHS[step]
             return (
               <li
                 key={step}
@@ -136,7 +147,10 @@ function JobFlowHeader({
                   ›
                 </span>
                 {href ? (
-                  <Link href={href} className="ml-[10px] hover:underline">
+                  <Link
+                    href={href}
+                    className="ml-[10px] transition-colors duration-100 hover:text-text-primary"
+                  >
                     {step}
                   </Link>
                 ) : (
@@ -165,12 +179,11 @@ function JobFlowHeader({
         >
           {mode === 'create' ? 'Save as draft' : 'Save Changes'}
         </Button>
-        {/* Drawn at rest in the design, with no preview screen behind it yet:
-            the button is here and leads nowhere until that screen exists. */}
         <Button
           variant="primary"
           accent="default"
           size="sm"
+          onClick={onPreview ?? (() => openJobPreview(jobId ?? null, {}))}
           iconSuffix={<DashboardIcon name="play-circle-semi" size={14} />}
         >
           Preview

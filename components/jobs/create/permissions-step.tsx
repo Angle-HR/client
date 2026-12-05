@@ -3,12 +3,7 @@
 import { useState, type MouseEvent, type ReactNode } from 'react'
 
 import { DashboardIcon } from '@/components/dashboard/nav-config'
-import {
-  AccessMenu,
-  AccessMenuHeading,
-  AccessMenuItem,
-  AccessMenuSeparator,
-} from '@/components/jobs/create/access-menu'
+import { AccessMenu, AccessMenuItem, AccessMenuSection } from '@/components/jobs/create/access-menu'
 import { toAnchor } from '@/components/jobs/floating'
 import { PersonAvatar } from '@/components/jobs/person-avatar'
 import { Button, Divider, Tag, TextButton } from '@/components/ui'
@@ -136,8 +131,9 @@ function PermissionsStep({
     const currentLevel = row.kind === 'member' ? levelOfRole(row.member.role) : row.invite.level
     return (
       <>
-        {spec.levels
-          ? MENU_LEVELS.map((level) => (
+        {spec.levels ? (
+          <AccessMenuSection border={spec.actions.length > 0}>
+            {MENU_LEVELS.map((level) => (
               <AccessMenuItem
                 key={level}
                 label={LEVEL_MENU_LABEL[level]}
@@ -148,21 +144,24 @@ function PermissionsStep({
                     onChangeLevel(row.member, level)
                 }}
               />
-            ))
-          : null}
-        {spec.levels && spec.actions.length > 0 ? <AccessMenuSeparator /> : null}
-        {spec.heading ? <AccessMenuHeading label={spec.heading} /> : null}
-        {spec.actions.map((item) => (
-          <AccessMenuItem
-            key={item.action}
-            label={item.label}
-            danger={item.danger}
-            onSelect={() => {
-              closeMenu()
-              if (row.kind === 'member' && item.action === 'revoke-access') onRevoke(row.member)
-            }}
-          />
-        ))}
+            ))}
+          </AccessMenuSection>
+        ) : null}
+        {spec.actions.length > 0 ? (
+          <AccessMenuSection title={spec.heading}>
+            {spec.actions.map((item) => (
+              <AccessMenuItem
+                key={item.action}
+                label={item.label}
+                danger={item.danger}
+                onSelect={() => {
+                  closeMenu()
+                  if (row.kind === 'member' && item.action === 'revoke-access') onRevoke(row.member)
+                }}
+              />
+            ))}
+          </AccessMenuSection>
+        ) : null}
       </>
     )
   }
@@ -173,17 +172,19 @@ function PermissionsStep({
     if (menu.id === 'general') {
       return (
         <AccessMenu label="General access" anchor={anchor} onClose={closeMenu}>
-          {(['restricted', ...MENU_LEVELS] as GeneralAccess[]).map((option) => (
-            <AccessMenuItem
-              key={option}
-              label={GENERAL_ACCESS_LABEL[option]}
-              checked={generalAccess === option}
-              onSelect={() => {
-                closeMenu()
-                onGeneralAccessChange(option)
-              }}
-            />
-          ))}
+          <AccessMenuSection>
+            {(['restricted', ...MENU_LEVELS] as GeneralAccess[]).map((option) => (
+              <AccessMenuItem
+                key={option}
+                label={GENERAL_ACCESS_LABEL[option]}
+                checked={generalAccess === option}
+                onSelect={() => {
+                  closeMenu()
+                  onGeneralAccessChange(option)
+                }}
+              />
+            ))}
+          </AccessMenuSection>
         </AccessMenu>
       )
     }

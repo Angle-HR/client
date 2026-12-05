@@ -11,10 +11,12 @@ import {
   Divider,
   InputSelection,
   Modal,
+  ModalActions,
   TextButton,
   TextInput,
   Toggle,
 } from '@/components/ui'
+import { EditableItemList } from '@/components/ui/editable-item'
 import { ListItemContent } from '@/components/ui/list'
 import {
   PURPOSE_MAX_LENGTH,
@@ -35,6 +37,7 @@ import {
 } from '@/lib/jobs/application-form'
 
 import type { JobToastState } from '@/components/jobs/job-toast'
+import type { ReorderHandleProps } from '@/components/ui/editable-item'
 import type {
   ApplicationForm,
   DeclarationIssues,
@@ -43,13 +46,13 @@ import type {
   QuestionSection,
   QuestionType,
 } from '@/lib/jobs/application-form'
-import type { Dispatch, DragEvent, SetStateAction } from 'react'
+import type { Dispatch, SetStateAction } from 'react'
 
 /**
  * The left column of "Create Application Form": the rows of each section, the
  * inline editor, the Add a question modal and the footer. Figma: 9270:375985
  * (default), 9270:376125 (type dropdown), 9270:377879 (Add a question), 9270:377778
- * (Question deleted toast).
+ * (Question removed toast).
  *
  * The page saves the form; this column only reports the footer's clicks.
  */
@@ -96,7 +99,8 @@ function ApplicationFormBuilder({
   const [draft, setDraft] = useState<FormQuestion | null>(null)
   // The section whose "Add a question" modal is open.
   const [pickingFor, setPickingFor] = useState<QuestionSection | null>(null)
-  const [dragging, setDragging] = useState<{ key: string; section: QuestionSection } | null>(null)
+  // The question whose trash was pressed, waiting on the confirm modal.
+  const [confirmingDelete, setConfirmingDelete] = useState<FormQuestion | null>(null)
   const [toast, setToast] = useState<JobToastState | null>(null)
   const [keepForFuture, setKeepForFuture] = useState(false)
   // Toast ids only need to change between toasts; a counter keeps them stable in render.
@@ -109,7 +113,7 @@ function ApplicationFormBuilder({
     setToast({
       id: toastIds.current,
       kind: 'undoable',
-      message: 'Question deleted',
+      message: 'Question removed',
       onUndo: () => setForm((current) => restoreQuestion(current, question, index)),
     })
   }
@@ -161,33 +165,31 @@ function ApplicationFormBuilder({
               ) : null}
             </div>
 
-            <ul className="flex flex-col gap-[10px]">
-              {rows.map((question, index) => (
+            {/* The DS reorder list: drag a row by its grip, or focus the grip and
+                press ↑ or ↓. Rows only move within their own section, and locked
+                rows have no grip and keep their place. */}
+            <EditableItemList
+              items={rows}
+              getKey={(question) => question.key}
+              gap={10}
+              dropIndicator
+              onMove={(from, to) => {
+                const moving = rows[from]
+                if (moving) setForm((current) => moveQuestion(current, moving.key, to))
+              }}
+            >
+              {(question, _index, reorder) => (
                 <QuestionRow
-                  key={question.key}
                   question={question}
-                  dragging={dragging?.key === question.key}
-                  onDragStart={() => setDragging({ key: question.key, section })}
-                  onDragEnd={() => setDragging(null)}
-                  onDragOver={(event) => {
-                    // Rows only accept drops from their own section.
-                    if (dragging?.section === section) event.preventDefault()
-                  }}
-                  onDrop={(event) => {
-                    event.preventDefault()
-                    if (dragging?.section === section) {
-                      const dragged = dragging.key
-                      setForm((current) => moveQuestion(current, dragged, index))
-                    }
-                    setDragging(null)
-                  }}
+                  handle={reorder.handle}
+                  dragging={reorder.dragging}
                   onRequiredChange={(required) =>
                     setForm((current) => updateQuestion(current, question.key, { required }))
                   }
-                  onRemove={() => removeRow(question)}
+                  onRemove={() => setConfirmingDelete(question)}
                 />
-              ))}
-            </ul>
+              )}
+            </EditableItemList>
 
             {draft?.section === section ? (
               <QuestionEditor
@@ -226,7 +228,9 @@ function ApplicationFormBuilder({
         <ul className="flex flex-col gap-[10px]">
           {SPECIAL_CATEGORIES.map((category) => (
             <li key={category.key}>
+              {/* Figma 1267:42709: the 15px box with its label on the right, hoverable. */}
               <Checkbox
+                size={15}
                 label={category.label}
                 checked={isSpecialCategoryChecked(form, category.key)}
                 onChange={(event) =>
@@ -325,6 +329,41 @@ function ApplicationFormBuilder({
         </div>
       </Modal>
 
+      {confirmingDelete ? (
+        <Modal
+          open
+          title="Remove question"
+          titleAccent="red"
+          icon={<DashboardIcon name="trash-solid" size={14} />}
+          onClose={() => setConfirmingDelete(null)}
+        >
+          <p className="-my-[5px] text-body-s leading-19_5 font-medium text-text-secondary">
+            {`Are you sure you want to remove "${confirmingDelete.label}"?`}
+          </p>
+          <ModalActions>
+            <Button
+              variant="primary"
+              accent="default"
+              size="md"
+              onClick={() => setConfirmingDelete(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              accent="red"
+              size="md"
+              onClick={() => {
+                removeRow(confirmingDelete)
+                setConfirmingDelete(null)
+              }}
+            >
+              Remove
+            </Button>
+          </ModalActions>
+        </Modal>
+      ) : null}
+
       {toast ? <JobToast toast={toast} onDismiss={() => setToast(null)} /> : null}
     </div>
   )
@@ -332,60 +371,54 @@ function ApplicationFormBuilder({
 
 interface QuestionRowProps {
   question: FormQuestion
+  /** The reorder list's grip props; left off locked rows. */
+  handle: ReorderHandleProps
   dragging: boolean
-  onDragStart: () => void
-  onDragEnd: () => void
-  onDragOver: (event: DragEvent<HTMLLIElement>) => void
-  onDrop: (event: DragEvent<HTMLLIElement>) => void
   onRequiredChange: (required: boolean) => void
   onRemove: () => void
 }
 
 /** One saved question: drag handle, label, Required and its toggle, and the trash. */
-function QuestionRow({
-  question,
-  dragging,
-  onDragStart,
-  onDragEnd,
-  onDragOver,
-  onDrop,
-  onRequiredChange,
-  onRemove,
-}: QuestionRowProps) {
+function QuestionRow({ question, handle, dragging, onRequiredChange, onRemove }: QuestionRowProps) {
   const showsToggle = question.type !== 'autofill_resume'
   // Drawn as the row's right-hand text: the description when there is one, otherwise "Required".
   const rightText = question.description || (showsToggle ? 'Required' : '')
 
   return (
-    <li
-      onDragOver={onDragOver}
-      onDrop={onDrop}
-      className={`group flex h-[28px] items-center gap-[10px] rounded-[7px] px-[8px] transition-opacity hover:bg-light-grey-2 ${dragging ? 'opacity-40' : ''}`}
+    <div
+      // While dragged the row lifts onto its own solid card above the rows it
+      // passes. The hover tint is left off then: it is translucent and would
+      // win over the card's fill under the pointer.
+      className={`group flex h-[28px] items-center gap-[10px] rounded-[7px] px-[8px] ${
+        dragging ? 'bg-bg-secondary shadow-slots-small' : 'hover:bg-bg-transparent-lighter'
+      }`}
     >
-      <span
-        draggable={!question.locked}
-        onDragStart={(event) => {
-          event.dataTransfer.effectAllowed = 'move'
-          event.dataTransfer.setData('text/plain', question.key)
-          onDragStart()
-        }}
-        onDragEnd={onDragEnd}
-        aria-label={question.locked ? undefined : 'Drag to reorder'}
-        className={`flex size-[14px] shrink-0 items-center justify-center text-text-tertiary ${
-          question.locked
-            ? 'cursor-default text-light-grey-7'
-            : 'cursor-grab active:cursor-grabbing'
-        }`}
-      >
-        <DashboardIcon name="grip-vertical-solid" size={12} />
-      </span>
+      {question.locked ? (
+        <span
+          aria-hidden="true"
+          className="flex size-[14px] shrink-0 cursor-default items-center justify-center text-text-light"
+        >
+          <DashboardIcon name="grip-vertical-solid" size={12} />
+        </span>
+      ) : (
+        <button
+          type="button"
+          {...handle}
+          aria-label={`Reorder ${question.label}`}
+          className={`flex size-[14px] shrink-0 items-center justify-center rounded-[3px] text-text-tertiary ${
+            dragging ? 'cursor-grabbing' : 'cursor-grab'
+          }`}
+        >
+          <DashboardIcon name="grip-vertical-solid" size={12} />
+        </button>
+      )}
 
       <span className="min-w-0 flex-1 truncate text-body-s text-text-secondary">
         {question.label}
       </span>
 
       {rightText ? (
-        <span className="max-w-[260px] shrink truncate text-body-xs text-light-grey-7">
+        <span className="max-w-[260px] shrink truncate text-body-xs text-text-light">
           {rightText}
         </span>
       ) : null}
@@ -404,12 +437,12 @@ function QuestionRow({
         type="button"
         onClick={onRemove}
         disabled={question.locked}
-        aria-label={`Delete ${question.label}`}
-        className="flex size-[24px] shrink-0 items-center justify-center rounded-[7px] text-text-secondary hover:bg-bg-transparent-light disabled:cursor-not-allowed disabled:text-light-grey-7 disabled:hover:bg-transparent"
+        aria-label={`Remove ${question.label}`}
+        className="flex size-[24px] shrink-0 items-center justify-center rounded-[7px] text-text-secondary hover:bg-bg-transparent-light disabled:cursor-not-allowed disabled:text-text-light disabled:hover:bg-transparent"
       >
         <DashboardIcon name="trash-solid" size={14} />
       </button>
-    </li>
+    </div>
   )
 }
 
@@ -428,7 +461,7 @@ function DeclarationFields({ form, category, issues, onChange }: DeclarationFiel
   const declaration = form.declarations.find((item) => item.category === category)
   if (!declaration) return null
   return (
-    <div className="mt-[10px] ml-[26px] flex flex-col gap-[12px]">
+    <div className="mt-[10px] ml-[24px] flex flex-col gap-[12px]">
       <InputSelection
         label={category === 'criminal_records' ? 'Art. 10 condition' : 'Art. 9 condition'}
         required

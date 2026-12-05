@@ -53,6 +53,8 @@ interface NavLink {
   notificationCount?: number
   /** Unread with no count — a bare red dot. */
   unread?: boolean
+  /** The page doesn't exist yet: shown, but can't be clicked. */
+  disabled?: boolean
 }
 
 interface NavGroup {
@@ -63,7 +65,8 @@ interface NavGroup {
 
 /**
  * Entries whose page does not exist yet. They are hidden unless
- * NEXT_PUBLIC_SHOW_UNBUILT_NAV=true is set at build time, so no link goes to a 404.
+ * NEXT_PUBLIC_SHOW_UNBUILT_NAV=true is set at build time (staging). Shown, they
+ * are disabled, so no click goes to a 404.
  */
 const SHOW_UNBUILT_NAV = process.env.NEXT_PUBLIC_SHOW_UNBUILT_NAV === 'true'
 
@@ -72,6 +75,11 @@ const BUILT_NAV_KEYS: ReadonlySet<string> = new Set(['jobs'])
 
 function visibleNav(link: NavLink): boolean {
   return SHOW_UNBUILT_NAV || BUILT_NAV_KEYS.has(link.key)
+}
+
+/** Marks the entries with no page yet as disabled. */
+function withReadiness(link: NavLink): NavLink {
+  return BUILT_NAV_KEYS.has(link.key) ? link : { ...link, disabled: true }
 }
 
 /** Sits above the groups, with no title of its own. */
@@ -124,11 +132,11 @@ const ALL_NAV_GROUPS: NavGroup[] = [
   },
 ]
 
-const TOP_LINKS: NavLink[] = ALL_TOP_LINKS.filter(visibleNav)
+const TOP_LINKS: NavLink[] = ALL_TOP_LINKS.filter(visibleNav).map(withReadiness)
 
 const NAV_GROUPS: NavGroup[] = ALL_NAV_GROUPS.map((group) => ({
   ...group,
-  items: group.items.filter(visibleNav),
+  items: group.items.filter(visibleNav).map(withReadiness),
 })).filter((group) => group.items.length > 0)
 
 export { DashboardIcon, NavIcon, NAV_GROUPS, SHOW_UNBUILT_NAV, TOP_LINKS }

@@ -113,7 +113,7 @@ describe('DescriptionField', () => {
     const before = editor.textContent
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit with AI' }))
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Describe a change' }))
+    fireEvent.click(screen.getByRole('option', { name: 'Describe a change' }))
     const panel = screen.getByRole('complementary', { name: 'Describe what to improve' })
     expect(panel).toBeInTheDocument()
 
@@ -148,14 +148,14 @@ describe('DescriptionField', () => {
     finishRun()
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit with AI' }))
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Improve the content' }))
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Add growth path' }))
+    fireEvent.click(screen.getByRole('option', { name: 'Improve the content' }))
+    fireEvent.click(screen.getByRole('option', { name: 'Add growth path' }))
     expect(screen.getByText('Adding growth path')).toBeInTheDocument()
     finishRun()
     expect(screen.getByRole('textbox').textContent).toContain('Where this role can go')
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit with AI' }))
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Clear description' }))
+    fireEvent.click(screen.getByRole('option', { name: 'Clear description' }))
     expect(screen.getByRole('textbox').textContent).toBe('')
     expect(screen.getByRole('button', { name: 'Generate' })).toBeInTheDocument()
   })

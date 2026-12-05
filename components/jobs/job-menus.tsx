@@ -5,6 +5,8 @@ import { type ReactNode } from 'react'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 import { Floating, clampLeft } from '@/components/jobs/floating'
 import { JOB_STATUS_META } from '@/components/jobs/job-status'
+import { ListItemDefault } from '@/components/ui'
+import { FloatingInput, FloatingInputSection } from '@/components/ui/floating-input'
 import { statusTargets } from '@/lib/jobs/actions'
 
 import type { AnchorRect, FloatingProps } from '@/components/jobs/floating'
@@ -22,31 +24,21 @@ import type { Job, JobStatus } from '@/lib/jobs/types'
 
 interface MenuRowProps {
   icon: string
-  iconSize?: number
   label: string
   danger?: boolean
   onClick: () => void
 }
 
-function MenuRow({ icon, iconSize = 13, label, danger = false, onClick }: MenuRowProps) {
+/** One row: the design system's 24px list item with an icon. */
+function MenuRow({ icon, label, danger = false, onClick }: MenuRowProps) {
   return (
-    <li role="none">
-      <button
-        type="button"
-        role="menuitem"
-        onClick={onClick}
-        className={`group flex h-[24px] w-full cursor-pointer items-center gap-[6px] rounded-sm-8 px-[6px] text-left transition-colors focus-visible:outline-none ${danger ? 'hover:bg-bg-danger focus-visible:bg-bg-danger' : 'hover:bg-bg-transparent-light focus-visible:bg-bg-transparent-light'}`}
-      >
-        <span className={`inline-flex ${danger ? 'text-text-error' : 'text-text-tertiary'}`}>
-          <DashboardIcon name={icon} size={iconSize} />
-        </span>
-        <span
-          className={`truncate text-body-s leading-19_5 ${danger ? 'text-text-error' : 'text-text-secondary group-hover:text-text-primary group-focus-visible:text-text-primary'}`}
-        >
-          {label}
-        </span>
-      </button>
-    </li>
+    <ListItemDefault
+      size={24}
+      icon={<DashboardIcon name={icon} size={13} />}
+      mainText={label}
+      danger={danger}
+      onClick={onClick}
+    />
   )
 }
 
@@ -54,17 +46,19 @@ interface FloatingMenuProps {
   label: string
   anchor: AnchorRect
   place: FloatingProps['place']
-  className: string
+  width: number
   onClose: () => void
+  /** `FloatingInputSection`s holding `MenuRow`s. */
   children: ReactNode
 }
 
-function FloatingMenu({ label, anchor, place, className, onClose, children }: FloatingMenuProps) {
+/** The design system's floating panel, placed by `Floating`. */
+function FloatingMenu({ label, anchor, place, width, onClose, children }: FloatingMenuProps) {
   return (
-    <Floating anchor={anchor} place={place} className={className} onClose={onClose}>
-      <ul role="menu" aria-label={label} className="contents">
+    <Floating anchor={anchor} place={place} onClose={onClose}>
+      <FloatingInput width={width} listProps={{ 'aria-label': label }}>
         {children}
-      </ul>
+      </FloatingInput>
     </Floating>
   )
 }
@@ -104,39 +98,41 @@ function JobRowMenu({ job, anchor, onAction, onChangeStatus, onClose }: JobRowMe
         left: Math.max(8, anchor.left - width - 3),
         top: Math.max(8, Math.min(anchor.top, window.innerHeight - height - 6)),
       })}
-      className="w-[190px] gap-[2px] rounded-t-lg-10 rounded-b-lg-12 p-[5px] shadow-md"
+      width={190}
     >
-      <MenuRow icon="user-circle-solid" label="View applicants" onClick={act('applicants')} />
-      <MenuRow icon="pencil-square-solid" label="Edit Job" onClick={act('edit')} />
-      {/* Only a published listing has a closing date to change. */}
-      {job.status === 'open' ? (
-        <MenuRow icon="calendar-solid" label="Change closing date" onClick={act('closing-date')} />
-      ) : null}
-      <MenuRow icon="user-circle-solid" label="Assign to…" onClick={act('assign')} />
-      <MenuRow icon="document-duplicate-solid" label="Duplicate" onClick={act('duplicate')} />
-      <MenuRow icon="link-solid" label="Copy link" onClick={act('copy-link')} />
-      <MenuRow icon="arrow-up-tray-solid" label="Export" onClick={act('export')} />
-
-      <li
-        role="presentation"
-        className="flex h-[21px] items-center px-[4px] pt-[5px] text-caption-m leading-none font-medium text-text-tertiary"
-      >
-        Change status
-      </li>
+      <FloatingInputSection>
+        <MenuRow icon="user-circle-solid" label="View applicants" onClick={act('applicants')} />
+        <MenuRow icon="pencil-square-solid" label="Edit Job" onClick={act('edit')} />
+        {/* Only a published listing has a closing date to change. */}
+        {job.status === 'open' ? (
+          <MenuRow
+            icon="calendar-solid"
+            label="Change closing date"
+            onClick={act('closing-date')}
+          />
+        ) : null}
+        <MenuRow icon="user-circle-solid" label="Assign to…" onClick={act('assign')} />
+        <MenuRow icon="document-duplicate-solid" label="Duplicate" onClick={act('duplicate')} />
+        <MenuRow icon="link-solid" label="Copy link" onClick={act('copy-link')} />
+        <MenuRow icon="arrow-up-tray-solid" label="Export" onClick={act('export')} />
+      </FloatingInputSection>
       {/* The list depends on the job's current status. */}
-      {statusTargets([job]).map((status) => (
-        <MenuRow
-          key={status}
-          icon={JOB_STATUS_META[status].icon}
-          label={JOB_STATUS_META[status].shortLabel}
-          onClick={() => {
-            onClose()
-            onChangeStatus(status)
-          }}
-        />
-      ))}
-
-      <MenuRow icon="trash-solid" iconSize={14} label="Delete" danger onClick={act('delete')} />
+      <FloatingInputSection title="Change status">
+        {statusTargets([job]).map((status) => (
+          <MenuRow
+            key={status}
+            icon={JOB_STATUS_META[status].icon}
+            label={JOB_STATUS_META[status].shortLabel}
+            onClick={() => {
+              onClose()
+              onChangeStatus(status)
+            }}
+          />
+        ))}
+      </FloatingInputSection>
+      <FloatingInputSection>
+        <MenuRow icon="trash-solid" label="Delete" danger onClick={act('delete')} />
+      </FloatingInputSection>
     </FloatingMenu>
   )
 }
@@ -160,27 +156,29 @@ function ColumnMenu({ label, anchor, onSelectAll, onExport, onClose }: ColumnMen
         top: anchor.bottom + 1,
         left: clampLeft((anchor.left + anchor.right) / 2 - width / 2, width),
       })}
-      className="w-[162px] rounded-lg-10 p-[4px] shadow-slots-xsmall"
+      width={162}
     >
-      <MenuRow
-        icon="double-check-solid"
-        label="Select all in column"
-        onClick={() => {
-          onClose()
-          onSelectAll()
-        }}
-      />
-      <MenuRow
-        icon="arrow-up-tray-solid"
-        label="Export selection"
-        onClick={() => {
-          onClose()
-          onExport()
-        }}
-      />
+      <FloatingInputSection>
+        <MenuRow
+          icon="double-check-solid"
+          label="Select all in column"
+          onClick={() => {
+            onClose()
+            onSelectAll()
+          }}
+        />
+        <MenuRow
+          icon="arrow-up-tray-solid"
+          label="Export selection"
+          onClick={() => {
+            onClose()
+            onExport()
+          }}
+        />
+      </FloatingInputSection>
     </FloatingMenu>
   )
 }
 
-export { ColumnMenu, JobRowMenu, MenuRow }
+export { ColumnMenu, FloatingMenu, JobRowMenu, MenuRow }
 export type { JobRowAction }

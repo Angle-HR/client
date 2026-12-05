@@ -32,6 +32,12 @@ interface SidebarItemProps {
    * to a dot, since there is no room for either at 52px wide.
    */
   collapsed?: boolean
+  /**
+   * Not in Figma: an entry whose page isn't ready yet. It keeps its place in
+   * the list in the tertiary text colour, with no hover, and can't be clicked
+   * or focused.
+   */
+  disabled?: boolean
   onClick?: () => void
   className?: string
 }
@@ -43,6 +49,7 @@ interface SidebarItemProps {
 const restClasses =
   'text-text-secondary ease-figma-out hover:bg-bg-transparent-lighter hover:text-text-primary hover:ease-figma-in'
 const activeClasses = 'bg-bg-transparent-light text-text-primary ease-figma-in'
+const disabledClasses = 'cursor-not-allowed text-text-tertiary'
 
 function SidebarItem({
   label,
@@ -54,6 +61,7 @@ function SidebarItem({
   unread = false,
   tag,
   collapsed = false,
+  disabled = false,
   onClick,
   className = '',
 }: SidebarItemProps) {
@@ -124,7 +132,7 @@ function SidebarItem({
     </>
   )
 
-  const sharedClasses = `group/item relative flex h-[27px] items-center gap-[8px] rounded-sm-7 px-[8px] py-[7px] transition-colors duration-50 ${collapsed ? 'w-[29px]' : 'w-full'} ${active ? activeClasses : restClasses} ${className}`
+  const sharedClasses = `group/item relative flex h-[27px] items-center gap-[8px] rounded-sm-7 px-[8px] py-[7px] transition-colors duration-50 ${collapsed ? 'w-[29px]' : 'w-full'} ${disabled ? disabledClasses : active ? activeClasses : restClasses} ${className}`
   const showTooltip = (element: HTMLElement) => {
     if (!collapsed) return
     const rect = element.getBoundingClientRect()
@@ -146,6 +154,22 @@ function SidebarItem({
     'aria-current': active ? 'page' : undefined,
     // Collapsed hides the text, so the name has to come from somewhere.
     'aria-label': collapsed ? label : undefined,
+  }
+
+  if (disabled) {
+    // A span, not a link or button: nothing to click, and nothing for the
+    // keyboard to stop on. The rail still shows its tooltip on hover.
+    return (
+      <span
+        aria-disabled="true"
+        aria-label={collapsed ? label : undefined}
+        className={sharedClasses}
+        onMouseEnter={(event) => showTooltip(event.currentTarget)}
+        onMouseLeave={() => setTooltipShown(false)}
+      >
+        {content}
+      </span>
+    )
   }
 
   if (href) {
