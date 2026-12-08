@@ -49,7 +49,14 @@ describe('docs search: matching', () => {
     expect(labels('dropdown')).toEqual(['Selection', 'Floating input', 'Editable item'])
     expect(labels('dropdown item')).toEqual(['Editable item'])
     expect(labels('switch')).toEqual(['Toggle', 'Segmented control'])
-    expect(labels('surfaces')).toEqual(['Slots', 'List item', 'Modal', 'Floating input', 'Tooltip'])
+    expect(labels('surfaces')).toEqual([
+      'Slots',
+      'List item',
+      'Permission row',
+      'Modal',
+      'Floating input',
+      'Tooltip',
+    ])
   })
 
   it('needs every word to match', () => {

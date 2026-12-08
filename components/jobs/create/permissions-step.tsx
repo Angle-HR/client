@@ -6,7 +6,7 @@ import { DashboardIcon } from '@/components/dashboard/nav-config'
 import { AccessMenu, AccessMenuItem, AccessMenuSection } from '@/components/jobs/create/access-menu'
 import { toAnchor } from '@/components/jobs/floating'
 import { PersonAvatar } from '@/components/jobs/person-avatar'
-import { Button, Divider, Tag, TextButton } from '@/components/ui'
+import { Button, Divider, ListItemPermission, TextButton } from '@/components/ui'
 import { colourFor } from '@/lib/jobs/api'
 import {
   COLLAPSED_ROWS,
@@ -393,27 +393,13 @@ interface AccessRowViewProps {
 function AccessRowView({ row, canEdit, menuOpen, onToggle }: AccessRowViewProps) {
   if (row.kind === 'invite') {
     return (
-      <div className="flex h-[32px] items-center justify-between gap-[8px]">
-        <div className="flex min-w-0 items-center gap-[8px]">
-          <span className="inline-flex text-text-tertiary">
-            <DashboardIcon name="user-circle-solid" size={20} />
-          </span>
-          <span className={rowText}>{row.invite.email}</span>
-          <Tag label="Invited" color="teal" weight="medium" />
-        </div>
-        <Button
-          variant="tertiary"
-          accent="default"
-          size="sm"
-          aria-haspopup="menu"
-          aria-expanded={menuOpen}
-          disabled={!canEdit}
-          iconSuffix={<DashboardIcon name="chevron-down-solid" size={14} />}
-          onClick={onToggle}
-        >
-          {LEVEL_LABEL[row.invite.level]}
-        </Button>
-      </div>
+      <ListItemPermission
+        email={row.invite.email}
+        status="invited"
+        actionLabel={LEVEL_LABEL[row.invite.level]}
+        actionProps={{ 'aria-haspopup': 'menu', 'aria-expanded': menuOpen, disabled: !canEdit }}
+        onAction={onToggle}
+      />
     )
   }
 
@@ -422,29 +408,21 @@ function AccessRowView({ row, canEdit, menuOpen, onToggle }: AccessRowViewProps)
   const role = row.kind === 'creator' ? 'hiring_manager' : row.member.role
   const avatar =
     row.kind === 'creator' ? row.person : { name, colour: colourFor(row.member.userId) }
-  const label = memberButtonLabel('active', role)
 
   return (
-    <div className="flex h-[32px] items-center justify-between gap-[8px]">
-      <div className="flex min-w-0 items-center gap-[8px]">
-        <PersonAvatar person={avatar} size={20} />
-        <span className="truncate text-body-s font-medium text-text-primary">{name}</span>
-        <span className={rowText}>{email}</span>
-      </div>
-      {/* The creator's level cannot be changed through the API, so their button is drawn without a menu. */}
-      <Button
-        variant="tertiary"
-        accent="default"
-        size="sm"
-        aria-haspopup={row.kind === 'creator' ? undefined : 'menu'}
-        aria-expanded={row.kind === 'creator' ? undefined : menuOpen}
-        disabled={row.kind === 'creator' || !canEdit}
-        iconSuffix={<DashboardIcon name="chevron-down-solid" size={14} />}
-        onClick={row.kind === 'creator' ? undefined : onToggle}
-      >
-        {label}
-      </Button>
-    </div>
+    <ListItemPermission
+      name={name}
+      email={email}
+      avatar={<PersonAvatar person={avatar} size={20} circular />}
+      actionLabel={memberButtonLabel('active', role)}
+      // The creator's level cannot be changed through the API, so their button is drawn without a menu.
+      actionProps={
+        row.kind === 'creator'
+          ? { disabled: true }
+          : { 'aria-haspopup': 'menu', 'aria-expanded': menuOpen, disabled: !canEdit }
+      }
+      onAction={row.kind === 'creator' ? undefined : onToggle}
+    />
   )
 }
 

@@ -103,16 +103,16 @@ function SectionRule({ dashed = false }: { dashed?: boolean }) {
 }
 
 /**
- * A hint card beside a section. `top` is its offset from the section's top in
- * the design, in px. Its place and width are in rem (676px = 42.25rem, 277px =
- * 17.3125rem), so from 1600px wide it moves with the page's grown spacing.
+ * A hint card beside a section's fields, centred on them as in Figma (every
+ * tip in 8973:613907 sits halfway down its fields). Put it last inside a
+ * `relative` wrapper around the fields, so it follows them as they grow (the
+ * description editor resizes). Its place and width are in rem (676px =
+ * 42.25rem, 277px = 17.3125rem), so from 1600px wide it moves with the page's
+ * grown spacing.
  */
-function Tips({ top, children }: { top: number; children: ReactNode }) {
+function Tips({ children }: { children: ReactNode }) {
   return (
-    <aside
-      style={{ top: `${top / 16}rem` }}
-      className="absolute left-[42.25rem] hidden w-[17.3125rem] flex-col gap-[14px] p-[10px] min-[1240px]:flex"
-    >
+    <aside className="absolute top-1/2 left-[42.25rem] hidden w-[17.3125rem] -translate-y-1/2 flex-col gap-[14px] p-[10px] min-[1240px]:flex">
       <span className="flex h-[10px] items-center gap-[4px] text-body-xs leading-none font-medium-550 text-text-secondary">
         <DashboardIcon name="light-bulb-outline" size={10} />
         Tips
@@ -265,297 +265,305 @@ function JobDetailsForm({ draft, errors, onChange, ai, onToast }: JobDetailsForm
       ) : null}
       <section className="relative flex flex-col gap-24">
         <SectionTitle>Job title &amp; Department</SectionTitle>
-        <div className="flex flex-col gap-24">
-          <TextInput
-            label="Job title"
-            placeholder="e.g. Product designer"
-            value={draft.title}
-            onChange={(event) => onChange({ title: event.target.value })}
-            showHelper
-            helperText="No special characters, 70 characters max."
-            errorText={errors.title}
-          />
-          <div className={WRAP_ROW}>
-            <div className="min-w-[10rem] flex-1">
-              <InputSelection
-                label="Team/Department"
-                placeholder="Select a team"
-                options={teamNames.map((team) => ({ value: team, label: team }))}
-                value={draft.team}
-                onChange={(value) => onChange({ team: single(value) })}
-                errorText={errors.team}
-                footerAction={{
-                  label: 'Create new team',
-                  icon: <DashboardIcon name="plus-circle-solid" size={14} />,
-                  onClick: () => setCreatingTeam(true),
-                }}
-              />
-            </div>
-            {/* Dates can be typed straight in; past dates are rejected. */}
-            <DateInput
-              label="Job closing date"
-              value={draft.closingDate}
-              onChange={(closingDate) => onChange({ closingDate })}
-              errorText={errors.closingDate}
-              min={toIsoDate(new Date())}
-              className="min-w-0 flex-[1_1_10rem] max-w-[182px]"
+        <div className="relative flex flex-col">
+          <div className="flex flex-col gap-24">
+            <TextInput
+              label="Job title"
+              placeholder="e.g. Product designer"
+              value={draft.title}
+              onChange={(event) => onChange({ title: event.target.value })}
+              showHelper
+              helperText="No special characters, 70 characters max."
+              errorText={errors.title}
             />
-            <div className="w-[100px] shrink-0">
-              <TextInput
-                label="Job ID"
-                placeholder="JB-01"
-                value={draft.jobId}
-                onChange={(event) => onChange({ jobId: event.target.value })}
+            <div className={WRAP_ROW}>
+              <div className="min-w-[10rem] flex-1">
+                <InputSelection
+                  label="Team/Department"
+                  placeholder="Select a team"
+                  options={teamNames.map((team) => ({ value: team, label: team }))}
+                  value={draft.team}
+                  onChange={(value) => onChange({ team: single(value) })}
+                  errorText={errors.team}
+                  footerAction={{
+                    label: 'Create new team',
+                    icon: <DashboardIcon name="plus-circle-solid" size={14} />,
+                    onClick: () => setCreatingTeam(true),
+                  }}
+                />
+              </div>
+              {/* Dates can be typed straight in; past dates are rejected. */}
+              <DateInput
+                label="Job closing date"
+                value={draft.closingDate}
+                onChange={(closingDate) => onChange({ closingDate })}
+                errorText={errors.closingDate}
+                min={toIsoDate(new Date())}
+                className="min-w-0 flex-[1_1_10rem] max-w-[182px]"
               />
+              <div className="w-[100px] shrink-0">
+                <TextInput
+                  label="Job ID"
+                  placeholder="JB-01"
+                  value={draft.jobId}
+                  onChange={(event) => onChange({ jobId: event.target.value })}
+                />
+              </div>
             </div>
           </div>
+          <Tips>
+            Use a common job title for better search visibility, hire for one role at a time,
+            &quot;Hunter&quot; not &quot;Hunters&quot;.
+          </Tips>
         </div>
-        <Tips top={52}>
-          Use a common job title for better search visibility, hire for one role at a time,
-          &quot;Hunter&quot; not &quot;Hunters&quot;.
-        </Tips>
       </section>
 
       <SectionRule />
 
       <section className="relative flex flex-col gap-24">
         <SectionTitle>Location &amp; Workspace</SectionTitle>
-        <div className="flex flex-col gap-24">
-          <Group label="Where are you hiring ?" gapClass="gap-[11px]">
-            <div
-              role="radiogroup"
-              aria-label="Where are you hiring ?"
-              className="flex flex-wrap gap-[8px]"
-            >
-              {HIRING_AREAS.map((area) => (
-                <ListItemPicker
-                  key={area.value}
-                  title={area.label}
-                  icon={<DashboardIcon name={area.icon} size={17} />}
-                  selected={draft.hiringArea === area.value}
-                  onClick={() => onChange({ hiringArea: area.value })}
-                />
-              ))}
-            </div>
-          </Group>
-
-          <div className="flex flex-col gap-[20px]">
-            {draft.hiringArea === 'anywhere' ? (
-              <p className="flex h-[9px] items-center text-body-xs leading-none font-medium text-text-secondary">
-                Anywhere covers the UK, EU, US, India, Kenya and Nigeria.
-              </p>
-            ) : null}
-
-            {draft.hiringArea === 'area' ? (
-              <>
-                {/* Chosen places sit under the field as chips, so the field
-                    itself stays a search box. */}
-                <AreaSearchField
-                  chosen={draft.areas}
-                  onSelect={(place) => setAreas([...draft.areas, place])}
-                />
-                {draft.areas.length > 0 ? (
-                  <div className="flex flex-wrap gap-[6px]">
-                    {draft.areas.map((area) => (
-                      <Chip
-                        key={area}
-                        label={area}
-                        icon={<AreaFlag area={area} />}
-                        withIcon={Boolean(flagFor(area))}
-                        removable
-                        onRemove={() => setAreas(draft.areas.filter((item) => item !== area))}
-                      />
-                    ))}
-                  </div>
-                ) : null}
-              </>
-            ) : null}
-
-            {draft.hiringArea === 'timezone' ? (
-              <div className={WRAP_ROW}>
-                <div className="min-w-[12rem] flex-1">
-                  <InputSelection
-                    label="Select a timezone"
-                    placeholder="Search for a timezone"
-                    options={timezoneOptions}
-                    searchable
-                    value={draft.timezone}
-                    onChange={(value) => onChange({ timezone: single(value) })}
+        <div className="relative flex flex-col">
+          <div className="flex flex-col gap-24">
+            <Group label="Where are you hiring ?" gapClass="gap-[11px]">
+              <div
+                role="radiogroup"
+                aria-label="Where are you hiring ?"
+                className="flex flex-wrap gap-[8px]"
+              >
+                {HIRING_AREAS.map((area) => (
+                  <ListItemPicker
+                    key={area.value}
+                    title={area.label}
+                    icon={<DashboardIcon name={area.icon} size={17} />}
+                    selected={draft.hiringArea === area.value}
+                    onClick={() => onChange({ hiringArea: area.value })}
                   />
-                </div>
-                <div className="min-w-0 max-w-[197px] flex-[1_1_9rem]">
-                  <InputSelection
-                    label="Timezone offset"
-                    placeholder="Select"
-                    options={TIMEZONE_OFFSET_OPTIONS}
-                    value={draft.timezoneOffset}
-                    onChange={(value) => onChange({ timezoneOffset: single(value) })}
-                  />
-                </div>
+                ))}
               </div>
-            ) : null}
+            </Group>
 
-            <div className="flex flex-col gap-[8px]">
+            <div className="flex flex-col gap-[20px]">
+              {draft.hiringArea === 'anywhere' ? (
+                <p className="flex h-[9px] items-center text-body-xs leading-none font-medium text-text-secondary">
+                  Anywhere covers the UK, EU, US, India, Kenya and Nigeria.
+                </p>
+              ) : null}
+
               {draft.hiringArea === 'area' ? (
+                <>
+                  {/* Chosen places sit under the field as chips, so the field
+                    itself stays a search box. */}
+                  <AreaSearchField
+                    chosen={draft.areas}
+                    onSelect={(place) => setAreas([...draft.areas, place])}
+                  />
+                  {draft.areas.length > 0 ? (
+                    <div className="flex flex-wrap gap-[6px]">
+                      {draft.areas.map((area) => (
+                        <Chip
+                          key={area}
+                          label={area}
+                          icon={<AreaFlag area={area} />}
+                          withIcon={Boolean(flagFor(area))}
+                          removable
+                          onRemove={() => setAreas(draft.areas.filter((item) => item !== area))}
+                        />
+                      ))}
+                    </div>
+                  ) : null}
+                </>
+              ) : null}
+
+              {draft.hiringArea === 'timezone' ? (
+                <div className={WRAP_ROW}>
+                  <div className="min-w-[12rem] flex-1">
+                    <InputSelection
+                      label="Select a timezone"
+                      placeholder="Search for a timezone"
+                      options={timezoneOptions}
+                      searchable
+                      value={draft.timezone}
+                      onChange={(value) => onChange({ timezone: single(value) })}
+                    />
+                  </div>
+                  <div className="min-w-0 max-w-[197px] flex-[1_1_9rem]">
+                    <InputSelection
+                      label="Timezone offset"
+                      placeholder="Select"
+                      options={TIMEZONE_OFFSET_OPTIONS}
+                      value={draft.timezoneOffset}
+                      onChange={(value) => onChange({ timezoneOffset: single(value) })}
+                    />
+                  </div>
+                </div>
+              ) : null}
+
+              <div className="flex flex-col gap-[8px]">
+                {draft.hiringArea === 'area' ? (
+                  <Checkbox
+                    size="sm"
+                    label="Same as company address"
+                    checked={draft.sameAsCompanyAddress}
+                    onChange={(event) => setSameAsCompanyAddress(event.target.checked)}
+                  />
+                ) : null}
                 <Checkbox
                   size="sm"
-                  label="Same as company address"
-                  checked={draft.sameAsCompanyAddress}
-                  onChange={(event) => setSameAsCompanyAddress(event.target.checked)}
+                  label="Show on career page"
+                  checked={draft.showLocationOnCareerPage}
+                  onChange={(event) => onChange({ showLocationOnCareerPage: event.target.checked })}
                 />
-              ) : null}
-              <Checkbox
-                size="sm"
-                label="Show on career page"
-                checked={draft.showLocationOnCareerPage}
-                onChange={(event) => onChange({ showLocationOnCareerPage: event.target.checked })}
-              />
+              </div>
             </div>
-          </div>
 
-          <SectionRule dashed />
+            <SectionRule dashed />
 
-          <Group label="Workplace type">
-            <div className="flex flex-wrap gap-[8px]">
-              {WORKPLACES.map((workplace) => (
-                <LabelButton
-                  key={workplace.value}
-                  selected={draft.workplace === workplace.value}
-                  iconLeft={<DashboardIcon name={workplace.icon} size={14} />}
-                  aria-pressed={draft.workplace === workplace.value}
-                  onClick={() => onChange({ workplace: workplace.value })}
-                >
-                  {workplace.label}
-                </LabelButton>
-              ))}
-            </div>
-          </Group>
+            <Group label="Workplace type">
+              <div className="flex flex-wrap gap-[8px]">
+                {WORKPLACES.map((workplace) => (
+                  <LabelButton
+                    key={workplace.value}
+                    selected={draft.workplace === workplace.value}
+                    iconLeft={<DashboardIcon name={workplace.icon} size={14} />}
+                    aria-pressed={draft.workplace === workplace.value}
+                    onClick={() => onChange({ workplace: workplace.value })}
+                  >
+                    {workplace.label}
+                  </LabelButton>
+                ))}
+              </div>
+            </Group>
 
-          <Group label="How often is travel required?">
-            <div className="flex flex-col gap-[8px]">
-              {TRAVEL.map((travel) => (
+            <Group label="How often is travel required?">
+              <div className="flex flex-col gap-[8px]">
+                {TRAVEL.map((travel) => (
+                  <RadioButton
+                    key={travel.value}
+                    name="travel"
+                    label={travel.label}
+                    checked={draft.travel === travel.value}
+                    onChange={() => onChange({ travel: travel.value })}
+                  />
+                ))}
+              </div>
+            </Group>
+
+            <Group label="Will you sponsor work visas for this role?">
+              <div className="flex flex-col gap-[8px]">
                 <RadioButton
-                  key={travel.value}
-                  name="travel"
-                  label={travel.label}
-                  checked={draft.travel === travel.value}
-                  onChange={() => onChange({ travel: travel.value })}
+                  name="visa"
+                  label="Yes, visa sponsorship is available"
+                  checked={draft.visaSponsorship === 'yes'}
+                  onChange={() => onChange({ visaSponsorship: 'yes' })}
                 />
-              ))}
-            </div>
-          </Group>
-
-          <Group label="Will you sponsor work visas for this role?">
-            <div className="flex flex-col gap-[8px]">
-              <RadioButton
-                name="visa"
-                label="Yes, visa sponsorship is available"
-                checked={draft.visaSponsorship === 'yes'}
-                onChange={() => onChange({ visaSponsorship: 'yes' })}
-              />
-              <RadioButton
-                name="visa"
-                label="No, candidates must have the right to work"
-                checked={draft.visaSponsorship === 'no'}
-                onChange={() => onChange({ visaSponsorship: 'no' })}
-              />
-            </div>
-          </Group>
+                <RadioButton
+                  name="visa"
+                  label="No, candidates must have the right to work"
+                  checked={draft.visaSponsorship === 'no'}
+                  onChange={() => onChange({ visaSponsorship: 'no' })}
+                />
+              </div>
+            </Group>
+          </div>
+          <Tips>
+            Not sure? Check your local immigration rules before enabling sponsorship requirements
+            vary by country.
+          </Tips>
         </div>
-        <Tips top={249}>
-          Not sure? Check your local immigration rules before enabling sponsorship requirements vary
-          by country.
-        </Tips>
       </section>
 
       <SectionRule />
 
       <section className="relative flex flex-col gap-24">
         <SectionTitle>Description</SectionTitle>
-        <DescriptionField
-          value={draft.description}
-          onChange={(description) => onChange({ description })}
-          title={draft.title}
-          team={draft.team}
-          workspace={ai.workspace}
-          access={ai.access}
-          onAccessChange={ai.onAccessChange}
-          connectError={ai.connectError}
-          onToast={onToast}
-        />
-        <Tips top={250}>
-          Describe the role, team, and skills. Use sections and lists. Don’t add an apply link,
-          we&apos;ll add one automatically.
-        </Tips>
+        <div className="relative flex flex-col">
+          <DescriptionField
+            value={draft.description}
+            onChange={(description) => onChange({ description })}
+            title={draft.title}
+            team={draft.team}
+            workspace={ai.workspace}
+            access={ai.access}
+            onAccessChange={ai.onAccessChange}
+            connectError={ai.connectError}
+            onToast={onToast}
+          />
+          <Tips>
+            Describe the role, team, and skills. Use sections and lists. Don’t add an apply link,
+            we&apos;ll add one automatically.
+          </Tips>
+        </div>
       </section>
 
       <SectionRule />
 
       <section className="relative flex flex-col gap-24">
         <SectionTitle>Employment details</SectionTitle>
-        <div className="flex flex-col gap-24">
-          <div className={WRAP_ROW}>
-            <div className="min-w-0 max-w-[290px] flex-[1_1_10rem]">
-              <InputSelection
-                label="Industry"
-                placeholder="Select an industry"
-                options={named(catalog?.industries)}
-                searchable
-                allowCustom
-                value={draft.industry}
-                onChange={(value) => onChange({ industry: single(value) })}
-              />
-            </div>
-            <Group label="Employment type">
-              <div className="flex flex-wrap gap-[6px]">
-                {EMPLOYMENT_TYPES.map((type) => (
-                  <LabelButton
-                    key={type.value}
-                    selected={draft.employmentType === type.value}
-                    aria-pressed={draft.employmentType === type.value}
-                    onClick={() => onChange({ employmentType: type.value })}
-                  >
-                    {type.label}
-                  </LabelButton>
-                ))}
+        <div className="relative flex flex-col">
+          <div className="flex flex-col gap-24">
+            <div className={WRAP_ROW}>
+              <div className="min-w-0 max-w-[290px] flex-[1_1_10rem]">
+                <InputSelection
+                  label="Industry"
+                  placeholder="Select an industry"
+                  options={named(catalog?.industries)}
+                  searchable
+                  allowCustom
+                  value={draft.industry}
+                  onChange={(value) => onChange({ industry: single(value) })}
+                />
               </div>
-            </Group>
-          </div>
-          <div className={WRAP_ROW}>
-            {/* Both lists are fixed: users can only pick from them. */}
-            <div className="min-w-[11rem] flex-1">
-              <InputSelection
-                label="Seniority Level"
-                placeholder="Select a level"
-                options={named(catalog?.seniority_levels)}
-                value={draft.seniority}
-                onChange={(value) => onChange({ seniority: single(value) })}
-              />
+              <Group label="Employment type">
+                <div className="flex flex-wrap gap-[6px]">
+                  {EMPLOYMENT_TYPES.map((type) => (
+                    <LabelButton
+                      key={type.value}
+                      selected={draft.employmentType === type.value}
+                      aria-pressed={draft.employmentType === type.value}
+                      onClick={() => onChange({ employmentType: type.value })}
+                    >
+                      {type.label}
+                    </LabelButton>
+                  ))}
+                </div>
+              </Group>
             </div>
-            <div className="min-w-[11rem] flex-1">
-              <InputSelection
-                label="Years of Experience"
-                placeholder="Select a range"
-                options={named(catalog?.experience_ranges)}
-                value={draft.experience}
-                onChange={(value) => onChange({ experience: single(value) })}
-              />
+            <div className={WRAP_ROW}>
+              {/* Both lists are fixed: users can only pick from them. */}
+              <div className="min-w-[11rem] flex-1">
+                <InputSelection
+                  label="Seniority Level"
+                  placeholder="Select a level"
+                  options={named(catalog?.seniority_levels)}
+                  value={draft.seniority}
+                  onChange={(value) => onChange({ seniority: single(value) })}
+                />
+              </div>
+              <div className="min-w-[11rem] flex-1">
+                <InputSelection
+                  label="Years of Experience"
+                  placeholder="Select a range"
+                  options={named(catalog?.experience_ranges)}
+                  value={draft.experience}
+                  onChange={(value) => onChange({ experience: single(value) })}
+                />
+              </div>
             </div>
+            <InputSelection
+              label="Skills"
+              placeholder="Add skills"
+              options={named(skills)}
+              multiple
+              searchable
+              allowCustom
+              value={draft.skills}
+              onChange={(value) => onChange({ skills: many(value) })}
+              showHelper
+              helperText="Add relevant to the jobs skills and keywords so candidates can find this role."
+            />
           </div>
-          <InputSelection
-            label="Skills"
-            placeholder="Add skills"
-            options={named(skills)}
-            multiple
-            searchable
-            allowCustom
-            value={draft.skills}
-            onChange={(value) => onChange({ skills: many(value) })}
-            showHelper
-            helperText="Add relevant to the jobs skills and keywords so candidates can find this role."
-          />
+          <Tips>Add relevant Keywords to help candidates find this role, on job boards</Tips>
         </div>
-        <Tips top={97}>Add relevant Keywords to help candidates find this role, on job boards</Tips>
       </section>
 
       <SectionRule />

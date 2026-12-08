@@ -108,6 +108,11 @@ const DOCS_NAV: DocsNavGroup[] = [
         href: '/docs/components/icon-container',
         keywords: ['avatar container', 'icon or avatar', 'wrapped icon', 'AvatarIcon'],
       },
+      {
+        label: 'User chip',
+        href: '/docs/components/user-chip',
+        keywords: ['person', 'name and team', 'UserChip'],
+      },
     ],
   },
   {
@@ -159,6 +164,11 @@ const DOCS_NAV: DocsNavGroup[] = [
       },
       { label: 'Date input', href: '/docs/components/date-input', keywords: ['date picker'] },
       { label: 'Calendar', href: '/docs/components/calendar', keywords: ['date picker'] },
+      {
+        label: 'Time input',
+        href: '/docs/components/time-input',
+        keywords: ['time picker', 'clock', 'hour'],
+      },
     ],
   },
   {
@@ -175,6 +185,11 @@ const DOCS_NAV: DocsNavGroup[] = [
         label: 'List item',
         href: '/docs/components/list-item',
         keywords: ['row', 'menu item', 'option'],
+      },
+      {
+        label: 'Permission row',
+        href: '/docs/components/list-item-permission',
+        keywords: ['access', 'invite', 'share', 'ListItemPermission'],
       },
       { label: 'Modal', href: '/docs/components/modal', keywords: ['dialog', 'popup'] },
       {
