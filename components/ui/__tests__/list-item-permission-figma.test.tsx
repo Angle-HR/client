@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { ListItemPermission } from '../list/list-item-permission'
 import {
   PERMISSION_ACTION,
+  PERMISSION_EMAIL,
   PERMISSION_LAYOUT,
   PERMISSION_STATUS,
 } from '../list/list-item-permission.figma'
@@ -49,6 +50,15 @@ describe('ListItemPermission matches Figma (9126:476057)', () => {
   it('the email is a transparent chip in text/Secondary', () => {
     render(<ListItemPermission email="j@openhr.com" />)
     expect(classes(screen.getByText('j@openhr.com'))).toContain('text-text-secondary')
+  })
+
+  it('without a name the email moves left to line up with names (not in Figma)', () => {
+    const { unmount } = render(<ListItemPermission email="j@openhr.com" status="invited" />)
+    const shift = `-ml-[${PERMISSION_EMAIL.alignOffset}px]`
+    expect(screen.getByText('j@openhr.com').closest(`[class*="${shift}"]`)).not.toBeNull()
+    unmount()
+    render(<ListItemPermission name="Justus" email="j@openhr.com" />)
+    expect(screen.getByText('j@openhr.com').closest(`[class*="${shift}"]`)).toBeNull()
   })
 
   for (const status of ['active', 'invited', 'declined'] as const) {

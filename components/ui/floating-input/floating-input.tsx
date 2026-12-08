@@ -334,7 +334,7 @@ function FloatingInputSection({
     <div
       role="group"
       aria-labelledby={title ? titleId : undefined}
-      className={`flex shrink-0 flex-col pt-[4px] ${border ? 'border-b border-border-transparent-light' : ''} ${className}`}
+      className={`flex shrink-0 flex-col pt-[4px] ${border ? 'border-b border-border-transparent-light pb-[4px]' : ''} ${className}`}
     >
       {title ? (
         <FloatingSubHeader id={titleId} size={border ? 'medium' : 'small'}>

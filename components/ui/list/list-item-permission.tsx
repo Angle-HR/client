@@ -61,8 +61,9 @@ function ListItemPermission({
             <MaskIcon src="/dashboard/icons/user-circle-solid.svg" size={20} />
           </span>
         )}
-        {/* The chip caps itself at its container's width and ends in "…". */}
-        <span className="flex min-w-0 shrink">
+        {/* The chip caps itself at its container's width and ends in "…". Without a
+            name it moves left by its own 4px inset so the email lines up with names. */}
+        <span className={`flex min-w-0 shrink ${teamMember ? '' : '-ml-[4px]'}`}>
           <Chip label={email} fill="transparent" tone="secondary" withIcon={false} />
         </span>
         {tag ? (

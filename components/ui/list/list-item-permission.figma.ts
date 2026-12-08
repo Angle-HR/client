@@ -27,6 +27,8 @@ const PERMISSION_NAME = {
 
 /** The email: 🟧 Chips, Fill transparent, not removable, no icon (13px Regular in text/Secondary). */
 const PERMISSION_EMAIL = {
+  /** Not in Figma: without a name the chip moves left by its 4px text inset. */
+  alignOffset: 4,
   fill: 'transparent',
   removable: false,
   withIcon: false,
@@ -56,6 +58,8 @@ const PERMISSION_ACTION = {
  *
  * Not in Figma, kept in code:
  * - Long names and emails truncate with an ellipsis; the button never shrinks.
+ * - Without a name, the email chip moves 4px left so its text lines up with the
+ *   names above (Figma's chip pads its text 4px in). Asked for 2026-12-08.
  */
 
 export {
