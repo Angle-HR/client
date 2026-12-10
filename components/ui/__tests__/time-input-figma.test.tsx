@@ -2,7 +2,13 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
 import { EMPTY_TIME, formatTime, TimeInput, timeOptions, type TimeParts } from '../input/time-input'
-import { TIME_LAYOUT, TIME_LIST, TIME_SEGMENTS, TIME_STATES } from '../input/time-input.figma'
+import {
+  TIME_LAYOUT,
+  TIME_LIST,
+  TIME_SEGMENTS,
+  TIME_SIZES,
+  TIME_STATES,
+} from '../input/time-input.figma'
 
 const FILLED: TimeParts = { hour: '11', minute: '30', period: 'AM' }
 const classes = (el: Element) => (el.getAttribute('class') ?? '').split(/\s+/)
@@ -198,5 +204,155 @@ describe('TimeInput behaviour (not in Figma)', () => {
     expect(onChange).toHaveBeenLastCalledWith({ ...EMPTY_TIME, minute: '07' })
     fireEvent.change(screen.getByLabelText('AM or PM'), { target: { value: 'p' } })
     expect(onChange).toHaveBeenLastCalledWith({ ...EMPTY_TIME, minute: '7', period: 'PM' })
+  })
+})
+
+describe('TimeInput without the button (Figma 12174:280559)', () => {
+  const compact = { size: 'sm', withButton: false, hideLabel: true } as const
+  const fieldButton = () => screen.getByRole('button', { name: /^From/ })
+
+  it(`the ${TIME_SIZES.sm.height}px field: ${TIME_SIZES.sm.radius}px corners, Body S, ⋅ between every part, ${TIME_SIZES.sm.separatorWidth}px separators, no clock`, () => {
+    const { container } = render(
+      <TimeInput label="From" value={FILLED} onChange={noop} {...compact} />,
+    )
+    const c = classes(fieldButton())
+    expect(c).toContain(`h-[${TIME_SIZES.sm.height}px]`)
+    expect(c).toContain(`rounded-sm-${TIME_SIZES.sm.radius}`)
+    expect(c).toContain(`pl-[${TIME_SIZES.sm.paddingLeft - 1}px]`)
+    expect(c).toContain(`bg-${TIME_STATES.filled.bg}`)
+    expect(c).toContain(`border-${TIME_STATES.filled.border}`)
+    expect(screen.queryByRole('button', { name: 'Choose a time' })).toBeNull()
+    expect(screen.queryByRole('textbox')).toBeNull()
+    const separators = [...container.querySelectorAll('[aria-hidden="true"]')].filter((el) =>
+      [':', '⋅'].includes(el.textContent ?? ''),
+    )
+    expect(separators.map((el) => el.textContent)).toEqual([TIME_SIZES.sm.colon, '⋅'])
+    for (const el of separators) {
+      expect(classes(el)).toContain(`w-[${TIME_SIZES.sm.separatorWidth}px]`)
+      // Figma's 13px at every width: no inputs, so no 16px for iOS.
+      expect(classes(el)).toContain(TIME_SIZES.sm.text)
+      expect(classes(el)).not.toContain('text-[1rem]')
+    }
+  })
+
+  it('is one button named by the label and the time; the label is hidden but kept', () => {
+    render(<TimeInput label="From" value={FILLED} onChange={noop} {...compact} />)
+    expect(fieldButton().getAttribute('aria-haspopup')).toBe('listbox')
+    expect(fieldButton().getAttribute('aria-expanded')).toBe('false')
+    expect(fieldButton()).toHaveAccessibleName('From 11:30 AM')
+    expect(classes(screen.getByText('From'))).toContain('sr-only')
+  })
+
+  it('clicking the field opens the list; picking a time puts focus back on it', () => {
+    const onChange = vi.fn()
+    render(<TimeInput label="From" value={FILLED} onChange={onChange} {...compact} />)
+    fireEvent.click(fieldButton())
+    expect(fieldButton().getAttribute('aria-expanded')).toBe('true')
+    fireEvent.click(screen.getByText('02:30 PM'))
+    expect(onChange).toHaveBeenCalledWith({ hour: '02', minute: '30', period: 'PM' })
+    expect(screen.queryByRole('listbox')).toBeNull()
+    expect(document.activeElement).toBe(fieldButton())
+  })
+
+  it("the list is the field's width; at 88px the check is hidden but the time stays selected", () => {
+    // An 88px field, 25px tall, in a 1000 × 800 window.
+    const rect = Element.prototype.getBoundingClientRect
+    const root = document.documentElement
+    Element.prototype.getBoundingClientRect = () =>
+      ({
+        top: 100,
+        bottom: 125,
+        left: 50,
+        right: 138,
+        width: 88,
+        height: 25,
+        x: 50,
+        y: 100,
+      }) as DOMRect
+    Object.defineProperty(root, 'clientWidth', { configurable: true, value: 1000 })
+    Object.defineProperty(root, 'clientHeight', { configurable: true, value: 800 })
+    try {
+      render(<TimeInput label="From" value={FILLED} onChange={noop} {...compact} />)
+      fireEvent.click(fieldButton())
+      const pinned = screen.getByRole('listbox').closest<HTMLElement>('[data-placement]')!
+      expect(pinned.style.width).toBe('88px')
+      expect(pinned.style.left).toBe('50px')
+      expect(88).toBeLessThan(TIME_LIST.checkFitsFrom)
+      const chosen = screen.getByRole('option', { name: '11:30 AM' })
+      expect(chosen.getAttribute('aria-selected')).toBe('true')
+      expect(classes(chosen)).toContain('[&>[data-list-item-trailing]]:hidden')
+    } finally {
+      Element.prototype.getBoundingClientRect = rect
+      Object.defineProperty(root, 'clientWidth', { configurable: true, value: 0 })
+      Object.defineProperty(root, 'clientHeight', { configurable: true, value: 0 })
+    }
+  })
+
+  it('the list fills the field, even when the field outgrows its box (16px text on phones)', () => {
+    // A field 134.84px wide inside a 128px box, as on a phone.
+    const rect = Element.prototype.getBoundingClientRect
+    const root = document.documentElement
+    Element.prototype.getBoundingClientRect = function (this: Element) {
+      const width = this.getAttribute('role') === 'group' ? 134.84 : 128
+      return {
+        top: 100,
+        bottom: 132,
+        left: 50,
+        right: 50 + width,
+        width,
+        height: 32,
+        x: 50,
+        y: 100,
+      } as DOMRect
+    }
+    Object.defineProperty(root, 'clientWidth', { configurable: true, value: 390 })
+    Object.defineProperty(root, 'clientHeight', { configurable: true, value: 844 })
+    try {
+      render(<TimeInput label="Time" value={FILLED} onChange={noop} listPosition="down" />)
+      fireEvent.click(screen.getByRole('button', { name: 'Choose a time' }))
+      const pinned = screen.getByRole('listbox').closest<HTMLElement>('[data-placement]')!
+      expect(pinned.style.width).toBe('134.84px')
+      expect(pinned.style.left).toBe('50px')
+      // Wide enough for the check.
+      expect(classes(screen.getByRole('option', { name: '11:30 AM' }))).not.toContain(
+        '[&>[data-list-item-trailing]]:hidden',
+      )
+    } finally {
+      Element.prototype.getBoundingClientRect = rect
+      Object.defineProperty(root, 'clientWidth', { configurable: true, value: 0 })
+      Object.defineProperty(root, 'clientHeight', { configurable: true, value: 0 })
+    }
+  })
+
+  it('↓ on the field opens the list too', () => {
+    render(<TimeInput label="From" value={FILLED} onChange={noop} {...compact} />)
+    fireEvent.keyDown(fieldButton(), { key: 'ArrowDown' })
+    expect(screen.getByRole('listbox')).toBeTruthy()
+  })
+
+  it('an empty time shows 00 ⋅ 00 ⋅ AM in the placeholder colour', () => {
+    render(<TimeInput label="From" value={EMPTY_TIME} onChange={noop} {...compact} />)
+    expect(fieldButton()).toHaveAccessibleName('From No time set')
+    const shown = [...fieldButton().querySelectorAll('[data-time-part]')]
+    expect(shown.map((el) => el.textContent)).toEqual(['00', '00', 'AM'])
+    for (const el of shown) expect(classes(el)).toContain('text-text-input-placeholder')
+  })
+
+  it('its parts hug their text, as in Figma (nothing is typed, so nothing moves as you type)', () => {
+    render(<TimeInput label="From" value={FILLED} onChange={noop} {...compact} />)
+    expect(fieldButton().querySelector('[data-time-sizer]')).toBeNull()
+    const shown = [...fieldButton().querySelectorAll('[data-time-part]')]
+    expect(shown.map((el) => el.textContent)).toEqual(['11', '30', 'AM'])
+    for (const el of shown) {
+      expect(classes(el)).toContain('text-text-input-filled')
+      expect(classes(el)).toContain(TIME_SIZES.sm.text)
+      expect(classes(el)).not.toContain('text-[1rem]')
+    }
+  })
+
+  it('size sm with the button: the 24px clock, as the Date input at 25px', () => {
+    render(<TimeInput label="From" value={FILLED} onChange={noop} size="sm" />)
+    expect(classes(screen.getByRole('button', { name: 'Choose a time' }))).toContain('h-[24px]')
+    expect(classes(screen.getByRole('group', { name: 'From' }))).toContain('h-[25px]')
   })
 })

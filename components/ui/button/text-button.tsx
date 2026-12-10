@@ -4,12 +4,18 @@ import { forwardRef, type ReactNode, type ElementType, type ComponentPropsWithRe
 
 type TextButtonSize = 'xs' | 'sm' | 'md' | 'lg'
 type TextButtonUnderline = 'hover' | 'always' | 'never'
+type TextButtonAccent = 'default' | 'blue'
 
 type TextButtonOwnProps = {
   /** Text size: `xs` = 10px, `sm` = 12px, `md` = 13px, `lg` = 14px. Match the surrounding copy. */
   size?: TextButtonSize
   /** Medium weight instead of regular. For standalone links, not mid-sentence. */
   bold?: boolean
+  /**
+   * Figma's Colour: `default` (Neutral, dark grey) or `blue`. Blue only exists with
+   * `underline="hover"` and without `wrapped`; with other options it's ignored.
+   */
+  accent?: TextButtonAccent
   /**
    * When the underline shows. `hover` (default) underlines on hover and press;
    * `always` keeps it at rest too; `never` drops it and starts in the softer
@@ -67,6 +73,7 @@ const TextButton = forwardRef<HTMLElement, TextButtonProps>(function TextButton(
   {
     size = 'md',
     bold = false,
+    accent = 'default',
     underline = 'hover',
     wrapped = false,
     iconLeft,
@@ -84,14 +91,22 @@ const TextButton = forwardRef<HTMLElement, TextButtonProps>(function TextButton(
   const Component = as || (href ? 'a' : 'button')
   const underlineMode: TextButtonUnderline =
     underline === true ? 'always' : underline === false ? 'hover' : underline
+  // Figma has Blue only with the hover underline, unwrapped.
+  const blue = accent === 'blue' && underlineMode === 'hover' && !wrapped
 
   const classes = [
     'group/text-button inline-flex items-center whitespace-nowrap',
     // Figma: hover and press fade in over 100ms (ease in), out over 100ms (ease out).
     'transition-[color,text-decoration-color,background-color] duration-100 ease-figma-out hover:ease-figma-in active:ease-figma-in',
     // Figma: grey at rest, darker grey on hover, blue accent on press and focus.
-    underlineMode === 'never' ? 'text-text-secondary' : 'text-text-primary',
-    'hover:text-text-primary active:text-text-blue-accent focus-visible:text-text-blue-accent',
+    // Blue: blue (btn-blue tertiary) at rest and on hover, then the same as Neutral.
+    underlineMode === 'never'
+      ? 'text-text-secondary'
+      : blue
+        ? 'text-text-btn-blue-tertiary'
+        : 'text-text-primary',
+    blue ? 'hover:text-text-btn-blue-tertiary' : 'hover:text-text-primary',
+    'active:text-text-blue-accent focus-visible:text-text-blue-accent',
     // Figma's focus is the blue text alone: no ring or outline.
     'focus-visible:outline-none',
     // Figma: 6px padding; a faint 4px-round fill on hover only.
@@ -120,15 +135,9 @@ const TextButton = forwardRef<HTMLElement, TextButtonProps>(function TextButton(
       {iconLeft && (
         <span
           style={iconLeftSize ? { width: iconLeftSize, height: iconLeftSize } : undefined}
-          className={[
-            'inline-flex items-center justify-center shrink-0',
-            leftIconSize[size],
-            // Figma oddity kept: at md and lg the left icon stays primary grey on press and focus.
-            (size === 'md' || size === 'lg') &&
-              'group-active/text-button:text-text-primary group-focus-visible/text-button:text-text-primary',
-          ]
-            .filter(Boolean)
-            .join(' ')}
+          // Both icons take the label's colour in every state (Figma differs at md and
+          // lg on press and focus; see text-button.figma.ts).
+          className={`inline-flex items-center justify-center shrink-0 ${leftIconSize[size]}`}
         >
           {iconLeft}
         </span>
@@ -168,4 +177,4 @@ const TextButton = forwardRef<HTMLElement, TextButtonProps>(function TextButton(
 })
 
 export { TextButton }
-export type { TextButtonProps, TextButtonSize, TextButtonUnderline }
+export type { TextButtonAccent, TextButtonProps, TextButtonSize, TextButtonUnderline }

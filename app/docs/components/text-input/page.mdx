@@ -67,6 +67,15 @@ The same label sits above every input (selection, date, text area and so on), as
 
 <LabelStates />
 
+**Icon** (`icon`) is Figma's With Icon: a 10px icon 2px after the label, before any asterisk, in `text/secondary`. The line grows from 9px to 10px. Figma's default is a filled triangle pointing right, `chev-right-solid.svg`, and Figma uses it on section headings such as "Past (1)" in an interview's event list. It's decorative, so the label has to make sense without it. Figma only has it on the default label, so `prod` ignores it.
+
+```tsx
+<LabelWrapper
+  label="Past (1)"
+  icon={<MaskIcon src="/dashboard/icons/chev-right-solid.svg" size={10} />}
+/>
+```
+
 **Prod** (`prod`) is the darker label Figma uses for questions in forms candidates fill in, with optional subtext 8px below it. Helper text is 12px, inset 3px: grey when neutral, red for errors, secondary for info, and secondary with a green check-circle (10px) for success.
 
 **Figma oddities, copied as they are:**

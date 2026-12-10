@@ -53,8 +53,61 @@ interface TimeInputProps {
    * `auto` (the default), as the Date input's calendar.
    */
   listPosition?: CalendarPosition
+  /** Figma's Text input height: 32px (`md`, the Time Picker) or 25px (`sm`). */
+  size?: TimeInputSize
+  /**
+   * The clock button, on by default. Without it (Figma's availability rows)
+   * the whole field is one button that opens the list: the time is picked
+   * from the list, not typed.
+   */
+  withButton?: boolean
+  /** Figma's Show Label off: the label isn't shown, but still names the field. */
+  hideLabel?: boolean
   className?: string
 }
+
+type TimeInputSize = 'sm' | 'md'
+
+// Figma's Text input at 25px and 32px (values in time-input.figma.ts). The
+// border sits inside Figma's 8px left padding, so the CSS padding is 7px.
+const SIZE_CONFIG: Record<
+  TimeInputSize,
+  {
+    field: string
+    text: string
+    /** The buttonless field has no inputs for iOS to zoom into, so it keeps Figma's size. */
+    shownText: string
+    separator: string
+    colon: string
+    button: 'sm' | 'md'
+    buttonSlot: string
+  }
+> = {
+  sm: {
+    field: 'h-[25px] pl-[7px] pr-0 rounded-sm-7',
+    text: 'md:text-body-s',
+    shownText: 'text-body-s',
+    separator: 'w-[3px]',
+    // Figma's 25px time shows ⋅ between the hour and minute too.
+    colon: '⋅',
+    button: 'sm',
+    buttonSlot: '',
+  },
+  md: {
+    field: 'h-[32px] pl-[7px] pr-0 rounded-sm-8',
+    text: 'md:text-body-m',
+    shownText: 'text-body-m',
+    separator: 'w-[4px]',
+    colon: ':',
+    button: 'md',
+    buttonSlot: '-mr-[1px]',
+  },
+}
+
+// The buttonless field is a button, so keyboard focus shows on the button
+// itself: the Text input's Focus look, as a focused part gets.
+const BUTTON_FOCUS =
+  'focus-visible:bg-bg-input-focus! focus-visible:border-border-input-focus! focus-visible:ease-figma-out!'
 
 const EMPTY_TIME: TimeParts = { hour: '', minute: '', period: '' }
 
@@ -117,13 +170,19 @@ function TimeInput({
   disabled = false,
   required = false,
   listPosition = 'auto',
+  size = 'md',
+  withButton = true,
+  hideLabel = false,
   className = '',
 }: TimeInputProps): ReactNode {
   const labelId = useId()
+  const valueId = useId()
   const errorId = useId()
   const listId = useId()
+  const config = SIZE_CONFIG[size]
+  const fieldButtonRef = useRef<HTMLButtonElement>(null)
+  const fieldGroupRef = useRef<HTMLDivElement>(null)
   const wrapperRef = useRef<HTMLDivElement>(null)
-  const anchorRef = useRef<HTMLDivElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const buttonSlotRef = useRef<HTMLSpanElement>(null)
   const [open, setOpen] = useState(false)
@@ -136,6 +195,7 @@ function TimeInput({
   >(null)
 
   const options = timeOptions(step)
+  const withCheck = (placement?.width ?? TIME_LAYOUT.width) >= TIME_LIST.checkFitsFrom
   const chosen = formatTime({
     hour: clampPart(value.hour, 'hour'),
     minute: clampPart(value.minute, 'minute'),
@@ -143,20 +203,22 @@ function TimeInput({
   })
   const chosenIndex = options.findIndex((option) => formatTime(option) === chosen)
 
-  // Pinned to the window at the field, placed before paint, as the Date input.
-  // Figma's list is 1px narrower than the field, 2px below it or 3px above.
+  // Pinned to the window at the field, placed before paint, as the Date input:
+  // 2px below it or 3px above, as Figma. It fills the field's width (Figma's
+  // is 1px narrower), measured on the field itself, which can grow past its
+  // container on phones.
   useLayoutEffect(() => {
     if (!open) return
     function place() {
-      const anchor = anchorRef.current
+      const fieldBox = withButton ? fieldGroupRef.current : fieldButtonRef.current
       const list = listRef.current
-      if (!anchor || !list) return
-      const field = anchor.getBoundingClientRect()
+      if (!fieldBox || !list) return
+      const field = fieldBox.getBoundingClientRect()
       const viewport = {
         width: document.documentElement.clientWidth,
         height: document.documentElement.clientHeight,
       }
-      const width = field.width - TIME_LIST.widthInset
+      const width = field.width
       const { vertical, align } = placeCalendar(
         field,
         { width, height: TIME_LIST.height.down },
@@ -172,7 +234,7 @@ function TimeInput({
           ...(vertical === 'down'
             ? { top: field.bottom + TIME_LIST.offset.down }
             : { bottom: viewport.height - field.top + TIME_LIST.offset.up }),
-          left: field.left,
+          ...(align === 'left' ? { left: field.left } : { right: viewport.width - field.right }),
         },
       })
     }
@@ -183,7 +245,7 @@ function TimeInput({
       window.removeEventListener('resize', place)
       window.removeEventListener('scroll', place, { capture: true })
     }
-  }, [open, listPosition])
+  }, [open, listPosition, withButton])
 
   // Opening scrolls the chosen time (or 09:00 AM) to the top of the list, as
   // Figma draws it, and focuses the list for the arrow keys.
@@ -213,7 +275,10 @@ function TimeInput({
 
   function closeToButton() {
     setOpen(false)
-    buttonSlotRef.current?.querySelector('button')?.focus()
+    const trigger = withButton
+      ? buttonSlotRef.current?.querySelector('button')
+      : fieldButtonRef.current
+    trigger?.focus()
   }
 
   function pick(index: number) {
@@ -267,8 +332,9 @@ function TimeInput({
   const textColour = disabled
     ? 'text-text-input-disabled placeholder:text-text-input-disabled'
     : `${errorText ? 'text-text-input-error' : 'text-text-input-filled'} placeholder:text-text-input-placeholder`
-  // 16px below md, so iOS doesn't zoom; Figma's Body M from md up.
-  const text = 'text-[1rem] md:text-body-m leading-none'
+  // 16px below md, so iOS doesn't zoom; Figma's Body M (32px) or S (25px) from md up.
+  const text = `text-[1rem] ${config.text} leading-none`
+  const shownText = `${config.shownText} leading-none`
   const shared = {
     'aria-invalid': errorText ? true : undefined,
     'aria-describedby': errorText ? errorId : undefined,
@@ -308,15 +374,35 @@ function TimeInput({
       />
     </span>
   )
-  const separator = (glyph: string) => (
-    // 4px wide in Figma; centred in a fixed box, as the Date input's dot.
+  const separator = (glyph: string, textClass = text) => (
+    // 4px wide in Figma (3px at 25px); centred in a fixed box, as the Date input's dot.
     <span
       aria-hidden="true"
-      className={`flex w-[4px] shrink-0 justify-center overflow-visible text-text-light ${text}`}
+      className={`flex ${config.separator} shrink-0 justify-center overflow-visible text-text-light ${textClass}`}
     >
       {glyph}
     </span>
   )
+  // The buttonless field shows each part as text. Nothing is typed there, so
+  // the parts hug their text, as Figma draws them.
+  const shownPart = (shown: string, set: boolean) => (
+    <span
+      aria-hidden="true"
+      data-time-part=""
+      className={`shrink-0 whitespace-pre ${shownText} ${
+        disabled
+          ? 'text-text-input-disabled'
+          : !set
+            ? 'text-text-input-placeholder'
+            : errorText
+              ? 'text-text-input-error'
+              : 'text-text-input-filled'
+      }`}
+    >
+      {shown}
+    </span>
+  )
+  const fieldClass = `flex ${config.field} w-full min-w-fit items-center gap-[4px] border transition-colors duration-100 ease-figma-out ${SEGMENT_FIELD_STATES[state]}`
 
   return (
     <div
@@ -327,64 +413,100 @@ function TimeInput({
       }}
       className={`flex flex-col gap-6 ${className}`}
     >
-      <LabelWrapper label={label} required={required} id={labelId} />
-      <div ref={anchorRef} className="relative">
-        <div
-          role="group"
-          aria-labelledby={labelId}
-          className={`flex h-[32px] w-full min-w-fit items-center gap-[4px] rounded-sm-8 border pr-0 pl-[7px] transition-colors duration-100 ease-figma-out ${SEGMENT_FIELD_STATES[state]}`}
-        >
-          {numberPart('hour', 'Hour')}
-          {separator(':')}
-          {numberPart('minute', 'Minute')}
-          {separator('⋅')}
-          <span className="relative inline-grid shrink-0">
-            {sizer(PERIODS)}
-            <input
-              {...shared}
-              value={value.period}
-              onChange={(event) => {
-                const typed = event.target.value.toUpperCase()
-                const period: Period | '' = typed.includes('P')
-                  ? 'PM'
-                  : typed.includes('A')
-                    ? 'AM'
-                    : ''
-                onChange({ ...value, period })
-              }}
-              onKeyDown={(event) => {
-                if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
-                  event.preventDefault()
-                  onChange({ ...value, period: value.period === 'AM' ? 'PM' : 'AM' })
-                }
-              }}
-              placeholder="AM"
-              aria-label="AM or PM"
-              autoComplete="off"
-            />
-          </span>
-          <span ref={buttonSlotRef} className="-mr-[1px] ml-auto inline-flex shrink-0 items-center">
-            <IconButton
-              variant="tertiary"
-              size="md"
-              aria-label="Choose a time"
-              aria-haspopup="listbox"
-              aria-expanded={open}
-              aria-controls={open ? listId : undefined}
-              // Figma keeps the button at Rest in a disabled field, as the Date input.
-              aria-disabled={disabled || undefined}
-              tabIndex={disabled ? -1 : undefined}
-              onClick={() => (open ? setOpen(false) : openList())}
-              icon={
-                <MaskIcon
-                  src={`/dashboard/icons/${TIME_LAYOUT.clockIcon}.svg`}
-                  size={14}
-                  className="text-text-input-icon-suffix"
-                />
+      {hideLabel ? (
+        <span id={labelId} className="sr-only">
+          {label}
+        </span>
+      ) : (
+        <LabelWrapper label={label} required={required} id={labelId} />
+      )}
+      <div className="relative">
+        {!withButton ? (
+          <button
+            ref={fieldButtonRef}
+            type="button"
+            aria-haspopup="listbox"
+            aria-expanded={open}
+            aria-controls={open ? listId : undefined}
+            aria-labelledby={`${labelId} ${valueId}`}
+            aria-describedby={errorText ? errorId : undefined}
+            disabled={disabled}
+            onClick={() => (open ? setOpen(false) : openList())}
+            onKeyDown={(event) => {
+              // ↓ and ↑ open the list too, as a select does.
+              if (!open && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+                event.preventDefault()
+                openList()
               }
-            />
-          </span>
-        </div>
+            }}
+            className={`${fieldClass} cursor-pointer text-left outline-none ${BUTTON_FOCUS}`}
+          >
+            <span id={valueId} className="sr-only">
+              {chosen || 'No time set'}
+            </span>
+            {shownPart(value.hour ? pad(value.hour) : '00', Boolean(value.hour))}
+            {separator(config.colon, shownText)}
+            {shownPart(value.minute ? pad(value.minute) : '00', Boolean(value.minute))}
+            {separator('⋅', shownText)}
+            {shownPart(value.period || 'AM', Boolean(value.period))}
+          </button>
+        ) : (
+          <div ref={fieldGroupRef} role="group" aria-labelledby={labelId} className={fieldClass}>
+            {numberPart('hour', 'Hour')}
+            {separator(config.colon)}
+            {numberPart('minute', 'Minute')}
+            {separator('⋅')}
+            <span className="relative inline-grid shrink-0">
+              {sizer(PERIODS)}
+              <input
+                {...shared}
+                value={value.period}
+                onChange={(event) => {
+                  const typed = event.target.value.toUpperCase()
+                  const period: Period | '' = typed.includes('P')
+                    ? 'PM'
+                    : typed.includes('A')
+                      ? 'AM'
+                      : ''
+                  onChange({ ...value, period })
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+                    event.preventDefault()
+                    onChange({ ...value, period: value.period === 'AM' ? 'PM' : 'AM' })
+                  }
+                }}
+                placeholder="AM"
+                aria-label="AM or PM"
+                autoComplete="off"
+              />
+            </span>
+            <span
+              ref={buttonSlotRef}
+              className={`${config.buttonSlot} ml-auto inline-flex shrink-0 items-center`}
+            >
+              <IconButton
+                variant="tertiary"
+                size={config.button}
+                aria-label="Choose a time"
+                aria-haspopup="listbox"
+                aria-expanded={open}
+                aria-controls={open ? listId : undefined}
+                // Figma keeps the button at Rest in a disabled field, as the Date input.
+                aria-disabled={disabled || undefined}
+                tabIndex={disabled ? -1 : undefined}
+                onClick={() => (open ? setOpen(false) : openList())}
+                icon={
+                  <MaskIcon
+                    src={`/dashboard/icons/${TIME_LAYOUT.clockIcon}.svg`}
+                    size={14}
+                    className="text-text-input-icon-suffix"
+                  />
+                }
+              />
+            </span>
+          </div>
+        )}
         {open ? (
           <div
             ref={listRef}
@@ -396,7 +518,7 @@ function TimeInput({
                 off), no header and no search. Its height includes the panel's
                 padding, so the list inside scrolls at that height less 6px. */}
             <FloatingInput
-              width={placement?.width ?? TIME_LAYOUT.width - TIME_LIST.widthInset}
+              width={placement?.width ?? TIME_LAYOUT.width}
               maxHeight={
                 (placement?.vertical === 'up' ? TIME_LIST.height.up : TIME_LIST.height.down) -
                 PANEL_PADDING_Y
@@ -426,6 +548,9 @@ function TimeInput({
                     selected={index === chosenIndex}
                     state={keyed && index === active ? 'hover' : 'rest'}
                     onClick={() => pick(index)}
+                    // Too narrow for the check (under the 88px field): it's
+                    // hidden, and the chosen time stays selected for screen readers.
+                    className={withCheck ? '' : '[&>[data-list-item-trailing]]:hidden'}
                   />
                 ))}
               </FloatingInputSection>
@@ -445,4 +570,4 @@ function TimeInput({
 }
 
 export { EMPTY_TIME, formatTime, TimeInput, timeOptions }
-export type { Period, TimeInputProps, TimeParts }
+export type { Period, TimeInputProps, TimeInputSize, TimeParts }

@@ -42,7 +42,7 @@ The field is the 32px [text input](/docs/components/text-input), the same field 
 
 ## The list
 
-The list is the [Floating input](/docs/components/floating-input) panel, the same one the jobs page's menus open in: bg/light with the small shadow, corners 10px at the top and 12px at the bottom. It has Figma's scrollbar on the right and no fade at the bottom (Figma's More ?? is off). One section holds the times, 4px from the top, with rows 4px in from each side and 2px apart. The panel is 140px tall below the field and 150px above it, and 1px narrower than the field. Each time is a 24px [Selected list item](/docs/components/list-item); the chosen time has the check at its right.
+The list is the [Floating input](/docs/components/floating-input) panel, the same one the jobs page's menus open in: bg/light with the small shadow, corners 10px at the top and 12px at the bottom. It has Figma's scrollbar on the right and no fade at the bottom (Figma's More ?? is off). One section holds the times, 4px from the top, with rows 4px in from each side and 2px apart. The panel is 140px tall below the field and 150px above it, and as wide as the field. Each time is a 24px [Selected list item](/docs/components/list-item); the chosen time has the check at its right.
 
 <Example name="time-input/step" />
 
@@ -54,16 +54,42 @@ The list is the [Floating input](/docs/components/floating-input) panel, the sam
 
 - Open uses the Hover field, not Focus.
 - Above the field (Up), the list covers the label.
-- The list is 1px narrower than the field, 2px below it but 3px above it, and 150px tall above but 140px below.
+- The 25px time has ⋅ between the hour and minute, not a colon.
+- The list is 2px below the field but 3px above it, and 150px tall above but 140px below.
 
 **Not in Figma, kept in code:**
 
 - Typing the time into the parts.
 - Parts that keep their width as you type. In Figma each part hugs its text, so a filled 11 : 30 sits a little tighter there.
+- The list fills the field's width. Figma's is 1px narrower.
 - The list opens with the chosen time at the top, as Figma draws it. With no time set it opens at 09:00 AM.
 - Moving the mouse over the list hands the keyboard highlight back to it, as in the Floating input's other lists.
+- Without the button: the field opening the list on click and from the keyboard, its focus look (the text input's Focus), and the list leaving out the check mark when it's narrower than 108px. Figma draws only the filled field.
 - Figma's sample list repeats 02:00 PM; the code lists every step in order.
 - `"auto"` placement, error text under the field, and 16px text on small screens, as the date input.
+
+## Without the button
+
+<Example name="time-input/without-button" />
+
+For a row of times, like a weekly availability, Figma drops the clock button and the label and uses the 25px field. The whole field is then one button: click it (or press Enter, Space, ↓ or ↑) to open the list, and pick a time. Nothing is typed, so the parts hug their text, as Figma draws them, and the text stays 13px on phones too (the 16px is only there to stop iOS zooming into a typed field). The same list opens, as wide as the field. At 88px there's no room for the check mark next to a time, so it's left out: the list opens with the chosen time at the top, and screen readers still hear it as selected.
+
+```tsx
+<TimeInput
+  label="Monday from"
+  value={from}
+  onChange={setFrom}
+  size="sm"
+  withButton={false}
+  hideLabel
+/>
+```
+
+| Height | Text         | Left padding | Corners | Separators |
+| ------ | ------------ | ------------ | ------- | ---------- |
+| 25px   | 13px, Body S | 8px          | 7px     | 3px wide   |
+
+Figma draws it 88px wide, two to a row 6px apart, with an 8px [divider](/docs/components/notification#divider) between them. `hideLabel` hides the label but keeps it as the field's name for screen readers, so give each one its own, like "Monday from".
 
 ## Usage
 

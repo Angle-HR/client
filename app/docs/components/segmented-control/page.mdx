@@ -22,15 +22,15 @@ The product doesn't use it yet. It's built from Figma's Inputs/SegmentedControl,
 
 ## Parts
 
-| Part     | Value                                                                                                                                                                                                                                      |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Track    | 2px padding, 5px corners, no gap, hugs its options and clips them. 26px tall. bg/transparent/light (black 4%, white 6% dark). With two options and the second selected, bg/transparent/blue-accent light (blue 10%, 20% dark), as in Figma |
-| Option   | 22px tall, 4px corners. Padding 6px top and bottom and 8px each side, plus a 0.5px stroke Figma counts in the layout, so 8.5px each side. Hugs its label                                                                                   |
-| Label    | Inter/Body/xS/Medium, 12px, trimmed to cap height. text/secondary (#666, #b3b3b3 dark); text/primary (#333, #ebebeb) on hover or selected                                                                                                  |
-| Selected | bg/secondary (#fff, #171717 dark) and general shadow/x-small (0 0.5px 1px, black 8%). In the control it's one box that slides between options                                                                                              |
-| Hover    | Unselected: bg/transparent/lighter (black 2%, white 3% dark). Selected: a 0.5px inside stroke in border/transparent/medium (black 8%, white 10% dark)                                                                                      |
-| Counter  | Optional, 4px after the label and centred on it: Figma's tab counter, "· 12" in Inter/Caption/M/Regular, text/tertiary (#999, #818181 dark)                                                                                                |
-| Divider  | Optional, between each pair of options: the 1px padded [Divider](/docs/components/notification) stood upright, a 4 × 12 box, border/notification                                                                                           |
+| Part     | Value                                                                                                                                                                                                                                                                 |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Track    | 2px padding, 5px corners, no gap, hugs its options and clips them. 26px tall. bg/transparent/light (black 4%, white 6% dark). With two options, `toggle` on (the default) and the second selected, bg/transparent/blue-accent light (blue 10%, 20% dark), as in Figma |
+| Option   | 22px tall, 4px corners. Padding 6px top and bottom and 8px each side, plus a 0.5px stroke Figma counts in the layout, so 8.5px each side. Hugs its label                                                                                                              |
+| Label    | Inter/Body/xS/Medium, 12px, trimmed to cap height. text/secondary (#666, #b3b3b3 dark); text/primary (#333, #ebebeb) on hover or selected                                                                                                                             |
+| Selected | bg/secondary (#fff, #171717 dark) and general shadow/x-small (0 0.5px 1px, black 8%). In the control it's one box that slides between options                                                                                                                         |
+| Hover    | Unselected: bg/transparent/lighter (black 2%, white 3% dark). Selected: a 0.5px inside stroke in border/transparent/medium (black 8%, white 10% dark)                                                                                                                 |
+| Counter  | Optional, 4px after the label and centred on it: Figma's tab counter, "· 12" in Inter/Caption/M/Regular, text/tertiary (#999, #818181 dark)                                                                                                                           |
+| Divider  | Optional, between each pair of options: the 1px padded [Divider](/docs/components/notification) stood upright, a 4 × 12 box, border/notification                                                                                                                      |
 
 ## States
 
@@ -38,15 +38,19 @@ The product doesn't use it yet. It's built from Figma's Inputs/SegmentedControl,
 
 ## Variants
 
-Figma draws 2 or 3 options, with or without dividers, and one variant for each selected option. With two options, selecting the second turns the track blue. The code takes any number of options; the track is only blue for two.
+Figma draws 2 or 3 options, with or without dividers, and one variant for each selected option. With two options it's a toggle by default ("Toggle On"): selecting the second turns the track blue. The code takes any number of options; the track is only blue for two.
 
 <SegmentedControlVariants />
 
 ## Two options
 
-Select Monthly and the track turns blue, as in Figma.
+Select Monthly and the track turns blue, as in Figma. Two options act as a toggle: the second is the "on" side.
 
 <Example name="segmented-control/two-options" />
+
+For a plain choice between two things, where neither side means "on", set `toggle={false}` (Figma's Toggle On = No) and the track stays grey. Figma's designs do this for "Emails / Events".
+
+<Example name="segmented-control/not-a-toggle" />
 
 ## Dividers
 

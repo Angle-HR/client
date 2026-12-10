@@ -46,6 +46,19 @@ It's dark grey at rest and turns blue when pressed or focused. By default it und
 
 `underline` on its own still means `"always"`.
 
+## Colour
+
+`accent="blue"` makes the label and icons blue at rest and on hover. Pressed, focused and disabled look the same as the default. Figma uses it for the "Join meeting" link in an interview's details.
+
+<Example name="text-button/blue" />
+
+| Option             | Rest and hover                  | Pressed and focus | Disabled |
+| ------------------ | ------------------------------- | ----------------- | -------- |
+| `accent="default"` | Dark grey (`text-primary`)      | Blue accent       | Light    |
+| `accent="blue"`    | Blue (`text-btn-blue-tertiary`) | Blue accent       | Light    |
+
+Figma only has Blue with `underline="hover"` and without `wrapped`, so with other options the button stays grey. Figma calls the default "Neutral".
+
 ## Wrapped
 
 `wrapped` puts the button in a padded box with a faint fill on hover, so it works as a target on its own. Use it with `underline="never"`.
@@ -88,7 +101,7 @@ With `href`, it renders an `<a>`. For pages inside the app, pass Next.js `Link` 
 
 Colour and underline fade in over 100ms on hover and press (Figma's ease in) and back out over 100ms (ease out).
 
-At `md` and `lg`, Figma keeps the left icon dark grey on press and focus while the label and right icon turn blue. At `xs` and `sm` the icon turns blue too. The code copies this; it may be a slip in Figma.
+The icons are always the same colour as the label. **Not in Figma:** at `md` and `lg`, Figma keeps the left icon dark grey on press and focus while the label and right icon turn blue; the code turns it blue too, as at `xs` and `sm`.
 
 ## Usage
 

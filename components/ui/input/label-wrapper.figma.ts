@@ -1,6 +1,6 @@
 // Field label, copied from Figma (Open HR): .Subcomponents/label-wrapper,
-// node 5117:122194, 3 variants (Prod No / Yes × With SubText) and a Required
-// boolean. Tests check label-wrapper.tsx against this.
+// node 5117:122194, 3 variants (Prod No / Yes × With SubText), a Required
+// boolean and a With Icon boolean. Tests check label-wrapper.tsx against this.
 
 const LABEL_FIGMA = {
   /** The label line: 9px tall (12px text trimmed to cap height), inset 3px. */
@@ -17,6 +17,20 @@ const LABEL_FIGMA = {
   subtext: { gap: 8, utility: 'text-body-xs', colour: 'text-secondary' },
   /** Prod only: space under the wrapper, 6px with subtext and 4px without. */
   prodPaddingBottom: { withSubtext: 6, without: 4 },
+  /**
+   * With Icon (added in Figma by 10 Dec 2026, default off, Prod = No only): a
+   * 10px icon after the label, 2px away, before the asterisk. The default icon
+   * is "chev right, arrow right, close" Solid (chev-right-solid.svg, a filled
+   * triangle pointing right), its glyph text/Secondary. The line grows to 10px
+   * with the label centred in it. Figma uses it on "Past (1)" and
+   * "Cancelled (1)" section headings in an interview's event list.
+   */
+  icon: {
+    size: 10,
+    lineHeight: 10,
+    colour: 'text-secondary',
+    defaultSrc: '/dashboard/icons/chev-right-solid.svg',
+  },
 } as const
 
 /*

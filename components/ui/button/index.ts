@@ -13,7 +13,12 @@ export { IconButton } from './icon-button'
 export type { IconButtonProps, IconButtonVariant, IconButtonSize } from './icon-button'
 
 export { TextButton } from './text-button'
-export type { TextButtonProps, TextButtonSize, TextButtonUnderline } from './text-button'
+export type {
+  TextButtonAccent,
+  TextButtonProps,
+  TextButtonSize,
+  TextButtonUnderline,
+} from './text-button'
 
 export { LabelButton } from './label-button'
 export type { LabelButtonProps } from './label-button'

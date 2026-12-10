@@ -216,6 +216,27 @@ describe('SegmentedControl matches Figma (9863:63492)', () => {
     }
   })
 
+  it('Toggle On = No (toggle={false}): the track stays grey with the second of two selected', () => {
+    const blue = `bg-${SEGMENTED_CONTROL.bg.twoOptionsSecondSelected}`
+    const grey = `bg-${SEGMENTED_CONTROL.bg.default}`
+    for (const value of ['list', 'board']) {
+      const { unmount } = render(
+        <SegmentedControl
+          aria-label="View"
+          options={OPTIONS.slice(0, 2)}
+          value={value}
+          onValueChange={() => {}}
+          toggle={false}
+        />,
+      )
+      const c = classes(screen.getByRole('radiogroup'))
+      expect(c).toContain(grey)
+      expect(c).not.toContain(blue)
+      unmount()
+    }
+    expect(SEGMENTED_CONTROL.toggleOn.default).toBe(true)
+  })
+
   it('dividers: a 1px padded Divider between each pair, 12px tall, none at the ends', () => {
     const { container } = render(
       <SegmentedControl
