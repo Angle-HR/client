@@ -12,12 +12,12 @@ import {
 } from 'react'
 
 import { IconButton } from '../button/icon-button'
+import { FloatingInput, FloatingInputSection } from '../floating-input/floating-input'
+import { FLOATING_PANEL } from '../floating-input/floating-input.figma'
 import { MaskIcon } from '../icons/mask-icon'
 import { ListItemSelected } from '../list/list-item-selected'
-import { Slots } from '../slots/slots'
 
 import {
-  CALENDAR_GAP,
   SEGMENT_FIELD_STATES,
   placeCalendar,
   type CalendarPlacement,
@@ -90,6 +90,17 @@ function clampPart(part: string, kind: 'hour' | 'minute'): string {
 
 const digits = (text: string) => text.replace(/\D/g, '').slice(0, 2)
 
+/** The panel's padding above and below the list that scrolls inside it. */
+const PANEL_PADDING_Y = FLOATING_PANEL.padding.top + FLOATING_PANEL.padding.bottom
+
+/**
+ * What each part can hold. Each part is as wide as the widest of these, so
+ * typing never moves the parts after it ("44" is the widest pair in Inter,
+ * "AM" wider than "PM"). Not in Figma, where the parts hug their text.
+ */
+const DIGIT_PAIRS = ['00', '11', '22', '33', '44', '55', '66', '77', '88', '99'] as const
+const PERIODS = ['AM', 'PM'] as const
+
 /** Not in Figma: with no time set, the list opens here. */
 const DEFAULT_SCROLL: TimeParts = { hour: '09', minute: '00', period: 'AM' }
 
@@ -120,9 +131,9 @@ function TimeInput({
   // The highlight only shows once the arrow keys move it; Figma's open list
   // marks the chosen time with its check alone.
   const [keyed, setKeyed] = useState(false)
-  const [placement, setPlacement] = useState<(CalendarPlacement & { style: CSSProperties }) | null>(
-    null,
-  )
+  const [placement, setPlacement] = useState<
+    (CalendarPlacement & { width: number; style: CSSProperties }) | null
+  >(null)
 
   const options = timeOptions(step)
   const chosen = formatTime({
@@ -133,6 +144,7 @@ function TimeInput({
   const chosenIndex = options.findIndex((option) => formatTime(option) === chosen)
 
   // Pinned to the window at the field, placed before paint, as the Date input.
+  // Figma's list is 1px narrower than the field, 2px below it or 3px above.
   useLayoutEffect(() => {
     if (!open) return
     function place() {
@@ -144,20 +156,22 @@ function TimeInput({
         width: document.documentElement.clientWidth,
         height: document.documentElement.clientHeight,
       }
+      const width = field.width - TIME_LIST.widthInset
       const { vertical, align } = placeCalendar(
         field,
-        { width: field.width, height: list.offsetHeight },
+        { width, height: TIME_LIST.height.down },
         viewport,
         listPosition,
       )
       setPlacement({
         vertical,
         align,
+        width,
         style: {
-          width: field.width,
+          width,
           ...(vertical === 'down'
-            ? { top: field.bottom + CALENDAR_GAP }
-            : { bottom: viewport.height - field.top + CALENDAR_GAP }),
+            ? { top: field.bottom + TIME_LIST.offset.down }
+            : { bottom: viewport.height - field.top + TIME_LIST.offset.up }),
           left: field.left,
         },
       })
@@ -176,14 +190,15 @@ function TimeInput({
   useEffect(() => {
     if (!open || !placement) return
     const row = document.getElementById(`${listId}-${active}`)
-    const scroller = row?.closest<HTMLElement>('.overflow-y-auto')
+    const scroller = document.getElementById(listId)
     if (row && scroller) {
-      // The row's top lines up with the list's 8px padding.
-      const inset = parseFloat(getComputedStyle(scroller).paddingTop) || 0
+      // The row sits where Figma's first row does, under the section's 4px.
       scroller.scrollTop +=
-        row.getBoundingClientRect().top - scroller.getBoundingClientRect().top - inset
+        row.getBoundingClientRect().top -
+        scroller.getBoundingClientRect().top -
+        TIME_LIST.sectionPaddingTop
     }
-    document.getElementById(listId)?.focus({ preventScroll: true })
+    scroller?.focus({ preventScroll: true })
     // Only on opening.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, placement !== null])
@@ -216,7 +231,8 @@ function TimeInput({
     return () => document.removeEventListener('pointerdown', onPointerDown)
   }, [open])
 
-  function onListKeyDown(event: ReactKeyboardEvent<HTMLUListElement>) {
+  // Handled keys are marked done, so the Floating Input's own keys stand aside.
+  function onListKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
     const move = (to: number) => {
       event.preventDefault()
       const next = Math.min(Math.max(to, 0), options.length - 1)
@@ -261,15 +277,23 @@ function TimeInput({
     className: `absolute inset-0 w-full bg-transparent outline-none ${text} ${textColour}`,
   }
 
-  // Each part hugs what it shows, as the Date input: a hidden copy sizes it.
-  const sizer = (shown: string) => (
-    <span aria-hidden="true" className={`invisible whitespace-pre ${text}`}>
-      {shown}
-    </span>
-  )
+  // Hidden copies of everything a part can hold share one grid cell, so the
+  // cell takes the widest and the part keeps its width as you type. The
+  // input fills the cell, its text on the left.
+  const sizer = (widest: readonly string[]) =>
+    widest.map((shown) => (
+      <span
+        key={shown}
+        aria-hidden="true"
+        data-time-sizer=""
+        className={`invisible [grid-area:1/1] whitespace-pre ${text}`}
+      >
+        {shown}
+      </span>
+    ))
   const numberPart = (key: 'hour' | 'minute', name: string) => (
     <span className="relative inline-grid shrink-0">
-      {sizer(value[key] || '00')}
+      {sizer(DIGIT_PAIRS)}
       <input
         {...shared}
         value={value[key]}
@@ -315,7 +339,7 @@ function TimeInput({
           {numberPart('minute', 'Minute')}
           {separator('⋅')}
           <span className="relative inline-grid shrink-0">
-            {sizer(value.period || 'AM')}
+            {sizer(PERIODS)}
             <input
               {...shared}
               value={value.period}
@@ -366,24 +390,32 @@ function TimeInput({
             ref={listRef}
             data-placement={placement ? `${placement.vertical} ${placement.align}` : undefined}
             style={placement?.style}
-            className={`fixed z-50 ${placement ? '' : 'invisible top-0 left-0 w-[128px]'}`}
+            className={`fixed z-50 ${placement ? '' : 'invisible top-0 left-0'}`}
           >
-            <Slots
-              background={TIME_LIST.slots.background}
-              shadow={TIME_LIST.slots.shadow}
-              gap={TIME_LIST.slots.gap}
-              scrollable
-              className="max-h-[139px]"
+            {/* Figma: the Floating Input with its scrollbar, no fade (More ??
+                off), no header and no search. Its height includes the panel's
+                padding, so the list inside scrolls at that height less 6px. */}
+            <FloatingInput
+              width={placement?.width ?? TIME_LAYOUT.width - TIME_LIST.widthInset}
+              maxHeight={
+                (placement?.vertical === 'up' ? TIME_LIST.height.up : TIME_LIST.height.down) -
+                PANEL_PADDING_Y
+              }
+              fade={TIME_LIST.fade}
+              // Not in Figma: moving the mouse hands the highlight back to
+              // it, as in the Floating Input's other lists.
+              onPointerMove={() => {
+                if (keyed) setKeyed(false)
+              }}
+              listProps={{
+                id: listId,
+                'aria-label': label,
+                tabIndex: -1,
+                'aria-activedescendant': `${listId}-${active}`,
+                onKeyDown: onListKeyDown,
+              }}
             >
-              <ul
-                id={listId}
-                role="listbox"
-                aria-label={label}
-                tabIndex={-1}
-                aria-activedescendant={`${listId}-${active}`}
-                onKeyDown={onListKeyDown}
-                className="flex flex-col gap-[4px] outline-none"
-              >
+              <FloatingInputSection>
                 {options.map((option, index) => (
                   <ListItemSelected
                     key={formatTime(option)}
@@ -396,8 +428,8 @@ function TimeInput({
                     onClick={() => pick(index)}
                   />
                 ))}
-              </ul>
-            </Slots>
+              </FloatingInputSection>
+            </FloatingInput>
           </div>
         ) : null}
       </div>

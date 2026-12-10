@@ -461,6 +461,18 @@ describe('Floating Input panel', () => {
     expect(classes(container.querySelector('[data-slots-fade="bottom"]'))).toContain('opacity-0')
   })
 
+  it("fade={false} (Figma's More ?? off) keeps the scrollbar but drops the fade", () => {
+    const { container } = renderPanel({ maxHeight: 120, fade: false })
+    const list = screen.getByRole('listbox')
+    Object.defineProperty(list, 'scrollHeight', { configurable: true, value: 300 })
+    Object.defineProperty(list, 'clientHeight', { configurable: true, value: 120 })
+    act(() => {
+      list.dispatchEvent(new Event('scroll'))
+    })
+    expect(container.querySelector('[data-scrollbar]')).not.toBeNull()
+    expect(container.querySelector('[data-slots-fade]')).toBeNull()
+  })
+
   it("doesn't scroll without maxHeight", () => {
     const { container } = renderPanel()
     expect(classes(screen.getByRole('listbox'))).not.toContain('overflow-y-auto')

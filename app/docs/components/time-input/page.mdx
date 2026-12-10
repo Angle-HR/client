@@ -26,7 +26,7 @@ The field is the 32px [text input](/docs/components/text-input), the same field 
 | ------ | -------------- | ------------ | ------- | ------------ |
 | 32px   | 13.8px, Body M | 8px          | 8px     | 32px, flush  |
 
-**Width:** the field fills its container. Figma draws it 128px wide, and it never gets narrower than its time.
+**Width:** the field fills its container. Figma draws it 128px wide, and it never gets narrower than its time. Each part keeps one width, as wide as the widest thing it can hold (two digits, or AM), so nothing moves as you type.
 
 ## States
 
@@ -36,13 +36,13 @@ The field is the 32px [text input](/docs/components/text-input), the same field 
 - **Hover**: a darker border, only while empty. Fades in over 100ms, ease in.
 - **Focus** (typing in a part): a blue border. 100ms, ease out.
 - **Filled**: a slightly darker border and dark digits.
-- **Open**: while the list is open the field keeps Figma's Hover look. The list hangs 3px from the field, below it (Figma's Down) or above it (Up).
+- **Open**: while the list is open the field keeps Figma's Hover look. The list hangs 2px below the field (Figma's Down) or 3px above it (Up).
 - **Error** (`errorText`): a pink border, with the error under the field.
 - **Disabled**: a grey fill; digits at 20%.
 
 ## The list
 
-The list is [Slots](/docs/components/slots) with the Large shadow on bg/light: 14px corners, 8px padding, and rows 4px apart. It's 139px tall and scrolls, and it's as wide as the field. Each time is a 24px [Selected list item](/docs/components/list-item); the chosen time has the check at its right.
+The list is the [Floating input](/docs/components/floating-input) panel, the same one the jobs page's menus open in: bg/light with the small shadow, corners 10px at the top and 12px at the bottom. It has Figma's scrollbar on the right and no fade at the bottom (Figma's More ?? is off). One section holds the times, 4px from the top, with rows 4px in from each side and 2px apart. The panel is 140px tall below the field and 150px above it, and 1px narrower than the field. Each time is a 24px [Selected list item](/docs/components/list-item); the chosen time has the check at its right.
 
 <Example name="time-input/step" />
 
@@ -54,11 +54,14 @@ The list is [Slots](/docs/components/slots) with the Large shadow on bg/light: 1
 
 - Open uses the Hover field, not Focus.
 - Above the field (Up), the list covers the label.
+- The list is 1px narrower than the field, 2px below it but 3px above it, and 150px tall above but 140px below.
 
 **Not in Figma, kept in code:**
 
 - Typing the time into the parts.
+- Parts that keep their width as you type. In Figma each part hugs its text, so a filled 11 : 30 sits a little tighter there.
 - The list opens with the chosen time at the top, as Figma draws it. With no time set it opens at 09:00 AM.
+- Moving the mouse over the list hands the keyboard highlight back to it, as in the Floating input's other lists.
 - Figma's sample list repeats 02:00 PM; the code lists every step in order.
 - `"auto"` placement, error text under the field, and 16px text on small screens, as the date input.
 
@@ -87,6 +90,6 @@ The list is [Slots](/docs/components/slots) with the Large shadow on bg/light: 1
 <FigmaReference
   src="/docs/figma/time-input.png"
   href="https://www.figma.com/design/7jCMwDng7HF5g7F3tGXf0E/Open-HR?node-id=11920-435682"
-  taken="8 Dec 2026"
+  taken="10 Dec 2026"
   alt="The time picker in Figma: rest, open below, open above, and filled."
 />
