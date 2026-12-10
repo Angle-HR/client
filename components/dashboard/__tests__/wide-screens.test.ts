@@ -92,7 +92,9 @@ describe('wide screens: the dashboard text and page spacing are a step bigger fr
     const form = read('components/jobs/create/job-details-form.tsx')
     // The tips 676px in and 277px wide; sections 24px and fields 16px apart.
     expect(form).toContain('left-[42.25rem] hidden w-[17.3125rem]')
-    expect(form).toContain('style={{ top: `${top / 16}rem` }}')
+    // Each tip centres on its section's fields (Figma 8973:613907), so no fixed px offset.
+    expect(form).toContain('top-1/2 left-[42.25rem]')
+    expect(form).not.toMatch(/top=\{\d+\}/)
     expect(form).not.toMatch(/gap-\[24px\]|items-start gap-\[16px\]|w-\[384px\]/)
     for (const step of ['application', 'permissions', 'publish']) {
       // 640px column with 40px padding.

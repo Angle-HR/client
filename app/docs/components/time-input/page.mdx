@@ -1,0 +1,95 @@
+import { TimeInputStates } from '@/docs/components/time-input-states'
+import { DoDont, Guideline } from '@/docs/components/do-dont'
+import { Example } from '@/docs/components/example'
+import { FigmaReference } from '@/docs/components/figma-reference'
+import { PropsTable } from '@/docs/components/props-table'
+
+export const metadata = { title: 'Time input' }
+
+# Time input
+
+A time of day typed as hours, minutes and AM or PM, with a list of times to pick from.
+
+<Example name="time-input/overview" />
+
+```tsx
+import { EMPTY_TIME, TimeInput } from '@/components/ui/input'
+```
+
+The time can be typed straight into the parts, 00 : 00 ⋅ AM, or picked from the clock button. Hours take 1 to 12 and minutes 0 to 59; a one-digit part is padded when you leave it. In the AM/PM part, type A or P, or press ↑ or ↓ to switch.
+
+## Size
+
+The field is the 32px [text input](/docs/components/text-input), the same field as the [date input](/docs/components/date-input), with the Calendar suffix swapped for a 14px clock in text/input/icon-suffix.
+
+| Height | Text           | Left padding | Corners | Clock button |
+| ------ | -------------- | ------------ | ------- | ------------ |
+| 32px   | 13.8px, Body M | 8px          | 8px     | 32px, flush  |
+
+**Width:** the field fills its container. Figma draws it 128px wide, and it never gets narrower than its time. Each part keeps one width, as wide as the widest thing it can hold (two digits, or AM), so nothing moves as you type.
+
+## States
+
+<TimeInputStates />
+
+- **Placeholder** (empty): grey 00 : 00 ⋅ AM.
+- **Hover**: a darker border, only while empty. Fades in over 100ms, ease in.
+- **Focus** (typing in a part): a blue border. 100ms, ease out.
+- **Filled**: a slightly darker border and dark digits.
+- **Open**: while the list is open the field keeps Figma's Hover look. The list hangs 2px below the field (Figma's Down) or 3px above it (Up).
+- **Error** (`errorText`): a pink border, with the error under the field.
+- **Disabled**: a grey fill; digits at 20%.
+
+## The list
+
+The list is the [Floating input](/docs/components/floating-input) panel, the same one the jobs page's menus open in: bg/light with the small shadow, corners 10px at the top and 12px at the bottom. It has Figma's scrollbar on the right and no fade at the bottom (Figma's More ?? is off). One section holds the times, 4px from the top, with rows 4px in from each side and 2px apart. The panel is 140px tall below the field and 150px above it, and 1px narrower than the field. Each time is a 24px [Selected list item](/docs/components/list-item); the chosen time has the check at its right.
+
+<Example name="time-input/step" />
+
+`step` sets the minutes between times. Figma shows half hours, so the default is 30.
+
+`listPosition` is `"auto"` by default, as the date input's calendar: below when it fits, else above when there's more room there. `"down"` and `"up"` fix the side.
+
+**Figma oddities, copied as they are:**
+
+- Open uses the Hover field, not Focus.
+- Above the field (Up), the list covers the label.
+- The list is 1px narrower than the field, 2px below it but 3px above it, and 150px tall above but 140px below.
+
+**Not in Figma, kept in code:**
+
+- Typing the time into the parts.
+- Parts that keep their width as you type. In Figma each part hugs its text, so a filled 11 : 30 sits a little tighter there.
+- The list opens with the chosen time at the top, as Figma draws it. With no time set it opens at 09:00 AM.
+- Moving the mouse over the list hands the keyboard highlight back to it, as in the Floating input's other lists.
+- Figma's sample list repeats 02:00 PM; the code lists every step in order.
+- `"auto"` placement, error text under the field, and 16px text on small screens, as the date input.
+
+## Usage
+
+<DoDont>
+  <Guideline kind="do">Use it for a time on a known day, like an interview slot.</Guideline>
+  <Guideline kind="dont">Use it for a length of time; it only holds times of day.</Guideline>
+  <Guideline kind="do">Pair it with the date input when both are needed.</Guideline>
+  <Guideline kind="dont">Leave the label out; the parts only say 00 and AM.</Guideline>
+</DoDont>
+
+## Accessibility
+
+- The parts are a group named by the label; each part is named Hour, Minute or AM or PM.
+- The clock button is named "Choose a time" and says whether the list is open.
+- Opening moves focus to the list. ↑ and ↓ move the highlight, Home and End jump to the ends, Enter picks and Escape closes. Picking or closing puts focus back on the button. Not in Figma.
+- The error is announced as it appears, and linked to each part.
+
+## Props
+
+<PropsTable of="TimeInput" />
+
+## Figma
+
+<FigmaReference
+  src="/docs/figma/time-input.png"
+  href="https://www.figma.com/design/7jCMwDng7HF5g7F3tGXf0E/Open-HR?node-id=11920-435682"
+  taken="10 Dec 2026"
+  alt="The time picker in Figma: rest, open below, open above, and filled."
+/>

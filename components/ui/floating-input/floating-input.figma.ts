@@ -57,13 +57,27 @@ type FloatingSectionBorder = 'yes' | 'no'
  * each side; inside the Floating Input it has a 2px gap (the component's own
  * Slot has none). "with border=yes" adds a 1px bottom border in
  * border/Transparent/light, counted in the layout.
+ *
+ * Not in Figma: a bordered section also has 4px padding at the bottom. Figma
+ * has none, so a hovered last row touched the line; the user asked for a gap
+ * (2026-12-08), the same 4px as above the first row.
  */
 const FLOATING_SECTION: Record<
   FloatingSectionBorder,
-  { paddingTop: number; titleSize: FloatingSubHeaderSize; border: string | null }
+  {
+    paddingTop: number
+    paddingBottom: number
+    titleSize: FloatingSubHeaderSize
+    border: string | null
+  }
 > = {
-  no: { paddingTop: 4, titleSize: 'small', border: null },
-  yes: { paddingTop: 4, titleSize: 'medium', border: 'border-transparent-light' },
+  no: { paddingTop: 4, paddingBottom: 0, titleSize: 'small', border: null },
+  yes: {
+    paddingTop: 4,
+    paddingBottom: 4,
+    titleSize: 'medium',
+    border: 'border-transparent-light',
+  },
 }
 
 const FLOATING_SECTION_SLOT = { paddingX: 4, gap: 2, componentGap: 0 } as const

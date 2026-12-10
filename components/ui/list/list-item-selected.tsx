@@ -30,6 +30,8 @@ interface ListItemSelectedProps {
   size?: ListItemSize
   state?: ListItemSelectedState
   onClick?: MouseEventHandler<HTMLLIElement>
+  /** For `aria-activedescendant`, when a list tracks the highlighted row. */
+  id?: string
   className?: string
 }
 
@@ -49,6 +51,7 @@ const ListItemSelected = forwardRef<HTMLLIElement, ListItemSelectedProps>(functi
     size = 32,
     state = 'rest',
     onClick,
+    id,
     className = '',
   },
   ref,
@@ -67,7 +70,14 @@ const ListItemSelected = forwardRef<HTMLLIElement, ListItemSelectedProps>(functi
   const { icon: check, size: checkSize } = LIST_ITEM_SELECTED.trailing
 
   return (
-    <li ref={ref} role="option" aria-selected={selected} onClick={onClick} className={classes}>
+    <li
+      ref={ref}
+      id={id}
+      role="option"
+      aria-selected={selected}
+      onClick={onClick}
+      className={classes}
+    >
       {type === 'list-item' && mainText && (
         <ListItemContent
           mainText={mainText}

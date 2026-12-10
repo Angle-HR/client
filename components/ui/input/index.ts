@@ -15,3 +15,6 @@ export type { CalendarPosition, DateInputProps, DateInputSize, DateParts } from 
 
 export { Calendar } from './calendar'
 export type { CalendarProps, CalendarSpacing } from './calendar'
+
+export { EMPTY_TIME, formatTime, TimeInput, timeOptions } from './time-input'
+export type { Period, TimeInputProps, TimeParts } from './time-input'

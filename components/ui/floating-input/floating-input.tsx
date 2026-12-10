@@ -57,6 +57,12 @@ interface FloatingInputProps extends Omit<HTMLAttributes<HTMLDivElement>, 'child
    */
   maxHeight?: number
   /**
+   * Figma's "More ??": the fade at the bottom of a scrolling list while
+   * there's more below. On by default; the time input's list turns it off, as
+   * its Figma does.
+   */
+  fade?: boolean
+  /**
    * Props for the element holding the sections. It's a listbox by default,
    * since the list items are options: name it with `aria-label`, and set
    * `aria-multiselectable` for checkboxes.
@@ -81,6 +87,7 @@ function FloatingInput({
   children,
   width = FLOATING_PANEL.width,
   maxHeight,
+  fade = true,
   listProps,
   autoFocusSearch = true,
   className = '',
@@ -302,7 +309,7 @@ function FloatingInput({
             {scrolls ? <Scrollbar target={listRef} /> : null}
           </div>
         ) : null}
-        {scrolls && overflowing ? <ScrollFade edge="bottom" hidden={atBottom} /> : null}
+        {scrolls && fade && overflowing ? <ScrollFade edge="bottom" hidden={atBottom} /> : null}
       </div>
     </FloatingPanelContext.Provider>
   )
@@ -334,7 +341,7 @@ function FloatingInputSection({
     <div
       role="group"
       aria-labelledby={title ? titleId : undefined}
-      className={`flex shrink-0 flex-col pt-[4px] ${border ? 'border-b border-border-transparent-light' : ''} ${className}`}
+      className={`flex shrink-0 flex-col pt-[4px] ${border ? 'border-b border-border-transparent-light pb-[4px]' : ''} ${className}`}
     >
       {title ? (
         <FloatingSubHeader id={titleId} size={border ? 'medium' : 'small'}>

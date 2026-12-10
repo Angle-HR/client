@@ -378,5 +378,5 @@ function DateInput({
   )
 }
 
-export { DateInput, EMPTY_DATE, placeCalendar }
+export { CALENDAR_GAP, DateInput, EMPTY_DATE, FIELD_STATES as SEGMENT_FIELD_STATES, placeCalendar }
 export type { CalendarPlacement, CalendarPosition, DateInputProps, DateInputSize, DateParts }

@@ -71,6 +71,7 @@ import ListItemProd from './list-item/prod'
 import ListItemRadio from './list-item/radio'
 import ListItemSizes from './list-item/sizes'
 import ListItemTypes from './list-item/types'
+import ListItemPermissionOverview from './list-item-permission/overview'
 import ModalDestructive from './modal/destructive'
 import ModalOverview from './modal/overview'
 import ModalPicker from './modal/picker'
@@ -122,10 +123,13 @@ import TextInputOverview from './text-input/overview'
 import TextInputPassword from './text-input/password'
 import TextInputSizes from './text-input/sizes'
 import TextInputValidation from './text-input/validation'
+import TimeInputOverview from './time-input/overview'
+import TimeInputStep from './time-input/step'
 import ToggleOverview from './toggle/overview'
 import ToggleSizes from './toggle/sizes'
 import TooltipIconButtons from './tooltip/icon-buttons'
 import TooltipLarge from './tooltip/large'
+import UserChipOverview from './user-chip/overview'
 
 import type { ComponentType } from 'react'
 
@@ -180,6 +184,10 @@ const EXAMPLES: Record<string, ComponentType> = {
   'date-input/labels': DateInputLabels,
   'date-input/overview': DateInputOverview,
   'date-input/sizes': DateInputSizes,
+  'time-input/overview': TimeInputOverview,
+  'user-chip/overview': UserChipOverview,
+  'list-item-permission/overview': ListItemPermissionOverview,
+  'time-input/step': TimeInputStep,
   'editable-item/any-control': EditableItemAnyControl,
   'editable-item/controls': EditableItemControls,
   'editable-item/overview': EditableItemOverview,
