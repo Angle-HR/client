@@ -125,6 +125,7 @@ import TextInputSizes from './text-input/sizes'
 import TextInputValidation from './text-input/validation'
 import TimeInputOverview from './time-input/overview'
 import TimeInputStep from './time-input/step'
+import TimeInputWithoutButton from './time-input/without-button'
 import ToggleOverview from './toggle/overview'
 import ToggleSizes from './toggle/sizes'
 import TooltipIconButtons from './tooltip/icon-buttons'
@@ -188,6 +189,7 @@ const EXAMPLES: Record<string, ComponentType> = {
   'user-chip/overview': UserChipOverview,
   'list-item-permission/overview': ListItemPermissionOverview,
   'time-input/step': TimeInputStep,
+  'time-input/without-button': TimeInputWithoutButton,
   'editable-item/any-control': EditableItemAnyControl,
   'editable-item/controls': EditableItemControls,
   'editable-item/overview': EditableItemOverview,
