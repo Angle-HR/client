@@ -31,15 +31,15 @@ Every row type except Radio selection comes in Figma's two heights. Pass `size={
 
 ## Layout
 
-| Type         | Padding (left / right)            | Trailing part                    |
-| ------------ | --------------------------------- | -------------------------------- |
-| Default      | 6 / 6                             | none                             |
-| With icon    | 6 / 8 (32px), 6 / 5 (24px)        | no-symbol icon, 14px, text/light |
-| Selected     | 6 / 8                             | check icon, 14px, text/secondary |
-| Multi-select | 6 / 6                             | checkbox at the start            |
-| Button       | 6 / 4 (32px), 6 / 1 (24px)        | 1 to 3 IconButtons, 2px apart    |
-| Toggle       | 6 / 6, or 0 when `padded={false}` | small toggle, 10px gap           |
-| Radio        | 4px, 14px corners, 1px border     | medium radio in a 24px area      |
+| Type         | Padding (left / right)            | Trailing part                                                           |
+| ------------ | --------------------------------- | ----------------------------------------------------------------------- |
+| Default      | 6 / 6                             | none                                                                    |
+| With icon    | 6 / 8 (32px), 6 / 5 (24px)        | no-symbol icon, 14px, text/light                                        |
+| Selected     | 6 / 8                             | check icon, 14px, text/secondary                                        |
+| Multi-select | 6 / 6                             | checkbox at the start                                                   |
+| Button       | 6 / 4 (32px), 6 / 1 (24px)        | 1 to 3 IconButtons, 2px apart                                           |
+| Toggle       | 6 / 6, or 0 when `padded={false}` | small toggle, 10px gap; or first, 7px gap, with `togglePosition="left"` |
+| Radio        | 4px, 14px corners, 1px border     | medium radio in a 24px area                                             |
 
 Icon, text and sub-text sit 6px apart; the main text and sub-text 4px apart. The main text is Body/S in text/secondary, sub-text is Body/xS in text/light, and left-aligned sub-text gets a "·" before each one.
 

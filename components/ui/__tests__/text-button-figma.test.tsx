@@ -2,7 +2,11 @@ import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
 import { TextButton, type TextButtonSize, type TextButtonUnderline } from '../button/text-button'
-import { TEXT_BUTTON_FIGMA, TEXT_BUTTON_LAYOUT } from '../button/text-button.figma'
+import {
+  TEXT_BUTTON_ACCENT,
+  TEXT_BUTTON_FIGMA,
+  TEXT_BUTTON_LAYOUT,
+} from '../button/text-button.figma'
 
 import { missingTokens, type States } from './figma-spec'
 
@@ -24,15 +28,61 @@ describe('Text Button matches Figma', () => {
     })
   }
 
+  it('Blue: blue at rest and on hover, the same as Neutral on press, focus and disabled', () => {
+    render(<TextButton accent="blue">Link</TextButton>)
+    const c = classesOf(screen.getByRole('button'))
+    expect(c).toContain(`text-${TEXT_BUTTON_ACCENT.blue.rest}`)
+    expect(c).toContain(`hover:text-${TEXT_BUTTON_ACCENT.blue.hover}`)
+    expect(c).not.toContain(`text-${TEXT_BUTTON_FIGMA.rest.hover}`)
+    expect(c).not.toContain(`hover:text-${TEXT_BUTTON_FIGMA.hover}`)
+    expect(c).toContain(`active:text-${TEXT_BUTTON_FIGMA.pressed}`)
+    expect(c).toContain(`focus-visible:text-${TEXT_BUTTON_FIGMA.focus}`)
+    expect(c).toContain(`disabled:text-${TEXT_BUTTON_FIGMA.disabled}`)
+  })
+
+  it('Blue: the left icon takes the label colour on press and focus too', () => {
+    render(
+      <TextButton accent="blue" iconLeft={icon}>
+        Link
+      </TextButton>,
+    )
+    expect(screen.getByTestId('left').parentElement!.className).not.toMatch(/text-text-/)
+  })
+
+  it('Blue only where Figma has it: ignored with underline never/always or wrapped', () => {
+    const cases = [
+      { underline: 'never' as const, wrapped: false },
+      { underline: 'always' as const, wrapped: false },
+      { underline: 'never' as const, wrapped: true },
+      { underline: 'hover' as const, wrapped: true },
+    ]
+    for (const props of cases) {
+      const { unmount } = render(
+        <TextButton accent="blue" {...props}>
+          Link
+        </TextButton>,
+      )
+      expect(screen.getByRole('button').className).not.toContain('btn-blue')
+      unmount()
+    }
+  })
+
+  it('Default accent is Neutral', () => {
+    render(<TextButton>Link</TextButton>)
+    const c = classesOf(screen.getByRole('button'))
+    expect(c).toContain(`text-${TEXT_BUTTON_ACCENT.default.rest}`)
+    expect(c).toContain(`hover:text-${TEXT_BUTTON_ACCENT.default.hover}`)
+  })
+
   it('every token exists', () => {
     const t = TEXT_BUTTON_FIGMA
     const all = [
+      TEXT_BUTTON_ACCENT.blue.rest,
       ...Object.values(t.rest),
       t.hover,
       t.pressed,
       t.focus,
       t.disabled,
-      t.leftIconPressedFocusMdLg,
     ]
     const asStates = Object.fromEntries(
       all.map((fg, i) => [
@@ -68,7 +118,7 @@ describe('Text Button matches Figma', () => {
     }
   })
 
-  it('keeps the left icon grey on press and focus at md and lg only', () => {
+  it('icons take the label colour in every state, at every size (not Figma at md and lg)', () => {
     for (const size of Object.keys(TEXT_BUTTON_LAYOUT) as TextButtonSize[]) {
       const { unmount } = render(
         <TextButton size={size} iconLeft={icon}>
@@ -78,8 +128,8 @@ describe('Text Button matches Figma', () => {
       const wrap = screen.getByTestId('left').parentElement!
       const px = TEXT_BUTTON_LAYOUT[size].leftIcon
       expect(wrap).toHaveClass(`h-[${px}px]`, `w-[${px}px]`)
-      const kept = wrap.className.includes('group-active/text-button:text-text-primary')
-      expect(kept).toBe(size === 'md' || size === 'lg')
+      // No colour of its own: it inherits the button's text colour, whatever the state.
+      expect(wrap.className).not.toMatch(/text-text-/)
       unmount()
     }
   })

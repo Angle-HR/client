@@ -66,30 +66,45 @@ function Variant({
   count,
   selected,
   dividers,
+  toggle,
 }: {
   count: 2 | 3
   selected: string
   dividers: boolean
+  toggle: boolean
 }) {
   return (
     <SegmentedControl
-      aria-label={`${count} options, option ${selected} selected${dividers ? ', with dividers' : ''}`}
+      aria-label={`${count} options, option ${selected} selected${dividers ? ', with dividers' : ''}${count === 2 && !toggle ? ', not a toggle' : ''}`}
       options={THREE.slice(0, count)}
       value={selected}
       onValueChange={() => {}}
       dividers={dividers}
+      toggle={toggle}
     />
   )
 }
 
 function SegmentedControlVariants() {
-  const rows = ([2, 3] as const).flatMap((count) =>
+  // Figma's Toggle On is Yes or No for 2 options; 3 options only come as No.
+  const groups = [
+    { count: 2, toggle: true },
+    { count: 2, toggle: false },
+    { count: 3, toggle: false },
+  ] as const
+  const rows = groups.flatMap(({ count, toggle }, g) =>
     [false, true].map((dividers) => ({
-      label: `${count} options${dividers ? ', dividers' : ''}`,
-      divider: count === 3 && !dividers,
+      label: `${count} options${count === 2 ? (toggle ? ', toggle' : ', not a toggle') : ''}${dividers ? ', dividers' : ''}`,
+      divider: g > 0 && !dividers,
       cells: ['1', '2', '3'].map((selected) =>
         Number(selected) <= count ? (
-          <Variant key={selected} count={count} selected={selected} dividers={dividers} />
+          <Variant
+            key={selected}
+            count={count}
+            selected={selected}
+            dividers={dividers}
+            toggle={toggle}
+          />
         ) : (
           <span key={selected} className="body-s-regular text-text-tertiary">
             –
@@ -104,8 +119,9 @@ function SegmentedControlVariants() {
       rows={rows}
       caption={
         <>
-          Figma&apos;s ten variants: &quot;Number of control&quot;, &quot;With Divider ?&quot; and
-          &quot;State&quot;, the selected option. Hover any option to see its hover look.
+          Figma&apos;s fourteen variants: &quot;Number of control&quot;, &quot;Toggle On&quot; (two
+          options only), &quot;With Divider ?&quot; and &quot;State&quot;, the selected option.
+          Hover any option to see its hover look.
         </>
       }
     />

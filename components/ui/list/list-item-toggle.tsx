@@ -23,6 +23,11 @@ interface ListItemToggleProps {
   size?: ListItemSize
   /** Figma "padded": 6px left and right (default), or none. */
   padded?: boolean
+  /**
+   * Figma "Toggle Position": `right` (default) puts the toggle at the far end,
+   * 10px from the text; `left` puts it first, 7px before the icon and text.
+   */
+  togglePosition?: 'right' | 'left'
   /** Not in Figma. */
   disabled?: boolean
   className?: string
@@ -42,20 +47,33 @@ function ListItemToggle({
   onChange,
   size = 32,
   padded = true,
+  togglePosition = 'right',
   disabled = false,
   className = '',
 }: ListItemToggleProps) {
+  const left = togglePosition === 'left'
   const classes = [
-    // Figma: no corner radius, no hover fill and no motion; a 10px gap.
-    'flex w-full items-center gap-[10px]',
+    // Figma: no corner radius, no hover fill and no motion; a 10px gap, or 7px with the toggle on the left.
+    'flex w-full items-center',
+    left ? 'gap-[7px]' : 'gap-[10px]',
     HEIGHT[size],
     padded ? 'px-[6px]' : '',
     disabled ? 'opacity-40 pointer-events-none' : '',
     className,
   ].join(' ')
 
+  const toggle = (
+    <Toggle
+      size="sm"
+      toggled={checked}
+      onChange={onChange}
+      disabled={disabled}
+      aria-label={mainText}
+    />
+  )
   return (
-    <div className={classes}>
+    <div className={classes} data-toggle-position={togglePosition}>
+      {left && toggle}
       <ListItemContent
         mainText={mainText}
         subText={subText}
@@ -66,13 +84,7 @@ function ListItemToggle({
         icon={icon}
         size={size}
       />
-      <Toggle
-        size="sm"
-        toggled={checked}
-        onChange={onChange}
-        disabled={disabled}
-        aria-label={mainText}
-      />
+      {!left && toggle}
     </div>
   )
 }

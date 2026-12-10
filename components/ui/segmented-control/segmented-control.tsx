@@ -33,6 +33,12 @@ interface SegmentedControlProps<Key extends string = string> {
   onValueChange: (key: Key) => void
   /** Figma's "With Divider ?": a short upright line between each pair of options. */
   dividers?: boolean
+  /**
+   * Figma's "Toggle On" (default true): with two options, the track turns blue
+   * while the second is selected, like a switch turned on. Set it to false for a
+   * plain choice between two things, such as Emails and Events.
+   */
+  toggle?: boolean
   /** Names the group for screen readers. */
   'aria-label'?: string
   /** Or point at a visible label. */
@@ -80,6 +86,7 @@ function SegmentedControl<Key extends string = string>({
   value,
   onValueChange,
   dividers = false,
+  toggle = true,
   className = '',
   ...props
 }: SegmentedControlProps<Key>): ReactNode {
@@ -159,11 +166,11 @@ function SegmentedControl<Key extends string = string>({
     itemRefs.current[next]?.focus()
   }
 
-  // Figma: with 2 options, State 2 (the second selected) fills the track with
-  // bg/Transparent/blue-accent light. Every other variant is bg/Transparent/light.
-  // It follows the box, so the colour changes in the same render as the
-  // slide starts and fades with it.
-  const blueTrack = options.length === 2 && (box ? box.index : selectedIndex) === 1
+  // Figma: with 2 options and Toggle On, State 2 (the second selected) fills the
+  // track with bg/Transparent/blue-accent light. Every other variant is
+  // bg/Transparent/light. It follows the box, so the colour changes in the same
+  // render as the slide starts and fades with it.
+  const blueTrack = toggle && options.length === 2 && (box ? box.index : selectedIndex) === 1
   const slide = box?.slide ?? false
 
   return (

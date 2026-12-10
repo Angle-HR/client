@@ -32,6 +32,41 @@ describe('LabelWrapper matches Figma (5117:122194)', () => {
     expect(label.textContent).toBe('Name*')
   })
 
+  it(`icon: ${LABEL_FIGMA.icon.size}px, ${LABEL_FIGMA.icon.colour}, after the label and before the asterisk; line ${LABEL_FIGMA.icon.lineHeight}px`, () => {
+    render(<LabelWrapper label="Past (1)" required icon={<svg data-testid="chev" />} />)
+    const label = screen.getByText('Past (1)')
+    expect(classes(label)).toContain(`h-[${LABEL_FIGMA.icon.lineHeight / 16}rem]`)
+    const box = screen.getByTestId('chev').parentElement!
+    expect(box).toHaveAttribute('aria-hidden', 'true')
+    expect(classes(box)).toEqual(
+      expect.arrayContaining([
+        `size-[${LABEL_FIGMA.icon.size}px]`,
+        `text-${LABEL_FIGMA.icon.colour}`,
+        'shrink-0',
+      ]),
+    )
+    // Order: label text, icon, asterisk.
+    const kids = [...label.childNodes]
+    expect(kids[0]?.textContent).toBe('Past (1)')
+    expect(kids[1]).toBe(box)
+    expect((kids[2] as Element).textContent).toBe('*')
+    expect(classes(label)).toContain(`gap-[${LABEL_FIGMA.gap}px]`)
+  })
+
+  it('icon: none by default, and none on Prod (Figma has it on the default label only)', () => {
+    const { container, unmount } = render(<LabelWrapper label="Name" />)
+    expect(container.querySelector('[data-label-icon]')).toBeNull()
+    unmount()
+    const prod = render(<LabelWrapper label="Question" prod icon={<svg />} />)
+    expect(prod.container.querySelector('[data-label-icon]')).toBeNull()
+    expect(classes(screen.getByText('Question'))).toContain(`h-[${LABEL_FIGMA.height / 16}rem]`)
+  })
+
+  it('the default icon file exists', async () => {
+    const { existsSync } = await import('node:fs')
+    expect(existsSync(`public${LABEL_FIGMA.icon.defaultSrc}`)).toBe(true)
+  })
+
   it('not required: no asterisk', () => {
     render(<LabelWrapper label="Name" />)
     expect(screen.getByText('Name').querySelector('[aria-hidden="true"]')).toBeNull()

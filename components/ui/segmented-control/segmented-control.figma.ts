@@ -1,8 +1,10 @@
 // Segmented control, copied from Figma (Open HR, Components page, section
 // "Forms&Inputs"), read 29 Nov 2026:
-// - Inputs/SegmentedControl 🎛️, node 9863:63492: 10 variants.
-//   "#️⃣ Number of control" 2 | 3, "With Divider ?" No | Yes, and "State"
-//   1 | 2 | 3 = which option is selected.
+// - Inputs/SegmentedControl 🎛️, node 9863:63492: 14 variants.
+//   "#️⃣ Number of control" 2 | 3, "With Divider ?" No | Yes, "State"
+//   1 | 2 | 3 = which option is selected, and "Toggle On" Yes | No (added in
+//   Figma by 10 Dec 2026; only the 2-option variants have a Yes, and it's the
+//   default).
 // - Inputs/SegmentedControl-items, node 9863:63447: 4 variants, State
 //   Rest | Hover × Selected No | yes, plus a "Show #️⃣ Counter" boolean.
 // - The counter is Tab/.Subcomponents/counter (10046:348910), the same one
@@ -27,9 +29,12 @@ const SEGMENTED_ITEM_FIGMA_NAMES: Record<SegmentedItemFigmaState, string> = {
  * The track: 2px padding all round (Spacing/padding/xs-2px), 5px corners
  * (Spacing/radius/sm-5px), no gap, hugs its options, clips its content.
  * 26px tall round the 22px items. Fill bg/Transparent/light (black 4%,
- * white 6% dark), except with 2 options and the second selected (State 2):
- * bg/Transparent/blue-accent light (blue 10%, 20% dark). With 3 options the
- * track is grey whichever is selected.
+ * white 6% dark), except with 2 options, Toggle On = Yes and the second
+ * selected (State 2): bg/Transparent/blue-accent light (blue 10%, 20% dark).
+ * With Toggle On = No, or 3 options, the track is grey whichever is selected.
+ * Toggle On changes nothing else. Figma's designs use Toggle On = No for plain
+ * choices such as "Emails / Events" and "Phone call / Interview / Internal
+ * meeting".
  */
 const SEGMENTED_CONTROL = {
   height: 26,
@@ -43,6 +48,8 @@ const SEGMENTED_CONTROL = {
   clip: true,
   /** Figma draws 2 or 3 options. */
   options: [2, 3],
+  /** "Toggle On": the blue second-option track, on by default. */
+  toggleOn: { default: true },
 } as const
 
 /**

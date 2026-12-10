@@ -1,5 +1,7 @@
 // All values from label-wrapper.figma.ts (Figma node 5117:122194).
 
+import type { ReactNode } from 'react'
+
 interface LabelWrapperProps {
   label: string
   /** Figma's Required: a red asterisk after the label. Screen readers get `required` from the field. */
@@ -8,6 +10,12 @@ interface LabelWrapperProps {
   subtext?: string
   /** Figma's Prod: a dark label, for questions in forms people fill in. */
   prod?: boolean
+  /**
+   * Figma's With Icon: a 10px icon after the label, before the asterisk, in
+   * text/secondary. Figma's default is `chev-right-solid.svg` at 10px. Decorative.
+   * Figma has it on the default label only, so it's ignored with `prod`.
+   */
+  icon?: ReactNode
   htmlFor?: string
   id?: string
   className?: string
@@ -25,17 +33,29 @@ function LabelWrapper({
   required = false,
   subtext,
   prod = false,
+  icon,
   htmlFor,
   id,
   className = '',
 }: LabelWrapperProps) {
+  const withIcon = Boolean(icon) && !prod
   const title = (
     <label
       id={id}
       htmlFor={htmlFor}
-      className={`flex h-[0.5625rem] items-center gap-[2px] text-body-xs leading-none font-medium-550 ${prod ? 'text-text-primary' : 'pl-[3px] text-text-tertiary'}`}
+      // Figma: 9px tall, or 10px with the icon, the label centred in it.
+      className={`flex ${withIcon ? 'h-[0.625rem]' : 'h-[0.5625rem]'} items-center gap-[2px] text-body-xs leading-none font-medium-550 ${prod ? 'text-text-primary' : 'pl-[3px] text-text-tertiary'}`}
     >
       {label}
+      {withIcon && (
+        <span
+          className="inline-flex size-[10px] shrink-0 items-center justify-center text-text-secondary"
+          aria-hidden="true"
+          data-label-icon
+        >
+          {icon}
+        </span>
+      )}
       {required && (
         <span
           className="text-label leading-none font-medium-550 text-text-error"

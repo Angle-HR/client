@@ -88,6 +88,7 @@ import RichTextAction from './rich-text/action'
 import RichTextOverview from './rich-text/overview'
 import SegmentedControlCounters from './segmented-control/counters'
 import SegmentedControlDividers from './segmented-control/dividers'
+import SegmentedControlNotAToggle from './segmented-control/not-a-toggle'
 import SegmentedControlOverview from './segmented-control/overview'
 import SegmentedControlTwoOptions from './segmented-control/two-options'
 import SelectionLabels from './selection/labels'
@@ -113,6 +114,7 @@ import TextAreaAction from './text-area/action'
 import TextAreaOverview from './text-area/overview'
 import TextAreaToolbar from './text-area/toolbar'
 import TextAreaValidation from './text-area/validation'
+import TextButtonBlue from './text-button/blue'
 import TextButtonIconsAvatar from './text-button/icons-avatar'
 import TextButtonOverview from './text-button/overview'
 import TextButtonSizes from './text-button/sizes'
@@ -179,6 +181,7 @@ const EXAMPLES: Record<string, ComponentType> = {
   'toggle/sizes': ToggleSizes,
   'label-button/overview': LabelButtonOverview,
   'label-button/with-icons': LabelButtonWithIcons,
+  'text-button/blue': TextButtonBlue,
   'text-button/icons-avatar': TextButtonIconsAvatar,
   'calendar/min': CalendarMin,
   'calendar/overview': CalendarOverview,
@@ -208,6 +211,7 @@ const EXAMPLES: Record<string, ComponentType> = {
   'floating-input/search': FloatingInputSearchExample,
   'segmented-control/counters': SegmentedControlCounters,
   'segmented-control/dividers': SegmentedControlDividers,
+  'segmented-control/not-a-toggle': SegmentedControlNotAToggle,
   'segmented-control/overview': SegmentedControlOverview,
   'segmented-control/two-options': SegmentedControlTwoOptions,
   'selection/labels': SelectionLabels,
