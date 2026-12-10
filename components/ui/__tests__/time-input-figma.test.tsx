@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
 import { EMPTY_TIME, formatTime, TimeInput, timeOptions, type TimeParts } from '../input/time-input'
@@ -7,7 +7,7 @@ import { TIME_LAYOUT, TIME_LIST, TIME_SEGMENTS, TIME_STATES } from '../input/tim
 const FILLED: TimeParts = { hour: '11', minute: '30', period: 'AM' }
 const classes = (el: Element) => (el.getAttribute('class') ?? '').split(/\s+/)
 const noop = () => {}
-const field = () => screen.getByRole('group')
+const field = () => screen.getByRole('group', { name: 'Time' })
 const openList = () => fireEvent.click(screen.getByRole('button', { name: 'Choose a time' }))
 
 describe('TimeInput matches Figma (11920:435682)', () => {
@@ -61,14 +61,34 @@ describe('TimeInput matches Figma (11920:435682)', () => {
     expect(classes(field())).toContain(`bg-${TIME_STATES.disabled.bg}`)
   })
 
-  it('the list: Slots Large on bg/light, 139px tall, 24px Selected rows, a check on the chosen time', () => {
-    render(<TimeInput label="Time" value={FILLED} onChange={noop} />)
+  it(`the list: a Floating Input with its scrollbar and no fade, ${TIME_LIST.height.down}px tall, 24px Selected rows 2px apart, a check on the chosen time`, () => {
+    const { container } = render(<TimeInput label="Time" value={FILLED} onChange={noop} />)
     openList()
     const list = screen.getByRole('listbox')
-    const card = list.closest('.rounded-xl-14')!
-    expect(classes(card)).toContain('shadow-lg')
-    expect(classes(card)).toContain('bg-bg-light')
-    expect(classes(card)).toContain(`max-h-[${TIME_LIST.height}px]`)
+    const panel = list.closest('[data-floating-panel]')!
+    for (const name of [
+      'rounded-t-lg-10',
+      'rounded-b-lg-12',
+      'bg-bg-light',
+      'shadow-slots-small',
+      'outline-border-transparent-medium',
+      'pt-[1px]',
+      'pb-[5px]',
+    ])
+      expect(classes(panel)).toContain(name)
+    // The panel's height includes its 1px and 5px padding.
+    expect(list).toHaveStyle({ maxHeight: `${TIME_LIST.height.down - 6}px` })
+    expect(container.querySelector('[data-scrollbar]')).not.toBeNull()
+    // jsdom has no layout: fake a list with more below, which would fade.
+    Object.defineProperty(list, 'scrollHeight', { configurable: true, value: 1200 })
+    Object.defineProperty(list, 'clientHeight', { configurable: true, value: 134 })
+    act(() => {
+      list.dispatchEvent(new Event('scroll'))
+    })
+    expect(container.querySelector('[data-slots-fade]')).toBeNull()
+    const section = list.querySelector('[role="group"]')!
+    expect(classes(section)).toContain(`pt-[${TIME_LIST.sectionPaddingTop}px]`)
+    expect(classes(section.querySelector('ul')!)).toContain(`gap-[${TIME_LIST.rowGap}px]`)
     const rows = screen.getAllByRole('option')
     expect(rows).toHaveLength(48)
     expect(classes(rows[0]!)).toContain('h-[24px]')
@@ -79,6 +99,25 @@ describe('TimeInput matches Figma (11920:435682)', () => {
     )
     // Opening marks the chosen time with its check only, as Figma draws it.
     expect(classes(chosen[0]!)).not.toContain('bg-bg-transparent-light')
+  })
+
+  it(`below the field it hangs ${TIME_LIST.offset.down}px down; above it, ${TIME_LIST.offset.up}px up and ${TIME_LIST.height.up}px tall`, () => {
+    const { unmount } = render(
+      <TimeInput label="Time" value={FILLED} onChange={noop} listPosition="down" />,
+    )
+    openList()
+    let wrapper = screen.getByRole('listbox').closest<HTMLElement>('[data-placement]')!
+    expect(wrapper.dataset.placement).toBe('down left')
+    // jsdom puts the field at 0,0.
+    expect(wrapper.style.top).toBe(`${TIME_LIST.offset.down}px`)
+    unmount()
+    render(<TimeInput label="Time" value={FILLED} onChange={noop} listPosition="up" />)
+    openList()
+    const list = screen.getByRole('listbox')
+    wrapper = list.closest<HTMLElement>('[data-placement]')!
+    expect(wrapper.dataset.placement).toBe('up left')
+    expect(wrapper.style.bottom).toBe(`${TIME_LIST.offset.up}px`)
+    expect(list).toHaveStyle({ maxHeight: `${TIME_LIST.height.up - 6}px` })
   })
 })
 
@@ -122,6 +161,28 @@ describe('TimeInput behaviour (not in Figma)', () => {
     openList()
     fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Escape' })
     expect(screen.queryByRole('listbox')).toBeNull()
+  })
+
+  it("each part keeps its width as you type: it's sized by everything it can hold", () => {
+    const sizers = () =>
+      ['Hour', 'Minute', 'AM or PM'].map((name) =>
+        [...screen.getByLabelText(name).parentElement!.querySelectorAll('[data-time-sizer]')].map(
+          (el) => el.textContent,
+        ),
+      )
+    const { rerender } = render(<TimeInput label="Time" value={EMPTY_TIME} onChange={noop} />)
+    const empty = sizers()
+    expect(empty[0]).toContain('00')
+    expect(empty[0]).toContain('44')
+    expect(empty[0]).toHaveLength(10)
+    expect(empty[2]).toEqual(['AM', 'PM'])
+    rerender(
+      <TimeInput label="Time" value={{ hour: '10', minute: '3', period: 'PM' }} onChange={noop} />,
+    )
+    expect(sizers()).toEqual(empty)
+    // The copies share one cell, so the cell is as wide as the widest.
+    for (const el of document.querySelectorAll('[data-time-sizer]'))
+      expect(classes(el)).toContain('[grid-area:1/1]')
   })
 
   it('typing: digits only, padded and kept in range on leaving, A/P for AM/PM', () => {
