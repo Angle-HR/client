@@ -157,6 +157,7 @@
   --color-fuchsia-5: #f9d8ec;
   --color-fuchsia-6: #fce5f3;
   --color-fuchsia-7: #feebf7;
+  --color-fuchsia-alpha-2: #d6409f1a;
 
   /* ---------- Teal ---------- */
   --color-teal-1: #07312b;
@@ -304,6 +305,7 @@
     --color-fuchsia-5: color(display-p3 0.9765 0.8471 0.9255);
     --color-fuchsia-6: color(display-p3 0.9882 0.898 0.9529);
     --color-fuchsia-7: color(display-p3 0.9961 0.9216 0.9686);
+    --color-fuchsia-alpha-2: color(display-p3 0.8392 0.251 0.6235 / 0.1);
 
     /* ── Teal ── */
     --color-teal-1: color(display-p3 0.0275 0.1922 0.1686);

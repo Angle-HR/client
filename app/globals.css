@@ -523,12 +523,16 @@ input:-webkit-autofill:active {
   --color-bg-table-icon-draft: var(--bg-table-icon-draft);
   --color-bg-table-icon-archived: var(--bg-table-icon-archived);
   --color-bg-table-icon-expired: var(--bg-table-icon-expired);
+  --color-bg-table-icon-template-pin: var(--bg-table-icon-template-pin);
+  --color-bg-table-icon-template-others: var(--bg-table-icon-template-others);
   --color-bg-table-open: var(--bg-table-open);
   --color-bg-table-paused: var(--bg-table-paused);
   --color-bg-table-closed: var(--bg-table-closed);
   --color-bg-table-draft: var(--bg-table-draft);
   --color-bg-table-archived: var(--bg-table-archived);
   --color-bg-table-expired: var(--bg-table-expired);
+  --color-bg-table-template-pin: var(--bg-table-template-pin);
+  --color-bg-table-template-others: var(--bg-table-template-others);
 
   /* ── Text / Generic ── */
   --color-text-primary: var(--text-primary);

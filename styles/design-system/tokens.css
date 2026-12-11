@@ -183,12 +183,16 @@
   --bg-table-icon-draft: var(--color-aqua-4);
   --bg-table-icon-archived: var(--color-dark-grey-7);
   --bg-table-icon-expired: var(--color-dark-grey-7);
+  --bg-table-icon-template-pin: var(--color-fuchsia-4);
+  --bg-table-icon-template-others: var(--color-dark-grey-7);
   --bg-table-open: var(--color-teal-alpha-1);
   --bg-table-paused: var(--color-yellow-alpha-1);
   --bg-table-closed: var(--color-green-alpha-2);
   --bg-table-draft: var(--color-aqua-alpha-1);
   --bg-table-archived: var(--color-black-15);
   --bg-table-expired: var(--color-black-15);
+  --bg-table-template-pin: var(--color-fuchsia-alpha-2);
+  --bg-table-template-others: var(--color-black-15);
 
   /* ── Text / Generic ── */
   --text-primary: var(--color-dark-grey-4);
@@ -565,12 +569,16 @@
     --bg-table-icon-draft: var(--color-aqua-4);
     --bg-table-icon-archived: var(--color-dark-grey-7);
     --bg-table-icon-expired: var(--color-dark-grey-7);
+    --bg-table-icon-template-pin: var(--color-fuchsia-4);
+    --bg-table-icon-template-others: var(--color-dark-grey-7);
     --bg-table-open: var(--color-teal-alpha-2);
     --bg-table-paused: var(--color-yellow-alpha-2);
     --bg-table-closed: var(--color-green-alpha-3);
     --bg-table-draft: var(--color-aqua-alpha-1);
     --bg-table-archived: var(--color-white-15);
     --bg-table-expired: var(--color-white-15);
+    --bg-table-template-pin: var(--color-fuchsia-alpha-2);
+    --bg-table-template-others: var(--color-white-15);
 
     /* ── Text / Generic ── */
     --text-primary: var(--color-light-grey-4);
@@ -946,12 +954,16 @@
     --bg-table-icon-draft: var(--color-aqua-4);
     --bg-table-icon-archived: var(--color-dark-grey-7);
     --bg-table-icon-expired: var(--color-dark-grey-7);
+    --bg-table-icon-template-pin: var(--color-fuchsia-4);
+    --bg-table-icon-template-others: var(--color-dark-grey-7);
     --bg-table-open: var(--color-teal-alpha-2);
     --bg-table-paused: var(--color-yellow-alpha-2);
     --bg-table-closed: var(--color-green-alpha-3);
     --bg-table-draft: var(--color-aqua-alpha-1);
     --bg-table-archived: var(--color-white-15);
     --bg-table-expired: var(--color-white-15);
+    --bg-table-template-pin: var(--color-fuchsia-alpha-2);
+    --bg-table-template-others: var(--color-white-15);
 
     /* ── Text / Generic ── */
     --text-primary: var(--color-light-grey-4);

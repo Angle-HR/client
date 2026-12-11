@@ -13,6 +13,12 @@ import {
   ListItemSelected,
   Modal,
   ModalActions,
+  RadioButton,
+  TABLE_COLUMNS,
+  TableCell,
+  TableLeadCell,
+  TableRow,
+  TableTitle,
   Tag,
   TextInput,
 } from '@/components/ui'
@@ -208,36 +214,40 @@ function ChooseTemplateModal({
             shown.map((template) => {
               const selected = template.id === selectedId
               return (
-                <button
+                // Figma: Table/Jobs-Item, short layout. The radio is the
+                // control; a click anywhere on the row picks the template and a
+                // double click continues with it.
+                <TableRow
                   key={template.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={selected}
+                  layout="short"
+                  role="presentation"
+                  selected={selected}
                   onClick={() => setSelectedId(template.id)}
                   onDoubleClick={() => onContinue(template.id)}
-                  className={`flex h-[40px] w-full shrink-0 cursor-pointer items-center gap-[2px] rounded-lg-10 px-[10px] text-left transition-colors ${selected ? 'bg-blue-alpha-5 hover:bg-[image:linear-gradient(var(--bg-transparent-light),var(--bg-transparent-light))]' : 'hover:bg-bg-transparent-light'}`}
+                  className="w-full cursor-pointer"
                 >
-                  <span className="flex min-w-0 flex-1 items-center gap-[4px]">
-                    <span className="flex size-[22px] shrink-0 items-center justify-center">
-                      <span
-                        className={`flex size-[15px] items-center justify-center rounded-full border transition-colors ${selected ? 'border-bg-selection-controls-selected bg-bg-selection-controls-selected' : 'border-border-selection-controls-rest'}`}
-                      >
-                        {selected ? (
-                          <span className="size-[7px] rounded-full bg-text-inverted" />
-                        ) : null}
-                      </span>
-                    </span>
-                    <span className="truncate py-[4px] text-body-s leading-19_5 font-medium text-text-primary">
-                      {template.title}
-                    </span>
+                  <TableLeadCell
+                    as="span"
+                    selected={selected}
+                    control={
+                      <RadioButton
+                        name="template-choice"
+                        textPosition="none"
+                        aria-label={template.title}
+                        checked={selected}
+                        onChange={() => setSelectedId(template.id)}
+                      />
+                    }
+                  >
+                    <TableTitle width="hug">{template.title}</TableTitle>
                     <Chip
                       fill="transparent"
                       tone="secondary"
                       withIcon={false}
                       label={dotted(template.department, template.employmentType)}
                     />
-                  </span>
-                  <span className="flex w-[130px] shrink-0 items-center px-[12px]">
+                  </TableLeadCell>
+                  <TableCell as="span" width={TABLE_COLUMNS.templates[0].width}>
                     <Chip
                       fill="transparent"
                       tone="secondary"
@@ -245,8 +255,8 @@ function ChooseTemplateModal({
                       icon={<PersonAvatar person={template.createdBy} />}
                       className="max-w-full min-w-0"
                     />
-                  </span>
-                  <span className="flex w-[130px] shrink-0 items-center px-[12px]">
+                  </TableCell>
+                  <TableCell as="span" width={TABLE_COLUMNS.templates[1].width}>
                     <Chip
                       fill="transparent"
                       label={template.visibility}
@@ -263,8 +273,8 @@ function ChooseTemplateModal({
                         </span>
                       }
                     />
-                  </span>
-                </button>
+                  </TableCell>
+                </TableRow>
               )
             })
           )}

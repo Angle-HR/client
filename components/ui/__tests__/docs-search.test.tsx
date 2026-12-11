@@ -52,6 +52,7 @@ describe('docs search: matching', () => {
     expect(labels('surfaces')).toEqual([
       'Slots',
       'List item',
+      'Table',
       'Permission row',
       'Modal',
       'Floating input',
