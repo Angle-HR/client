@@ -8,7 +8,11 @@
 
 :root {
   /* ── Typeface ── */
-  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  /* --font-inter comes from next/font (app/layout.tsx) and adds its
+     size-matched stand-in, so text keeps its line breaks while Inter loads.
+     Without it this is plain "Inter". Fira Code skips next/font's stand-in
+     (Arial, not monospaced): the system monospace font matches its width. */
+  --font-sans: var(--font-inter, "Inter"), ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono: "Fira Code", ui-monospace, SFMono-Regular, monospace;
 
   /* ── Font Weight ── */

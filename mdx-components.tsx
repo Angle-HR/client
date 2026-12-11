@@ -54,22 +54,25 @@ const components: MDXComponents = {
       </h3>
     )
   },
+  // Prose is 37.5rem wide (Inter's 68ch, about 68 characters a line). Not in
+  // ch: a ch is the "0" glyph, which is narrower in the stand-in font shown
+  // while Inter loads, so the column would widen and rewrap on load.
   p: (props) => (
     <p
-      className="body-l-regular my-[10px] max-w-[68ch] text-text-secondary [&_strong]:text-text-primary"
+      className="body-l-regular my-[10px] max-w-[37.5rem] text-text-secondary [&_strong]:text-text-primary"
       {...props}
     />
   ),
   a: (props) => <a className="docs-link underline underline-offset-2" {...props} />,
   ul: (props) => (
     <ul
-      className="body-l-regular my-[10px] max-w-[68ch] list-disc pl-[20px] text-text-secondary marker:text-text-tertiary"
+      className="body-l-regular my-[10px] max-w-[37.5rem] list-disc pl-[20px] text-text-secondary marker:text-text-tertiary"
       {...props}
     />
   ),
   ol: (props) => (
     <ol
-      className="body-l-regular my-[10px] max-w-[68ch] list-decimal pl-[20px] text-text-secondary"
+      className="body-l-regular my-[10px] max-w-[37.5rem] list-decimal pl-[20px] text-text-secondary"
       {...props}
     />
   ),
