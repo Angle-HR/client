@@ -72,19 +72,20 @@ function ListItemPermission({
           <Tag label={tag.label} color={tag.color} size="xs" weight="medium" className="shrink-0" />
         ) : null}
       </div>
-      <Button
-        {...actionProps}
-        variant="tertiary"
-        accent="default"
-        size="sm"
-        onClick={onAction}
-        iconSuffix={<MaskIcon src="/dashboard/icons/chevron-down-solid.svg" size={14} />}
-        // Not in Figma: at most 45% of the row, so a long (translated) label
-        // ends in "…" rather than squeezing the name.
-        className="max-w-[45%] shrink-0"
-      >
-        {label}
-      </Button>
+      {/* Not in Figma: the action takes at most 45% of the row, so a long
+          (translated) label ends in "…" rather than squeezing the name. */}
+      <span className="flex max-w-[45%] shrink-0">
+        <Button
+          {...actionProps}
+          variant="tertiary"
+          accent="default"
+          size="sm"
+          onClick={onAction}
+          iconSuffix={<MaskIcon src="/dashboard/icons/chevron-down-solid.svg" size={14} />}
+        >
+          {label}
+        </Button>
+      </span>
     </div>
   )
 }

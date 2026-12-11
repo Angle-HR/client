@@ -93,7 +93,9 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
 
   const classes = [
     // Figma's 8px inset is measured from the edge, so 7px inside the 1px border.
-    'inline-flex items-center justify-center whitespace-nowrap font-medium rounded-sm-7 border',
+    // Not in Figma: max-w-full keeps it inside its container; a longer label
+    // ends in "…". Rows of buttons have to wrap themselves.
+    'inline-flex max-w-full items-center justify-center whitespace-nowrap font-medium rounded-sm-7 border',
     // Figma: hover dissolves in over 100ms (ease in) and out over 100ms (ease out); press takes 50ms.
     'transition-colors duration-100 ease-figma-out hover:ease-figma-in active:duration-[50ms] active:ease-figma-out',
     // Focus is drawn by the colour classes (blue border, or a 1px ring), as in Figma. No extra outline.
@@ -130,8 +132,9 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
           {spinnerOrPrefix}
         </span>
       )}
-      {/* Ends in "…" if the button is given less room than its label (a max
-          width): not in Figma. At its own width nothing changes. */}
+      {/* Ends in "…" if the button has less room than its label (a narrow
+          container or a max width): not in Figma. At its own width nothing
+          changes. */}
       {children && <span className="truncate-cap">{children}</span>}
       {iconSuffix && (
         <span className="inline-flex h-[14px] w-[14px] items-center justify-center shrink-0">

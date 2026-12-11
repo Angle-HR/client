@@ -95,7 +95,8 @@ const TextButton = forwardRef<HTMLElement, TextButtonProps>(function TextButton(
   const blue = accent === 'blue' && underlineMode === 'hover' && !wrapped
 
   const classes = [
-    'group/text-button inline-flex items-center whitespace-nowrap',
+    // Not in Figma: never wider than its container; a longer label ends in "…".
+    'group/text-button inline-flex max-w-full items-center whitespace-nowrap',
     // Figma: hover and press fade in over 100ms (ease in), out over 100ms (ease out).
     'transition-[color,text-decoration-color,background-color] duration-100 ease-figma-out hover:ease-figma-in active:ease-figma-in',
     // Figma: grey at rest, darker grey on hover, blue accent on press and focus.
@@ -154,9 +155,11 @@ const TextButton = forwardRef<HTMLElement, TextButtonProps>(function TextButton(
         // text-trim-cap does the same, so icons centre exactly on the capitals.
         // The underline goes on the label only, so it never runs under the avatar or icons.
         // Figma: offset 10% of the font size; no underline on focus or when disabled.
+        // truncate-cap keeps it on one line and ends it in "…" if the button is
+        // squeezed (not in Figma).
         <span
           className={[
-            'text-trim-cap underline-offset-[10%] whitespace-nowrap',
+            'text-trim-cap truncate-cap underline-offset-[10%]',
             underlineMode === 'hover' &&
               'group-[:hover:not(:disabled)]/text-button:underline group-[:active:not(:disabled)]/text-button:underline',
             underlineMode === 'always' && 'underline',

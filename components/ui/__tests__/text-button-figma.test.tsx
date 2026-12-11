@@ -112,7 +112,9 @@ describe('Text Button matches Figma', () => {
   it('trims the label to cap height at every size', () => {
     for (const size of Object.keys(TEXT_BUTTON_LAYOUT) as TextButtonSize[]) {
       const { unmount } = render(<TextButton size={size}>Link</TextButton>)
-      expect(screen.getByText('Link')).toHaveClass('text-trim-cap', 'whitespace-nowrap')
+      // One line, ending in "…" if squeezed (truncate-cap: nowrap + ellipsis; not in Figma).
+      expect(screen.getByText('Link')).toHaveClass('text-trim-cap', 'truncate-cap')
+      expect(screen.getByRole('button')).toHaveClass('max-w-full')
       expect(screen.getByRole('button')).toHaveClass('gap-[2px]')
       unmount()
     }

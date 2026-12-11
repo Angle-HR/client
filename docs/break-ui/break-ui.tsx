@@ -214,7 +214,8 @@ function BreakUi() {
       </p>
 
       <Section name="Button" width={200}>
-        <div className="flex gap-[8px]">
+        {/* A row of buttons wraps; each button stays inside the column. */}
+        <div className="flex flex-wrap gap-[8px]">
           <Button>{label('Save', FRENCH)}</Button>
           <Button variant="secondary">{label('Cancel', GERMAN)}</Button>
         </div>

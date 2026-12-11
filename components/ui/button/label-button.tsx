@@ -30,7 +30,8 @@ const LabelButton = forwardRef<HTMLButtonElement, LabelButtonProps>(function Lab
   ref,
 ) {
   const classes = [
-    'inline-flex h-[24px] shrink-0 items-center gap-[4px] whitespace-nowrap rounded-sm-7 border px-[7px] font-medium text-body-s text-text-btn-default-primary',
+    // Not in Figma: max-w-full keeps it inside its container; a longer label ends in "…".
+    'inline-flex h-[24px] max-w-full shrink-0 items-center gap-[4px] whitespace-nowrap rounded-sm-7 border px-[7px] font-medium text-body-s text-text-btn-default-primary',
     // Figma: hover fades in over 100ms (ease in) and out over 100ms (ease out);
     // selecting fades over 50ms (ease out). Figma deselects instantly; here it
     // takes the 100ms hover fade, as CSS can't tell deselecting from un-hovering.
@@ -58,7 +59,7 @@ const LabelButton = forwardRef<HTMLButtonElement, LabelButtonProps>(function Lab
           {iconLeft}
         </span>
       )}
-      <span>{children}</span>
+      <span className="truncate-cap">{children}</span>
       {iconRight && (
         <span className="inline-flex size-[14px] shrink-0 items-center justify-center">
           {iconRight}

@@ -29,6 +29,8 @@ import {
 const globals = readFileSync(join(process.cwd(), 'app/globals.css'), 'utf8')
 const classes = (el: Element) => (el.getAttribute('class') ?? '').split(/\s+/)
 const field = () => screen.getByRole('textbox').parentElement!
+/** A text panel: the box around its (truncating) text. */
+const textPanel = (text: string) => screen.getByText(text).parentElement!
 const SIZES: GroupInputSize[] = ['sm', 'md', 'lg']
 const RADIUS_TOKEN = { 7: 'sm-7', 8: 'sm-8', 10: 'lg-10' } as const
 const radius = (size: GroupInputSize) => RADIUS_TOKEN[GROUP_FIELD_LAYOUT[size].radius as 7 | 8 | 10]
@@ -138,7 +140,7 @@ describe('Group input panels match Figma (974:44159, 974:91945, 974:92276, 974:9
       for (const panel of [
         screen.getByRole('button', { name: 'Currency: USD' }),
         screen.getByRole('button', { name: 'Country: NG' }),
-        screen.getByText('https://'),
+        textPanel('https://'),
       ]) {
         expect(classes(panel)).toEqual(
           expect.arrayContaining([
@@ -156,7 +158,7 @@ describe('Group input panels match Figma (974:44159, 974:91945, 974:92276, 974:9
 
     it(`${size}: right panel ${spec.height}px, no left border`, () => {
       render(<GroupInputRightText text="yourdomain.com" size={size} />)
-      expect(classes(screen.getByText('yourdomain.com'))).toEqual(
+      expect(classes(textPanel('yourdomain.com'))).toEqual(
         expect.arrayContaining([
           `h-[${spec.height}px]`,
           'border-l-0',
@@ -177,13 +179,26 @@ describe('Group input panels match Figma (974:44159, 974:91945, 974:92276, 974:9
       const currency = classes(screen.getByRole('button'))
       expect(currency).toContain(GROUP_PANEL_TEXT.currency[size].utility)
       expect(currency).toContain('font-medium')
-      expect(classes(screen.getByText('.com'))).toContain(GROUP_PANEL_TEXT.helper[size].utility)
+      expect(classes(textPanel('.com'))).toContain(GROUP_PANEL_TEXT.helper[size].utility)
     })
   }
 
+  it('not in Figma: left and right text take at most half the group and end in "…"', () => {
+    render(
+      <>
+        <GroupInputLeftText text="https://" />
+        <GroupInputRightText text=".com" />
+      </>,
+    )
+    for (const text of ['https://', '.com']) {
+      expect(classes(textPanel(text))).toEqual(expect.arrayContaining(['shrink-0', 'max-w-[50%]']))
+      expect(classes(screen.getByText(text))).toEqual(['truncate-cap'])
+    }
+  })
+
   it('rest and hover tokens, 100ms ease out, on every panel', () => {
     render(<GroupInputRightText text=".com" />)
-    const c = classes(screen.getByText('.com'))
+    const c = classes(textPanel('.com'))
     const { rest, hover } = GROUP_PANEL_STATES
     for (const token of [`bg-${rest.bg}`, `border-${rest.border}`, `text-${rest.text}`])
       expect(c).toContain(token)
@@ -224,7 +239,7 @@ describe('GroupInput matches Figma (1061:48573)', () => {
       </GroupInput>,
     )
     expect(classes(field())).toContain('h-[40px]')
-    expect(classes(screen.getByText('https://'))).toContain('h-[40px]')
+    expect(classes(textPanel('https://'))).toContain('h-[40px]')
   })
 
   it('an error turns the field red, is announced, and describes the field', () => {
