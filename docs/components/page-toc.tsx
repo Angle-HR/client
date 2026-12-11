@@ -61,6 +61,9 @@ function PageToc() {
   // True for the first frame of a new hover, so the card appears in place
   // instead of gliding in from wherever it was last time.
   const [instant, setInstant] = useState(true)
+  // Tabbing through the rail shows the card at once: no glide and no fade
+  // for something you step through with the keyboard.
+  const [keyboard, setKeyboard] = useState(false)
   const navRef = useRef<HTMLElement>(null)
 
   // Collect the headings after each navigation, and again whenever the page
@@ -129,22 +132,23 @@ function PageToc() {
     setActive(id)
   }, [])
 
-  const preview = (id: string, target: HTMLElement) => {
+  const preview = (id: string, target: HTMLElement, viaKeyboard = false) => {
     const nav = navRef.current
     if (!nav) return
     const line = target.getBoundingClientRect()
     const y = line.top + line.height / 2 - nav.getBoundingClientRect().top
-    setInstant(hovered === null)
+    setKeyboard(viaKeyboard)
+    setInstant(hovered === null || viaKeyboard)
     setHovered(id)
     setShown({ id, y })
   }
 
   // Let the "appear in place" frame render, then turn gliding back on.
   useEffect(() => {
-    if (!instant || hovered === null) return
+    if (!instant || hovered === null || keyboard) return
     const frame = requestAnimationFrame(() => setInstant(false))
     return () => cancelAnimationFrame(frame)
-  }, [instant, hovered])
+  }, [instant, hovered, keyboard])
 
   if (sections.length < 2) return null
 
@@ -173,7 +177,13 @@ function PageToc() {
                 aria-label={section.title}
                 aria-current={isActive ? 'location' : undefined}
                 onMouseEnter={(event) => preview(section.id, event.currentTarget)}
-                onFocus={(event) => preview(section.id, event.currentTarget)}
+                onFocus={(event) =>
+                  preview(
+                    section.id,
+                    event.currentTarget,
+                    event.currentTarget.matches(':focus-visible'),
+                  )
+                }
                 onClick={(event) => {
                   event.preventDefault()
                   go(section.id)
@@ -211,7 +221,7 @@ function PageToc() {
         <div
           className={[
             'rounded-lg-10 bg-bg-primary px-[12px] py-[10px] shadow-lg outline-[0.5px] -outline-offset-[0.5px] outline-border-transparent-medium',
-            'transition-[opacity,scale] ease-out motion-reduce:transition-none',
+            keyboard ? '' : 'transition-[opacity,scale] ease-out motion-reduce:transition-none',
             open ? 'scale-100 opacity-100 duration-150' : 'scale-[0.98] opacity-0 duration-150',
           ].join(' ')}
         >

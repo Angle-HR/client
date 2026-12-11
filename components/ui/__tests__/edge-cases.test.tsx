@@ -172,10 +172,16 @@ describe('the selection dropdown', () => {
     expect(classes(slot()!)).toEqual(
       expect.arrayContaining(['ease-out-strong', 'opacity-0', 'scale-[0.96]', 'duration-100']),
     )
+    // Tailwind's scale-* sets the CSS scale property, not transform, so the
+    // transition has to name scale or the list snaps between sizes.
+    expect(classes(slot()!)).toContain('transition-[opacity,scale]')
     act(() => vi.advanceTimersToNextFrame())
     expect(classes(slot()!)).toEqual(expect.arrayContaining(['opacity-100', 'duration-150']))
     fireEvent.click(screen.getByRole('combobox'), { detail: 1 })
-    expect(classes(slot()!)).toEqual(expect.arrayContaining(['opacity-0', 'duration-100']))
+    // Clicks go through the list while it fades out.
+    expect(classes(slot()!)).toEqual(
+      expect.arrayContaining(['opacity-0', 'duration-100', 'pointer-events-none']),
+    )
     act(() => vi.advanceTimersByTime(100))
     expect(listbox()).toBeNull()
     vi.useRealTimers()
