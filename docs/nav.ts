@@ -187,6 +187,11 @@ const DOCS_NAV: DocsNavGroup[] = [
         keywords: ['row', 'menu item', 'option'],
       },
       {
+        label: 'Table',
+        href: '/docs/components/table',
+        keywords: ['jobs', 'list', 'rows', 'columns', 'group', 'templates', 'grid'],
+      },
+      {
         label: 'Permission row',
         href: '/docs/components/list-item-permission',
         keywords: ['access', 'invite', 'share', 'ListItemPermission'],

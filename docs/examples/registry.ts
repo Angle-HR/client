@@ -104,6 +104,9 @@ import SlotsScrollable from './slots/scrollable'
 import StatusOverview from './status/overview'
 import StatusSmall from './status/small'
 import StatusSubtext from './status/subtext'
+import TableCompose from './table/compose'
+import TableOverview from './table/overview'
+import TablePicker from './table/picker'
 import TabsJobsBar from './tabs/jobs-bar'
 import TabsOverview from './tabs/overview'
 import TabsWithoutCounters from './tabs/without-counters'
@@ -246,6 +249,9 @@ const EXAMPLES: Record<string, ComponentType> = {
   'status/overview': StatusOverview,
   'status/small': StatusSmall,
   'status/subtext': StatusSubtext,
+  'table/compose': TableCompose,
+  'table/overview': TableOverview,
+  'table/picker': TablePicker,
   'slots/overview': SlotsOverview,
   'slots/scrollable': SlotsScrollable,
   'tabs/jobs-bar': TabsJobsBar,
