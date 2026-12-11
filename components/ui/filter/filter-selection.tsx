@@ -86,6 +86,9 @@ const FilterSelection = forwardRef<HTMLButtonElement, FilterSelectionProps>(
         ref={ref}
         hoverable={hoverable}
         shape={`${shape} text-text-secondary`}
+        fixed={
+          kind === 'close' || kind === 'loading' || children === undefined || children === null
+        }
         aria-busy={kind === 'loading' ? true : undefined}
         {...props}
       >

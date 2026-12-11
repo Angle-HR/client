@@ -101,4 +101,10 @@ describe('ListItemPermission matches Figma (9126:476057)', () => {
     expect(button.getAttribute('aria-haspopup')).toBe('menu')
     expect(button.getAttribute('aria-expanded')).toBe('true')
   })
+
+  it('not in Figma: the action takes at most 45% of the row', () => {
+    render(<ListItemPermission name="Justus" email="j@openhr.com" actionLabel="Manage" />)
+    const wrapper = screen.getByRole('button', { name: 'Manage' }).parentElement!
+    expect(classes(wrapper)).toEqual(expect.arrayContaining(['flex', 'max-w-[45%]', 'shrink-0']))
+  })
 })

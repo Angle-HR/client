@@ -27,10 +27,12 @@ interface SegmentedControlItemProps extends Omit<ComponentPropsWithRef<'button'>
  * Figma: 6px top and bottom and 8px each side, plus the 0.5px stroke it
  * counts in the layout, round the 9px cap-height label: 22px tall. 4px
  * corners, 4px gap, hugs its label. Shared with the control's sliding label
- * layer, which has to line up with the options exactly.
+ * layer, which has to line up with the options exactly. Not in Figma: when
+ * the options don't fit their container, the longest narrow first (see the
+ * control's columns) and their labels end in "…"; counters keep their numbers.
  */
 const SEGMENTED_ITEM_LAYOUT_CLASSES =
-  'inline-flex h-[22px] shrink-0 items-center justify-center gap-[4px] rounded-xs-4 px-[8.5px] whitespace-nowrap'
+  'inline-flex h-[22px] min-w-0 items-center justify-center gap-[4px] rounded-xs-4 px-[8.5px] whitespace-nowrap'
 
 // Figma's general shadow/x-small, with the selected hover's 0.5px inside
 // stroke (border/Transparent/medium) drawn as an inset shadow on top: a 0.5px
@@ -50,7 +52,7 @@ const SELECTED_CLASSES = {
 function SegmentedItemContent({ label, count }: { label: string; count?: number }) {
   return (
     <>
-      <span className="text-trim-cap text-body-xs font-medium">{label}</span>
+      <span className="text-trim-cap truncate-cap text-body-xs font-medium">{label}</span>
       {count !== undefined ? <TabCounter count={count} /> : null}
     </>
   )

@@ -101,4 +101,21 @@ describe('RadioButton matches Figma', () => {
     expect(p.area).toContain('duration-100 ease-figma-out group-hover/radio:ease-figma-in')
     expect(p.circle).toContain('duration-[50ms] ease-figma-out')
   })
+
+  it('not in Figma: a long label wraps, its first line centred on the radio', () => {
+    for (const [size, area, leading] of [
+      ['sm', 22, 'leading-19_5'],
+      ['md', 24, 'leading-21'],
+    ] as const) {
+      const p = parts({ size, label: 'Remote' })
+      expect(p.root).toContain('items-start')
+      expect(p.root).toContain('max-w-full')
+      expect(p.label).toContain('text-trim-cap-lines')
+      expect(p.label).toContain('[overflow-wrap:anywhere]')
+      expect(p.label).toContain('min-w-0')
+      expect(p.label).not.toContain('whitespace-nowrap')
+      expect(p.label).toContain(leading)
+      expect(p.label).toContain(`pt-[calc((${area}px-0.727em)/2)]`)
+    }
+  })
 })

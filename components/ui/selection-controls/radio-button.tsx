@@ -20,6 +20,13 @@ interface RadioButtonProps extends Omit<InputHTMLAttributes<HTMLInputElement>, '
 const areaClasses: Record<RadioSize, string> = { sm: 'size-[22px]', md: 'size-[24px]' }
 const circleClasses: Record<RadioSize, string> = { sm: 'size-[15px]', md: 'size-[16px]' }
 const fontClasses: Record<RadioSize, string> = { sm: 'text-body-s', md: 'text-body-m' }
+// Not in Figma: a label longer than its column wraps (long words break). The
+// first line's capitals stay centred on the radio, as a single line is in
+// Figma; later lines use the body line height.
+const labelWrapClasses: Record<RadioSize, string> = {
+  sm: 'pt-[calc((22px-0.727em)/2)] leading-19_5',
+  md: 'pt-[calc((24px-0.727em)/2)] leading-21',
+}
 
 const RadioButton = forwardRef<HTMLInputElement, RadioButtonProps>(function RadioButton(
   { label, textPosition = 'right', size = 'sm', disabled, checked, className = '', ...props },
@@ -58,7 +65,7 @@ const RadioButton = forwardRef<HTMLInputElement, RadioButtonProps>(function Radi
   return (
     <label
       className={[
-        'group/radio inline-flex items-center',
+        'group/radio inline-flex max-w-full items-start',
         textPosition === 'left' && 'flex-row-reverse',
         disabled ? 'opacity-30 cursor-not-allowed' : 'cursor-pointer',
         className,
@@ -81,7 +88,7 @@ const RadioButton = forwardRef<HTMLInputElement, RadioButtonProps>(function Radi
       </span>
       {labelled && (
         <span
-          className={`text-trim-cap whitespace-nowrap px-[3px] font-regular text-text-primary ${fontClasses[size]}`}
+          className={`min-w-0 text-trim-cap-lines [overflow-wrap:anywhere] px-[3px] font-regular text-text-primary ${labelWrapClasses[size]} ${fontClasses[size]}`}
         >
           {label}
         </span>

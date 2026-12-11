@@ -68,6 +68,8 @@ interface Drag {
   listTop: number
   reduce: boolean
   settling: boolean
+  /** Ends the release glide at once (set while it plays). */
+  endSettle?: () => void
 }
 
 const GAP = { 4: 'gap-[4px]', 6: 'gap-[6px]', 8: 'gap-[8px]', 10: 'gap-[10px]' } as const
@@ -195,9 +197,23 @@ function EditableItemList<T>({
       row.removeEventListener('transitionend', end)
       finish(current, commit)
     }
+    current.endSettle = end
     row.addEventListener('transitionend', end)
     // In case the transition never ends (tab hidden, element moved).
     window.setTimeout(end, 260)
+  }
+
+  /**
+   * A grab or an arrow key during the release glide doesn't wait for it: the
+   * glide ends there and the list reorders. Returns how far `row` then sits
+   * from where it was drawn, so a new drag picks it up where it is.
+   */
+  function endSettle(row?: Element | null) {
+    const current = drag.current
+    if (!current?.settling) return 0
+    const drawnAt = row?.getBoundingClientRect().top
+    current.endSettle?.()
+    return row && drawnAt !== undefined ? drawnAt - row.getBoundingClientRect().top : 0
   }
 
   /** The row a pointer or key event on a grip of this list belongs to, and its index. */
@@ -209,9 +225,13 @@ function EditableItemList<T>({
   }
 
   function onPointerDown(event: PointerEvent<HTMLDivElement>) {
+    const grabbed = rowOf(event.target)
+    // One pointer at a time, primary button only. A row still gliding into
+    // place can be grabbed again, from where it is.
+    if (!grabbed || event.button !== 0 || (drag.current && !drag.current.settling)) return
+    const carry = endSettle(grabbed.handle.closest('[data-reorder-row]'))
     const hit = rowOf(event.target)
-    // One pointer at a time, primary button only, and not mid-settle.
-    if (!hit || drag.current || event.button !== 0) return
+    if (!hit) return
     const { handle, index } = hit
     // Keeps the text fields from selecting while the pointer moves.
     event.preventDefault()
@@ -223,8 +243,8 @@ function EditableItemList<T>({
       index,
       target: index,
       pointerId: event.pointerId,
-      startY: event.clientY,
-      dy: 0,
+      startY: event.clientY - carry,
+      dy: carry,
       rows,
       rects: rows.map((row) => row.getBoundingClientRect()),
       listTop: listRef.current!.getBoundingClientRect().top,
@@ -235,6 +255,7 @@ function EditableItemList<T>({
       row.style.transition = i === index || reduce ? 'none' : SLIDE
     })
     rows[index]!.style.zIndex = '1'
+    if (carry) rows[index]!.style.transform = `translateY(${carry}px)`
     setDragging(index)
   }
 
@@ -275,20 +296,25 @@ function EditableItemList<T>({
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    const hit = rowOf(event.target)
-    if (!hit) return
+    if (!rowOf(event.target)) return
     const current = drag.current
-    if (current) {
+    if (current && !current.settling) {
       // Escape puts a dragged row back.
-      if (event.key === 'Escape' && !current.settling) {
+      if (event.key === 'Escape') {
         event.preventDefault()
         settle(current, false)
       }
       return
     }
-    const { index } = hit
-    const to = event.key === 'ArrowUp' ? index - 1 : event.key === 'ArrowDown' ? index + 1 : -1
+    const step = event.key === 'ArrowUp' ? -1 : event.key === 'ArrowDown' ? 1 : 0
+    if (!step) return
+    endSettle()
+    // The glide may just have reordered the list.
+    const hit = rowOf(event.target)
+    if (!hit) return
+    const to = hit.index + step
     if (to < 0 || to >= items.length) return
+    const { index } = hit
     event.preventDefault()
     flushSync(() => onMove(index, to))
     announce(to)

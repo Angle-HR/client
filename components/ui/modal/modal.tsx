@@ -129,14 +129,21 @@ function Modal({
         tabIndex={-1}
         className={`relative z-50 flex max-w-full flex-col rounded-lg-12 bg-bg-primary pb-[3px] outline-none ${WIDTHS[width]}`}
       >
-        <div className="flex h-[42px] shrink-0 items-center justify-between">
+        {/* Not in Figma: a title too long for one line wraps and the bar grows
+            (12px above and below, so one line still centres in Figma's 42px). */}
+        <div className="flex min-h-[42px] shrink-0 items-center justify-between">
           <h2
             id={titleId}
-            className={`flex items-center gap-[2px] text-body-s leading-19_5 font-medium ${TITLE_ACCENTS[titleAccent]}`}
+            className={`flex min-w-0 items-start gap-[2px] py-[12px] text-body-s leading-19_5 font-medium ${TITLE_ACCENTS[titleAccent]}`}
           >
             {icon}
-            {/* Figma trims the title to cap height and centres the capitals in the bar. */}
-            <span className="text-trim-cap">{title}</span>
+            {/* Figma trims the title to cap height and centres the capitals in the bar.
+                Beside the 14px icon, the first line sits centred on it. */}
+            <span
+              className={`min-w-0 text-trim-cap-lines [overflow-wrap:anywhere] ${icon ? 'pt-[calc((14px-0.727em)/2)]' : ''}`}
+            >
+              {title}
+            </span>
           </h2>
           <span className="flex h-full items-center px-[10px]">
             <IconButton

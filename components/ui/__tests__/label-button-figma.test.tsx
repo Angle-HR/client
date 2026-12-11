@@ -79,4 +79,10 @@ describe('Label Button matches Figma', () => {
   it('has no outline on top of the Figma focus border', () => {
     expect(classes(false)).toContain('focus-visible:outline-none')
   })
+
+  it('not in Figma: never wider than its container; a longer label ends in "…"', () => {
+    render(<LabelButton>Remote</LabelButton>)
+    expect(screen.getByRole('button')).toHaveClass('max-w-full', 'shrink-0')
+    expect(screen.getByText('Remote')).toHaveClass('truncate-cap')
+  })
 })

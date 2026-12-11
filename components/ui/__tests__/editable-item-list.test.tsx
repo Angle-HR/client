@@ -266,6 +266,58 @@ describe('EditableItemList: dragging', () => {
     expect(onMove).toHaveBeenCalledWith(0, 1)
   })
 
+  it('a row still gliding into place can be grabbed again, from where it is', () => {
+    reducedMotion(false)
+    vi.useFakeTimers()
+    const onMove = vi.fn()
+    render(<List onMove={onMove} />)
+    layout()
+    const row0 = rows()[0]!
+    fireEvent.pointerDown(grips()[0]!, pointer(16))
+    fireEvent.pointerMove(grips()[0]!, pointer(16 + 50))
+    fireEvent.pointerUp(grips()[0]!, pointer(16 + 50))
+    expect(row0.style.transform).toBe(`translateY(${SLOT}px)`)
+    // Partway through the glide the row is drawn 20px down; once the list
+    // has reordered it sits in the second slot.
+    rows().forEach((row) => {
+      row.getBoundingClientRect = () => {
+        const i = rows().indexOf(row)
+        const top = row === row0 && i === 0 ? 20 : i * SLOT
+        return { top, bottom: top + ROW, height: ROW, left: 0, right: 100, width: 100 } as DOMRect
+      }
+    })
+    const grip = row0.querySelector<HTMLElement>('[data-reorder-handle]')!
+    // The glide ends the moment the pointer goes down: the list reorders...
+    fireEvent.pointerDown(grip, pointer(36))
+    expect(onMove).toHaveBeenCalledWith(0, 1)
+    // ...and the row is held from where it was drawn, 18px above its new slot.
+    expect(rows()[1]).toBe(row0)
+    expect(row0.style.transition).toBe('none')
+    expect(row0.style.transform).toBe('translateY(-18px)')
+    fireEvent.pointerMove(grip, pointer(36 + 10))
+    expect(row0.style.transform).toBe('translateY(-8px)')
+    fireEvent.pointerUp(grip, pointer(36 + 10))
+  })
+
+  it('an arrow key during the glide moves the row at once, not after it', () => {
+    reducedMotion(false)
+    vi.useFakeTimers()
+    const onMove = vi.fn()
+    render(<List onMove={onMove} />)
+    layout()
+    fireEvent.pointerDown(grips()[0]!, pointer(16))
+    fireEvent.pointerMove(grips()[0]!, pointer(16 + 50))
+    fireEvent.pointerUp(grips()[0]!, pointer(16 + 50))
+    const grip = document.activeElement as HTMLElement
+    fireEvent.keyDown(grip, { key: 'ArrowDown' })
+    expect(onMove.mock.calls).toEqual([
+      [0, 1],
+      [1, 2],
+    ])
+    expect(values()).toEqual(['Part-time', 'Contract', 'Full-time'])
+    expect(document.activeElement).toBe(grips()[2])
+  })
+
   it('with reduced motion, the others jump rather than slide', () => {
     render(<List />)
     layout()

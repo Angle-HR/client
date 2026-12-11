@@ -66,7 +66,9 @@ describe('Editable-items: every Figma variant', () => {
             expect.arrayContaining([
               'flex',
               'w-fit',
-              'shrink-0',
+              // Not in Figma: narrows to its container.
+              'max-w-full',
+              'min-w-0',
               'overflow-clip',
               `rounded-sm-${EDITABLE_ITEM_BOX.radius}`,
               `bg-${EDITABLE_ITEM_BOX.bg}`,

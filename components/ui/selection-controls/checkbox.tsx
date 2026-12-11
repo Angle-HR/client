@@ -65,6 +65,21 @@ const rootLabelled: Record<LabelledSize, { plain: string; hoverable: string }> =
   15: { plain: 'p-[4px] gap-[3px]', hoverable: 'py-[1px] gap-0' },
   11: { plain: 'p-[4px] gap-[4px]', hoverable: 'p-[1px] gap-[2px]' },
 }
+// Not in Figma: a label longer than its column wraps (long words break). The
+// first line's capitals stay centred on the box (or its hover area), as a
+// single line is in Figma; later lines use the body line height.
+const labelTop: Record<CheckboxBoxSize, { plain: string; hoverable: string }> = {
+  18: { plain: 'pt-[calc((18px-0.727em)/2)]', hoverable: 'pt-[calc((28px-0.727em)/2)]' },
+  15: { plain: 'pt-[calc((15px-0.727em)/2)]', hoverable: 'pt-[calc((21px-0.727em)/2)]' },
+  14: { plain: 'pt-[calc((14px-0.727em)/2)]', hoverable: 'pt-[calc((20px-0.727em)/2)]' },
+  11: { plain: 'pt-[calc((11px-0.727em)/2)]', hoverable: 'pt-[calc((17px-0.727em)/2)]' },
+}
+const labelLeading: Record<string, string> = {
+  'text-body-l': 'leading-21',
+  'text-body-m': 'leading-21',
+  'text-body-s': 'leading-19_5',
+  'text-body-xs': 'leading-19_2',
+}
 const labelClasses: Record<LabelledSize, { plain: string; hoverable: string; font: string }> = {
   18: { plain: 'px-[4px]', hoverable: 'px-[3px]', font: 'text-body-l' },
   15: { plain: 'px-[3px]', hoverable: 'px-[3px]', font: 'text-body-m' },
@@ -124,7 +139,7 @@ const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(function Checkbox(
     // sr-only) inside the checkbox. Without it the input is placed against the
     // nearest positioned ancestor, which can sit outside a scroll area and
     // stretch the page around it.
-    'group/checkbox relative inline-flex items-center',
+    'group/checkbox relative inline-flex max-w-full items-start',
     labelled && rootLabelled[labelSize][mode],
     textPosition === 'left' && 'flex-row-reverse',
     disabled ? `${disabledOpacity} cursor-not-allowed` : 'cursor-pointer',
@@ -197,8 +212,10 @@ const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(function Checkbox(
         // rather than running past it (not in Figma).
         <span
           className={[
-            'text-trim-cap min-w-0 text-text-secondary',
+            'min-w-0 text-trim-cap-lines [overflow-wrap:anywhere] text-text-secondary',
             labelClasses[labelSize][mode],
+            labelTop[box][mode],
+            labelLeading[labelFont],
             labelFont,
             labelWeight,
           ]

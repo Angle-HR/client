@@ -23,17 +23,17 @@ const TITLE_COLOUR: Record<StatusKind, string> = {
 }
 
 const ROW: Record<StatusSize, string> = {
-  medium: 'h-[14px] gap-[4px]',
-  small: 'h-[11px] px-[2px]',
+  medium: 'min-h-[14px] gap-[4px]',
+  small: 'min-h-[11px] px-[2px]',
 }
 
 /** Medium with the subtext: 3px, except Neutral, which keeps 4 (as in Figma). */
 const ROW_WITH_SUBTEXT: Record<StatusKind, string> = {
-  success: 'h-[14px] gap-[3px]',
-  warning: 'h-[14px] gap-[3px]',
-  error: 'h-[14px] gap-[3px]',
-  info: 'h-[14px] gap-[3px]',
-  neutral: 'h-[14px] gap-[4px]',
+  success: 'min-h-[14px] gap-[3px]',
+  warning: 'min-h-[14px] gap-[3px]',
+  error: 'min-h-[14px] gap-[3px]',
+  info: 'min-h-[14px] gap-[3px]',
+  neutral: 'min-h-[14px] gap-[4px]',
 }
 
 /** Inter/Body/xS/Medium 12px and Inter/Caption/M/Medium 11px, trimmed to cap height. */
@@ -43,6 +43,17 @@ const TITLE: Record<StatusSize, string> = {
 }
 
 const ICON_SIZE: Record<StatusSize, number> = { medium: 14, small: 11 }
+
+/**
+ * Not in Figma, where the title is always one line: a long title wraps under
+ * itself. The row is top-aligned and the title sits half the row's spare
+ * height down, so one line is centred on the icon exactly as Figma draws it
+ * and further lines (16px / 14.4px apart) run on below.
+ */
+const TITLE_WRAP: Record<StatusSize, string> = {
+  medium: 'pt-[calc((14px-0.727em)/2)] leading-16',
+  small: 'pt-[calc((11px-0.727em)/2)] leading-14_4',
+}
 
 /**
  * Figma's bullet: a 3.75px dot centred in the 18px indent, its bottom 1.33px
@@ -93,7 +104,9 @@ function Status({
         size={ICON_SIZE[size]}
         className={ICON_COLOUR[status]}
       />
-      <span className={`whitespace-nowrap text-trim-cap ${TITLE[size]} ${TITLE_COLOUR[status]}`}>
+      <span
+        className={`min-w-0 text-trim-cap-lines [overflow-wrap:anywhere] ${TITLE_WRAP[size]} ${TITLE[size]} ${TITLE_COLOUR[status]}`}
+      >
         {children}
       </span>
     </>
@@ -103,7 +116,7 @@ function Status({
       <span
         {...props}
         data-status={status}
-        className={`inline-flex w-fit shrink-0 items-center ${ROW[size]} ${className}`}
+        className={`inline-flex w-fit max-w-full shrink-0 items-start ${ROW[size]} ${className}`}
       >
         {content}
       </span>
@@ -111,7 +124,7 @@ function Status({
   }
   return (
     <div {...props} data-status={status} className={`flex flex-col gap-[12px] ${className}`}>
-      <span data-part="row" className={`flex items-center ${ROW_WITH_SUBTEXT[status]}`}>
+      <span data-part="row" className={`flex items-start ${ROW_WITH_SUBTEXT[status]}`}>
         {content}
       </span>
       <ul

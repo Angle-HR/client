@@ -221,8 +221,9 @@ describe('Tool tip matches Figma', () => {
     )
     expect(classes(screen.getByText('Sub-text'))).toEqual(
       expect.arrayContaining([
-        'text-trim-cap',
-        'whitespace-nowrap',
+        // Not in Figma: wraps when the tooltip has no room for it on one line.
+        'text-trim-cap-lines',
+        '[overflow-wrap:anywhere]',
         'text-body-xs',
         'leading-19_2',
         'font-regular',

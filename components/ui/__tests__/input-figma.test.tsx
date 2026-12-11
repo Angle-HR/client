@@ -182,7 +182,7 @@ describe('TextInput matches Figma (1053:47802)', () => {
     const root = container.firstElementChild as HTMLElement
     // The gap-N token is N px at the normal 16px root, in rem so it grows from 1600px wide.
     expect(classes(root)).toContain(`gap-${TEXT_INPUT_FIGMA.gap}`)
-    const label = screen.getByText('Name')
+    const label = screen.getByText('Name').closest('label')!
     expect(classes(label)).toContain('pl-[3px]')
     expect(classes(label)).toContain('font-medium-550')
     expect(classes(label)).toContain(`text-${TEXT_INPUT_FIGMA.label.colour}`)

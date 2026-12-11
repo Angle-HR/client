@@ -138,7 +138,10 @@ const Tooltip = forwardRef<HTMLSpanElement, TooltipProps>(function Tooltip(
             {children}
           </span>
           {subText && (
-            <span className="relative text-trim-cap whitespace-nowrap text-body-xs leading-19_2 font-regular text-text-tertiary">
+            // Not in Figma: a sub-text wider than the space the tooltip has
+            // wraps (an email breaks anywhere) instead of running out of the
+            // box; one that fits stays on one line and sets the width.
+            <span className="relative text-trim-cap-lines [overflow-wrap:anywhere] text-body-xs leading-19_2 font-regular text-text-tertiary">
               {subText}
             </span>
           )}

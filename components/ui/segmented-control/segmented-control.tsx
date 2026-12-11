@@ -17,6 +17,17 @@ import {
   SegmentedItemContent,
 } from './segmented-control-item'
 
+/**
+ * The options (and dividers) sit in a row of columns, each as wide as its
+ * content. Not in Figma: when the row doesn't fit its container, the room
+ * left is shared out evenly and each option takes up to what it needs, so
+ * short options keep their full width and only the longest narrow, their
+ * labels ending in "…". (A flex row would take room from every option in
+ * step with its width, cutting short labels too.) The label layer uses the
+ * same columns, so it stays lined up with the options.
+ */
+const COLUMNS = 'grid-flow-col auto-cols-[minmax(0,max-content)]'
+
 interface SegmentedControlOption<Key extends string = string> {
   key: Key
   label: string
@@ -181,7 +192,7 @@ function SegmentedControl<Key extends string = string>({
       role="radiogroup"
       aria-label={props['aria-label']}
       aria-labelledby={props['aria-labelledby']}
-      className={`relative isolate inline-flex shrink-0 items-center overflow-clip rounded-sm-5 p-[2px] ${blueTrack ? 'bg-bg-transparent-blue-accent-light' : 'bg-bg-transparent-light'} ${slide ? SLIDE.track : ''} ${className}`}
+      className={`relative isolate inline-grid max-w-full shrink-0 ${COLUMNS} items-center overflow-clip rounded-sm-5 p-[2px] ${blueTrack ? 'bg-bg-transparent-blue-accent-light' : 'bg-bg-transparent-light'} ${slide ? SLIDE.track : ''} ${className}`}
       onKeyDown={handleKeyDown}
     >
       {box ? (
@@ -223,7 +234,7 @@ function SegmentedControl<Key extends string = string>({
         <div
           aria-hidden="true"
           data-part="labels"
-          className={`pointer-events-none absolute inset-0 flex items-center p-[2px] text-text-primary ${slide ? SLIDE.labels : ''}`}
+          className={`pointer-events-none absolute inset-0 grid ${COLUMNS} items-center p-[2px] text-text-primary ${slide ? SLIDE.labels : ''}`}
           style={{
             clipPath: `inset(0 ${box.trackWidth - box.left - box.width}px 0 ${box.left}px round 4px)`,
           }}

@@ -149,7 +149,12 @@ describe('SegmentedControl matches Figma (9863:63492)', () => {
         `rounded-sm-${SEGMENTED_CONTROL.radius}`,
         `bg-${SEGMENTED_CONTROL.bg.default}`,
         'overflow-clip',
-        'inline-flex',
+        // Columns as wide as their content; when they don't fit, the longest
+        // narrow first (not in Figma). The label layer uses the same columns.
+        'inline-grid',
+        'grid-flow-col',
+        'auto-cols-[minmax(0,max-content)]',
+        'max-w-full',
         'items-center',
       ]),
     )
@@ -184,7 +189,14 @@ describe('SegmentedControl matches Figma (9863:63492)', () => {
     const labels = container.querySelector('[data-part="labels"]')!
     expect(labels).toHaveAttribute('aria-hidden', 'true')
     expect(classes(labels)).toEqual(
-      expect.arrayContaining(['text-text-primary', 'p-[2px]', 'pointer-events-none']),
+      expect.arrayContaining([
+        'text-text-primary',
+        'p-[2px]',
+        'pointer-events-none',
+        'grid',
+        'grid-flow-col',
+        'auto-cols-[minmax(0,max-content)]',
+      ]),
     )
     expect(labels.textContent).toBe('ListBoardCalendar')
   })

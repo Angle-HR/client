@@ -40,6 +40,18 @@ import {
   Toggle,
   getInitials,
 } from '@/components/ui'
+import { UserChip } from '@/components/ui/avatar'
+import { BannerInfo, BannerLarge, BannerSmall } from '@/components/ui/banner'
+import { EditableItem, EditableItemAdd, EditableItemList } from '@/components/ui/editable-item'
+import { FilterSelection, FilteringItem } from '@/components/ui/filter'
+import { MaskIcon } from '@/components/ui/icons'
+import { ListItemPermission, ListItemToggle } from '@/components/ui/list'
+import { Modal } from '@/components/ui/modal'
+import { Notification } from '@/components/ui/notification'
+import { PageTitle } from '@/components/ui/page-title'
+import { SegmentedControl } from '@/components/ui/segmented-control'
+import { Status } from '@/components/ui/status'
+import { Tooltip } from '@/components/ui/tooltip'
 
 type Dataset = 'demo' | 'worst' | 'empty'
 
@@ -114,6 +126,50 @@ function Toggle3({ value, onChange }: { value: Dataset; onChange: (d: Dataset) =
   )
 }
 
+/** Editable item rows; keyed by dataset so switching resets them. */
+function EditableRows({ initial }: { initial: string[] }) {
+  const [rows, setRows] = useState(initial.map((text, id) => ({ id, text })))
+  return (
+    <div className="flex flex-col gap-[6px]">
+      <EditableItemList
+        items={rows}
+        getKey={(row) => String(row.id)}
+        onMove={(from, to) =>
+          setRows((current) => {
+            const next = [...current]
+            const [row] = next.splice(from, 1)
+            next.splice(to, 0, row!)
+            return next
+          })
+        }
+      >
+        {(row, index, { handle, dragging }) => (
+          <EditableItem
+            label={`Option ${index + 1}`}
+            value={row.text}
+            placeholder={`Option ${index + 1}`}
+            onChange={(event) =>
+              setRows((current) =>
+                current.map((r) => (r.id === row.id ? { ...r, text: event.target.value } : r)),
+              )
+            }
+            state={dragging ? 'hover' : undefined}
+            handle={{ ...handle, 'aria-label': `Move option ${index + 1}` }}
+          />
+        )}
+      </EditableItemList>
+      <EditableItemAdd
+        onClick={() =>
+          setRows((current) => [
+            ...current,
+            { id: Math.max(-1, ...current.map((r) => r.id)) + 1, text: '' },
+          ])
+        }
+      />
+    </div>
+  )
+}
+
 function BreakUi() {
   const params = useSearchParams()
   const router = useRouter()
@@ -123,6 +179,9 @@ function BreakUi() {
   const empty = data === 'empty'
   const [tab, setTab] = useState('all')
   const [date, setDate] = useState(EMPTY_DATE)
+  const [segment, setSegment] = useState('open')
+  const [modal, setModal] = useState(false)
+  const [toggled, setToggled] = useState(true)
 
   const label = (demo: string, bad: string) => (worst ? bad : demo)
   const names = worst ? NAMES.worst : NAMES.demo
@@ -155,7 +214,8 @@ function BreakUi() {
       </p>
 
       <Section name="Button" width={200}>
-        <div className="flex gap-[8px]">
+        {/* A row of buttons wraps; each button stays inside the column. */}
+        <div className="flex flex-wrap gap-[8px]">
           <Button>{label('Save', FRENCH)}</Button>
           <Button variant="secondary">{label('Cancel', GERMAN)}</Button>
         </div>
@@ -356,6 +416,211 @@ function BreakUi() {
           label={label('Job title', `${LONG_TITLE} ${GERMAN}`)}
           required
           subtext={worst ? EMAIL : undefined}
+        />
+      </Section>
+
+      <Section name="Segmented control" width={320}>
+        <SegmentedControl
+          aria-label="Job status"
+          options={[
+            { key: 'open', label: 'Open', count: empty ? 0 : worst ? 1284 : 12 },
+            {
+              key: 'closed',
+              label: label('Closed', FRENCH),
+              count: empty ? 0 : worst ? 1000000 : 3,
+            },
+          ]}
+          value={segment}
+          onValueChange={setSegment}
+        />
+      </Section>
+
+      <Section name="Filter and sort" width={360}>
+        <FilteringItem
+          aria-label="Created filter"
+          removeLabel="Remove Created filter"
+          onRemove={() => {}}
+        >
+          <FilterSelection
+            kind="icon"
+            hoverable={false}
+            visual={<MaskIcon src="/dashboard/icons/plus-circle-solid.svg" size={14} />}
+          >
+            {label('Created', GERMAN)}
+          </FilterSelection>
+          <FilterSelection
+            kind="avatar"
+            visual={
+              empty ? undefined : (
+                <AvatarStack size={14} maxVisible={2}>
+                  {(worst
+                    ? Array.from({ length: 1284 }, (_, i) => NAMES.worst[i % 7]!)
+                    : names
+                  ).map((name, i) => (
+                    <Avatar key={i} size={14} type="initials" circular text={getInitials(name)} />
+                  ))}
+                </AvatarStack>
+              )
+            }
+          >
+            {empty
+              ? 'No one'
+              : worst
+                ? `${NAMES.worst[0]} and 1,283 others`
+                : `${names[0]} and ${names.length - 1} others`}
+          </FilterSelection>
+        </FilteringItem>
+      </Section>
+
+      <Section name="Status" width={280}>
+        <Status status="success">{label('Authorized to work', `${FRENCH} ${GERMAN}`)}</Status>
+        <Status status="error">
+          {label(
+            'Company account is still unverified',
+            `Company account is still unverified: ${EMAIL} hasn't confirmed`,
+          )}
+        </Status>
+        <Status status="warning" size="small">
+          {label('Not Compliant', GERMAN)}
+        </Status>
+      </Section>
+
+      <Section name="Page title" width={480}>
+        <PageTitle state="main">{label('Job creation', `${LONG_TITLE}, ${GERMAN}`)}</PageTitle>
+        <PageTitle state="sub" as="h3">
+          {label('Publish step', EMAIL)}
+        </PageTitle>
+      </Section>
+
+      <Section name="User chip" width={240}>
+        {names.slice(0, 2).map((name, i) => (
+          <UserChip
+            key={name}
+            name={empty ? '' : name}
+            subText={worst ? (i ? GERMAN : EMAIL) : empty ? undefined : 'Development'}
+            order={i ? 'horizontal' : undefined}
+            avatar={<Avatar size={24} circular type="initials" text={getInitials(name)} />}
+            onClick={() => {}}
+          />
+        ))}
+      </Section>
+
+      <Section name="Tooltip" width={320}>
+        <Tooltip size="large" direction="top" subText={label('Moved out of the pipeline', EMAIL)}>
+          {label('Archived on 28 Nov', `Archived by ${NAMES.worst[0]} on 28 November`)}
+        </Tooltip>
+        <Tooltip direction="left">{label('Copy link', GERMAN)}</Tooltip>
+      </Section>
+
+      <Section name="Permission row" width={440}>
+        {empty ? null : (
+          <ul className="flex flex-col">
+            {(worst
+              ? [
+                  { name: NAMES.worst[0], email: EMAIL, status: 'invited' as const },
+                  { name: undefined, email: EMAIL, status: 'declined' as const },
+                  { name: NAMES.worst[2], email: 'w@x.io', status: 'active' as const },
+                ]
+              : [
+                  { name: 'Alice Okafor', email: 'alice@openhr.com', status: 'active' as const },
+                  { name: undefined, email: 'tunde@openhr.com', status: 'invited' as const },
+                ]
+            ).map((person, i) => (
+              <ListItemPermission
+                key={i}
+                name={person.name}
+                email={person.email}
+                avatar={
+                  person.name ? (
+                    <Avatar size={24} circular type="initials" text={getInitials(person.name)} />
+                  ) : undefined
+                }
+                status={person.status}
+                actionLabel={
+                  person.status === 'declined'
+                    ? 'Options'
+                    : label('Manage', 'Verwalten und überprüfen')
+                }
+                onAction={() => {}}
+              />
+            ))}
+          </ul>
+        )}
+      </Section>
+
+      <Section name="Banner" width={360}>
+        <BannerSmall state="success">{label('Changes saved', `${FRENCH}: ${EMAIL}`)}</BannerSmall>
+        <BannerSmall state="info" showCloseButton={false} withButton onUndo={() => {}}>
+          {label('Job reopened', `${LONG_TITLE} reopened`)}
+        </BannerSmall>
+        <BannerLarge
+          title={label('Job assigned', GERMAN)}
+          subText={label(
+            'The Data Analyst role has been assigned to Alice',
+            `The ${LONG_TITLE} role has been assigned to ${NAMES.worst[0]}`,
+          )}
+          topAction={{ label: 'View', onClick: () => {} }}
+          onClose={() => {}}
+          secondaryAction={{ label: label('Undo', 'Rückgängig machen'), onClick: () => {} }}
+          primaryAction={{
+            label: label('Open job', 'Stelle öffnen und bearbeiten'),
+            onClick: () => {},
+          }}
+        />
+        <BannerInfo
+          title={label('EU Pay Transparency Directive', `${GERMAN} ${FRENCH}`)}
+          body={label('A salary range must be disclosed.', LONG_TEXT.slice(0, 260))}
+        />
+      </Section>
+
+      <Section name="Notification" width={160}>
+        <div className="flex items-center gap-[8px]">
+          <Notification withText size="xlarge" count={empty ? 0 : worst ? 1284 : 12} />
+          <Notification withText plainText size="xlarge" count={empty ? 0 : worst ? 1 : 12} />
+          <Notification withText size="large" count={empty ? 0 : worst ? 100 : 3} />
+        </div>
+      </Section>
+
+      <Section name="Modal" width={240}>
+        <Button variant="secondary" onClick={() => setModal(true)}>
+          Open modal
+        </Button>
+        <Modal
+          open={modal}
+          title={label('Delete selection', `${LONG_TITLE}, ${GERMAN}`)}
+          titleAccent="red"
+          icon={<MaskIcon src="/dashboard/icons/trash-solid.svg" size={14} />}
+          onClose={() => setModal(false)}
+        >
+          <p className="text-body-s text-text-secondary">
+            {label('The selected jobs will be deleted.', `${EMAIL} ${LONG_TEXT.slice(0, 200)}`)}
+          </p>
+        </Modal>
+      </Section>
+
+      <Section name="Editable item" width={320}>
+        <EditableRows
+          key={data}
+          initial={
+            empty ? [] : worst ? [LONG_TITLE, '', EMAIL, 'J', GERMAN] : ['Full-time', 'Part-time']
+          }
+        />
+      </Section>
+
+      <Section name="Toggle row and label icon" width={252}>
+        <ul className="flex flex-col">
+          <ListItemToggle
+            mainText={label('Notify me', `${FRENCH} ${GERMAN}`)}
+            subText={worst ? EMAIL : undefined}
+            togglePosition="left"
+            checked={toggled}
+            onChange={setToggled}
+          />
+        </ul>
+        <LabelWrapper
+          label={label('Password', `${LONG_TITLE} ${GERMAN}`)}
+          icon={<MaskIcon src="/dashboard/icons/eye-outline.svg" size={14} />}
+          required
         />
       </Section>
 

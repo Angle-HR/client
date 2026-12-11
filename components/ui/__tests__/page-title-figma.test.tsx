@@ -38,8 +38,10 @@ describe('Page-titles matches Figma (1666:28879)', () => {
         // ls-44px- is -0.44px: tracking-tight.
         'tracking-tight',
         `text-${PAGE_TITLE_BOX.text.token}`,
-        'whitespace-nowrap',
         'w-fit',
+        // Not in Figma: wraps (long words break) rather than leaving its container.
+        'max-w-full',
+        '[overflow-wrap:anywhere]',
       ]),
     )
     // Square corners, no stroke, shadow or trim.

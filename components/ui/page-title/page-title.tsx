@@ -22,7 +22,8 @@ interface PageTitleProps extends HTMLAttributes<HTMLHeadingElement> {
 
 /**
  * Figma's Page-titles: a big white title on a coloured box, used to label the
- * frames on a flow page.
+ * frames on a flow page. Not in Figma: a title wider than its container wraps
+ * (long words break) instead of running off the edge; Figma's box only hugs.
  */
 function PageTitle({
   state = 'main',
@@ -34,7 +35,7 @@ function PageTitle({
   return (
     <Tag
       data-state={state}
-      className={`inline-flex w-fit items-center p-[14px] font-sans leading-[normal] font-semibold tracking-tight whitespace-nowrap text-white ${STATE[state]} ${className}`}
+      className={`inline-flex w-fit max-w-full items-center p-[14px] font-sans leading-[normal] font-semibold tracking-tight [overflow-wrap:anywhere] text-white ${STATE[state]} ${className}`}
       {...props}
     >
       {children}
