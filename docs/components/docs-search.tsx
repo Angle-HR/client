@@ -203,7 +203,7 @@ function DocsSearchDialog({ onClose }: { onClose: () => void }) {
           <div className="relative mt-[4px] flex min-h-0">
             <div
               ref={scrollRef}
-              className={`max-h-[min(392px,60vh)] min-w-0 flex-1 overflow-y-auto ${HIDE_NATIVE}`}
+              className={`max-h-[min(392px,60vh)] min-w-0 flex-1 overflow-y-auto overscroll-contain ${HIDE_NATIVE}`}
             >
               <ul
                 ref={listRef}

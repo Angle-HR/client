@@ -110,7 +110,9 @@ function Slots({
     >
       <div
         ref={contentRef}
-        className={`flex min-w-0 flex-1 flex-col ${gap ? 'gap-[4px]' : ''} ${pad} ${scrollable ? `overflow-y-auto ${HIDE_NATIVE}` : ''}`}
+        // overscroll-contain: scrolling past the end of the list doesn't carry
+        // on into the page behind it (not in Figma).
+        className={`flex min-w-0 flex-1 flex-col ${gap ? 'gap-[4px]' : ''} ${pad} ${scrollable ? `overflow-y-auto overscroll-contain ${HIDE_NATIVE}` : ''}`}
       >
         {children}
       </div>

@@ -297,11 +297,12 @@ function FloatingInput({
               role="listbox"
               // Not in Figma: with no search, the list itself takes focus
               // and the arrow keys; the highlighted row shows where you are.
+              // Scrolling past its end doesn't carry on into the page.
               tabIndex={hasSearch ? undefined : 0}
               {...listRest}
               id={listId}
               ref={listRef}
-              className={`flex flex-col ${hasSearch ? '' : 'outline-none'} ${scrolls ? `overflow-y-auto ${HIDE_NATIVE}` : ''} ${listClassName}`}
+              className={`flex flex-col ${hasSearch ? '' : 'outline-none'} ${scrolls ? `overflow-y-auto overscroll-contain ${HIDE_NATIVE}` : ''} ${listClassName}`}
               style={scrolls ? { maxHeight, ...listStyle } : listStyle}
             >
               {children}
