@@ -130,7 +130,9 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
           {spinnerOrPrefix}
         </span>
       )}
-      {children && <span>{children}</span>}
+      {/* Ends in "…" if the button is given less room than its label (a max
+          width): not in Figma. At its own width nothing changes. */}
+      {children && <span className="truncate-cap">{children}</span>}
       {iconSuffix && (
         <span className="inline-flex h-[14px] w-[14px] items-center justify-center shrink-0">
           {iconSuffix}

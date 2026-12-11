@@ -88,6 +88,18 @@ describe('🔔 Notification matches Figma (703:47157)', () => {
     render(<Notification withText size="xlarge" count={150} />)
     expect(screen.getByText('99+')).toBeInTheDocument()
   })
+
+  it('not in Figma: no pill for a count of 0 unless showZero; plain text still shows 0', () => {
+    const { container: pill } = render(<Notification withText size="xlarge" count={0} />)
+    expect(pill.innerHTML).toBe('')
+    render(<Notification withText size="xlarge" count={0} showZero data-testid="zero" />)
+    expect(screen.getByTestId('zero').textContent).toBe('0')
+    render(<Notification withText plainText size="xlarge" count={0} data-testid="plain" />)
+    expect(screen.getByTestId('plain').textContent).toBe('0')
+    // The bare dot doesn't take a count, so it always shows.
+    const { container: dot } = render(<Notification size="large" count={0} />)
+    expect(dot.firstElementChild).not.toBeNull()
+  })
 })
 
 const WIDTHS: Record<DividerWidth, 1.5 | 1 | 0.5> = { medium: 1.5, thin: 1, hairline: 0.5 }

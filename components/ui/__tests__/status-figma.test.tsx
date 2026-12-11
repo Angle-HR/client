@@ -56,9 +56,12 @@ describe('Status: every Figma variant', () => {
         const spec = STATUS_SIZES[size]
         const c = classes(root)
         expect(c).toContain('inline-flex')
-        expect(c).toContain('items-center')
+        // Top-aligned with the title half the spare height down: one line centres
+        // on the icon as in Figma, and a long title wraps below (not in Figma).
+        expect(c).toContain('items-start')
         expect(c).toContain('w-fit')
-        expect(c).toContain(`h-[${spec.height}px]`)
+        expect(c).toContain('max-w-full')
+        expect(c).toContain(`min-h-[${spec.height}px]`)
         if (spec.gap) expect(c).toContain(`gap-[${spec.gap}px]`)
         else expect(c.some((x) => x.startsWith('gap-'))).toBe(false)
         if (spec.paddingX) expect(c).toContain(`px-[${spec.paddingX}px]`)
@@ -73,8 +76,9 @@ describe('Status: every Figma variant', () => {
         const t = classes(title)
         expect(t).toContain(size === 'medium' ? 'text-body-xs' : 'text-caption-m')
         expect(t).toContain(`font-${spec.title.weight === 500 ? 'medium' : 'normal'}`)
-        expect(t).toContain('text-trim-cap')
-        expect(t).toContain('whitespace-nowrap')
+        expect(t).toContain('text-trim-cap-lines')
+        expect(t).toContain('[overflow-wrap:anywhere]')
+        expect(t).toContain(`pt-[calc((${spec.height}px-0.727em)/2)]`)
         expect(t).toContain(`text-${STATUS_KINDS[kind].textToken}`)
         expect(title.textContent).toBe('Status')
         expect(list).toBeNull()
@@ -94,7 +98,7 @@ describe('Status: every Figma variant', () => {
       const gap = STATUS_KINDS[kind].gapWithSubtext ?? STATUS_SIZES.medium.gapWithSubtext
       expect(classes(root)).toEqual(expect.arrayContaining(['flex', 'flex-col']))
       expect(classes(root)).toContain(`gap-[${STATUS_SUBTEXT.gap}px]`)
-      expect(classes(row)).toEqual(expect.arrayContaining(['flex', 'items-center', 'h-[14px]']))
+      expect(classes(row)).toEqual(expect.arrayContaining(['flex', 'items-start', 'min-h-[14px]']))
       expect(classes(row)).toContain(`gap-[${gap}px]`)
       expect(classes(icon)).toContain(`text-${STATUS_KINDS[kind].iconToken}`)
       expect(classes(title)).toContain(`text-${STATUS_KINDS[kind].textToken}`)

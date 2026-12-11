@@ -21,8 +21,11 @@ import type { EditableItemControl, EditableItemState } from './editable-item.fig
 // Class strings are written out so Tailwind sees them; the spec test checks
 // them against editable-item.figma.ts.
 
-/** The box: hugs, 8px corners, bg/secondary, clips. */
-const BOX = 'flex w-fit shrink-0 flex-col overflow-clip rounded-sm-8 bg-bg-secondary'
+/**
+ * The box: hugs, 8px corners, bg/secondary, clips. Not in Figma: it can
+ * narrow to fit its container, and long text then scrolls inside the field.
+ */
+const BOX = 'flex w-fit max-w-full min-w-0 flex-col overflow-clip rounded-sm-8 bg-bg-secondary'
 const PADDING = { padded: 'p-[4px]', flush: '' } as const
 
 /** The 0.5px inside stroke per state (inset shadows: borders snap to whole pixels). */
@@ -193,7 +196,7 @@ const EditableItem = forwardRef<HTMLInputElement, EditableItemProps>(function Ed
           // field-sizing hugs the text, as Figma's label does; size is the
           // fallback where it isn't supported.
           size={Math.max(1, (text || placeholder || '').length)}
-          className={`h-full min-w-0 bg-transparent font-regular outline-none [field-sizing:content] placeholder:text-text-tertiary ${labelFor(control)}`}
+          className={`h-full min-w-0 bg-transparent font-regular text-ellipsis outline-none [field-sizing:content] placeholder:text-text-tertiary ${labelFor(control)}`}
           {...props}
         />
       </span>
@@ -201,14 +204,14 @@ const EditableItem = forwardRef<HTMLInputElement, EditableItemProps>(function Ed
   )
   if (!handle) return box
   return (
-    <span className={`flex w-fit items-center gap-[4px] ${className}`}>
+    <span className={`flex w-fit max-w-full items-center gap-[4px] ${className}`}>
       {box}
       <IconButton
         variant="light-w-hover"
         size="sm"
         icon={<MaskIcon src="/dashboard/icons/grip-vertical-outline.svg" size={14} />}
         {...handle}
-        className={`cursor-grab active:cursor-grabbing ${handle.className ?? ''}`}
+        className={`shrink-0 cursor-grab active:cursor-grabbing ${handle.className ?? ''}`}
       />
     </span>
   )

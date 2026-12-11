@@ -16,6 +16,11 @@ interface NotificationProps extends Omit<HTMLAttributes<HTMLSpanElement>, 'color
   count?: number
   /** Counts above this render as "${max}+". Figma doesn't define a ceiling. */
   max?: number
+  /**
+   * Not in Figma: the numbered pill isn't drawn for a count of 0 (nothing to
+   * flag); set this to show "0" anyway. Plain text always shows its number.
+   */
+  showZero?: boolean
   className?: string
 }
 
@@ -46,9 +51,11 @@ function Notification({
   padded = false,
   count,
   max = 99,
+  showZero = false,
   className = '',
   ...props
 }: NotificationProps) {
+  if (withText && !plainText && count === 0 && !showZero) return null
   const displayCount = count !== undefined && count > max ? `${max}+` : count
 
   // The badge is visual-only — the count/unread state belongs on the host

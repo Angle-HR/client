@@ -18,7 +18,7 @@ import type { FilterSegmentState } from './filter.figma'
  * top and bottom (4px) is what centres the content in the 22px. No stroke.
  */
 const SEGMENT_BASE =
-  'flex h-[22px] shrink-0 items-center px-[6px] whitespace-nowrap text-body-s font-normal'
+  'flex h-[22px] min-w-0 items-center px-[6px] whitespace-nowrap text-body-s font-normal'
 
 /**
  * Hover and Open are bg/Transparent/light, both instant in Figma. Open is
@@ -57,6 +57,11 @@ interface FilterSegmentProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement
   menu?: ReactNode
   /** Classes for this kind of segment: gap, corners, text colour. */
   shape: string
+  /**
+   * Keeps its size when the chip runs out of room (the x, an icon on its
+   * own). Segments with a label narrow instead, and the label ends in "…".
+   */
+  fixed?: boolean
   children?: ReactNode
 }
 
@@ -72,6 +77,7 @@ const FilterSegment = forwardRef<HTMLButtonElement, FilterSegmentProps>(function
     onOpenChange,
     menu,
     shape,
+    fixed = false,
     className = '',
     onClick,
     children,
@@ -130,9 +136,11 @@ const FilterSegment = forwardRef<HTMLButtonElement, FilterSegmentProps>(function
   }, [showMenu])
 
   const classes = `${SEGMENT_BASE} ${shape} ${state ? SEGMENT_PINNED[state] : ''} ${className}`
+  // The flex item in the chip: the segment itself, or the wrapper round it.
+  const shrink = fixed ? 'shrink-0' : 'min-w-0'
 
   if (!hoverable) {
-    return <span className={classes}>{children}</span>
+    return <span className={`${classes} ${shrink}`}>{children}</span>
   }
 
   function toggle(event: MouseEvent<HTMLButtonElement>) {
@@ -160,7 +168,7 @@ const FilterSegment = forwardRef<HTMLButtonElement, FilterSegmentProps>(function
   return (
     <span
       ref={wrapper}
-      className="relative flex shrink-0"
+      className={`relative flex ${shrink}`}
       onFocus={trackFocus}
       onBlur={closeOnFocusOut}
     >
@@ -186,7 +194,8 @@ const FilterSegment = forwardRef<HTMLButtonElement, FilterSegmentProps>(function
 
 /** The label: cap-trimmed, as Figma's text layers are. */
 function SegmentLabel({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <span className={`text-trim-cap ${className}`}>{children}</span>
+  // Not in Figma: ends in "…" when the chip runs out of room.
+  return <span className={`text-trim-cap truncate-cap ${className}`}>{children}</span>
 }
 
 export { FilterSegment, SegmentLabel, SEGMENT_BASE, SEGMENT_INTERACTIVE }

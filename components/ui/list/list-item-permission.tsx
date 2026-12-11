@@ -52,7 +52,9 @@ function ListItemPermission({
     >
       <div className="flex min-w-0 flex-1 items-center gap-[4px]">
         {teamMember ? (
-          <span className="flex min-w-0 shrink items-center gap-[4px]">
+          // Not in Figma: the name keeps its full width up to 60% of the row, so
+          // a long email shortens first and the person stays recognisable.
+          <span className="flex max-w-[60%] min-w-0 shrink-0 items-center gap-[4px]">
             <span className="inline-flex shrink-0">{avatar}</span>
             <span className="truncate text-body-s font-medium text-text-primary">{name}</span>
           </span>
@@ -77,7 +79,9 @@ function ListItemPermission({
         size="sm"
         onClick={onAction}
         iconSuffix={<MaskIcon src="/dashboard/icons/chevron-down-solid.svg" size={14} />}
-        className="shrink-0"
+        // Not in Figma: at most 45% of the row, so a long (translated) label
+        // ends in "…" rather than squeezing the name.
+        className="max-w-[45%] shrink-0"
       >
         {label}
       </Button>

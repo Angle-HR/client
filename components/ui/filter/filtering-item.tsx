@@ -10,9 +10,11 @@ import { FilterSelection } from './filter-selection'
  * Figma's chip: 24px tall, 7px corners, bg/secondary and a 1px inside stroke
  * in border/light. The stroke sits in Figma's 1px padding, so here it's the
  * border and there's no padding. No gap, and no clip, so menus show below.
+ * Not in Figma: a chip never grows past its container; its labels narrow and
+ * end in "…" instead, and the remove button stays.
  */
 const CHIP =
-  'flex h-[24px] w-fit shrink-0 items-stretch rounded-sm-7 border border-border-light bg-bg-secondary'
+  'flex h-[24px] w-fit max-w-full shrink-0 items-stretch rounded-sm-7 border border-border-light bg-bg-secondary'
 
 interface ChipFrameProps extends HTMLAttributes<HTMLDivElement> {
   children?: ReactNode
