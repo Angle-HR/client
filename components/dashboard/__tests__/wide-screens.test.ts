@@ -131,9 +131,12 @@ describe('wide screens: the dashboard text and page spacing are a step bigger fr
       expect(source, file).not.toContain('flex flex-col gap-[6px]')
     }
     expect(read('components/ui/file-upload/file-upload.tsx')).toContain("? 'gap-8' : 'gap-6'")
-    // The label line is 9px trimmed text; the helper trims 5px off a 19.2px line. Both in rem.
+    // The label line is 9px trimmed text (10px with Figma's label icon); the helper trims
+    // 5px off a 19.2px line. All in rem.
     const label = read('components/ui/input/label-wrapper.tsx')
-    expect(label).toContain('flex h-[0.5625rem] items-center gap-[2px] text-body-xs')
+    expect(label).toContain(
+      "flex ${withIcon ? 'h-[0.625rem]' : 'h-[0.5625rem]'} items-center gap-[2px] text-body-xs",
+    )
     expect(label).toContain(
       "flex flex-col gap-8 ${prod ? `pl-[3px] ${subtext ? 'pb-6' : 'pb-4'}` : ''}",
     )
