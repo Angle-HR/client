@@ -8,13 +8,15 @@ import { TextInput } from '../input/text-input'
 import { InputSelection } from '../input-selection/input-selection'
 
 const classes = (el: Element) => (el.getAttribute('class') ?? '').split(/\s+/)
+/** The label line (the text sits in its own span so it can wrap). */
+const line = (text: string) => screen.getByText(text).closest('label')!
 
 describe('LabelWrapper matches Figma (5117:122194)', () => {
   it(`default: ${LABEL_FIGMA.height}px line, inset ${LABEL_FIGMA.paddingLeft}px, ${LABEL_FIGMA.colour.default}`, () => {
     render(<LabelWrapper label="Name" />)
-    const c = classes(screen.getByText('Name'))
+    const c = classes(line('Name'))
     // In rem (9px at the normal 16px root) so the label grows with its text from 1600px wide.
-    expect(c).toContain(`h-[${LABEL_FIGMA.height / 16}rem]`)
+    expect(c).toContain(`min-h-[${LABEL_FIGMA.height / 16}rem]`)
     expect(c).toContain(`pl-[${LABEL_FIGMA.paddingLeft}px]`)
     expect(c).toContain(LABEL_FIGMA.label.utility)
     expect(c).toContain(LABEL_FIGMA.label.weight)
@@ -23,7 +25,7 @@ describe('LabelWrapper matches Figma (5117:122194)', () => {
 
   it(`required: a ${LABEL_FIGMA.required.size}px red "*" ${LABEL_FIGMA.gap}px after the label, no space`, () => {
     render(<LabelWrapper label="Name" required />)
-    const label = screen.getByText('Name')
+    const label = line('Name')
     expect(classes(label)).toContain(`gap-[${LABEL_FIGMA.gap}px]`)
     const star = label.querySelector('[aria-hidden="true"]')!
     expect(star.textContent).toBe(LABEL_FIGMA.required.text)
@@ -34,8 +36,8 @@ describe('LabelWrapper matches Figma (5117:122194)', () => {
 
   it(`icon: ${LABEL_FIGMA.icon.size}px, ${LABEL_FIGMA.icon.colour}, after the label and before the asterisk; line ${LABEL_FIGMA.icon.lineHeight}px`, () => {
     render(<LabelWrapper label="Past (1)" required icon={<svg data-testid="chev" />} />)
-    const label = screen.getByText('Past (1)')
-    expect(classes(label)).toContain(`h-[${LABEL_FIGMA.icon.lineHeight / 16}rem]`)
+    const label = line('Past (1)')
+    expect(classes(label)).toContain(`min-h-[${LABEL_FIGMA.icon.lineHeight / 16}rem]`)
     const box = screen.getByTestId('chev').parentElement!
     expect(box).toHaveAttribute('aria-hidden', 'true')
     expect(classes(box)).toEqual(
@@ -59,7 +61,7 @@ describe('LabelWrapper matches Figma (5117:122194)', () => {
     unmount()
     const prod = render(<LabelWrapper label="Question" prod icon={<svg />} />)
     expect(prod.container.querySelector('[data-label-icon]')).toBeNull()
-    expect(classes(screen.getByText('Question'))).toContain(`h-[${LABEL_FIGMA.height / 16}rem]`)
+    expect(classes(line('Question'))).toContain(`min-h-[${LABEL_FIGMA.height / 16}rem]`)
   })
 
   it('the default icon file exists', async () => {
@@ -69,12 +71,12 @@ describe('LabelWrapper matches Figma (5117:122194)', () => {
 
   it('not required: no asterisk', () => {
     render(<LabelWrapper label="Name" />)
-    expect(screen.getByText('Name').querySelector('[aria-hidden="true"]')).toBeNull()
+    expect(line('Name').querySelector('[aria-hidden="true"]')).toBeNull()
   })
 
   it(`prod: ${LABEL_FIGMA.colour.prod} title, subtext ${LABEL_FIGMA.subtext.gap}px below, padding ${LABEL_FIGMA.prodPaddingBottom.withSubtext}px`, () => {
     const { container } = render(<LabelWrapper label="Question" subtext="Pick one" prod />)
-    expect(classes(screen.getByText('Question'))).toContain(`text-${LABEL_FIGMA.colour.prod}`)
+    expect(classes(line('Question'))).toContain(`text-${LABEL_FIGMA.colour.prod}`)
     const root = classes(container.firstElementChild!)
     expect(root).toContain(`gap-${LABEL_FIGMA.subtext.gap}`)
     expect(root).toContain(`pb-${LABEL_FIGMA.prodPaddingBottom.withSubtext}`)
@@ -86,6 +88,37 @@ describe('LabelWrapper matches Figma (5117:122194)', () => {
     expect(classes(container.firstElementChild!)).toContain(
       `pb-${LABEL_FIGMA.prodPaddingBottom.without}`,
     )
+  })
+})
+
+describe('LabelWrapper: long text (not in Figma)', () => {
+  it('the label and subtext wrap, long words break, the first line where Figma puts it', () => {
+    for (const icon of [undefined, <svg key="i" />]) {
+      const { unmount } = render(<LabelWrapper label="Name" subtext="Help" required icon={icon} />)
+      const text = classes(screen.getByText('Name'))
+      expect(text).toEqual(
+        expect.arrayContaining(['min-w-0', 'text-trim-cap-lines', '[overflow-wrap:anywhere]']),
+      )
+      expect(text).toContain('leading-14_4')
+      const lineRem = icon ? '0.625rem' : '0.5625rem'
+      expect(text).toContain(`pt-[calc((${lineRem}-0.727em)/2)]`)
+      expect(classes(line('Name'))).toContain('items-start')
+      const star = classes(
+        line('Name').querySelector('[aria-hidden="true"]:not([data-label-icon])')!,
+      )
+      expect(star.includes('mt-[0.03125rem]')).toBe(Boolean(icon))
+      const sub = classes(screen.getByText('Help'))
+      expect(sub).toEqual(
+        expect.arrayContaining([
+          'min-h-[0.5625rem]',
+          'text-trim-cap-lines',
+          '[overflow-wrap:anywhere]',
+          'pt-[calc((0.5625rem-0.727em)/2)]',
+          'leading-14_4',
+        ]),
+      )
+      unmount()
+    }
   })
 })
 
@@ -102,12 +135,12 @@ describe('the inputs share the Figma label and its Required asterisk', () => {
   for (const [name, make] of Object.entries(cases)) {
     it(`${name}: asterisk only when required`, () => {
       const { unmount } = render(make(true))
-      const star = screen.getByText('Field').querySelector('[aria-hidden="true"]')
+      const star = line('Field').querySelector('[aria-hidden="true"]')
       expect(star?.textContent).toBe('*')
       expect(classes(star!)).toContain(LABEL_FIGMA.required.utility)
       unmount()
       render(make(false))
-      expect(screen.getByText('Field').querySelector('[aria-hidden="true"]')).toBeNull()
+      expect(line('Field').querySelector('[aria-hidden="true"]')).toBeNull()
     })
   }
 

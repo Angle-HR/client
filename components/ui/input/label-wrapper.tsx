@@ -27,6 +27,10 @@ interface LabelWrapperProps {
  * required asterisk sits 2px after it. The 9px height and the subtext's 8px
  * gap and padding are in rem, so from 1600px wide (globals.css, "Wide
  * screens") they grow with the text and the label keeps its spacing.
+ *
+ * Not in Figma: a label or subtext longer than its column wraps (long words
+ * break) and the line grows, 14.4px between lines. The first line stays
+ * where a single line is in Figma, with the icon and asterisk beside it.
  */
 function LabelWrapper({
   label,
@@ -44,9 +48,14 @@ function LabelWrapper({
       id={id}
       htmlFor={htmlFor}
       // Figma: 9px tall, or 10px with the icon, the label centred in it.
-      className={`flex ${withIcon ? 'h-[0.625rem]' : 'h-[0.5625rem]'} items-center gap-[2px] text-body-xs leading-none font-medium-550 ${prod ? 'text-text-primary' : 'pl-[3px] text-text-tertiary'}`}
+      className={`flex ${withIcon ? 'min-h-[0.625rem]' : 'min-h-[0.5625rem]'} items-start gap-[2px] text-body-xs leading-none font-medium-550 ${prod ? 'text-text-primary' : 'pl-[3px] text-text-tertiary'}`}
     >
-      {label}
+      {/* Trimmed to its capitals and centred on the first line's 9px (or 10px). */}
+      <span
+        className={`min-w-0 text-trim-cap-lines [overflow-wrap:anywhere] leading-14_4 ${withIcon ? 'pt-[calc((0.625rem-0.727em)/2)]' : 'pt-[calc((0.5625rem-0.727em)/2)]'}`}
+      >
+        {label}
+      </span>
       {withIcon && (
         <span
           className="inline-flex size-[10px] shrink-0 items-center justify-center text-text-secondary"
@@ -58,7 +67,8 @@ function LabelWrapper({
       )}
       {required && (
         <span
-          className="text-label leading-none font-medium-550 text-text-error"
+          // 9px tall: centred on the 10px line when there's an icon.
+          className={`text-label leading-none font-medium-550 text-text-error ${withIcon ? 'mt-[0.03125rem]' : ''}`}
           aria-hidden="true"
         >
           *
@@ -73,7 +83,7 @@ function LabelWrapper({
     >
       {title}
       {subtext && (
-        <span className="flex h-[0.5625rem] items-center text-body-xs leading-none text-text-secondary">
+        <span className="min-h-[0.5625rem] text-trim-cap-lines [overflow-wrap:anywhere] pt-[calc((0.5625rem-0.727em)/2)] text-body-xs leading-14_4 text-text-secondary">
           {subtext}
         </span>
       )}
