@@ -443,6 +443,8 @@ describe('Floating Input panel', () => {
     const { container } = renderPanel({ maxHeight: 120 })
     const list = screen.getByRole('listbox')
     expect(classes(list)).toContain('overflow-y-auto')
+    // Not in Figma: scrolling past the end doesn't carry on into the page.
+    expect(classes(list)).toContain('overscroll-contain')
     expect(list).toHaveStyle({ maxHeight: '120px' })
     // jsdom has no layout: fake an overflowing list scrolled to the top.
     Object.defineProperty(list, 'scrollHeight', { configurable: true, value: 300 })

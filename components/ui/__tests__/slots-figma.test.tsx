@@ -90,6 +90,10 @@ describe('Slots scroll hints match Figma (4983:74482)', () => {
       </Slots>,
     )
     const scroller = container.firstElementChild!.firstElementChild as HTMLElement
+    // Not in Figma: scrolling past the end doesn't carry on into the page.
+    expect(classes(scroller)).toEqual(
+      expect.arrayContaining(['overflow-y-auto', 'overscroll-contain']),
+    )
     overflow(scroller, 150)
     act(() => {
       scroller.dispatchEvent(new Event('scroll'))
