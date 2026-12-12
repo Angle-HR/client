@@ -15,7 +15,6 @@ import {
 import { toPublicOffer } from './applications/offers'
 import { toActivity, toNote, toReason, toStage, toTag } from './applications/pipeline'
 import { toApplicationBody, toCareersJobPage, toUploadBody } from './careers/api'
-import { CAREERS_FIXTURES } from './careers/fixtures'
 import { ENDPOINTS } from './endpoints'
 import { countsByStatus, jobListParams, toJob, toManager, toTemplate } from './jobs/api'
 
@@ -301,10 +300,13 @@ const requests = {
     return data.data
   },
 
-  // No public careers endpoint yet: fixtures until the API serves this.
+  // No public careers endpoint yet: fixtures until the API serves this. They
+  // load with the first careers page, not with every page that calls the API.
   /** The company and its open roles, or null when no company has that slug. */
-  getCareersPage: (companySlug: string): Promise<CareersPage | null> =>
-    Promise.resolve(CAREERS_FIXTURES[companySlug] ?? null),
+  getCareersPage: async (companySlug: string): Promise<CareersPage | null> => {
+    const { CAREERS_FIXTURES } = await import('./careers/fixtures')
+    return CAREERS_FIXTURES[companySlug] ?? null
+  },
 
   /**
    * One public job, by its `public_id` (the careers URL's job segment). Null

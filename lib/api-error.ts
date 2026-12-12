@@ -14,10 +14,15 @@ function capitalize(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
 
+const isText = (value: unknown): value is string => typeof value === 'string' && value.trim() !== ''
+
 function getApiError(error: unknown): ApiErrorBody['error'] | undefined {
   if (!axios.isAxiosError(error)) return undefined
   const body = error.response?.data as Partial<ApiErrorBody> | undefined
-  if (body?.error?.code && body.error?.message) return body.error
+  // Only a real code and message count: a proxy's page or a malformed body
+  // (a number for the message, a blank one) would otherwise be shown, or throw.
+  const apiError = body?.error
+  if (apiError && isText(apiError.code) && isText(apiError.message)) return apiError
   return undefined
 }
 
@@ -83,8 +88,17 @@ function getRetryAfterSeconds(error: unknown): number | undefined {
   if (!axios.isAxiosError(error) || error.response?.status !== 429) return undefined
   const fromBody = getApiErrorDetails(error)?.retry_after_seconds
   const header = error.response.headers?.['retry-after']
-  const raw = typeof fromBody === 'number' ? fromBody : Number(header)
+  const raw = typeof fromBody === 'number' ? fromBody : retryAfterHeader(header)
   return Number.isFinite(raw) && raw > 0 ? Math.ceil(raw) : undefined
+}
+
+/** Retry-After is seconds ("120") or an HTTP date ("Wed, 21 Oct 2026 07:28:00 GMT"). */
+function retryAfterHeader(header: unknown): number {
+  if (typeof header !== 'string' || !header.trim()) return Number.NaN
+  if (/^\s*\d+(\.\d+)?\s*$/.test(header)) return Number(header)
+  // HTTP dates end in GMT; Date.parse alone would read odd strings ("1") as dates.
+  if (!/\bGMT\s*$/.test(header)) return Number.NaN
+  return (Date.parse(header) - Date.now()) / 1000
 }
 
 /** "45s", "5 min": a wait in seconds as a person would say it. */

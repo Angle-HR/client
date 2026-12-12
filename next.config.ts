@@ -7,6 +7,10 @@ const nextConfig: NextConfig = {
   output: 'standalone',
   // The live design-system docs at /docs are written in MDX (app/docs/**/page.mdx).
   pageExtensions: ['ts', 'tsx', 'mdx'],
+  // Browser bundles get an empty Buffer instead of Next's polyfill: see lib/no-buffer.ts.
+  turbopack: {
+    resolveAlias: { 'next/dist/compiled/buffer': { browser: './lib/no-buffer.ts' } },
+  },
   // Allow remote images when you connect to a CDN or API; add hostnames as needed.
   // images: {
   //   remotePatterns: [

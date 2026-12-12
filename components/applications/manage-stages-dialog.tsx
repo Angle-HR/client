@@ -4,6 +4,7 @@ import { useState, type ReactElement } from 'react'
 
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 import { IconButton, Modal, TextButton, TextInput } from '@/components/ui'
+import { canReorderStage } from '@/lib/applications/stages'
 import { apiMessage } from '@/lib/jobs/api'
 import { useDeleteStage, useRenameStage, useReorderStages } from '@/lib/mutations'
 
@@ -91,7 +92,7 @@ function ManageStagesDialog({ jobId, stages, onClose }: ManageStagesDialogProps)
                   variant="tertiary"
                   size="sm"
                   aria-label={`Move ${stage.name} up`}
-                  disabled={index <= 1 || stage.kind === 'applied' || busy}
+                  disabled={!canReorderStage(open, index, -1) || busy}
                   onClick={() => move(index, -1)}
                   icon={<DashboardIcon name="arrow-up-solid" size={12} />}
                 />
@@ -99,7 +100,7 @@ function ManageStagesDialog({ jobId, stages, onClose }: ManageStagesDialogProps)
                   variant="tertiary"
                   size="sm"
                   aria-label={`Move ${stage.name} down`}
-                  disabled={index === open.length - 1 || stage.kind === 'applied' || busy}
+                  disabled={!canReorderStage(open, index, 1) || busy}
                   onClick={() => move(index, 1)}
                   icon={<DashboardIcon name="arrow-down-solid" size={12} />}
                 />

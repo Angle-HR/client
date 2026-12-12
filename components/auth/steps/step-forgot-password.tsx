@@ -2,20 +2,14 @@
 
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
-import { z } from 'zod'
 
 import { ArrowRightIcon } from '@/components/auth/icons'
+import { forgotPasswordSchema } from '@/components/auth/schemas'
 import { BannerSmall, FlowButton, TextInput } from '@/components/ui'
 
-const forgotSchema = z.object({
-  email: z
-    .string()
-    .trim()
-    .min(1, 'Please enter a valid email address.')
-    .email('Please enter a valid email address.'),
-})
+import type * as z from 'zod/mini'
 
-type ForgotPasswordValues = z.infer<typeof forgotSchema>
+type ForgotPasswordValues = z.infer<typeof forgotPasswordSchema>
 
 interface StepForgotPasswordProps {
   defaultEmail?: string
@@ -41,7 +35,7 @@ function StepForgotPassword({
     handleSubmit,
     formState: { errors },
   } = useForm<ForgotPasswordValues>({
-    resolver: zodResolver(forgotSchema),
+    resolver: zodResolver(forgotPasswordSchema),
     defaultValues: { email: defaultEmail },
   })
 
