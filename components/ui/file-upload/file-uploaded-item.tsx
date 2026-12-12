@@ -147,7 +147,8 @@ function FileUploadedItem({
       </div>
     )
 
-  const value = state === 'success' ? 100 : Math.min(100, Math.max(0, progress))
+  const value =
+    state === 'success' ? 100 : Number.isNaN(progress) ? 0 : Math.min(100, Math.max(0, progress))
 
   return (
     <div

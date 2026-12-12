@@ -5,8 +5,7 @@ import type { JobEmploymentType, JobManager } from './types'
 
 /**
  * Job templates. Figma: "Job Template and secondary action" (8928:518336).
- * Stand-in data until the API serves templates; like jobs, edits live in the
- * query cache.
+ * Like jobs, edits live in the query cache.
  */
 
 interface JobTemplate {
@@ -36,94 +35,6 @@ interface TemplateGroup {
   key: TemplateGroupKey
   templates: JobTemplate[]
 }
-
-const alice: JobManager = {
-  name: 'Alice',
-  colour: 'green',
-  avatarUrl: '/dashboard/avatars/alice.png',
-}
-const oluwasegun: JobManager = {
-  name: 'Oluwasegun',
-  colour: 'teal',
-  avatarUrl: '/dashboard/avatars/oluwasegun.png',
-}
-const fiona: JobManager = { name: 'Fiona', colour: 'purple' }
-const charlie: JobManager = { name: 'Charlie', colour: 'aqua' }
-
-const TEMPLATE_FIXTURES: JobTemplate[] = [
-  {
-    id: 'tpl-001',
-    title: 'Marketing Specialist',
-    department: 'Design',
-    employmentType: 'Part-time',
-    createdBy: oluwasegun,
-    visibility: 'Everyone',
-    timesUsed: 27,
-    lastUsedAt: '2026-11-01',
-    pinned: true,
-    ownedByMe: false,
-  },
-  {
-    id: 'tpl-002',
-    title: 'Data Analyst',
-    department: 'Analysis',
-    employmentType: 'Part-time',
-    createdBy: alice,
-    visibility: 'Everyone',
-    timesUsed: 29,
-    lastUsedAt: '2026-10-15',
-    pinned: true,
-    ownedByMe: true,
-  },
-  {
-    id: 'tpl-003',
-    title: 'Frontend Developer',
-    department: 'Development',
-    employmentType: 'Full-time',
-    createdBy: alice,
-    visibility: 'Everyone',
-    timesUsed: 12,
-    lastUsedAt: '2026-09-22',
-    pinned: false,
-    ownedByMe: true,
-  },
-  {
-    id: 'tpl-004',
-    title: 'Product Designer',
-    department: 'Design',
-    employmentType: 'Full-time',
-    createdBy: fiona,
-    visibility: 'Everyone',
-    timesUsed: 30,
-    lastUsedAt: '2026-10-15',
-    pinned: false,
-    ownedByMe: false,
-  },
-  {
-    id: 'tpl-005',
-    title: 'Content Strategist',
-    department: 'Marketing',
-    employmentType: 'Part-time',
-    createdBy: charlie,
-    visibility: 'Everyone',
-    timesUsed: 4,
-    lastUsedAt: '2025-11-30',
-    pinned: false,
-    ownedByMe: false,
-  },
-  {
-    id: 'tpl-006',
-    title: 'Visual Designer',
-    department: 'Design',
-    employmentType: 'Contract',
-    createdBy: alice,
-    visibility: 'Everyone',
-    timesUsed: 20,
-    lastUsedAt: '2026-10-15',
-    pinned: false,
-    ownedByMe: true,
-  },
-]
 
 type TemplateSort = 'mostUsed' | 'recentlyUsed' | 'recentlyCreated' | 'name'
 
@@ -305,7 +216,6 @@ function templateFromDetails(
 export {
   templateFromDetails,
   validateTemplateDetails,
-  TEMPLATE_FIXTURES,
   TEMPLATE_SORTS,
   duplicateName,
   duplicateTemplates,

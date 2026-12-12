@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 
 import { accessSentence, canPublish, complianceView, headerTeam } from '../jobs/publish-step'

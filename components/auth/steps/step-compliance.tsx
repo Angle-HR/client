@@ -2,27 +2,15 @@
 
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Controller, useForm } from 'react-hook-form'
-import { z } from 'zod'
 
 import { ArrowRightIcon } from '@/components/auth/icons'
+import { businessComplianceSchema, individualComplianceSchema } from '@/components/auth/schemas'
 import { FlowButton, InputSelection, TextInput, type SelectOption } from '@/components/ui'
 import { useBusinessTypes, useOnboardingIndustries } from '@/lib/queries'
 
-const businessSchema = z.object({
-  businessDescriptor: z.string().min(1, 'Please select an option.'),
-  industryId: z.string().min(1, 'Please select your industry.'),
-  employeeCount: z.string().trim().min(1, 'Please enter how many employees will use Open HR.'),
-})
+import type * as z from 'zod/mini'
 
-// An individual is asked one question: the field they mostly hire in. The business
-// fields are not rendered and not validated; they stay empty.
-const individualSchema = z.object({
-  businessDescriptor: z.string(),
-  industryId: z.string().min(1, 'Please select the field you mostly hire in.'),
-  employeeCount: z.string(),
-})
-
-type ComplianceValues = z.infer<typeof businessSchema>
+type ComplianceValues = z.infer<typeof businessComplianceSchema>
 
 interface StepComplianceProps {
   /** Defaults to a business, which is asked all three questions. */
@@ -55,7 +43,7 @@ function StepCompliance({
     handleSubmit,
     formState: { errors, isSubmitting },
   } = useForm<ComplianceValues>({
-    resolver: zodResolver(individual ? individualSchema : businessSchema),
+    resolver: zodResolver(individual ? individualComplianceSchema : businessComplianceSchema),
     defaultValues: { businessDescriptor: '', industryId: '', employeeCount: '' },
   })
 

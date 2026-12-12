@@ -2,20 +2,14 @@
 
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
-import { z } from 'zod'
 
 import { ArrowRightIcon } from '@/components/auth/icons'
+import { loginEmailSchema } from '@/components/auth/schemas'
 import { FlowButton, TextButton, TextInput } from '@/components/ui'
 
-const emailSchema = z.object({
-  email: z
-    .string()
-    .trim()
-    .min(1, 'Please enter a valid email address.')
-    .email('Please enter a valid email address.'),
-})
+import type * as z from 'zod/mini'
 
-type LoginEmailValues = z.infer<typeof emailSchema>
+type LoginEmailValues = z.infer<typeof loginEmailSchema>
 
 interface StepLoginEmailProps {
   defaultEmail?: string
@@ -28,7 +22,7 @@ function StepLoginEmail({ defaultEmail = '', onContinue }: StepLoginEmailProps) 
     handleSubmit,
     formState: { errors },
   } = useForm<LoginEmailValues>({
-    resolver: zodResolver(emailSchema),
+    resolver: zodResolver(loginEmailSchema),
     defaultValues: { email: defaultEmail },
   })
 

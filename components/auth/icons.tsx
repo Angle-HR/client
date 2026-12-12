@@ -94,26 +94,6 @@ export function MailIcon(props: IconProps) {
   )
 }
 
-export function ChatBubbleIcon(props: IconProps) {
-  return (
-    <svg
-      className="h-full w-full"
-      viewBox="0 0 20 20"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      aria-hidden="true"
-      {...props}
-    >
-      <path
-        d="M4 4.5h12a1.5 1.5 0 011.5 1.5v7a1.5 1.5 0 01-1.5 1.5H8.2L5 17.5V14.5H4A1.5 1.5 0 012.5 13V6A1.5 1.5 0 014 4.5z"
-        stroke="currentColor"
-        strokeWidth="1.25"
-        strokeLinejoin="round"
-      />
-    </svg>
-  )
-}
-
 export function ChatBubbleLeftRightIcon(props: IconProps) {
   return (
     <svg

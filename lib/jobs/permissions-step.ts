@@ -115,7 +115,9 @@ function isValidEmail(email: string): boolean {
 /** Turns what was typed (split on commas, semicolons or spaces) into tags, skipping repeats. */
 function addEmailTags(tags: EmailTag[], typed: string): EmailTag[] {
   const next = [...tags]
-  for (const piece of typed.split(/[\s,;]+/)) {
+  // Addresses copied from mail apps and chats can carry invisible marks (zero-width
+  // spaces, direction marks): they would pass the pattern and fail on sending.
+  for (const piece of typed.replace(/\p{Cf}/gu, '').split(/[\s,;]+/)) {
     const email = piece.trim()
     if (!email) continue
     if (next.some((tag) => tag.email.toLowerCase() === email.toLowerCase())) continue

@@ -32,7 +32,8 @@ function StatusText({
   retryLabel,
   className = '',
 }: StatusTextProps) {
-  const value = Math.min(100, Math.max(0, Math.round(progress)))
+  // NaN (an upload of unknown size) reads as 0%, not "NaN%".
+  const value = Number.isNaN(progress) ? 0 : Math.min(100, Math.max(0, Math.round(progress)))
 
   return (
     <span

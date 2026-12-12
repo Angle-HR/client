@@ -2,12 +2,16 @@
   "name": "angle-hr-web",
   "version": "0.1.0",
   "private": true,
+  "sideEffects": [
+    "*.css",
+    "*.scss"
+  ],
   "scripts": {
     "dev": "node scripts/copy-flags.mjs && node scripts/build-docs.mjs && next dev",
     "build": "node scripts/copy-flags.mjs && node scripts/build-docs.mjs && next build",
     "copy-flags": "node scripts/copy-flags.mjs",
     "start": "next start",
-    "lint": "eslint .",
+    "lint": "eslint . --cache --cache-location node_modules/.cache/eslint/",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "typecheck": "tsc --noEmit",

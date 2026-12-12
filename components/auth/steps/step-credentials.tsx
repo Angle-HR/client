@@ -4,33 +4,16 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import Link from 'next/link'
 import { useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
-import { z } from 'zod'
 
 import { ArrowRightIcon, EyeIcon, EyeOffIcon } from '@/components/auth/icons'
+import { PASSWORD_HINT, signupSchema } from '@/components/auth/schemas'
 import { BannerSmall, FlowButton, IconButton, TextButton, TextInput } from '@/components/ui'
 import { applyApiError } from '@/lib/api-error'
 import { getVerificationSessionId, setVerificationSession } from '@/lib/auth-session'
 import { useSignup, useUpdateSignupEmail } from '@/lib/mutations'
 
 import type { AuthSignupData } from '@/lib/types'
-
-const PASSWORD_HINT = 'Password must be at least 8 characters and include both letters and numbers.'
-
-const passwordRule = z
-  .string()
-  .min(1, PASSWORD_HINT)
-  .refine((value) => value.length >= 8 && /[A-Za-z]/.test(value) && /\d/.test(value), {
-    message: PASSWORD_HINT,
-  })
-
-const signupSchema = z.object({
-  email: z
-    .string()
-    .trim()
-    .min(1, 'Please enter a valid email address.')
-    .email('Please enter a valid email address.'),
-  password: passwordRule,
-})
+import type * as z from 'zod/mini'
 
 type SignupFormValues = z.infer<typeof signupSchema>
 

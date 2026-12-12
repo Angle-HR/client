@@ -60,11 +60,6 @@ function stageOfKind(
   return stages.find((stage) => stage.kind === kind)
 }
 
-/** Whether a stage of this kind ends the application. */
-function isFinalKind(kind: StageKind): boolean {
-  return kind === 'hired' || kind === 'disqualified'
-}
-
 type DisqualifyPlan = { kind: 'review' } | { kind: 'move' }
 
 /** The candidate a stage decision is made for: what the disqualify plan and the toasts need. */
@@ -129,6 +124,21 @@ function disqualifyNote(note: string): string {
   return note.trim()
 }
 
+/**
+ * Whether the open stage at `index` may swap with its neighbour above (-1) or
+ * below (1) in Manage stages. Applied is where every application starts, so it
+ * never moves and nothing moves past it, wherever the server put it.
+ */
+function canReorderStage(
+  open: ReadonlyArray<Pick<PipelineStage, 'kind'>>,
+  index: number,
+  by: -1 | 1,
+): boolean {
+  const stage = open[index]
+  const neighbour = open[index + by]
+  return Boolean(stage && neighbour) && stage?.kind !== 'applied' && neighbour?.kind !== 'applied'
+}
+
 /** The first word of a candidate's name, for the toasts ("Liam Disqualified"). */
 function firstName(name: string): string {
   return name.trim().split(/\s+/)[0] ?? ''
@@ -137,11 +147,11 @@ function firstName(name: string): string {
 export {
   ALL_TAB,
   canMove,
+  canReorderStage,
   disqualifyNote,
   disqualifyPlan,
   findStage,
   firstName,
-  isFinalKind,
   moveOptionsFor,
   stageForTab,
   stageOfKind,

@@ -3,21 +3,14 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { z } from 'zod'
 
 import { ArrowRightIcon, EyeIcon, EyeOffIcon, MailIcon } from '@/components/auth/icons'
+import { loginPasswordSchema } from '@/components/auth/schemas'
 import { FlowButton, IconButton, TextButton, TextInput } from '@/components/ui'
 
-const passwordSchema = z.object({
-  email: z
-    .string()
-    .trim()
-    .min(1, 'Please enter a valid email address.')
-    .email('Please enter a valid email address.'),
-  password: z.string().min(1, 'Please enter your password.'),
-})
+import type * as z from 'zod/mini'
 
-type LoginPasswordValues = z.infer<typeof passwordSchema>
+type LoginPasswordValues = z.infer<typeof loginPasswordSchema>
 
 interface StepLoginPasswordProps {
   defaultEmail?: string
@@ -44,7 +37,7 @@ function StepLoginPassword({
     handleSubmit,
     formState: { errors, isSubmitting },
   } = useForm<LoginPasswordValues>({
-    resolver: zodResolver(passwordSchema),
+    resolver: zodResolver(loginPasswordSchema),
     defaultValues: { email: defaultEmail, password: '' },
   })
 

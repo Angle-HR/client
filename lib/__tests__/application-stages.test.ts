@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 
 import { contactFromAnswers, currentRoleFromAnswers, linkKind } from '../applications/contact'
