@@ -35,6 +35,7 @@ import DateInputSizes from './date-input/sizes'
 import EditableItemAnyControl from './editable-item/any-control'
 import EditableItemControls from './editable-item/controls'
 import EditableItemOverview from './editable-item/overview'
+import EventRowOverview from './event-row/overview'
 import FileUploadImage from './file-upload/image'
 import FileUploadLayouts from './file-upload/layouts'
 import FileUploadOverview from './file-upload/overview'
@@ -257,6 +258,7 @@ const EXAMPLES: Record<string, ComponentType> = {
   'tabs/jobs-bar': TabsJobsBar,
   'tabs/overview': TabsOverview,
   'tabs/without-counters': TabsWithoutCounters,
+  'event-row/overview': EventRowOverview,
   'file-upload/overview': FileUploadOverview,
   'file-upload/sizes': FileUploadSizes,
   'file-upload/layouts': FileUploadLayouts,

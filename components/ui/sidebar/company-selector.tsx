@@ -17,6 +17,7 @@ import { ListItemDefault } from '../list/list-item-default'
 import { ListItemSelected } from '../list/list-item-selected'
 import { ListItemWithIcon } from '../list/list-item-with-icon'
 import { Divider } from '../notification/divider'
+import { usePresence } from '../shared/use-presence'
 import { Slots } from '../slots/slots'
 
 import { CompanySelectorItem } from './company-selector-item'
@@ -74,18 +75,6 @@ interface CompanySelectorProps {
 // Figma Smart animates the menu and the theme flyout in and out over 50ms
 // (ease in): sidebar.figma.ts, SIDEBAR_COMPANY_SELECTOR.
 const MENU_MS = 50
-
-/** Keeps something mounted for `ms` after it hides, so it can fade out. */
-function usePresence(shown: boolean, ms: number) {
-  const [mounted, setMounted] = useState(shown)
-  if (shown && !mounted) setMounted(true)
-  useEffect(() => {
-    if (shown || !mounted) return
-    const timer = window.setTimeout(() => setMounted(false), ms)
-    return () => window.clearTimeout(timer)
-  }, [shown, mounted, ms])
-  return mounted
-}
 
 function CompanySelector({
   currentCompany,

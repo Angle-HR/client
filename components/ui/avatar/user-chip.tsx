@@ -23,8 +23,8 @@ interface UserChipProps {
 
 // All values from user-chip.figma.ts. Text is trimmed to its capitals, as in
 // Figma, so the stacked lines sit 6px apart inside the 24px row.
-const TITLE = 'text-body-s font-medium text-trim-cap truncate'
-const SUB = 'text-caption-s text-trim-cap truncate'
+const TITLE = 'text-body-s font-medium text-trim-cap truncate-cap'
+const SUB = 'text-caption-s text-trim-cap truncate-cap'
 
 const COLOURS: Record<UserChipState, { title: string; sub: string }> = {
   rest: { title: 'text-text-secondary', sub: 'text-text-tertiary' },
