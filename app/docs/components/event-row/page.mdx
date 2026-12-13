@@ -8,7 +8,7 @@ export const metadata = { title: 'Event row' }
 
 # Event row
 
-A scheduled event or interview. Click the row to see where it is, who's coming and what it's about.
+A scheduled event or interview. Click the row to see where it is, who's coming and what it's about. Click anywhere on it again to close it.
 
 <Example name="event-row/overview" />
 
@@ -86,6 +86,7 @@ Copying the link, sending the reminder and cancelling are up to you. Confirm bef
 ## Accessibility
 
 - The title is the button that opens the row, and it says whether the row is open.
+- Clicking the open details closes them too. Links still work, and selecting text to copy doesn't close the row.
 - Closed details are out of the tab order and hidden from screen readers.
 - ⋮ opens on its list: arrow keys move, Enter picks, Escape closes and returns to ⋮.
 - Each attendee's reply is read out as well as shown by the badge.
