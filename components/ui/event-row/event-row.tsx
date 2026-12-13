@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 
 import { Avatar } from '../avatar/avatar'
 import { UserChip } from '../avatar/user-chip'
@@ -266,6 +266,7 @@ function EventRow({
   className = '',
 }: EventRowProps): ReactNode {
   const detailsId = useId()
+  const details = useRef<HTMLDivElement>(null)
   const [innerOpen, setInnerOpen] = useState(defaultOpen)
   const [menuMounted, setMenuMounted] = useState(false)
 
@@ -286,6 +287,18 @@ function EventRow({
   function toggle() {
     setInnerOpen(!open)
     onOpenChange?.(!open)
+  }
+
+  /** Clicking the open details closes them, right up to the row's edges. The title
+   *  button does the same for keyboards and screen readers. */
+  function onRowClick(event: MouseEvent<HTMLDivElement>) {
+    const target = event.target as Element
+    const inDetails = target === event.currentTarget || details.current?.contains(target)
+    if (!open || !inDetails || target.closest('a, button')) return
+    // Dragging across the address to copy it ends in a click too.
+    const selection = window.getSelection()
+    if (selection?.toString() && details.current?.contains(selection.anchorNode)) return
+    toggle()
   }
 
   /** The details rise into place one after another, and leave together. */
@@ -312,7 +325,8 @@ function EventRow({
   return (
     <div
       data-state={open ? 'open' : 'closed'}
-      className={`@container ${ROW} ${open || menuMounted ? ACTIVE : HOVER} ${FOCUS} ${menuMounted ? 'z-10' : ''} ${className}`}
+      onClick={onRowClick}
+      className={`@container ${ROW} ${open || menuMounted ? ACTIVE : HOVER} ${open ? 'cursor-pointer' : ''} ${FOCUS} ${menuMounted ? 'z-10' : ''} ${className}`}
     >
       {/* Above the details: their fade and slide give them a layer of their own,
           which would otherwise cover the open menu. */}
@@ -403,6 +417,7 @@ function EventRow({
 
       {hasDetails ? (
         <div
+          ref={details}
           id={detailsId}
           inert={!open}
           className={`grid w-full transition-[grid-template-rows] ease-figma-out motion-reduce:transition-none ${open ? HEIGHT.open : HEIGHT.closed}`}

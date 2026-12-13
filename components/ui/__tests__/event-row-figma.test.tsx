@@ -141,6 +141,37 @@ describe('EventRow opening', () => {
     expect(onOpenChange.mock.calls).toEqual([[true], [false]])
   })
 
+  it('closes on a click anywhere in the open details, up to the row’s edges', () => {
+    const onOpenChange = vi.fn()
+    const { container } = render(<EventRow {...full} onOpenChange={onOpenChange} />)
+    for (const target of [() => screen.getByText('Quick chat.'), () => row(container)]) {
+      fireEvent.click(toggle())
+      expect(toggle()).toHaveAttribute('aria-expanded', 'true')
+      fireEvent.click(target())
+      expect(toggle()).toHaveAttribute('aria-expanded', 'false')
+    }
+    expect(onOpenChange.mock.calls.flat()).toEqual([true, false, true, false])
+  })
+
+  it('stays open when you use Join meeting, the menu or select text in the details', () => {
+    render(<EventRow {...full} defaultOpen onEdit={vi.fn()} onCopyLink={vi.fn()} />)
+    const link = within(details()).getByRole('link')
+    link.addEventListener('click', (event) => event.preventDefault())
+    fireEvent.click(link)
+    fireEvent.click(screen.getByRole('button', { name: /^Edit/ }))
+    fireEvent.click(screen.getByRole('button', { name: /More options/ }))
+    fireEvent.click(screen.getByText('Copy meeting link'))
+    expect(toggle()).toHaveAttribute('aria-expanded', 'true')
+
+    const text = screen.getByText('Quick chat.')
+    window.getSelection()!.selectAllChildren(text)
+    fireEvent.click(text)
+    expect(toggle()).toHaveAttribute('aria-expanded', 'true')
+    window.getSelection()!.removeAllRanges()
+    fireEvent.click(text)
+    expect(toggle()).toHaveAttribute('aria-expanded', 'false')
+  })
+
   it('leaves opening to the caller when controlled', () => {
     const onOpenChange = vi.fn()
     render(<EventRow {...full} open={false} onOpenChange={onOpenChange} />)
