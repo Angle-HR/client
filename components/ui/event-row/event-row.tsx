@@ -57,8 +57,9 @@ interface EventRowProps {
 }
 
 // All values from event-row.figma.ts. Class strings are spelled out so Tailwind sees them.
+// The arrow everywhere on the card; only its buttons and links show the hand.
 const ROW =
-  'relative isolate flex w-full flex-col rounded-lg-12 p-[8px] transition-colors duration-100 ease-figma-out'
+  'relative isolate cursor-default flex w-full flex-col rounded-lg-12 p-[8px] transition-colors duration-100 ease-figma-out'
 const ACTIVE = 'bg-bg-transparent-lighter'
 const HOVER = 'hover:bg-bg-transparent-lighter hover:ease-figma-in'
 // Not in Figma: the hover fill and a 1px blue ring while the title has keyboard focus.
@@ -326,7 +327,7 @@ function EventRow({
     <div
       data-state={open ? 'open' : 'closed'}
       onClick={onRowClick}
-      className={`@container ${ROW} ${open || menuMounted ? ACTIVE : HOVER} ${open ? 'cursor-pointer' : ''} ${FOCUS} ${menuMounted ? 'z-10' : ''} ${className}`}
+      className={`@container ${ROW} ${open || menuMounted ? ACTIVE : HOVER} ${FOCUS} ${menuMounted ? 'z-10' : ''} ${className}`}
     >
       {/* Above the details: their fade and slide give them a layer of their own,
           which would otherwise cover the open menu. */}
@@ -354,7 +355,7 @@ function EventRow({
                 title={title}
                 // The button covers the whole header, so a click anywhere on it
                 // opens the row. The buttons on the right sit above it.
-                className={`${titleWidth} cursor-pointer text-left outline-none after:absolute after:-inset-[8px] after:rounded-lg-12`}
+                className={`${titleWidth} cursor-default text-left outline-none after:absolute after:-inset-[8px] after:rounded-lg-12`}
               >
                 <span className={`${TITLE} max-w-full`}>{title}</span>
               </button>

@@ -172,6 +172,17 @@ describe('EventRow opening', () => {
     expect(toggle()).toHaveAttribute('aria-expanded', 'false')
   })
 
+  it('keeps the arrow cursor on the card, open or closed', () => {
+    const { container } = render(<EventRow {...full} />)
+    for (let i = 0; i < 2; i++) {
+      for (const el of [row(container), toggle()]) {
+        expect(classes(el)).toContain('cursor-default')
+        expect(classes(el)).not.toContain('cursor-pointer')
+      }
+      fireEvent.click(toggle())
+    }
+  })
+
   it('leaves opening to the caller when controlled', () => {
     const onOpenChange = vi.fn()
     render(<EventRow {...full} open={false} onOpenChange={onOpenChange} />)

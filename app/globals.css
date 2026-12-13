@@ -764,6 +764,13 @@ body {
     -webkit-user-select: none;
     user-select: none;
   }
+  /* Not in Figma: the hand on every button. Tailwind resets it to the arrow.
+     In the base layer, so a button's own cursor class (not-allowed, wait, grab,
+     default) still wins. */
+  button:not(:disabled, [aria-disabled='true']),
+  [role='button']:not([aria-disabled='true']) {
+    cursor: pointer;
+  }
 }
 
 /* Wide screens. Not in Figma (drawn at 1280px): on screens 1600px and wider
