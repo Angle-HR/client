@@ -196,6 +196,11 @@ const DOCS_NAV: DocsNavGroup[] = [
         href: '/docs/components/list-item-permission',
         keywords: ['access', 'invite', 'share', 'ListItemPermission'],
       },
+      {
+        label: 'Event row',
+        href: '/docs/components/event-row',
+        keywords: ['interview', 'meeting', 'calendar', 'schedule', 'EventRow'],
+      },
       { label: 'Modal', href: '/docs/components/modal', keywords: ['dialog', 'popup'] },
       {
         label: 'Floating input',

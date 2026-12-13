@@ -119,6 +119,7 @@ const documented = [
   { file: 'components/ui/input/date-input.tsx', name: 'DateInput' },
   { file: 'components/ui/input/time-input.tsx', name: 'TimeInput' },
   { file: 'components/ui/avatar/user-chip.tsx', name: 'UserChip' },
+  { file: 'components/ui/event-row/event-row.tsx', name: 'EventRow' },
   { file: 'components/ui/list/list-item-permission.tsx', name: 'ListItemPermission' },
   { file: 'components/ui/input/calendar.tsx', name: 'Calendar' },
   { file: 'components/ui/input/label-wrapper.tsx', name: 'LabelWrapper' },

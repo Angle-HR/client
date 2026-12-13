@@ -54,6 +54,7 @@ describe('docs search: matching', () => {
       'List item',
       'Table',
       'Permission row',
+      'Event row',
       'Modal',
       'Floating input',
       'Tooltip',
