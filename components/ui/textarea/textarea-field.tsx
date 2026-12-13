@@ -437,7 +437,7 @@ const TextareaField = forwardRef<HTMLTextAreaElement, TextareaFieldProps>(functi
                   // Keeps the cursor and selection in the text.
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => format(name)}
-                  className={`inline-flex size-[20px] cursor-pointer items-center justify-center p-[4px] ${pressed ? 'text-text-input-icon-hover' : 'text-text-input-icon-rest hover:text-text-input-icon-hover'} ${TOOLBAR_FOCUS}`}
+                  className={`inline-flex size-[20px] items-center justify-center p-[4px] ${pressed ? 'text-text-input-icon-hover' : 'text-text-input-icon-rest hover:text-text-input-icon-hover'} ${TOOLBAR_FOCUS}`}
                 >
                   <MaskIcon src={`/dashboard/icons/${icon}.svg`} size={12} />
                 </button>
