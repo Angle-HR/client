@@ -484,7 +484,7 @@ function TemplatesPanel({ view, search }: TemplatesPanelProps) {
                             select(template.id, event.shiftKey)
                           }
                         }}
-                        className={`flex w-full shrink-0 cursor-pointer rounded-lg-10 bg-bg-secondary p-[4px] shadow-slots-xsmall outline-[0.5px] -outline-offset-[0.5px] transition-colors ${isSelected ? CARD_SURFACE.selected : CARD_SURFACE.rest}`}
+                        className={`flex w-full shrink-0 rounded-lg-10 bg-bg-secondary p-[4px] shadow-slots-xsmall outline-[0.5px] -outline-offset-[0.5px] transition-colors ${isSelected ? CARD_SURFACE.selected : CARD_SURFACE.rest}`}
                       >
                         <div className="flex min-w-0 flex-1 flex-col items-start gap-[4px] p-[6px]">
                           <div className="flex h-[19px] w-full items-center justify-between px-[2px] pb-[2px]">

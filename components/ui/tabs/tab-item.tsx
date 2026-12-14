@@ -32,7 +32,7 @@ const TabItem = forwardRef<HTMLButtonElement, TabItemProps>(function TabItem(
   const pinnedHover = state === 'hover'
   const classes = [
     // Figma: 14px top and bottom round 9px cap-height text = 37px; 12px sides.
-    'relative inline-flex h-[37px] shrink-0 cursor-pointer items-center justify-center px-[12px] outline-none',
+    'relative inline-flex h-[37px] shrink-0 items-center justify-center px-[12px] outline-none',
     // Figma: top corners 10px at rest and selected, 8px on hover. Hover adds
     // bg/Transparent/lighter and turns the label text/primary.
     pinnedHover

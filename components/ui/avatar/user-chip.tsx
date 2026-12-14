@@ -69,7 +69,7 @@ function UserChip({
   const root = `group/user-chip flex h-[24px] max-w-full min-w-0 items-center gap-[8px] text-left ${className}`
 
   return interactive ? (
-    <button type="button" onClick={onClick} className={`cursor-pointer ${root}`}>
+    <button type="button" onClick={onClick} className={root}>
       {content}
     </button>
   ) : (

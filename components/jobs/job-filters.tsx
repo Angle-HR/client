@@ -559,7 +559,7 @@ function FilterBar({
               anchor: toAnchor(event.currentTarget.getBoundingClientRect()),
             })
           }
-          className="flex h-[22px] shrink-0 cursor-pointer items-center gap-[2px] rounded-sm-6 px-[6px] text-body-xs leading-19_2 text-text-secondary transition-colors hover:bg-bg-transparent-light hover:text-text-primary"
+          className="flex h-[22px] shrink-0 items-center gap-[2px] rounded-sm-6 px-[6px] text-body-xs leading-19_2 text-text-secondary transition-colors hover:bg-bg-transparent-light hover:text-text-primary"
         >
           <DashboardIcon name="plus-outline" size={10} />
           Add filter
@@ -572,7 +572,7 @@ function FilterBar({
           onFiltersChange([])
           onSortChange(null)
         }}
-        className="flex h-[22px] shrink-0 cursor-pointer items-center rounded-sm-6 px-[6px] text-body-xs leading-19_2 text-text-secondary transition-colors hover:bg-bg-transparent-light hover:text-text-primary"
+        className="flex h-[22px] shrink-0 items-center rounded-sm-6 px-[6px] text-body-xs leading-19_2 text-text-secondary transition-colors hover:bg-bg-transparent-light hover:text-text-primary"
       >
         Clear
       </button>

@@ -67,7 +67,6 @@ const ListItemPicker = forwardRef<HTMLButtonElement, ListItemPickerProps>(functi
     'inline-flex border rounded-lg-12 overflow-clip transition-colors duration-100 ease-figma-out',
     layoutClasses,
     stateClasses[resolvedState],
-    disabled ? '' : 'cursor-pointer',
     className,
   ].join(' ')
 

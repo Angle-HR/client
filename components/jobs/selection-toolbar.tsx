@@ -37,7 +37,7 @@ type OpenMenu = 'status' | 'more' | null
 const surface =
   'rounded-xl-14 bg-dark-grey-3 outline-[0.5px] -outline-offset-[0.5px] outline-white/10 shadow-[0_8px_16px_#00000014,0_0_4px_#0000000a]'
 const control =
-  'inline-flex h-[24px] shrink-0 cursor-pointer items-center justify-center rounded-sm-7 text-light-grey-7 transition-colors hover:bg-white/8 hover:text-white focus-visible:outline-2 focus-visible:outline-white/40'
+  'inline-flex h-[24px] shrink-0 items-center justify-center rounded-sm-7 text-light-grey-7 transition-colors hover:bg-white/8 hover:text-white focus-visible:outline-2 focus-visible:outline-white/40'
 
 function MenuItem({ icon, label, onClick }: { icon: string; label: string; onClick?: () => void }) {
   return (
@@ -46,7 +46,7 @@ function MenuItem({ icon, label, onClick }: { icon: string; label: string; onCli
         type="button"
         role="menuitem"
         onClick={onClick}
-        className="flex h-[24px] w-full cursor-pointer items-center gap-[6px] rounded-sm-8 pr-[8px] pl-[6px] text-left text-light-grey-7 transition-colors hover:bg-white/8 hover:text-white focus-visible:bg-white/8 focus-visible:outline-none"
+        className="flex h-[24px] w-full items-center gap-[6px] rounded-sm-8 pr-[8px] pl-[6px] text-left text-light-grey-7 transition-colors hover:bg-white/8 hover:text-white focus-visible:bg-white/8 focus-visible:outline-none"
       >
         <DashboardIcon name={icon} size={13} />
         <span className="truncate text-body-s leading-19_5">{label}</span>

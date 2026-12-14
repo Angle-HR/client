@@ -16,7 +16,7 @@ const files = execSync('git ls-files --cached --others --exclude-standard', { en
   .split('\n')
   .filter((f) => existsSync(f))
   .filter((f) => /\.(ts|tsx|mts|mjs)$/.test(f) && !f.endsWith('.d.ts'))
-  .filter((f) => !/\.test\.|__tests__|\.stories\.|^\.storybook\/|^scripts\/|^vitest\./.test(f))
+  .filter((f) => !/\.test\.|__tests__|^scripts\/|^vitest\./.test(f))
 
 const parsed = files.map((file) => ({
   file,

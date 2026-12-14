@@ -1,6 +1,6 @@
-import { parseFutureDate, toIsoDate } from './actions'
+import { parseFutureDate } from './actions'
 
-import type { Job, JobEmploymentType, JobManager, JobWorkplace } from './types'
+import type { JobEmploymentType, JobWorkplace } from './types'
 
 /**
  * The "Job details" step of job creation. Figma: "First time user Job
@@ -215,66 +215,6 @@ function formatAmount(input: string): string {
   return digitsOnly ? Number(digitsOnly).toLocaleString('en-GB') : ''
 }
 
-/** The list-row job a draft becomes when it is saved. */
-function draftToJob(draft: JobDraft, id: string, owner: JobManager, today: Date): Job {
-  const { day, month, year } = draft.closingDate
-  const location =
-    draft.hiringArea === 'area' && draft.areas.length > 0
-      ? (draft.areas[0] ?? '')
-      : draft.hiringArea === 'timezone' && draft.timezone
-        ? (draft.timezone.split(' (')[0] ?? draft.timezone)
-        : 'Anywhere'
-  return {
-    id,
-    title: draft.title.trim() || 'Untitled job',
-    department: draft.team || 'Unassigned',
-    employmentType: draft.employmentType || 'Full-time',
-    location,
-    workplace: draft.workplace || 'Remote',
-    status: 'draft',
-    managers: [owner],
-    createdBy: owner,
-    totalApplicants: 0,
-    newApplicants: 0,
-    postedAt: toIsoDate(today),
-    createdAt: toIsoDate(today),
-    lastModifiedAt: toIsoDate(today),
-    lastViewedAt: toIsoDate(today),
-    closingDate: parseFutureDate(day, month, year, today) ?? undefined,
-  }
-}
-
-/** The form state for editing an existing job, filled from what the list knows about it. */
-function draftFromJob(job: Job): JobDraft {
-  const [year = '', month = '', day = ''] = job.closingDate?.split('-') ?? []
-  const anywhere = job.location === 'Anywhere'
-  return {
-    ...EMPTY_DRAFT,
-    title: job.title,
-    team: job.department,
-    employmentType: job.employmentType,
-    workplace: job.workplace,
-    hiringArea: anywhere ? 'anywhere' : 'area',
-    areas: anywhere ? [] : [job.location],
-    closingDate: { day, month, year },
-  }
-}
-
-/** An existing job with a saved draft's details applied. Status, people and applicants are kept. */
-function applyDraftToJob(job: Job, draft: JobDraft, today: Date): Job {
-  const edited = draftToJob(draft, job.id, job.createdBy, today)
-  return {
-    ...job,
-    title: edited.title,
-    department: edited.department,
-    employmentType: edited.employmentType,
-    location: edited.location,
-    workplace: edited.workplace,
-    closingDate: edited.closingDate,
-    lastModifiedAt: toIsoDate(today),
-  }
-}
-
 export {
   AREA_OPTIONS,
   LAWFUL_BASIS_OPTIONS,
@@ -283,9 +223,6 @@ export {
   CURRENCY_OPTIONS,
   EMPTY_DRAFT,
   TIMEZONE_OFFSET_OPTIONS,
-  applyDraftToJob,
-  draftFromJob,
-  draftToJob,
   formatAmount,
   validateDraft,
   validateTeamName,

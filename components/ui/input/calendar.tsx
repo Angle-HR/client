@@ -90,11 +90,11 @@ const COLUMN_GAP: Record<CalendarSpacing, string> = { loose: 'gap-[8px]', tight:
 const DAY_BASE =
   'relative flex h-[26px] w-[28px] items-center justify-center rounded-full text-body-m leading-none transition-colors duration-[50ms] ease-figma-in outline-none focus-visible:outline-solid focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-bg-selection-controls-selected'
 const DAY_TONE = {
-  rest: 'font-medium text-text-primary hover:bg-bg-transparent-medium hover:ease-figma-out enabled:cursor-pointer',
+  rest: 'font-medium text-text-primary hover:bg-bg-transparent-medium hover:ease-figma-out',
   selected:
-    'border border-border-transparent-medium bg-bg-inverted font-semibold text-text-inverted-neutral enabled:cursor-pointer',
+    'border border-border-transparent-medium bg-bg-inverted font-semibold text-text-inverted-neutral',
   // Figma's Today has no hover.
-  today: 'font-medium text-text-blue-accent enabled:cursor-pointer',
+  today: 'font-medium text-text-blue-accent',
   disabled: 'font-medium text-text-light',
 } as const
 
@@ -364,7 +364,7 @@ function Calendar({
                     // Hover adds a 4% fill (text stays secondary), 100ms ease in;
                     // leaving fades out with ease out. Not in Figma: keyboard
                     // focus shows the hover fill and a 1px blue ring inside.
-                    className="flex h-[24px] w-full cursor-pointer items-center rounded-sm-8 pr-[8px] pl-[6px] text-left text-body-s text-text-secondary transition-colors duration-100 ease-figma-out outline-none hover:bg-bg-transparent-light hover:ease-figma-in focus-visible:bg-bg-transparent-light focus-visible:outline-solid focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-bg-selection-controls-selected"
+                    className="flex h-[24px] w-full items-center rounded-sm-8 pr-[8px] pl-[6px] text-left text-body-s text-text-secondary transition-colors duration-100 ease-figma-out outline-none hover:bg-bg-transparent-light hover:ease-figma-in focus-visible:bg-bg-transparent-light focus-visible:outline-solid focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-bg-selection-controls-selected"
                   >
                     {item}
                   </button>

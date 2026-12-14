@@ -72,7 +72,7 @@ const SegmentedControlItem = forwardRef<HTMLButtonElement, SegmentedControlItemP
     const pinnedHover = state === 'hover'
     const classes = [
       SEGMENTED_ITEM_LAYOUT_CLASSES,
-      'relative cursor-pointer outline-none',
+      'relative outline-none',
       selected
         ? // Figma: bg/secondary, general shadow/x-small, text/primary. Hover
           // adds the 0.5px stroke.

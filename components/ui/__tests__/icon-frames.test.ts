@@ -22,7 +22,7 @@ function files(dir: string): string[] {
   return readdirSync(dir).flatMap((f) => {
     const p = join(dir, f)
     if (statSync(p).isDirectory()) return f === 'node_modules' || f === '__tests__' ? [] : files(p)
-    return /\.tsx$/.test(f) && !/\.stories\.tsx$/.test(f) ? [p] : []
+    return /\.tsx$/.test(f) ? [p] : []
   })
 }
 

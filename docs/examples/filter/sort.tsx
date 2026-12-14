@@ -24,7 +24,7 @@ export default function FilterSort() {
       {removed ? (
         <button
           type="button"
-          className="cursor-pointer text-body-s text-text-secondary underline"
+          className="text-body-s text-text-secondary underline"
           onClick={() => setRemoved(false)}
         >
           Put the sort back

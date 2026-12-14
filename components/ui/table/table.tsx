@@ -208,7 +208,7 @@ function TableGroupHeader({
             setToggled(true)
             onToggle()
           }}
-          className="flex h-full min-w-0 flex-1 cursor-pointer items-center gap-[8px] px-[2px] text-left"
+          className="flex h-full min-w-0 flex-1 items-center gap-[8px] px-[2px] text-left"
         >
           <MaskIcon
             src={icon(collapsed ? 'chev-right-solid' : 'chev-down-solid')}
@@ -377,7 +377,7 @@ interface TableTitleProps {
 function TableTitle({ children, onClick, width = 'fill' }: TableTitleProps) {
   const className = `${width === 'fill' ? 'min-w-0 flex-1' : 'min-w-0 shrink'} py-[4px] text-left text-trim-cap truncate-cap text-body-s font-medium text-text-primary`
   return onClick ? (
-    <button type="button" onClick={onClick} className={`${className} cursor-pointer`}>
+    <button type="button" onClick={onClick} className={className}>
       {children}
     </button>
   ) : (

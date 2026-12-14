@@ -139,7 +139,6 @@ function Chip({
       'gap-[3px]',
     clickable && 'outline-none',
     clickable && (removable ? 'rounded-l-sm-7' : 'rounded-sm-7'),
-    clickable && resolved !== 'disabled' && 'cursor-pointer',
     clickable && resolved === 'disabled' && 'cursor-not-allowed',
   ]
     .filter(Boolean)

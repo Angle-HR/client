@@ -155,7 +155,7 @@ function McpModal({ endpoint, onDone, onClose }: McpModalProps) {
             onClick={() => {
               void navigator.clipboard?.writeText(endpoint).catch(() => {})
             }}
-            className="flex shrink-0 cursor-pointer items-center gap-[8px] rounded-r-sm-8 border border-l-0 border-border-flow-btn-sec-rest bg-bg-flow-btn-sec-rest px-[10px] text-body-l font-medium text-text-flow-btn-secondary transition-colors hover:bg-bg-flow-btn-sec-hover"
+            className="flex shrink-0 items-center gap-[8px] rounded-r-sm-8 border border-l-0 border-border-flow-btn-sec-rest bg-bg-flow-btn-sec-rest px-[10px] text-body-l font-medium text-text-flow-btn-secondary transition-colors hover:bg-bg-flow-btn-sec-hover"
           >
             Copy
             <DashboardIcon name="clipboard-document-solid" size={15} />
@@ -215,7 +215,7 @@ function DescribePanel({ onClose }: { onClose: () => void }) {
           type="button"
           aria-label="Close"
           onClick={onClose}
-          className={`absolute top-[7px] right-[8px] cursor-pointer ${roundButton}`}
+          className={`absolute top-[7px] right-[8px] ${roundButton}`}
         >
           <DashboardIcon name="x-mark-outline" size={12} />
         </button>

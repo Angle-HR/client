@@ -13,7 +13,7 @@ A person, company or country, shown as initials, a photo, an icon or a flag.
 <Example name="avatar/overview" />
 
 ```tsx
-import { Avatar, getInitials } from '@/components/ui/avatar'
+import { Avatar, AvatarPair, getInitials } from '@/components/ui/avatar'
 ```
 
 ## Sizes
@@ -67,6 +67,14 @@ Not in Figma: if the photo is missing or fails to load, the avatar shows the ini
 - `getInitials(name)` takes whole characters, so an emoji or accented letter is never cut in half, and skips suffixes such as "III" and "Jr.": "Christopher Montgomery III" is CM. `getInitials(name, 1)` gives one letter.
 - Country at 24px and above (a square flag box).
 
+## Avatar pair
+
+Two avatars as one: a person at 44px with their company or country at 16px on the bottom-right corner, hanging 2px past the edge. Figma draws nothing around the small one: no ring or cut-out.
+
+<Example name="avatar/pair" />
+
+Figma's pair uses a square image with a border for the small avatar (4px corners). Not in Figma: `AvatarPair` takes any two avatars, so the small one can also be a flag, initials or round.
+
 ## Usage
 
 <DoDont>
@@ -83,10 +91,15 @@ Not in Figma: if the photo is missing or fails to load, the avatar shows the ini
 - **Decorative:** next to a visible name, pass `aria-hidden` so the name isn't read twice.
 - **On its own:** pass `aria-label` with the person's name, or `alt` for a photo.
 - **Flags** are labelled with the country code unless hidden.
+- **Avatar pair:** label the big avatar with the person and the small one with what it stands for ("Acme"), or hide both next to visible names.
 
 ## Props
 
 <PropsTable of="Avatar" />
+
+### AvatarPair
+
+<PropsTable of="AvatarPair" />
 
 ## Figma
 
