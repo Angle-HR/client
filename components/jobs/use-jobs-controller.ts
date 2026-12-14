@@ -5,6 +5,7 @@ import { useCallback, useMemo, useRef, useState } from 'react'
 
 import { statusChangeMessage } from '@/lib/jobs/actions'
 import { BULK_ACTIONS, apiMessage, transitionFor } from '@/lib/jobs/api'
+import { changeJobs, shiftJobCounts } from '@/lib/jobs/optimistic'
 import { assignedMessage } from '@/lib/jobs/people'
 import { useJobs } from '@/lib/queries'
 import { queryKeys } from '@/lib/query-keys'
@@ -18,7 +19,8 @@ import type { Job, JobManager, JobStatus } from '@/lib/jobs/types'
  * Everything the jobs page can do to jobs, with its feedback.
  *
  * Each action calls the hiring API, then reloads the lists so the page shows
- * what the server now holds. Undo is a second call that reverses the first.
+ * what the server now holds. A status change shows at once and the jobs the
+ * server refuses go back. Undo is a second call that reverses the first.
  * Where the API has a bulk action it is used; everything else goes one job at
  * a time, and the jobs that could not be changed are reported with the reason.
  */
@@ -73,6 +75,28 @@ function useJobsController() {
 
   const reload = useCallback(
     () => queryClient.invalidateQueries({ queryKey: queryKeys.jobs }),
+    [queryClient],
+  )
+
+  /**
+   * Shows jobs changed in every cached list at once, and moves them between
+   * the status counts. The lists reload after, with what the server holds.
+   */
+  const showJobs = useCallback(
+    (
+      changes: ReadonlyMap<string, Partial<Job>>,
+      moves: ReadonlyArray<readonly [JobStatus, JobStatus]>,
+    ) => {
+      queryClient.setQueriesData<Job[]>(
+        { queryKey: queryKeys.jobs, predicate: ({ queryKey }) => queryKey[2] !== 'counts' },
+        (list) => list && changeJobs(list, changes),
+      )
+      if (moves.length === 0) return
+      queryClient.setQueryData<Record<JobStatus, number>>(
+        queryKeys.jobCounts,
+        (counts) => counts && shiftJobCounts(counts, moves),
+      )
+    },
     [queryClient],
   )
 
@@ -142,20 +166,48 @@ function useJobsController() {
     async (jobIds: string[], status: JobStatus) => {
       const ids = new Set(jobIds)
       const targets = jobs.filter((job) => ids.has(job.id))
+      const movable = targets.filter((job) => transitionFor(job.status, status))
+      // The cards move straight away. A reload already on its way would put them back.
+      await queryClient.cancelQueries({ queryKey: queryKeys.jobs })
+      showJobs(
+        new Map(movable.map((job) => [job.id, { status }])),
+        movable.map((job) => [job.status, status] as const),
+      )
       const { moved, failed } = await moveJobs(targets, status)
-      await reload()
+      // Those the server refused go back. Those it moved have a new revision,
+      // so the next change to them asks the server for it.
+      const movedIds = new Set(moved.map(({ job }) => job.id))
+      const refused = movable.filter((job) => !movedIds.has(job.id))
+      showJobs(
+        new Map<string, Partial<Job>>([
+          ...refused.map((job): [string, Partial<Job>] => [job.id, { status: job.status }]),
+          ...moved.map(({ job }): [string, Partial<Job>] => [job.id, { revision: undefined }]),
+        ]),
+        refused.map((job) => [status, job.status] as const),
+      )
+      void reload()
 
       if (moved.length > 0) {
         notify({
           kind: 'undoable',
           message: statusChangeMessage(status, moved.length),
           onUndo: () => {
-            // Each job goes back to the status it had; the revision has moved
-            // on, so it is left for the server to check.
+            // Each job goes back to the status it had, at once; any the server
+            // won't move back return. The revision has moved on, so it is left
+            // for the server to check.
+            showJobs(
+              new Map(moved.map(({ job, before }) => [job.id, { status: before }])),
+              moved.map(({ before }) => [status, before] as const),
+            )
             void each(moved, ({ job, before }) => {
               const action = transitionFor(status, before)
               return action ? requests.transitionJob(job.id, action) : Promise.resolve()
             }).then(({ failed: notUndone }) => {
+              const kept = notUndone.map(({ item }) => item)
+              showJobs(
+                new Map(kept.map(({ job }) => [job.id, { status }])),
+                kept.map(({ before }) => [before, status] as const),
+              )
               reportFailures(notUndone)
               return reload()
             })
@@ -165,7 +217,7 @@ function useJobsController() {
       if (failed.length > 0 && moved.length === 0) reportFailures(failed)
       else if (failed.length > 0) window.setTimeout(() => reportFailures(failed), 0)
     },
-    [jobs, moveJobs, notify, reload, reportFailures],
+    [jobs, moveJobs, notify, queryClient, reload, reportFailures, showJobs],
   )
 
   /** Reopening happens straight away; every other status asks first. */

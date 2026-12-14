@@ -1,11 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { AxiosError, AxiosHeaders, type AxiosAdapter, type InternalAxiosRequestConfig } from 'axios'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ApplicationsView } from '@/components/applications/applications-view'
 import { axiosInstance } from '@/config/axios'
 
-import type { AxiosAdapter, InternalAxiosRequestConfig } from 'axios'
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn(), prefetch: vi.fn() }),
@@ -28,7 +28,10 @@ const ROUTES: Record<string, unknown> = {
   [`/jobs/${JOB}`]: { id: JOB, title: 'Designer', created_by: 'u1', status: 'open' },
   [`/jobs/${JOB}/members`]: [],
   '/hiring/people': [],
-  [`/jobs/${JOB}/stages`]: [{ id: 's1', key: 'applied', name: 'Applied', kind: 'applied' }],
+  [`/jobs/${JOB}/stages`]: [
+    { id: 's1', key: 'applied', name: 'Applied', kind: 'applied' },
+    { id: 's2', key: 'shortlisted', name: 'Shortlisted', kind: 'shortlisted' },
+  ],
   '/hiring/tags': [{ id: 't1', name: 'Strong', color: 'green' }],
   '/hiring/disqualification-reasons': [],
   '/hiring/applicant-settings': { send_status_emails: false },
@@ -37,10 +40,17 @@ const ROUTES: Record<string, unknown> = {
 type Call = InternalAxiosRequestConfig
 const realAdapter = axiosInstance.defaults.adapter
 let calls: Call[] = []
+/** What the server keeps when tags are set; by default, the known ones it was sent. */
+let keptTags: string[] | null = null
 
 function reply(config: Call): unknown {
   const url = config.url ?? ''
   if (url in ROUTES) return ROUTES[url]
+  if (config.method === 'put' && url.endsWith('/tags')) {
+    const sent = (JSON.parse(String(config.data)) as { tag_ids: string[] }).tag_ids
+    const known = ROUTES['/hiring/tags'] as Array<{ id: string }>
+    return known.filter((tag) => (keptTags ?? sent).includes(tag.id))
+  }
   if (url === `/jobs/${JOB}/applications`) {
     const q = String((config.params as { q?: string } | undefined)?.q ?? '').toLowerCase()
     const items = ROWS.filter((row) => row.name.toLowerCase().includes(q))
@@ -50,6 +60,30 @@ function reply(config: Call): unknown {
   if (one) return { ...one, can_decide: true, tags: [] }
   if (url.endsWith('/activity')) return { items: [] }
   return []
+}
+
+/**
+ * Writes to a URL matching `hold`, and reads matching `holdRead`, wait for
+ * `release()`. Writes matching `fail` answer 500.
+ */
+let hold: RegExp | null = null
+let holdRead: RegExp | null = null
+let fail: RegExp | null = null
+let waiting: Array<{ url: string; go: () => void }> = []
+/** Lets the held requests go: all of them, or those whose URL matches `only`. */
+function release(only?: RegExp): Promise<void> {
+  return act(async () => {
+    const now = waiting.filter((item) => !only || only.test(item.url))
+    waiting = waiting.filter((item) => !now.includes(item))
+    for (const { go } of now) go()
+  })
+}
+
+/** Reads of one application's own record: each is logged as opening it. */
+function recordReads(appId: string): number {
+  return calls.filter(
+    (call) => (call.method ?? 'get') === 'get' && call.url === `/jobs/${JOB}/applications/${appId}`,
+  ).length
 }
 
 function listRequests(): Call[] {
@@ -76,8 +110,27 @@ function press(key: string, options: KeyboardEventInit = {}): void {
 
 beforeEach(() => {
   calls = []
+  hold = null
+  holdRead = null
+  keptTags = null
+  fail = null
+  waiting = []
   axiosInstance.defaults.adapter = (async (config) => {
     calls.push(config)
+    const url = config.url ?? ''
+    const write = (config.method ?? 'get') !== 'get'
+    const held = write ? hold : holdRead
+    if (held?.test(url)) await new Promise<void>((go) => waiting.push({ url, go }))
+    if (write && fail?.test(url)) {
+      const response = {
+        data: { error: { message: 'Server error' } },
+        status: 500,
+        statusText: 'Error',
+        headers: {},
+        config: { ...config, headers: new AxiosHeaders() },
+      }
+      throw new AxiosError('Server error', 'ERR_BAD_RESPONSE', config, null, response)
+    }
     return { data: { data: reply(config) }, status: 200, statusText: 'OK', headers: {}, config }
   }) as AxiosAdapter
 })
@@ -103,6 +156,152 @@ describe('candidates page requests', () => {
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Ben Cole' })).toBeNull())
     const searches = listRequests().filter((call) => (call.params as { q?: string }).q)
     expect(searches.map((call) => (call.params as { q: string }).q)).toEqual(['anna'])
+  })
+})
+
+describe('changes show before the server answers', () => {
+  it('Follow changes at once, and the record is not read again', async () => {
+    renderPage()
+    await openCandidate('Anna Bell')
+    // The star and the button by the name both follow.
+    const [star] = await screen.findAllByRole('button', { name: 'Follow' })
+    const reads = recordReads('a1')
+    hold = /\/follow$/
+
+    fireEvent.click(star!)
+    expect(await screen.findAllByRole('button', { name: 'Unfollow' })).toHaveLength(2)
+    expect(waiting).toHaveLength(1)
+
+    await release()
+    await waitFor(() => expect(calls.some((call) => call.method === 'put')).toBe(true))
+    expect(screen.getAllByRole('button', { name: 'Unfollow' })).toHaveLength(2)
+    expect(recordReads('a1')).toBe(reads)
+  })
+
+  it('two quick Follow clicks are sent in order and end where the last one left', async () => {
+    renderPage()
+    await openCandidate('Anna Bell')
+    hold = /\/follow$/
+    const [star] = await screen.findAllByRole('button', { name: 'Follow' })
+    fireEvent.click(star!)
+    const [again] = await screen.findAllByRole('button', { name: 'Unfollow' })
+    fireEvent.click(again!)
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Follow' })).toHaveLength(2))
+    // The second waits for the first, so the server sees them in order.
+    expect(waiting).toHaveLength(1)
+
+    // The first answer doesn't put the star back while the second is on its way.
+    await release()
+    await waitFor(() => expect(waiting).toHaveLength(1))
+    expect(screen.getAllByRole('button', { name: 'Follow' })).toHaveLength(2)
+
+    await release()
+    const sent = calls.filter((call) => call.url?.endsWith('/follow')).map((call) => call.method)
+    expect(sent).toEqual(['put', 'delete'])
+    expect(screen.getAllByRole('button', { name: 'Follow' })).toHaveLength(2)
+  })
+
+  it('a failed tag change puts back the tags, not a Follow still on its way', async () => {
+    renderPage()
+    await openCandidate('Anna Bell')
+    hold = /\/(tags|follow)$/
+    fail = /\/tags$/
+    fireEvent.click(await screen.findByRole('button', { name: 'Add tag' }))
+    const strong = await screen.findByRole('checkbox', { name: 'Strong' })
+    fireEvent.click(strong)
+    await waitFor(() => expect(strong).toBeChecked())
+    const [star] = screen.getAllByRole('button', { name: 'Follow' })
+    fireEvent.click(star!)
+    await waitFor(() => expect(waiting).toHaveLength(2))
+    const lists = listRequests().length
+
+    await release(/\/tags$/)
+    expect(await screen.findByText(/Server error|did not go through/)).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'Strong' })).not.toBeChecked()
+    expect(screen.getAllByRole('button', { name: 'Unfollow' })).toHaveLength(2)
+    // The list keeps the star too: it doesn't reload while the Follow is on its way.
+    expect(screen.getByTitle('Following')).toBeInTheDocument()
+    expect(listRequests()).toHaveLength(lists)
+
+    await release()
+    expect(screen.getAllByRole('button', { name: 'Unfollow' })).toHaveLength(2)
+  })
+
+  it('says a move is done as soon as the server answers, not after the lists reload', async () => {
+    renderPage()
+    const panel = await openCandidate('Anna Bell')
+    await waitFor(() => expect(panel).toHaveTextContent('in Applied Stage'))
+    holdRead = new RegExp(`/jobs/${JOB}/applications$`)
+    fireEvent.click(screen.getByRole('button', { name: 'Move to' }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: /Shortlisted/ }))
+    expect(await screen.findByText('Anna moved to Shortlisted')).toBeInTheDocument()
+    // The lists are still reloading.
+    expect(waiting.length).toBeGreaterThan(0)
+    await release()
+  })
+
+  it('a Follow the server refuses goes back, and says so', async () => {
+    renderPage()
+    await openCandidate('Anna Bell')
+    fail = /\/follow$/
+    // Any reload of the candidate waits, so the screen has to go back by itself.
+    holdRead = /\/applications\/a1$/
+    const [star] = await screen.findAllByRole('button', { name: 'Follow' })
+    const reads = recordReads('a1')
+    fireEvent.click(star!)
+    expect(await screen.findByText(/Server error|did not go through/)).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: 'Follow' })).toHaveLength(2)
+    expect(screen.queryByRole('button', { name: 'Unfollow' })).toBeNull()
+    expect(recordReads('a1')).toBe(reads)
+    await release()
+  })
+
+  it('a tag is ticked at once, and the boxes stay usable while it saves', async () => {
+    renderPage()
+    await openCandidate('Anna Bell')
+    fireEvent.click(await screen.findByRole('button', { name: 'Add tag' }))
+    const strong = await screen.findByRole('checkbox', { name: 'Strong' })
+    hold = /\/tags$/
+
+    fireEvent.click(strong)
+    await waitFor(() => expect(strong).toBeChecked())
+    expect(strong).toBeEnabled()
+    expect(waiting).toHaveLength(1)
+    await release()
+    await waitFor(() => expect(calls.some((call) => call.method === 'put')).toBe(true))
+    expect(strong).toBeChecked()
+  })
+
+  it('once the server answers, the tags it kept are the ones shown', async () => {
+    renderPage()
+    await openCandidate('Anna Bell')
+    fireEvent.click(await screen.findByRole('button', { name: 'Add tag' }))
+    const strong = await screen.findByRole('checkbox', { name: 'Strong' })
+    // Say the tag was deleted meanwhile, so the server keeps none.
+    keptTags = []
+    hold = /\/tags$/
+    fireEvent.click(strong)
+    await waitFor(() => expect(strong).toBeChecked())
+    await release()
+    await waitFor(() => expect(strong).not.toBeChecked())
+  })
+
+  it('a stage move shows at once, in the panel and in the tab counts', async () => {
+    renderPage()
+    const panel = await openCandidate('Anna Bell')
+    await waitFor(() => expect(panel).toHaveTextContent('in Applied Stage'))
+    const reads = recordReads('a1')
+    hold = /\/stage$/
+
+    fireEvent.click(screen.getByRole('button', { name: 'Move to' }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: /Shortlisted/ }))
+    await waitFor(() => expect(panel).toHaveTextContent('in Shortlisted Stage'))
+    expect(waiting).toHaveLength(1)
+    // Another move can follow straight away.
+    expect(screen.getByRole('button', { name: 'Move to' })).toBeEnabled()
+
+    await release()
+    expect(recordReads('a1')).toBe(reads)
   })
 })
 

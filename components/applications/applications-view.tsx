@@ -167,7 +167,9 @@ function ApplicationsView({ jobId }: ApplicationsViewProps): ReactElement {
   const createStage = useCreateStage(jobId)
   // Disqualify asks for a reason: for one candidate, or for every ticked one.
   const [disqualifyTarget, setDisqualifyTarget] = useState<CandidateTarget | 'bulk' | null>(null)
-  const saving = move.isPending || disqualify.isPending || bulk.isPending
+  // A move shows at once and can be followed by another; Disqualify and bulk
+  // moves wait for the server, which may refuse some.
+  const saving = disqualify.isPending || bulk.isPending
   const disqualifiedStage = stageOfKind(stages, 'disqualified')
 
   function done(message: string): void {

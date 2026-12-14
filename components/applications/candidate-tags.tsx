@@ -102,7 +102,6 @@ function CandidateTags({
                   size="sm"
                   aria-label={tag.name}
                   checked={appliedIds.includes(tag.id)}
-                  disabled={setTags.isPending}
                   onChange={(event) => toggle(tag.id, event.target.checked)}
                 />
                 <TagPill tag={tag} size="sm" />

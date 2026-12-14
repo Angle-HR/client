@@ -177,5 +177,6 @@ export {
   answerText,
   toApplicant,
   toApplicantDetail,
+  toStatus,
 }
 export type { Applicant, ApplicantAnswer, ApplicantDetail, ApplicantFile, ApplicationStatus }
