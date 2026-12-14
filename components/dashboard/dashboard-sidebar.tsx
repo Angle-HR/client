@@ -29,6 +29,11 @@ interface DashboardSidebarProps {
   collapsed: boolean
   /** Swaps the CTA for the verification status button while KYB is running. */
   verification: VerificationState
+  /**
+   * Not in Figma: the account is still loading, so the workspace name is a
+   * placeholder and the CTA, which depends on verification, waits.
+   */
+  loading?: boolean
   onToggleCollapsed: () => void
   onSignOut: () => void
 }
@@ -47,6 +52,7 @@ function DashboardSidebar({
   workspaceName,
   collapsed,
   verification,
+  loading = false,
   onToggleCollapsed,
   onSignOut,
 }: DashboardSidebarProps) {
@@ -69,6 +75,7 @@ function DashboardSidebar({
       companySelector={
         <CompanySelector
           currentCompany={{ name: workspaceName }}
+          loading={loading}
           collapsed={collapsed}
           iconButtonLabel={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           onIconButtonIcon={<MenuIcon name="sidebar-toggle" />}
@@ -125,7 +132,7 @@ function DashboardSidebar({
       // place of the feedback button; both are the same secondary button. The
       // design drops it on the rail — there is no room for it at 52px.
       cta={
-        collapsed ? undefined : verification === 'pending' ? (
+        collapsed || loading ? undefined : verification === 'pending' ? (
           <Button
             variant="secondary"
             accent="default"

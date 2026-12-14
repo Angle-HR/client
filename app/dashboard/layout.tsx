@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 
 import { DashboardSidebar } from '@/components/dashboard/dashboard-sidebar'
-import { DashboardSettingUpState } from '@/components/dashboard/dashboard-states'
 import { isUnauthorized } from '@/lib/api-error'
 import { clearSession } from '@/lib/auth-session'
 import { useHiringMe, useKyb, useMe } from '@/lib/queries'
@@ -69,13 +68,14 @@ function DashboardLayout({ children }: { children: ReactNode }) {
       ? 'verified'
       : 'pending'
 
-  // The setup screen replaces the whole shell, so it centres on the viewport
-  // rather than in the content card beside the sidebar.
-  // Only for the first load. A query that has failed goes back to "pending"
-  // each time something asks for it again, and swapping the shell out for the
-  // setup screen then would unmount the page, which asks again when it
-  // remounts — an endless loop of requests behind a screen that never clears.
-  if (me.isPending && me.errorUpdateCount === 0) return <DashboardSettingUpState />
+  // While the account loads, the shell and the page draw straight away with
+  // placeholders (Not in Figma), so the page's own requests (the jobs list,
+  // say) go out alongside the account's rather than after it. Only for the
+  // first load: a query that has failed goes back to "pending" each time
+  // something asks for it again.
+  const accountLoading = me.isPending && me.errorUpdateCount === 0
+  // Signed out: the page is left empty while the redirect to sign-in runs.
+  const signedOut = isUnauthorized(me.error)
 
   return (
     // data-dashboard-shell: from 1600px wide the text is a step bigger (globals.css).
@@ -84,6 +84,7 @@ function DashboardLayout({ children }: { children: ReactNode }) {
         workspaceName={workspaceName}
         collapsed={collapsed}
         verification={verification}
+        loading={accountLoading}
         onToggleCollapsed={() => setCollapsed((previous) => !previous)}
         onSignOut={() => void handleSignOut()}
       />
@@ -93,7 +94,7 @@ function DashboardLayout({ children }: { children: ReactNode }) {
           a real border would push every child half a pixel off the design. */}
       <main className="flex min-w-0 flex-1 flex-col py-[5px] pr-[5px]">
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto rounded-lg-10 bg-bg-secondary outline-[0.5px] -outline-offset-[0.5px] outline-border-transparent-medium">
-          {children}
+          {signedOut ? null : children}
         </div>
       </main>
     </div>

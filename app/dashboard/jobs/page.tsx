@@ -20,11 +20,13 @@ import {
 import { JOB_STATUS_META, JOB_STATUS_ORDER } from '@/components/jobs/job-status'
 import { JobToast } from '@/components/jobs/job-toast'
 import { JobsBoard } from '@/components/jobs/jobs-board'
+import { JobsLoading } from '@/components/jobs/jobs-loading'
 import { JobsTable } from '@/components/jobs/jobs-table'
 import { SelectionToolbar } from '@/components/jobs/selection-toolbar'
 import { TemplatesPanel } from '@/components/jobs/templates/templates-panel'
 import { useJobsController } from '@/components/jobs/use-jobs-controller'
 import { Button, Tabs, TextButton, TextInput } from '@/components/ui'
+import { isUnauthorized } from '@/lib/api-error'
 import { needsRetentionNotice, searchJobs, statusTargets } from '@/lib/jobs/actions'
 import { serverJobQuery } from '@/lib/jobs/api'
 import { applyFilters, applySort } from '@/lib/jobs/filters'
@@ -83,7 +85,8 @@ function JobsPage() {
   const searchParams = useSearchParams()
   const controller = useJobsController()
   const { jobs, jobsQuery, dialog } = controller
-  const templates = useJobTemplates().data ?? []
+  const templatesQuery = useJobTemplates()
+  const templates = templatesQuery.data ?? []
   const peopleQuery = usePeople()
   const people = useMemo(() => peopleQuery.data ?? [], [peopleQuery.data])
   // `?permissions=limited` (or `full`) shows either toolbar whatever the API says.
@@ -114,19 +117,27 @@ function JobsPage() {
     null,
   )
 
+  const jobsLoading = jobsQuery.isPending
   const tabs = useMemo<TabOption<JobsTab>[]>(() => {
-    // The API's counts; until they arrive, what the loaded list holds.
+    // The API's counts; until they arrive, what the loaded list holds. With
+    // neither loaded yet, no number rather than a wrong 0.
     const count = (key: JobsTab) =>
       counts
         ? TAB_STATUSES[key].reduce((total, status) => total + counts[status], 0)
-        : jobs.filter((job) => TAB_STATUSES[key].includes(job.status)).length
+        : jobsLoading
+          ? undefined
+          : jobs.filter((job) => TAB_STATUSES[key].includes(job.status)).length
     return [
       { key: 'all', label: 'All Job Listing', count: count('all') },
       { key: 'drafts', label: 'Drafts', count: count('drafts') },
       { key: 'archived', label: 'Archived', count: count('archived') },
-      { key: 'templates', label: 'Templates', count: templateCount },
+      {
+        key: 'templates',
+        label: 'Templates',
+        count: templatesQuery.isPending ? undefined : templateCount,
+      },
     ]
-  }, [counts, jobs, templateCount])
+  }, [counts, jobs, jobsLoading, templateCount, templatesQuery.isPending])
 
   // Search, then filters, then sort; grouping keeps the sorted order within
   // each status. The board has its own fixed order unless a sort is chosen.
@@ -231,13 +242,15 @@ function JobsPage() {
     router.replace(tab === 'templates' ? '/dashboard/jobs?tab=templates' : '/dashboard/jobs')
   }, [searchParams, notify, router, tab])
 
-  if (jobsQuery.isError)
+  // A 401 means the session has ended: the layout is already on its way to
+  // sign-in, so the placeholder stays rather than an error flashing first.
+  if (jobsQuery.isError && !isUnauthorized(jobsQuery.error))
     return <DashboardErrorState kind="unknown" onRetry={() => void jobsQuery.refetch()} />
-  if (jobsQuery.isPending) return null
 
   // Nothing created yet: the first-job invitation replaces the whole list.
-  // Figma: 8973:608566.
-  if (jobs.length === 0) {
+  // Figma: 8973:608566. Until the list has loaded, the page shows its frame
+  // with placeholders instead (Not in Figma).
+  if (!jobsLoading && !jobsQuery.isError && jobs.length === 0) {
     return (
       <div className="relative flex min-h-0 flex-1 flex-col">
         <header className="flex h-[44px] shrink-0 items-center border-b-[0.5px] border-border-transparent-medium">
@@ -415,6 +428,8 @@ function JobsPage() {
 
       {tab === 'templates' ? (
         <TemplatesPanel view={view} search={search} />
+      ) : jobsLoading || jobsQuery.isError ? (
+        <JobsLoading view={view} label="Loading jobs" />
       ) : groups.length === 0 ? (
         narrowed ? (
           // The design sets the block 14px above the centre of the list area, and

@@ -18,6 +18,7 @@ import { ListItemWithIcon } from '../list/list-item-with-icon'
 import { Divider } from '../notification/divider'
 import { useDismiss } from '../shared/use-dismiss'
 import { usePresence } from '../shared/use-presence'
+import { Skeleton } from '../skeleton/skeleton'
 import { Slots } from '../slots/slots'
 
 import { CompanySelectorItem } from './company-selector-item'
@@ -69,6 +70,11 @@ interface CompanySelectorProps {
   iconButtonLabel?: string
   onIconButtonIcon?: ReactNode
   onIconButtonClick?: () => void
+  /**
+   * Not in Figma: while the workspace is still loading, a Skeleton bar stands
+   * in for the avatar and name, and the row can't be opened. The toggle works.
+   */
+  loading?: boolean
   className?: string
 }
 
@@ -87,6 +93,7 @@ function CompanySelector({
   iconButtonLabel = 'Open sidebar settings',
   onIconButtonIcon,
   onIconButtonClick,
+  loading = false,
   className = '',
 }: CompanySelectorProps) {
   const wrapperRef = useRef<HTMLDivElement>(null)
@@ -123,27 +130,37 @@ function CompanySelector({
       className={`relative flex gap-[12px] ${
         collapsed ? 'flex-col items-start justify-center' : 'w-full items-center'
       } ${className}`}
+      aria-busy={loading || undefined}
     >
-      <button
-        ref={triggerRef}
-        type="button"
-        onClick={() => setOpen(!open)}
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        aria-controls={listId}
-        aria-label={collapsed ? currentCompany.name : undefined}
-        // Figma's items row hugs its content (the toggle's frame takes the
-        // rest): hover is bg/Transparent/lighter, 50ms ease in, out ease out.
-        className={`flex h-[28px] items-center rounded-sm-8 px-[8px] text-left transition-colors duration-50 ease-figma-out hover:bg-bg-transparent-lighter hover:ease-figma-in ${
-          collapsed ? 'shrink-0' : 'min-w-0'
-        }`}
-      >
-        <CompanySelectorItem
-          name={currentCompany.name}
-          avatarUrl={currentCompany.avatarUrl}
-          hideName={collapsed}
-        />
-      </button>
+      {loading ? (
+        // The trigger's 28px row and 8px sides; the bar is the loading row's 17px.
+        <span
+          className={`flex h-[28px] items-center px-[8px] ${collapsed ? 'shrink-0' : 'min-w-0 flex-1'}`}
+        >
+          <Skeleton className={collapsed ? 'size-[14px]' : 'h-[17px] w-[108px]'} />
+        </span>
+      ) : (
+        <button
+          ref={triggerRef}
+          type="button"
+          onClick={() => setOpen(!open)}
+          aria-haspopup="listbox"
+          aria-expanded={open}
+          aria-controls={listId}
+          aria-label={collapsed ? currentCompany.name : undefined}
+          // Figma's items row hugs its content (the toggle's frame takes the
+          // rest): hover is bg/Transparent/lighter, 50ms ease in, out ease out.
+          className={`flex h-[28px] items-center rounded-sm-8 px-[8px] text-left transition-colors duration-50 ease-figma-out hover:bg-bg-transparent-lighter hover:ease-figma-in ${
+            collapsed ? 'shrink-0' : 'min-w-0'
+          }`}
+        >
+          <CompanySelectorItem
+            name={currentCompany.name}
+            avatarUrl={currentCompany.avatarUrl}
+            hideName={collapsed}
+          />
+        </button>
+      )}
 
       {/* The toggle sits in its own 28px-tall box, inset 3px from the edge:
           filling the rest of the row and right-aligned when open, under the

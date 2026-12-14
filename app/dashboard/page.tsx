@@ -36,6 +36,7 @@ function DashboardPage() {
   return (
     <WelcomeEmptyState
       verification={verification}
+      loading={me.isPending}
       onCreateJob={() => router.push('/dashboard/jobs')}
     />
   )
