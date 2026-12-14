@@ -15,4 +15,3 @@ yarn.lock
 *.css
 
 # Exported reference docs, not source we maintain
-updated-docs
