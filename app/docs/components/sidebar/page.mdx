@@ -87,6 +87,7 @@ The sidebar is a `nav` named "Primary". The current page's item has `aria-curren
 - `disabled` greys out an item whose page isn't built yet. It renders as plain text with `aria-disabled`, so it can't be clicked or tabbed to. On staging every entry except Jobs is disabled.
 - Figma has no focus state for items, titles or the selector row. Keyboard focus shows the browser's own focus ring.
 - Escape and a click outside close the selector's menu.
+- `loading` on the selector: while the workspace is still loading, a Skeleton bar stands in for the avatar and name, and the row can't be opened. The toggle still works. The dashboard uses it while the account loads.
 - Reduced motion turns off the group and menu motion.
 - Figma doesn't prototype the theme flyout opening; it opens as its close plays in reverse.
 

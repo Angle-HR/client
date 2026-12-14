@@ -10,6 +10,7 @@ import { FloatingMenu, MenuRow } from '@/components/jobs/job-menus'
 import { GroupLabel, formatPostedDate, dotted } from '@/components/jobs/job-status'
 import { JobToast } from '@/components/jobs/job-toast'
 import { CARD_SURFACE, ChipGlyph } from '@/components/jobs/jobs-board'
+import { JobsLoading } from '@/components/jobs/jobs-loading'
 import { PersonAvatar } from '@/components/jobs/person-avatar'
 import { toolbarControl, toolbarSurface } from '@/components/jobs/selection-toolbar'
 import {
@@ -338,7 +339,9 @@ function TemplatesPanel({ view, search }: TemplatesPanelProps) {
     })
   }
 
-  if (templatesQuery.isPending) return null
+  if (templatesQuery.isPending) {
+    return <JobsLoading view={view} label="Loading templates" columns={2} />
+  }
 
   if (groups.length === 0) {
     return (

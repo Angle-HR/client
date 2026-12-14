@@ -1,9 +1,9 @@
 'use client'
 
-import { AuthShell } from '@/components/auth/auth-shell'
 import { ErrorScreenArt, WelcomeWatermark } from '@/components/dashboard/empty-state-art'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 import { Button, TextButton } from '@/components/ui'
+import { Skeleton } from '@/components/ui/skeleton'
 
 /**
  * The states the dashboard shows before it has anything to list.
@@ -18,10 +18,12 @@ type VerificationState = 'pending' | 'verified'
 
 interface WelcomeEmptyStateProps {
   verification: VerificationState
+  /** Not in Figma: verification isn't known yet, so its sentence is two placeholder lines. */
+  loading?: boolean
   onCreateJob: () => void
 }
 
-function WelcomeEmptyState({ verification, onCreateJob }: WelcomeEmptyStateProps) {
+function WelcomeEmptyState({ verification, loading = false, onCreateJob }: WelcomeEmptyStateProps) {
   return (
     <div className="relative flex-1">
       <WelcomeWatermark />
@@ -32,21 +34,32 @@ function WelcomeEmptyState({ verification, onCreateJob }: WelcomeEmptyStateProps
           <p className="text-body-xl leading-24 font-semibold whitespace-nowrap text-text-primary">
             Welcome to Open HR
           </p>
-          <p className="w-full text-center text-body-s leading-19_5 text-text-secondary">
-            {verification === 'pending' ? (
-              <>
-                We’re reviewing your account and will follow up shortly.
-                <br />
-                In the meantime, you can create and manage Jobs.
-              </>
-            ) : (
-              <>
-                Your HR workspace is ready. You can start
-                <br />
-                by creating your first Job.
-              </>
-            )}
-          </p>
+          {loading ? (
+            // Two lines of 19.5px, as the sentence it stands in for.
+            <div
+              aria-busy="true"
+              className="flex w-full flex-col items-center gap-[7.5px] py-[3.5px]"
+            >
+              <Skeleton className="h-[12px] w-[300px]" />
+              <Skeleton className="h-[12px] w-[220px]" />
+            </div>
+          ) : (
+            <p className="w-full text-center text-body-s leading-19_5 text-text-secondary">
+              {verification === 'pending' ? (
+                <>
+                  We’re reviewing your account and will follow up shortly.
+                  <br />
+                  In the meantime, you can create and manage Jobs.
+                </>
+              ) : (
+                <>
+                  Your HR workspace is ready. You can start
+                  <br />
+                  by creating your first Job.
+                </>
+              )}
+            </p>
+          )}
         </div>
 
         <Button
@@ -119,29 +132,5 @@ function DashboardErrorState({ kind, onContactSupport, onRetry }: DashboardError
   )
 }
 
-/**
- * Shown full-screen, before the shell exists, while the account loads. Same
- * track and type as the onboarding setup step, but indeterminate — there is no
- * progress to report.
- */
-function DashboardSettingUpState() {
-  return (
-    <AuthShell variant="centered">
-      <div className="flex flex-col items-center gap-[32px] text-center">
-        <span
-          role="progressbar"
-          aria-label="Setting up your account and workspace"
-          className="relative h-[4px] w-[114px] overflow-clip rounded-all border-[0.5px] border-border-light bg-bg-primary"
-        >
-          <span className="absolute inset-y-0 left-0 w-1/3 animate-pulse bg-gradient-to-r from-blue-8 to-blue-9" />
-        </span>
-        <p className="text-subtitle-s leading-23 font-medium text-text-primary">
-          We’re setting up your account and workspace
-        </p>
-      </div>
-    </AuthShell>
-  )
-}
-
-export { DashboardErrorState, DashboardSettingUpState, WelcomeEmptyState }
+export { DashboardErrorState, WelcomeEmptyState }
 export type { DashboardErrorKind, VerificationState }

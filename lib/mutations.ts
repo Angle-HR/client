@@ -1,15 +1,19 @@
 'use client'
 
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query'
 
+import { toStatus } from './applications/api'
+import { changeInList, shiftStageCount } from './applications/optimistic'
 import { disqualifyPlan } from './applications/stages'
 import { queryKeys } from './query-keys'
 import { requests } from './requests'
 
-import type { ApplicationStatus } from './applications/api'
+import type { Applicant, ApplicantDetail, ApplicationStatus } from './applications/api'
 import type { ApplicationDecision } from './applications/api-types'
 import type { InterviewBody, MessageBody, OfferBody } from './applications/communications'
 import type { PublicOffer } from './applications/offers'
+import type { ApplicantPages, ListFilters } from './applications/optimistic'
+import type { Tag } from './applications/pipeline'
 import type { ApplicationAnswers } from './careers/application'
 import type { CareersJob } from './careers/types'
 import type { ApiRulesBody } from './compliance/api-types'
@@ -217,6 +221,158 @@ function useSetEmailSettings() {
   })
 }
 
+/** The application's row as a list has it, from the first list that does. */
+function listedRow(
+  lists: ReadonlyArray<[QueryKey, ApplicantPages | undefined]>,
+  appId: string,
+): Applicant | undefined {
+  return lists
+    .flatMap(([, data]) => data?.pages ?? [])
+    .flatMap((page) => page.items)
+    .find((item) => item.id === appId)
+}
+
+/** The values `source` has for the keys `patch` sets. */
+function valuesFor<T extends object>(source: T, patch: Partial<T>): Partial<T> {
+  return Object.fromEntries(
+    Object.keys(patch).map((key) => [key, source[key as keyof T]]),
+  ) as Partial<T>
+}
+
+/** Sets fields of one application in every cached list (and the stage counts), and in its record. */
+function applyApplicationChange(
+  queryClient: QueryClient,
+  jobId: string,
+  appId: string,
+  patch: Partial<Applicant> | undefined,
+  recordPatch: Partial<ApplicantDetail> | undefined,
+): void {
+  const lists = queryClient.getQueriesData<ApplicantPages>({
+    queryKey: [...queryKeys.applications(jobId), 'list'],
+  })
+  const listed = listedRow(lists, appId)
+  if (patch && listed) {
+    for (const [key, data] of lists) {
+      if (!data) continue
+      const filters = (key[5] ?? {}) as ListFilters
+      let next = changeInList(data, filters, { ...listed, ...patch })
+      // The stage tabs count from the unfiltered list.
+      const first = next.pages[0]
+      if (patch.stageId && first && Object.keys(filters).length === 0) {
+        const stageCounts = shiftStageCount(first.stageCounts, listed.stageId, patch.stageId)
+        next = { ...next, pages: [{ ...first, stageCounts }, ...next.pages.slice(1)] }
+      }
+      if (next !== data) queryClient.setQueryData(key, next)
+    }
+  }
+  if (recordPatch) setRecord(queryClient, jobId, appId, recordPatch)
+}
+
+/**
+ * Shows a change to one application at once, wherever it is cached: in every
+ * list (joining or leaving the filtered ones) and in its own record. Returns
+ * how to put back the fields it changed, and only those, so another change
+ * still on its way stays on screen.
+ */
+function showApplicationChange(
+  queryClient: QueryClient,
+  jobId: string,
+  appId: string,
+  patch: Partial<Applicant>,
+  recordExtra: Partial<ApplicantDetail> = {},
+): () => void {
+  const lists = queryClient.getQueriesData<ApplicantPages>({
+    queryKey: [...queryKeys.applications(jobId), 'list'],
+  })
+  const listed = listedRow(lists, appId)
+  const record = queryClient.getQueryData<ApplicantDetail>(queryKeys.application(jobId, appId))
+  const recordPatch = { ...patch, ...recordExtra }
+  const before = listed && valuesFor(listed, patch)
+  const recordBefore = record && valuesFor(record, recordPatch)
+  applyApplicationChange(queryClient, jobId, appId, patch, recordPatch)
+  return () => applyApplicationChange(queryClient, jobId, appId, before, recordBefore)
+}
+
+function setRecord(
+  queryClient: QueryClient,
+  jobId: string,
+  appId: string,
+  patch: Partial<ApplicantDetail>,
+): void {
+  queryClient.setQueryData<ApplicantDetail>(
+    queryKeys.application(jobId, appId),
+    (record) => record && { ...record, ...patch },
+  )
+}
+
+/**
+ * Reloads the lists and what hangs off an application (its timeline, emails
+ * and so on), but not the record itself: reading that is logged as opening it.
+ * Only what is on screen reloads now; the rest when it is next shown.
+ */
+function refreshAround(queryClient: QueryClient, jobId: string): void {
+  void queryClient.invalidateQueries({
+    queryKey: queryKeys.applications(jobId),
+    predicate: ({ queryKey }) =>
+      queryKey[4] === 'list' || (queryKey[4] === 'one' && queryKey.length > 6),
+  })
+}
+
+/** Whether a later change of the same kind to this application is still on its way. */
+function laterPending(queryClient: QueryClient, scope: string, appId: string): boolean {
+  const pending = queryClient.getMutationCache().findAll({
+    status: 'pending',
+    predicate: (mutation) =>
+      mutation.options.scope?.id === scope &&
+      (mutation.state.variables as { appId?: string } | undefined)?.appId === appId,
+  })
+  // The one asking is still pending while its own callbacks run.
+  return pending.length > 1
+}
+
+/**
+ * The options that make a change to one application show at once. Changes of
+ * one kind are sent one at a time, in order, so quick clicks end where the
+ * last one left. A failure puts the screen back, unless a later change is on
+ * its way. Otherwise the record is set from the answer, and is not read again.
+ * The lists reload once the last change has been answered, so a reload never
+ * shows a change as undone while another is on its way. The answer is not
+ * kept waiting for that reload, so its message shows at once.
+ */
+function optimisticApplication<TData, TVariables extends { appId: string }>(
+  queryClient: QueryClient,
+  jobId: string,
+  kind: string,
+  show: (variables: TVariables) => () => void,
+  fromAnswer: (data: TData, variables: TVariables) => Partial<ApplicantDetail>,
+  alsoReload: QueryKey[] = [],
+) {
+  const scope = `${kind}:${jobId}`
+  const mutationKey = [...queryKeys.applications(jobId), 'change']
+  return {
+    mutationKey,
+    scope: { id: scope },
+    onMutate: async (variables: TVariables) => {
+      await queryClient.cancelQueries({ queryKey: [...queryKeys.applications(jobId), 'list'] })
+      return { undo: show(variables) }
+    },
+    onError: (_error: unknown, { appId }: TVariables, context?: { undo: () => void }) => {
+      if (!laterPending(queryClient, scope, appId)) context?.undo()
+    },
+    onSuccess: (data: TData, variables: TVariables) => {
+      if (!laterPending(queryClient, scope, variables.appId)) {
+        setRecord(queryClient, jobId, variables.appId, fromAnswer(data, variables))
+      }
+    },
+    onSettled: () => {
+      // This change still counts until its callbacks are done.
+      if (queryClient.isMutating({ mutationKey }) > 1) return
+      refreshAround(queryClient, jobId)
+      for (const queryKey of alsoReload) void queryClient.invalidateQueries({ queryKey })
+    },
+  }
+}
+
 /** Reloads what a pipeline change touches: the lists and counts, the open application, and the stages. */
 function usePipelineRefresh(jobId: string): () => Promise<unknown> {
   const queryClient = useQueryClient()
@@ -227,20 +383,35 @@ function usePipelineRefresh(jobId: string): () => Promise<unknown> {
     ])
 }
 
-/** Moves an application to one of its job's stages (Hired decides it). */
+interface MoveStageVariables {
+  appId: string
+  stage_id: string
+  reason?: string
+  note?: string
+}
+
+/**
+ * Moves an application to one of its job's stages (Hired decides it). The
+ * row moves at once; the stages reload after, for their counts.
+ */
 function useMoveApplicationStage(jobId: string) {
-  const refresh = usePipelineRefresh(jobId)
+  const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({
-      appId,
-      ...body
-    }: {
-      appId: string
-      stage_id: string
-      reason?: string
-      note?: string
-    }) => requests.moveApplicationStage(jobId, appId, body),
-    onSuccess: refresh,
+    mutationFn: ({ appId, ...body }: MoveStageVariables) =>
+      requests.moveApplicationStage(jobId, appId, body),
+    ...optimisticApplication(
+      queryClient,
+      jobId,
+      'move',
+      ({ appId, stage_id }: MoveStageVariables) =>
+        showApplicationChange(queryClient, jobId, appId, { stageId: stage_id }),
+      (result: Awaited<ReturnType<typeof requests.moveApplicationStage>>, { stage_id }) => ({
+        stageId: result.stage_id || stage_id,
+        ...(result.status ? { status: toStatus(result.status) } : {}),
+        ...(result.decided_at ? { decidedAt: result.decided_at } : {}),
+      }),
+      [queryKeys.stages(jobId)],
+    ),
   })
 }
 
@@ -362,32 +533,59 @@ function useApplicationNoteActions(jobId: string, appId: string) {
   return { add, edit, remove }
 }
 
-/** Replaces an application's tags. */
+/** Replaces an application's tags. They show at once; the answer then says which were kept. */
 function useSetApplicationTags(jobId: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({ appId, tagIds }: { appId: string; tagIds: string[] }) =>
       requests.setApplicationTags(jobId, appId, tagIds),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.applications(jobId) }),
+    ...optimisticApplication(
+      queryClient,
+      jobId,
+      'tags',
+      ({ appId, tagIds }: { appId: string; tagIds: string[] }) => {
+        const record = queryClient.getQueryData<ApplicantDetail>(
+          queryKeys.application(jobId, appId),
+        )
+        const known = new Map(
+          [...(queryClient.getQueryData<Tag[]>(queryKeys.tags) ?? []), ...(record?.tags ?? [])].map(
+            (tag) => [tag.id, tag],
+          ),
+        )
+        const tags = tagIds.flatMap((id) => known.get(id) ?? [])
+        return showApplicationChange(queryClient, jobId, appId, { tagIds }, { tags })
+      },
+      (tags: Tag[]) => ({ tags, tagIds: tags.map((tag) => tag.id) }),
+    ),
   })
 }
 
-/** Follows or unfollows an application. */
+/** Follows or unfollows an application. The star changes at once. */
 function useFollowApplication(jobId: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({ appId, follow }: { appId: string; follow: boolean }) =>
       requests.followApplication(jobId, appId, follow),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.applications(jobId) }),
+    ...optimisticApplication(
+      queryClient,
+      jobId,
+      'follow',
+      ({ appId, follow }: { appId: string; follow: boolean }) =>
+        showApplicationChange(queryClient, jobId, appId, { followed: follow }),
+      (_: void, { follow }) => ({ followed: follow }),
+    ),
   })
 }
 
-/** A new company tag. */
+/** A new company tag. It joins the cached list straight away, so it can be applied at once. */
 function useCreateTag() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (body: { name: string; color: string }) => requests.createTag(body),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.tags }),
+    onSuccess: (tag) => {
+      queryClient.setQueryData<Tag[]>(queryKeys.tags, (tags) => tags && [...tags, tag])
+      return queryClient.invalidateQueries({ queryKey: queryKeys.tags })
+    },
   })
 }
 
