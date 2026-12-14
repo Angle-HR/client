@@ -1,9 +1,10 @@
 'use client'
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useEffectEvent, useRef } from 'react'
 
 import { LocationPinIcon } from '@/components/auth/account-type-icons'
 import { Button, ListItemLocation } from '@/components/ui'
+import { useFocusTrap } from '@/components/ui/shared/use-focus-trap'
 
 /** Which of the two addresses the person wants to save. */
 type AddressChoice = 'entered' | 'suggested'
@@ -22,9 +23,8 @@ interface AddressVerificationModalProps {
 
 /**
  * Shown when the verifier returns an address that differs from what was typed.
- * Deliberately not a design-system component: the system has no modal, and
- * adding one is a call for the design team, not something to settle inside a
- * single onboarding step.
+ * Not the design-system Modal yet: moving it there changes how it looks, so it
+ * waits for a check against Figma.
  */
 function AddressVerificationModal({
   entered,
@@ -37,15 +37,18 @@ function AddressVerificationModal({
 }: AddressVerificationModalProps) {
   const dialogRef = useRef<HTMLDivElement>(null)
 
-  // Escape closes, and focus starts inside the dialog rather than behind it.
+  // Focus starts inside the dialog, stays there, and goes back on close.
+  useFocusTrap(dialogRef, true)
+
+  // Escape closes. A new onClose on each render doesn't restart the effect.
+  const close = useEffectEvent(() => onClose())
   useEffect(() => {
-    dialogRef.current?.focus()
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose()
+      if (event.key === 'Escape') close()
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [onClose])
+  }, [])
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-[16px]">

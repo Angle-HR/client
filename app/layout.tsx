@@ -26,6 +26,8 @@ const firaCode = Fira_Code({
   // font, which has the same character width.
   variable: '--font-fira-code',
   display: 'swap',
+  // Only code samples use it, so it loads when one is on the page, not on sign-in.
+  preload: false,
 })
 
 export const metadata: Metadata = {

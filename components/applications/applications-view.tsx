@@ -53,6 +53,7 @@ import {
 } from '@/lib/queries'
 import { queryKeys } from '@/lib/query-keys'
 import { requests } from '@/lib/requests'
+import { useSettledValue } from '@/lib/use-settled-value'
 
 import type { PanelTab } from '@/components/applications/candidate-panel'
 import type { Applicant } from '@/lib/applications/api'
@@ -115,9 +116,11 @@ function ApplicationsView({ jobId }: ApplicationsViewProps): ReactElement {
   const summary = useApplications(jobId, { q: '' })
   const activeTab: StageTab =
     tab === ALL_TAB || stages.some((stage) => stage.id === tab) ? tab : ALL_TAB
+  // Typing waits a moment before it asks.
+  const settledSearch = useSettledValue(search)
   const applications = useApplications(jobId, {
     stage: stageForTab(activeTab),
-    q: search,
+    q: settledSearch,
     tag: filters.tag || undefined,
     followed: filters.followed,
   })
@@ -349,7 +352,7 @@ function ApplicationsView({ jobId }: ApplicationsViewProps): ReactElement {
           </p>
         ) : rows.length === 0 && !loading ? (
           <p className="text-body-s text-text-secondary">
-            {search.trim() || filters.tag || filters.followed
+            {settledSearch.trim() || filters.tag || filters.followed
               ? 'No candidates match. Clear the search or filters to see everyone.'
               : 'No applications here yet.'}
           </p>

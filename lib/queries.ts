@@ -2,6 +2,7 @@
 
 import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query'
 
+import { applicationListParams } from './applications/api'
 import { toJobPermissions } from './jobs/permissions'
 import { queryKeys } from './query-keys'
 import { requests } from './requests'
@@ -126,7 +127,8 @@ function usePublishCheck(id: string | null) {
  */
 function useApplications(jobId: string, query: ApplicationListQuery = {}, enabled = true) {
   return useInfiniteQuery({
-    queryKey: queryKeys.applicationList(jobId, query),
+    // Keyed by the request itself, so two queries that ask the same thing share it.
+    queryKey: queryKeys.applicationList(jobId, applicationListParams(query)),
     queryFn: ({ pageParam }) => requests.getApplications(jobId, query, pageParam),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (page) => page.nextCursor,
