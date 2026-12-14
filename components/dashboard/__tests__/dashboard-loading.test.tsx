@@ -2,15 +2,15 @@
 // placeholders, and the page's own requests go out alongside the account's.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
-import { AxiosError, AxiosHeaders, type AxiosAdapter, type InternalAxiosRequestConfig } from 'axios'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import JobsPage from '@/app/dashboard/jobs/page'
 import DashboardLayout from '@/app/dashboard/layout'
 import DashboardPage from '@/app/dashboard/page'
 import { TemplatesPanel } from '@/components/jobs/templates/templates-panel'
-import { axiosInstance } from '@/config/axios'
+import { fakeFetch, json } from '@/lib/__tests__/fake-fetch'
 
+import type { FakeRequest } from '@/lib/__tests__/fake-fetch'
 import type { ReactNode } from 'react'
 
 const replace = vi.fn()
@@ -34,9 +34,7 @@ const ROUTES: Record<string, unknown> = {
   '/organization/verification': { status: 'verified' },
 }
 
-type Call = InternalAxiosRequestConfig
-const realAdapter = axiosInstance.defaults.adapter
-let calls: Call[] = []
+let calls: FakeRequest[] = []
 /** Reads of these paths wait for `release()`. */
 let hold = new Set<string>()
 let waiting: Array<() => void> = []
@@ -56,32 +54,19 @@ beforeEach(() => {
     addEventListener: () => undefined,
     removeEventListener: () => undefined,
   })) as unknown as typeof window.matchMedia
-  calls = []
   hold = new Set()
   waiting = []
   unauthorized = false
   replace.mockReset()
-  axiosInstance.defaults.adapter = (async (config) => {
-    calls.push(config)
-    const url = config.url ?? ''
+  calls = fakeFetch(async ({ url }) => {
     if (hold.has(url)) await new Promise<void>((go) => waiting.push(go))
-    if (unauthorized && url === '/auth/me') {
-      const response = {
-        data: { error: { message: 'Signed out' } },
-        status: 401,
-        statusText: 'Unauthorized',
-        headers: {},
-        config: { ...config, headers: new AxiosHeaders() },
-      }
-      throw new AxiosError('Signed out', 'ERR_BAD_REQUEST', config, null, response)
-    }
-    const data = url in ROUTES ? ROUTES[url] : []
-    return { data: { data }, status: 200, statusText: 'OK', headers: {}, config }
-  }) as AxiosAdapter
+    if (unauthorized && url === '/auth/me') return json({ error: { message: 'Signed out' } }, 401)
+    return json({ data: url in ROUTES ? ROUTES[url] : [] })
+  })
 })
 afterEach(() => {
   cleanup()
-  axiosInstance.defaults.adapter = realAdapter
+  vi.unstubAllGlobals()
 })
 
 function renderInShell(page: ReactNode) {

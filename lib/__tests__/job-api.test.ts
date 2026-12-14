@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { axiosInstance } from '@/config/axios'
+import { apiClient } from '@/config/api-client'
 
 import {
   BULK_ACTIONS,
@@ -17,6 +17,8 @@ import {
   transitionFor,
 } from '../jobs/api'
 import { requests } from '../requests'
+
+import { answer } from './fake-fetch'
 
 describe('toJob', () => {
   const row = {
@@ -296,19 +298,19 @@ describe('hiring requests', () => {
   afterEach(() => vi.restoreAllMocks())
 
   it('follows the cursor to the last page and names each creator', async () => {
-    const get = vi.spyOn(axiosInstance, 'get').mockImplementation(async (url, config) => {
+    const get = vi.spyOn(apiClient, 'get').mockImplementation(async (url, config) => {
       if (url === '/hiring/people') {
-        return { data: { data: [{ user_id: 'u_9', name: 'Owen' }] } }
+        return answer({ data: [{ user_id: 'u_9', name: 'Owen' }] })
       }
       const cursor = (config?.params as Record<string, string>).cursor
-      return cursor
-        ? { data: { data: [{ id: 'job_2', created_by: 'u_9' }], meta: { has_more: false } } }
-        : {
-            data: {
+      return answer(
+        cursor
+          ? { data: [{ id: 'job_2', created_by: 'u_9' }], meta: { has_more: false } }
+          : {
               data: [{ id: 'job_1', status: 'published', created_by: 'u_9' }],
               meta: { has_more: true, next_cursor: 'abc' },
             },
-          }
+      )
     })
     const jobs = await requests.getJobs({ status: ['published'] })
 
@@ -320,11 +322,11 @@ describe('hiring requests', () => {
   })
 
   it('still lists jobs when the people lookup is forbidden', async () => {
-    vi.spyOn(axiosInstance, 'get').mockImplementation(async (url) => {
+    vi.spyOn(apiClient, 'get').mockImplementation(async (url) => {
       if (url === '/hiring/people') {
         throw Object.assign(new Error('forbidden'), { response: { status: 403 } })
       }
-      return { data: { data: [{ id: 'job_1', status: 'published', created_by: 'u_9' }] } }
+      return answer({ data: [{ id: 'job_1', status: 'published', created_by: 'u_9' }] })
     })
     const jobs = await requests.getJobs()
 
@@ -333,7 +335,7 @@ describe('hiring requests', () => {
   })
 
   it('sends the revision it loaded when it changes a job', async () => {
-    const post = vi.spyOn(axiosInstance, 'post').mockResolvedValue({ data: {} })
+    const post = vi.spyOn(apiClient, 'post').mockResolvedValue(answer({}))
     await requests.transitionJob('job_1', 'pause', 7)
     expect(post).toHaveBeenCalledWith('/jobs/job_1/pause', undefined, {
       headers: { 'If-Match': '7' },
@@ -341,7 +343,7 @@ describe('hiring requests', () => {
   })
 
   it('asks for a JSON export of chosen jobs', async () => {
-    const get = vi.spyOn(axiosInstance, 'get').mockResolvedValue({ data: '[]' })
+    const get = vi.spyOn(apiClient, 'get').mockResolvedValue(answer('[]'))
     await requests.exportJobs({ ids: ['a', 'b'], format: 'json' })
     expect(get).toHaveBeenCalledWith(
       '/jobs/export',
@@ -350,7 +352,7 @@ describe('hiring requests', () => {
   })
 
   it('renames and pins a template', async () => {
-    const patch = vi.spyOn(axiosInstance, 'patch').mockResolvedValue({ data: {} })
+    const patch = vi.spyOn(apiClient, 'patch').mockResolvedValue(answer({}))
     await requests.updateTemplate('t_1', { pinned: true })
     expect(patch).toHaveBeenCalledWith('/hiring/templates/t_1', { pinned: true })
   })

@@ -1,4 +1,4 @@
-import axios from 'axios'
+import { isApiError } from '@/config/api-client'
 
 import type { ApiErrorBody } from './types'
 import type { FieldValues, Path, UseFormSetError } from 'react-hook-form'
@@ -17,7 +17,7 @@ function capitalize(text: string): string {
 const isText = (value: unknown): value is string => typeof value === 'string' && value.trim() !== ''
 
 function getApiError(error: unknown): ApiErrorBody['error'] | undefined {
-  if (!axios.isAxiosError(error)) return undefined
+  if (!isApiError(error)) return undefined
   const body = error.response?.data as Partial<ApiErrorBody> | undefined
   // Only a real code and message count: a proxy's page or a malformed body
   // (a number for the message, a blank one) would otherwise be shown, or throw.
@@ -26,9 +26,14 @@ function getApiError(error: unknown): ApiErrorBody['error'] | undefined {
   return undefined
 }
 
+/** The status the API answered with; undefined when it didn't answer, or the error isn't the API's. */
+function apiStatus(error: unknown): number | undefined {
+  return isApiError(error) ? error.response?.status : undefined
+}
+
 /** Whether the API answered 401: no session, or one that has expired. */
 function isUnauthorized(error: unknown): boolean {
-  return axios.isAxiosError(error) && error.response?.status === 401
+  return apiStatus(error) === 401
 }
 
 function getApiErrorDetails(error: unknown): Record<string, unknown> | undefined {
@@ -85,9 +90,9 @@ function applyApiError<T extends FieldValues>(
  * carries no usable value.
  */
 function getRetryAfterSeconds(error: unknown): number | undefined {
-  if (!axios.isAxiosError(error) || error.response?.status !== 429) return undefined
+  if (!isApiError(error) || error.response?.status !== 429) return undefined
   const fromBody = getApiErrorDetails(error)?.retry_after_seconds
-  const header = error.response.headers?.['retry-after']
+  const header = error.response.headers.get('retry-after')
   const raw = typeof fromBody === 'number' ? fromBody : retryAfterHeader(header)
   return Number.isFinite(raw) && raw > 0 ? Math.ceil(raw) : undefined
 }
@@ -123,6 +128,7 @@ function verificationCodeError(error: unknown): string {
 }
 
 export {
+  apiStatus,
   formatWait,
   verificationCodeError,
   applyApiError,

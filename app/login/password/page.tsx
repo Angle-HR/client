@@ -1,6 +1,5 @@
 'use client'
 
-import axios from 'axios'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 
@@ -12,6 +11,7 @@ import {
 } from '@/components/auth/steps/step-login-password'
 import { useLoginEmail } from '@/components/auth/use-flow-storage'
 import {
+  apiStatus,
   applyApiError,
   formatWait,
   getApiError,
@@ -55,7 +55,7 @@ function LoginPasswordPage() {
       const details = getApiErrorDetails(err)
 
       // Valid credentials but unverified email → resume verification.
-      if (axios.isAxiosError(err) && err.response?.status === 403) {
+      if (apiStatus(err) === 403) {
         const sessionId =
           typeof details?.verification_session_id === 'string'
             ? details.verification_session_id

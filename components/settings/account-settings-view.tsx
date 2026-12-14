@@ -1,13 +1,12 @@
 'use client'
 
 import { useQueryClient } from '@tanstack/react-query'
-import { isAxiosError } from 'axios'
 import { useRouter } from 'next/navigation'
 import QRCode from 'qrcode'
 import { useEffect, useState, type FormEvent, type ReactElement } from 'react'
 
 import { Button, TextInput } from '@/components/ui'
-import { getApiError, verificationCodeError } from '@/lib/api-error'
+import { getApiError, isUnauthorized, verificationCodeError } from '@/lib/api-error'
 import { clearSession } from '@/lib/auth-session'
 import { useConfirmTotp, useDisableTotp, useEnrollTotp } from '@/lib/mutations'
 import { useMe } from '@/lib/queries'
@@ -184,11 +183,7 @@ function DisablePanel(): ReactElement {
         },
         // The server answers 401 for a wrong password.
         onError: (e) =>
-          setError(
-            isAxiosError(e) && e.response?.status === 401
-              ? 'Incorrect password.'
-              : authenticatorCodeError(e),
-          ),
+          setError(isUnauthorized(e) ? 'Incorrect password.' : authenticatorCodeError(e)),
       },
     )
   }

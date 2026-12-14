@@ -1,5 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
-import axios from 'axios'
+
+import { sendRequest } from '@/config/api-client'
 
 import type {
   HiringFrustration,
@@ -23,20 +24,17 @@ const WAITLIST_API_URL = (
 ).replace(/\/+$/, '')
 
 // Same envelope as the Open HR API ({ data } / { error: { code, message } }),
-// so lib/api-error.ts reads its errors as it does the API's.
-const waitlistClient = axios.create({
-  baseURL: WAITLIST_API_URL,
-  headers: { 'Content-Type': 'application/json' },
-  timeout: 15_000,
-})
+// so lib/api-error.ts reads its errors as it does the API's. No cookies, and
+// a request that takes over 15 s fails.
+const WAITLIST = { baseURL: WAITLIST_API_URL, timeout: 15_000 }
 
 async function get<T>(path: string): Promise<T> {
-  const { data } = await waitlistClient.get<{ data: T }>(path)
+  const { data } = await sendRequest<{ data: T }>({ ...WAITLIST, method: 'GET', url: path })
   return data.data
 }
 
 async function post<T>(path: string, body: unknown): Promise<T> {
-  const { data } = await waitlistClient.post<{ data: T }>(path, body)
+  const { data } = await sendRequest<{ data: T }>({ ...WAITLIST, method: 'POST', url: path, body })
   return data.data
 }
 
@@ -102,4 +100,10 @@ function useSurveyOptions() {
   }
 }
 
-export { WAITLIST_API_URL, useJoinWaitlist, useSubmitOnboarding, useSurveyOptions, waitlistRequests }
+export {
+  WAITLIST_API_URL,
+  useJoinWaitlist,
+  useSubmitOnboarding,
+  useSurveyOptions,
+  waitlistRequests,
+}

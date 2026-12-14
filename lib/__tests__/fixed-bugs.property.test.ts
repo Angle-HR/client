@@ -5,11 +5,10 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { AxiosError, AxiosHeaders, type AxiosAdapter, type InternalAxiosRequestConfig } from 'axios'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { pasteHtml } from '@/components/ui/textarea/paste-html'
-import { axiosInstance, endsSession } from '@/config/axios'
+import { endsSession } from '@/config/api-client'
 import { formatWait, getRetryAfterSeconds, verificationCodeError } from '@/lib/api-error'
 import { canReorderStage, disqualifyNote } from '@/lib/applications/stages'
 import { toApplicationBody } from '@/lib/careers/api'
@@ -22,6 +21,9 @@ import { toCountryCode, toMarketCode } from '@/lib/markets'
 import { requests } from '@/lib/requests'
 import { AWKWARD, forAll, forAllAsync, gen } from '@/lib/testing/property'
 
+import { apiFailure, fakeFetch, json } from './fake-fetch'
+
+import type { FakeRequest } from './fake-fetch'
 import type { StageKind } from '@/lib/applications/pipeline'
 import type { FormQuestion } from '@/lib/jobs/application-form'
 import type { EmailTag } from '@/lib/jobs/permissions-step'
@@ -163,13 +165,7 @@ describe('104955c: a wrong or throttled one-time code gets a readable message', 
       f.code === undefined && f.message === undefined
         ? undefined
         : { error: { code: f.code, message: f.message, details } }
-    return new AxiosError('Request failed', 'ERR_BAD_REQUEST', undefined, undefined, {
-      status: f.status,
-      statusText: '',
-      headers,
-      config: { headers: new AxiosHeaders() },
-      data,
-    })
+    return apiFailure(f.status, data, headers)
   }
 
   it('any failure: a sentence a person can read, never a crash', () => {
@@ -209,14 +205,7 @@ describe('104955c: a wrong or throttled one-time code gets a readable message', 
 })
 
 describe('Retry-After as an HTTP date (found here: it was ignored)', () => {
-  const throttled = (header: string) =>
-    new AxiosError('Too many', 'ERR_BAD_REQUEST', undefined, undefined, {
-      status: 429,
-      statusText: '',
-      headers: { 'retry-after': header },
-      config: { headers: new AxiosHeaders() },
-      data: undefined,
-    })
+  const throttled = (header: string) => apiFailure(429, undefined, { 'retry-after': header })
 
   it('a date in the future is the wait until then, to the second; one in the past is no wait', () => {
     forAll(
@@ -596,21 +585,14 @@ const METHODS = [...SOURCE.matchAll(/^ {2}(\w+): async \(([^)]*)\)/gm)].map(([, 
     }),
 }))
 
-type Call = InternalAxiosRequestConfig
-const realAdapter = axiosInstance.defaults.adapter
+type Call = FakeRequest
 
-/** Answers every request from `reply` and records it, instead of the network. */
-function fakeNetwork(reply: (config: Call) => unknown): Call[] {
-  const calls: Call[] = []
-  const adapter: AxiosAdapter = async (config) => {
-    calls.push(config)
-    return { data: reply(config), status: 200, statusText: 'OK', headers: {}, config }
-  }
-  axiosInstance.defaults.adapter = adapter
-  return calls
+/** Answers every request with the body `reply` gives, and records it, instead of the network. */
+function fakeNetwork(reply: (request: Call) => unknown): Call[] {
+  return fakeFetch((request) => json(reply(request)))
 }
 afterEach(() => {
-  axiosInstance.defaults.adapter = realAdapter
+  vi.unstubAllGlobals()
 })
 
 /** Plain arguments for a method's parameters; `fill` overrides by name. */
@@ -625,7 +607,7 @@ function argsFor(method: (typeof METHODS)[number], fill: Record<string, unknown>
   })
 }
 
-const header = (call: Call, name: string) => AxiosHeaders.from(call.headers).get(name)
+const header = (call: Call, name: string) => call.headers.get(name)
 
 describe('d687cae: every job write carries the revision it was based on', () => {
   const withRevision = METHODS.filter((method) =>
@@ -654,8 +636,8 @@ describe('d687cae: every job write carries the revision it was based on', () => 
         ),
       }),
       async ({ method, jobId, revision, current }) => {
-        const calls = fakeNetwork((config) =>
-          config.method === 'get' ? { data: { revision: current } } : { data: {} },
+        const calls = fakeNetwork((request) =>
+          request.method === 'get' ? { data: { revision: current } } : { data: {} },
         )
         const spec = withRevision.find((m) => m.name === method)!
         const run = (
@@ -704,8 +686,8 @@ describe('26c7d68: a file goes out as a multipart form, never as JSON', () => {
         expect(calls).toHaveLength(1)
         const sent = calls[0]!
         expect(String(header(sent, 'Content-Type') ?? '')).not.toMatch(/json/i)
-        expect(sent.data).toBeInstanceOf(FormData)
-        const part = (sent.data as FormData).get('file') as File
+        expect(sent.body).toBeInstanceOf(FormData)
+        const part = (sent.body as FormData).get('file') as File
         expect([part.name, part.size]).toEqual([name, size])
       },
       { runs: 150 },

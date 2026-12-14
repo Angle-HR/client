@@ -34,7 +34,7 @@ describe('what the sideEffects setting relies on', () => {
     for (const line of bare) expect(line).toMatch(/\.s?css$/)
   })
 
-  it('only config/axios.ts does something when it loads (its interceptors)', () => {
+  it('no module does anything when it loads', () => {
     const doers = parsed.flatMap(({ file, source }) =>
       source.statements
         .filter(
@@ -47,7 +47,8 @@ describe('what the sideEffects setting relies on', () => {
         )
         .map(() => file),
     )
-    // Imported for axiosInstance, which every request uses, so it is never dropped.
-    expect([...new Set(doers)]).toEqual(['config/axios.ts'])
+    // The API client keeps its token handling inside each request, not in
+    // interceptors set up on load, so nothing here needs to be kept for its effects.
+    expect([...new Set(doers)]).toEqual([])
   })
 })
