@@ -143,6 +143,21 @@ describe('candidate panel keyboard', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 
+  it('Escape while typing a note leaves the candidate open', async () => {
+    renderPage()
+    const panel = await openCandidate('Anna Bell')
+    fireEvent.click(screen.getByRole('tab', { name: 'Notes' }))
+    const note = await screen.findByPlaceholderText('Add context for your team')
+    note.focus()
+
+    act(() => press('Escape'))
+    expect(panel).toBeInTheDocument()
+
+    note.blur()
+    act(() => press('Escape'))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
   it('the arrow used to walk to the next candidate keeps focus', async () => {
     renderPage()
     await openCandidate('Anna Bell')

@@ -9,6 +9,7 @@ import { FloatingInput, FloatingInputSection } from '../floating-input'
 import { MaskIcon } from '../icons/mask-icon'
 import { ListItemDefault } from '../list/list-item-default'
 import { Divider } from '../notification/divider'
+import { useDismiss } from '../shared/use-dismiss'
 import { usePresence } from '../shared/use-presence'
 import { Status } from '../status'
 
@@ -154,25 +155,21 @@ function EventMenu({
 
   useEffect(() => onMountedChange(mounted), [mounted, onMountedChange])
 
+  useDismiss(open, {
+    inside: [root],
+    onDismiss: () => setOpen(false),
+    returnFocus: () => button.current,
+  })
+
+  // The list takes focus on open. Tab closes it, as Escape does.
   useEffect(() => {
     if (!open) return
     root.current?.querySelector<HTMLElement>('[role="listbox"]')?.focus({ preventScroll: true })
-    function onPointerDown(event: PointerEvent) {
-      if (!root.current?.contains(event.target as Node)) setOpen(false)
-    }
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === 'Tab') setOpen(false)
-      if (event.key !== 'Escape') return
-      event.stopPropagation()
-      setOpen(false)
-      button.current?.focus({ preventScroll: true })
     }
-    document.addEventListener('pointerdown', onPointerDown)
     document.addEventListener('keydown', onKeyDown, true)
-    return () => {
-      document.removeEventListener('pointerdown', onPointerDown)
-      document.removeEventListener('keydown', onKeyDown, true)
-    }
+    return () => document.removeEventListener('keydown', onKeyDown, true)
   }, [open])
 
   // Focus goes back first, so a dialog the action opens can take it from there.

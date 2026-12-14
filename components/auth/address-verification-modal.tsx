@@ -1,9 +1,10 @@
 'use client'
 
-import { useEffect, useEffectEvent, useRef } from 'react'
+import { useRef } from 'react'
 
 import { LocationPinIcon } from '@/components/auth/account-type-icons'
 import { Button, ListItemLocation } from '@/components/ui'
+import { useDismiss } from '@/components/ui/shared/use-dismiss'
 import { useFocusTrap } from '@/components/ui/shared/use-focus-trap'
 
 /** Which of the two addresses the person wants to save. */
@@ -40,15 +41,9 @@ function AddressVerificationModal({
   // Focus starts inside the dialog, stays there, and goes back on close.
   useFocusTrap(dialogRef, true)
 
-  // Escape closes. A new onClose on each render doesn't restart the effect.
-  const close = useEffectEvent(() => onClose())
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') close()
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [])
+  // Escape closes, once the address list inside has closed. The scrim takes
+  // the presses outside.
+  useDismiss(true, { outsidePress: false, onDismiss: onClose })
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-[16px]">

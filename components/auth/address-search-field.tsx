@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 
 import { ListItemLocation, TextInput } from '@/components/ui'
+import { useDismiss } from '@/components/ui/shared/use-dismiss'
 
 import type { ProductAddressSuggestion } from '@/lib/types'
 
@@ -71,15 +72,8 @@ function AddressSearchField({
     return () => window.clearTimeout(timer)
   }, [value, onSearch])
 
-  // A click outside dismisses the list without clearing what they typed.
-  useEffect(() => {
-    if (!open) return
-    const onPointerDown = (event: MouseEvent) => {
-      if (!containerRef.current?.contains(event.target as Node)) setOpen(false)
-    }
-    window.addEventListener('mousedown', onPointerDown)
-    return () => window.removeEventListener('mousedown', onPointerDown)
-  }, [open])
+  // A click outside or Escape dismisses the list without clearing what they typed.
+  useDismiss(open, { inside: [containerRef], onDismiss: () => setOpen(false) })
 
   const hint =
     value.trim().length < MIN_QUERY_LENGTH

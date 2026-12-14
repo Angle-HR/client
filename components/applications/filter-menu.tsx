@@ -1,10 +1,11 @@
 'use client'
 
-import { useEffect, useRef, useState, type ReactElement } from 'react'
+import { useRef, useState, type ReactElement } from 'react'
 
 import { TagPill } from '@/components/applications/tag-pill'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 import { Checkbox, TextButton } from '@/components/ui'
+import { useDismiss } from '@/components/ui/shared/use-dismiss'
 
 import type { Tag } from '@/lib/applications/pipeline'
 
@@ -27,20 +28,20 @@ const NO_FILTERS: CandidateFilters = { tag: '', followed: false }
 function FilterMenu({ tags, value, onChange, className }: FilterMenuProps): ReactElement {
   const [open, setOpen] = useState(false)
   const wrapper = useRef<HTMLDivElement>(null)
+  const trigger = useRef<HTMLElement>(null)
   const active = (value.tag ? 1 : 0) + (value.followed ? 1 : 0)
 
-  useEffect(() => {
-    if (!open) return
-    function handlePress(event: MouseEvent): void {
-      if (!wrapper.current?.contains(event.target as Node)) setOpen(false)
-    }
-    document.addEventListener('mousedown', handlePress)
-    return () => document.removeEventListener('mousedown', handlePress)
-  }, [open])
+  // A press outside or Escape closes it.
+  useDismiss(open, {
+    inside: [wrapper],
+    onDismiss: () => setOpen(false),
+    returnFocus: () => trigger.current,
+  })
 
   return (
     <div ref={wrapper} className="relative">
       <TextButton
+        ref={trigger}
         size="sm"
         className={className}
         aria-haspopup="dialog"

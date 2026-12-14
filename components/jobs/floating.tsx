@@ -3,6 +3,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 
+import { useDismiss } from '@/components/ui/shared/use-dismiss'
+
 /**
  * Places a popover: fixed to the viewport and portalled to the body. The jobs
  * page's triggers sit inside scroll containers that would clip an absolutely
@@ -85,13 +87,11 @@ function Floating({
     ;(list ?? ref.current?.querySelector<HTMLElement>(ITEMS))?.focus({ preventScroll: true })
   }, [placed, focusFirstItem])
 
+  // Escape or a press outside closes it; focus then goes back (above).
+  useDismiss(true, { inside: [ref], onDismiss: onClose })
+
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
-        event.stopPropagation()
-        onClose()
-        return
-      }
       if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
       // A FloatingInput moves its own highlight.
       if (ref.current?.querySelector('[data-floating-panel]')) return
@@ -102,17 +102,14 @@ function Floating({
       event.preventDefault()
       items[(next + items.length) % items.length]?.focus()
     }
-    function handlePointerDown(event: PointerEvent) {
-      if (!ref.current?.contains(event.target as Node)) onClose()
-    }
     document.addEventListener('keydown', handleKeyDown, true)
-    document.addEventListener('pointerdown', handlePointerDown)
+    return () => document.removeEventListener('keydown', handleKeyDown, true)
+  }, [])
+
+  // A resize would leave it behind its trigger.
+  useEffect(() => {
     window.addEventListener('resize', onClose)
-    return () => {
-      document.removeEventListener('keydown', handleKeyDown, true)
-      document.removeEventListener('pointerdown', handlePointerDown)
-      window.removeEventListener('resize', onClose)
-    }
+    return () => window.removeEventListener('resize', onClose)
   }, [onClose])
 
   if (typeof document === 'undefined') return null

@@ -1,10 +1,11 @@
 'use client'
 
-import { useEffect, useRef, useState, type ReactElement } from 'react'
+import { useRef, useState, type ReactElement } from 'react'
 
 import { TagPill } from '@/components/applications/tag-pill'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 import { Checkbox, TextButton, TextInput } from '@/components/ui'
+import { useDismiss } from '@/components/ui/shared/use-dismiss'
 import { TAG_COLORS, type Tag } from '@/lib/applications/pipeline'
 import { useCreateTag, useSetApplicationTags } from '@/lib/mutations'
 import { useTags } from '@/lib/queries'
@@ -40,25 +41,12 @@ function CandidateTags({
   const appliedIds = applied.map((tag) => tag.id)
 
   // A press outside the menu closes it. So does Escape, before the panel
-  // behind sees it: the panel closes on the next one.
-  useEffect(() => {
-    if (!open) return
-    function handlePress(event: MouseEvent): void {
-      if (!wrapper.current?.contains(event.target as Node)) setOpen(false)
-    }
-    function handleKey(event: KeyboardEvent): void {
-      if (event.key !== 'Escape') return
-      event.stopPropagation()
-      if (wrapper.current?.contains(document.activeElement)) toggleButton.current?.focus()
-      setOpen(false)
-    }
-    document.addEventListener('mousedown', handlePress)
-    document.addEventListener('keydown', handleKey, true)
-    return () => {
-      document.removeEventListener('mousedown', handlePress)
-      document.removeEventListener('keydown', handleKey, true)
-    }
-  }, [open])
+  // behind: the panel closes on the next one.
+  useDismiss(open, {
+    inside: [wrapper],
+    onDismiss: () => setOpen(false),
+    returnFocus: () => toggleButton.current,
+  })
 
   function toggle(tagId: string, on: boolean): void {
     const next = on ? [...appliedIds, tagId] : appliedIds.filter((id) => id !== tagId)

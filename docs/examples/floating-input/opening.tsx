@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useId, useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
 import {
@@ -10,6 +10,7 @@ import {
 } from '@/components/ui/floating-input'
 import { MaskIcon } from '@/components/ui/icons/mask-icon'
 import { ListItemDefault } from '@/components/ui/list'
+import { useDismiss } from '@/components/ui/shared/use-dismiss'
 
 const OFFICES = ['London', 'Manchester', 'Bristol', 'Edinburgh', 'Leeds']
 
@@ -33,21 +34,8 @@ export default function FloatingInputOpening() {
     trigger.current?.focus()
   }
 
-  useEffect(() => {
-    if (!open) return
-    function onPointerDown(event: PointerEvent) {
-      if (!wrapper.current?.contains(event.target as Node)) close()
-    }
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') close()
-    }
-    document.addEventListener('pointerdown', onPointerDown)
-    document.addEventListener('keydown', onKeyDown)
-    return () => {
-      document.removeEventListener('pointerdown', onPointerDown)
-      document.removeEventListener('keydown', onKeyDown)
-    }
-  }, [open])
+  // A press outside or Escape closes it.
+  useDismiss(open, { inside: [wrapper], onDismiss: close })
 
   const offices = OFFICES.filter((name) => name.toLowerCase().includes(query.trim().toLowerCase()))
 
