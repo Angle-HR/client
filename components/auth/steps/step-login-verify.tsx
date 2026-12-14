@@ -1,10 +1,11 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 
 import { ArrowRightIcon } from '@/components/auth/icons'
 import { BannerSmall, FlowButton, OTPInput, TextButton, type OTPInputState } from '@/components/ui'
 import { formatWait } from '@/lib/api-error'
+import { useCountdown } from '@/lib/use-countdown'
 
 const OTP_LENGTH = 6
 
@@ -33,32 +34,16 @@ function StepLoginVerify({
   onBack,
 }: StepLoginVerifyProps) {
   const [code, setCode] = useState('')
-  const [secondsLeft, setSecondsLeft] = useState(ttlSeconds)
+  const [secondsLeft, setSecondsLeft] = useCountdown(ttlSeconds)
   const [otpState, setOtpState] = useState<OTPInputState>('rest')
   const [errorText, setErrorText] = useState<string>()
   const [resendBanner, setResendBanner] = useState(false)
   const [submitting, setSubmitting] = useState(false)
-  const [resendCooldown, setResendCooldown] = useState(resendInSeconds)
+  const [resendCooldown, setResendCooldown] = useCountdown(resendInSeconds)
   const [resending, setResending] = useState(false)
 
   const canResend = resendCooldown <= 0 && !resending
   const expired = secondsLeft <= 0
-
-  useEffect(() => {
-    if (secondsLeft <= 0) return
-    const id = window.setTimeout(() => {
-      setSecondsLeft((prev) => Math.max(0, prev - 1))
-    }, 1000)
-    return () => window.clearTimeout(id)
-  }, [secondsLeft])
-
-  useEffect(() => {
-    if (resendCooldown <= 0) return
-    const id = window.setTimeout(() => {
-      setResendCooldown((prev) => Math.max(0, prev - 1))
-    }, 1000)
-    return () => window.clearTimeout(id)
-  }, [resendCooldown])
 
   async function handleResend() {
     if (!canResend) return

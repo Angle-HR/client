@@ -42,6 +42,7 @@ import {
   usePeople,
 } from '@/lib/queries'
 import { toShortId } from '@/lib/short-id'
+import { useSettledValue } from '@/lib/use-settled-value'
 
 import type { AnchorRect } from '@/components/jobs/floating'
 import type { FilterPopover } from '@/components/jobs/job-filters'
@@ -137,11 +138,7 @@ function JobsPage() {
   // What the API can narrow by itself goes to it; the page then applies the
   // whole search, filter and sort to what comes back, so anything the API
   // cannot express still works. Typing waits a moment before it asks.
-  const [settledSearch, setSettledSearch] = useState('')
-  useEffect(() => {
-    const timer = window.setTimeout(() => setSettledSearch(search), 300)
-    return () => window.clearTimeout(timer)
-  }, [search])
+  const settledSearch = useSettledValue(search)
   const serverQuery = useMemo(
     () => serverJobQuery({ search: settledSearch, filters, sort, people }),
     [settledSearch, filters, sort, people],

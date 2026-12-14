@@ -1,10 +1,11 @@
 'use client'
 
-import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { useEffect, useEffectEvent, useId, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 
 import { IconButton } from '../button/icon-button'
 import { MaskIcon } from '../icons/mask-icon'
+import { useFocusTrap } from '../shared/use-focus-trap'
 import { Overlay } from '../sidebar/overlay'
 
 interface ModalProps {
@@ -78,43 +79,25 @@ function Modal({
   const titleId = useId()
   const panelRef = useRef<HTMLDivElement>(null)
 
+  // Focus moves in, stays in, and goes back on close.
+  useFocusTrap(panelRef, open)
+
+  // A new onClose on each render doesn't restart the effect.
+  const close = useEffectEvent(() => onClose())
   useEffect(() => {
     if (!open) return
-    const previouslyFocused = document.activeElement as HTMLElement | null
-    panelRef.current?.focus()
-
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
-        // An open dropdown inside the dialog gets the first Escape.
-        if (panelRef.current?.querySelector('[aria-expanded="true"]')) return
-        // Stop other Escape handlers (e.g. clearing a selection) from also
-        // firing for the same key press.
-        event.stopPropagation()
-        onClose()
-        return
-      }
-      if (event.key !== 'Tab') return
-      const focusable = panelRef.current?.querySelectorAll<HTMLElement>(
-        'button:not([disabled]), [href], input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])',
-      )
-      if (!focusable || focusable.length === 0) return
-      const first = focusable[0]
-      const last = focusable[focusable.length - 1]
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault()
-        last?.focus()
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault()
-        first?.focus()
-      }
+      if (event.key !== 'Escape') return
+      // An open dropdown inside the dialog gets the first Escape.
+      if (panelRef.current?.querySelector('[aria-expanded="true"]')) return
+      // Stop other Escape handlers (e.g. clearing a selection) from also
+      // firing for the same key press.
+      event.stopPropagation()
+      close()
     }
-
     document.addEventListener('keydown', handleKeyDown, true)
-    return () => {
-      document.removeEventListener('keydown', handleKeyDown, true)
-      previouslyFocused?.focus()
-    }
-  }, [open, onClose])
+    return () => document.removeEventListener('keydown', handleKeyDown, true)
+  }, [open])
 
   if (!open || typeof document === 'undefined') return null
 

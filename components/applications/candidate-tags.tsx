@@ -33,19 +33,31 @@ function CandidateTags({
   const [open, setOpen] = useState(false)
   const [name, setName] = useState('')
   const wrapper = useRef<HTMLDivElement>(null)
+  const toggleButton = useRef<HTMLButtonElement>(null)
   const tags = useTags()
   const setTags = useSetApplicationTags(jobId)
   const createTag = useCreateTag()
   const appliedIds = applied.map((tag) => tag.id)
 
-  // A press outside the menu closes it.
+  // A press outside the menu closes it. So does Escape, before the panel
+  // behind sees it: the panel closes on the next one.
   useEffect(() => {
     if (!open) return
     function handlePress(event: MouseEvent): void {
       if (!wrapper.current?.contains(event.target as Node)) setOpen(false)
     }
+    function handleKey(event: KeyboardEvent): void {
+      if (event.key !== 'Escape') return
+      event.stopPropagation()
+      if (wrapper.current?.contains(document.activeElement)) toggleButton.current?.focus()
+      setOpen(false)
+    }
     document.addEventListener('mousedown', handlePress)
-    return () => document.removeEventListener('mousedown', handlePress)
+    document.addEventListener('keydown', handleKey, true)
+    return () => {
+      document.removeEventListener('mousedown', handlePress)
+      document.removeEventListener('keydown', handleKey, true)
+    }
   }, [open])
 
   function toggle(tagId: string, on: boolean): void {
@@ -82,6 +94,7 @@ function CandidateTags({
       ))}
       {canEdit ? (
         <button
+          ref={toggleButton}
           type="button"
           aria-haspopup="menu"
           aria-expanded={open}

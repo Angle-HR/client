@@ -42,6 +42,24 @@ const nextConfig: NextConfig = {
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
         ],
       },
+      // Icons, flags and illustrations: the browser keeps them for a day, then
+      // shows its copy while it checks for a new one (for up to a week). Their
+      // names don't change when the file does, so not longer. Only these
+      // folders: /dashboard on its own is the signed-in app.
+      ...[
+        '/dashboard/icons',
+        '/dashboard/avatars',
+        '/dashboard/illustration',
+        '/flags',
+        '/icons',
+        '/auth',
+        '/open-hr',
+      ].map((folder) => ({
+        source: `${folder}/:path*`,
+        headers: [
+          { key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800' },
+        ],
+      })),
       // Pages that carry or follow a secret (reset token, email being verified, invite token):
       // never send a Referer. Listed after the catch-all so this value wins.
       ...['/reset-password', '/verify', '/invite', '/invite/join'].map((source) => ({

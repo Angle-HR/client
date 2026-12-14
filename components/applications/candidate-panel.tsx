@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, type ReactElement } from 'react'
+import { useEffect, useEffectEvent, useRef, useState, type ReactElement } from 'react'
 
 import { CandidateActivity } from '@/components/applications/candidate-activity'
 import { CandidateCommunications } from '@/components/applications/candidate-communications'
@@ -16,6 +16,7 @@ import { ShortcutsDialog } from '@/components/applications/shortcuts-dialog'
 import { StageChip } from '@/components/applications/stage-chip'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 import { Avatar, Button, IconButton, Tabs, getInitials } from '@/components/ui'
+import { useFocusTrap } from '@/components/ui/shared/use-focus-trap'
 import { currentRoleFromAnswers } from '@/lib/applications/contact'
 import {
   disqualifyPlan,
@@ -38,6 +39,12 @@ const PANEL_TABS: ReadonlyArray<{ key: PanelTab; label: string }> = [
   { key: 'notes', label: 'Notes' },
   { key: 'activity', label: 'Activity log' },
 ]
+
+/**
+ * The arrow button last used to walk to another candidate. Each candidate is a
+ * new panel, so this lets the same button keep focus. Cleared on close.
+ */
+let walkedWith: 'Previous candidate' | 'Next candidate' | null = null
 
 /** Arrow keys belong to the field being typed in. */
 function isTyping(target: EventTarget | null): boolean {
@@ -121,6 +128,18 @@ function CandidatePanel({
   const previousId = index > 0 ? group[index - 1]?.id : undefined
   const nextId = index >= 0 && index < group.length - 1 ? group[index + 1]?.id : undefined
 
+  const panelRef = useRef<HTMLElement>(null)
+  // Focus moves into the panel, stays in it, and goes back to the row on close.
+  useFocusTrap(panelRef, true, () =>
+    walkedWith
+      ? panelRef.current?.querySelector<HTMLElement>(`[aria-label="${walkedWith}"]:not([disabled])`)
+      : null,
+  )
+  function close(): void {
+    walkedWith = null
+    onClose()
+  }
+
   const [tab, setTab] = useState<PanelTab>(initialTab)
   const [moveOpen, setMoveOpen] = useState(false)
   const [disqualifyOpen, setDisqualifyOpen] = useState(false)
@@ -141,69 +160,64 @@ function CandidatePanel({
   // D opens the Disqualify popover only where the button would be enabled (01, 03).
   const canOpenDisqualify = canDecide && canDisqualify
 
-  useEffect(() => {
-    function handleKey(event: KeyboardEvent): void {
-      if (event.defaultPrevented) return
-      const typing = isTyping(event.target)
-      // Ctrl/⌘ + / toggles the shortcuts dialog, typing or not (03).
-      if ((event.ctrlKey || event.metaKey) && event.key === '/') {
-        event.preventDefault()
-        setShortcutsOpen((open) => !open)
-        return
-      }
-      // The dialog takes the keys while it is open; the Modal handles its own Escape.
-      if (shortcutsOpen || event.ctrlKey || event.metaKey) return
-      // A field being typed in keeps its keys, except Alt/⌥ combinations.
-      if (typing && !event.altKey) return
-
-      if (event.altKey) {
-        // ⌥ changes the character, so the physical key is read.
-        const letter = event.code.replace('Key', '').toLowerCase()
-        if (letter === 'j' && nextId) onOpen(nextId)
-        else if (letter === 'k' && previousId) onOpen(previousId)
-        return
-      }
-
-      if (event.key === 'Escape') {
-        // The first Escape closes a menu, the next closes the panel.
-        if (moveOpen) setMoveOpen(false)
-        else if (disqualifyOpen) setDisqualifyOpen(false)
-        else onClose()
-        return
-      }
-      const key = event.key.toLowerCase()
-      if ((key === 'j' || event.key === 'ArrowRight') && nextId) onOpen(nextId)
-      else if ((key === 'k' || event.key === 'ArrowLeft') && previousId) onOpen(previousId)
-      else if (key === 'd' && canOpenDisqualify) {
-        setMoveOpen(false)
-        setDisqualifyOpen(true)
-      }
+  // Read at key time, so the listener is added once.
+  const handleKey = useEffectEvent((event: KeyboardEvent): void => {
+    if (event.defaultPrevented) return
+    const typing = isTyping(event.target)
+    // Ctrl/⌘ + / toggles the shortcuts dialog, typing or not (03).
+    if ((event.ctrlKey || event.metaKey) && event.key === '/') {
+      event.preventDefault()
+      setShortcutsOpen((open) => !open)
+      return
     }
-    document.addEventListener('keydown', handleKey)
-    return () => document.removeEventListener('keydown', handleKey)
-  }, [
-    moveOpen,
-    disqualifyOpen,
-    shortcutsOpen,
-    canOpenDisqualify,
-    nextId,
-    previousId,
-    onClose,
-    onOpen,
-  ])
+    // The dialog takes the keys while it is open; the Modal handles its own Escape.
+    if (shortcutsOpen || event.ctrlKey || event.metaKey) return
+    // A field being typed in keeps its keys, except Alt/⌥ combinations.
+    if (typing && !event.altKey) return
+
+    if (event.altKey) {
+      // ⌥ changes the character, so the physical key is read.
+      const letter = event.code.replace('Key', '').toLowerCase()
+      if (letter === 'j' && nextId) onOpen(nextId)
+      else if (letter === 'k' && previousId) onOpen(previousId)
+      return
+    }
+
+    if (event.key === 'Escape') {
+      // The first Escape closes a menu, the next closes the panel.
+      if (moveOpen) setMoveOpen(false)
+      else if (disqualifyOpen) setDisqualifyOpen(false)
+      else close()
+      return
+    }
+    const key = event.key.toLowerCase()
+    if ((key === 'j' || event.key === 'ArrowRight') && nextId) onOpen(nextId)
+    else if ((key === 'k' || event.key === 'ArrowLeft') && previousId) onOpen(previousId)
+    else if (key === 'd' && canOpenDisqualify) {
+      setMoveOpen(false)
+      setDisqualifyOpen(true)
+    }
+  })
+  useEffect(() => {
+    const listener = (event: KeyboardEvent): void => handleKey(event)
+    document.addEventListener('keydown', listener)
+    return () => document.removeEventListener('keydown', listener)
+  }, [])
 
   return (
     <>
       <div
         aria-hidden="true"
-        onClick={onClose}
+        onClick={close}
         className="fixed inset-0 z-40 bg-[var(--color-black-6)]"
       />
       <aside
+        ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-label={name || 'Candidate'}
-        className="fixed inset-y-0 right-0 z-50 flex w-[min(910px,100%)] flex-col bg-bg-primary shadow-lg"
+        tabIndex={-1}
+        className="fixed inset-y-0 right-0 z-50 flex w-[min(910px,100%)] flex-col bg-bg-primary shadow-lg outline-none"
       >
         <div className="flex h-[49px] shrink-0 items-center justify-between border-b-[0.5px] border-border-transparent-medium pr-[18px] pl-[18px]">
           <p className="flex min-w-0 items-center gap-[4px] truncate text-body-xs leading-19_2 text-text-secondary">
@@ -233,7 +247,7 @@ function CandidatePanel({
               variant="tertiary"
               size="sm"
               aria-label="Close"
-              onClick={onClose}
+              onClick={close}
               icon={<DashboardIcon name="x-mark-solid" size={14} />}
             />
           </div>
@@ -245,7 +259,11 @@ function CandidatePanel({
             size="sm"
             aria-label="Previous candidate"
             disabled={!previousId}
-            onClick={() => previousId && onOpen(previousId)}
+            onClick={() => {
+              if (!previousId) return
+              walkedWith = 'Previous candidate'
+              onOpen(previousId)
+            }}
             icon={<DashboardIcon name="chevron-left-solid" size={14} />}
           />
           <IconButton
@@ -253,7 +271,11 @@ function CandidatePanel({
             size="sm"
             aria-label="Next candidate"
             disabled={!nextId}
-            onClick={() => nextId && onOpen(nextId)}
+            onClick={() => {
+              if (!nextId) return
+              walkedWith = 'Next candidate'
+              onOpen(nextId)
+            }}
             icon={<DashboardIcon name="chevron-right-solid" size={14} />}
           />
           {stage ? <StageChip kind={stage.kind} name={stage.name} /> : null}
