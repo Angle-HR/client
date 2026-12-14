@@ -1,5 +1,3 @@
-import { toIsoDate } from './actions'
-
 import type { ApiJobBody } from './api-types'
 import type { JobEmploymentType, JobManager } from './types'
 
@@ -60,15 +58,6 @@ function sortTemplates(templates: JobTemplate[], sort: TemplateSort): JobTemplat
   }
 }
 
-/** The template after one more use today. */
-function markTemplateUsed(template: JobTemplate, today: Date): JobTemplate {
-  return {
-    ...template,
-    timesUsed: template.timesUsed + 1,
-    lastUsedAt: toIsoDate(today),
-  }
-}
-
 /** Pinned first, then everything else — the order the designer's note sets. Empty groups are dropped. */
 function groupTemplates(templates: JobTemplate[]): TemplateGroup[] {
   const groups: TemplateGroup[] = [
@@ -89,51 +78,6 @@ function searchTemplates(templates: JobTemplate[], query: string): JobTemplate[]
       template.department.toLowerCase().includes(term),
   )
   return [...inTitle, ...inDepartment]
-}
-
-/** "Frontend Developer" → "Frontend Developer-2", stepping past names already taken. */
-function duplicateName(title: string, taken: string[]): string {
-  const base = title.replace(/-\d+$/, '')
-  let suffix = 2
-  while (taken.includes(`${base}-${suffix}`)) suffix += 1
-  return `${base}-${suffix}`
-}
-
-/** Copies of the given templates, owned by the current user, unpinned and unused. */
-function duplicateTemplates(
-  all: JobTemplate[],
-  ids: string[],
-  me: JobManager,
-  stamp: number,
-): JobTemplate[] {
-  const taken = all.map((template) => template.title)
-  return all
-    .filter((template) => ids.includes(template.id))
-    .map((template, index) => {
-      const title = duplicateName(template.title, taken)
-      taken.push(title)
-      return {
-        ...template,
-        id: `${template.id}-copy-${stamp}-${index}`,
-        title,
-        createdBy: me,
-        ownedByMe: true,
-        pinned: false,
-        timesUsed: 0,
-      }
-    })
-}
-
-/** Splits a delete request into what may be deleted and what is not the user's to delete. */
-function partitionDeletable(
-  all: JobTemplate[],
-  ids: string[],
-): { deletable: string[]; blocked: number } {
-  const chosen = all.filter((template) => ids.includes(template.id))
-  return {
-    deletable: chosen.filter((template) => template.ownedByMe).map((template) => template.id),
-    blocked: chosen.filter((template) => !template.ownedByMe).length,
-  }
 }
 
 function exportTemplates(templates: JobTemplate[], format: 'csv' | 'json'): string {
@@ -190,39 +134,11 @@ function validateTemplateDetails(
   return errors
 }
 
-/** The template a job's details become when they are saved as one. */
-function templateFromDetails(
-  details: TemplateDetails,
-  job: { department: string; employmentType: JobEmploymentType },
-  owner: JobManager,
-  id: string,
-  today: string,
-): JobTemplate {
-  return {
-    id,
-    title: details.name.trim(),
-    description: details.description.trim() || undefined,
-    department: job.department,
-    employmentType: job.employmentType,
-    createdBy: owner,
-    visibility: details.shared ? 'Everyone' : 'Just me',
-    timesUsed: 0,
-    lastUsedAt: today,
-    pinned: false,
-    ownedByMe: true,
-  }
-}
-
 export {
-  templateFromDetails,
   validateTemplateDetails,
   TEMPLATE_SORTS,
-  duplicateName,
-  duplicateTemplates,
   exportTemplates,
   groupTemplates,
-  markTemplateUsed,
-  partitionDeletable,
   searchTemplates,
   sortTemplates,
 }
