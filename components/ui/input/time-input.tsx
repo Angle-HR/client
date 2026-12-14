@@ -439,7 +439,7 @@ function TimeInput({
                 openList()
               }
             }}
-            className={`${fieldClass} cursor-pointer text-left outline-none ${BUTTON_FOCUS}`}
+            className={`${fieldClass} text-left outline-none ${BUTTON_FOCUS}`}
           >
             <span id={valueId} className="sr-only">
               {chosen || 'No time set'}

@@ -438,7 +438,7 @@ function JobsPage() {
                 setSearch('')
                 setFilters([])
               }}
-              className="flex h-[24px] cursor-pointer items-center gap-[4px] rounded-sm-7 px-[8px] text-body-s leading-19_5 font-medium text-text-tertiary transition-colors hover:bg-bg-transparent-light hover:text-text-primary"
+              className="flex h-[24px] items-center gap-[4px] rounded-sm-7 px-[8px] text-body-s leading-19_5 font-medium text-text-tertiary transition-colors hover:bg-bg-transparent-light hover:text-text-primary"
             >
               <DashboardIcon name="x-mark-solid" size={14} />
               Clear Filters

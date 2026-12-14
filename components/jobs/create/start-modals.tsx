@@ -94,7 +94,7 @@ function StartJobModal({ onContinue, onClose }: StartJobModalProps) {
               aria-checked={selected}
               disabled={option.comingSoon}
               onClick={() => option.value !== 'ai' && setChoice(option.value)}
-              className={`flex h-[70px] w-full items-center gap-[14px] rounded-[16px] p-[16px] text-left outline-1 -outline-offset-1 transition-colors disabled:cursor-not-allowed ${selected ? 'bg-blue-alpha-5 outline-border-input-focus' : 'cursor-pointer bg-bg-transparent-lighter outline-transparent hover:bg-bg-transparent-light disabled:hover:bg-bg-transparent-lighter'}`}
+              className={`flex h-[70px] w-full items-center gap-[14px] rounded-[16px] p-[16px] text-left outline-1 -outline-offset-1 transition-colors disabled:cursor-not-allowed ${selected ? 'bg-blue-alpha-5 outline-border-input-focus' : 'bg-bg-transparent-lighter outline-transparent hover:bg-bg-transparent-light disabled:hover:bg-bg-transparent-lighter'}`}
             >
               <StartThumbnail kind={option.value} />
               <span className="flex min-w-0 flex-1 flex-col gap-[2px]">
@@ -189,7 +189,7 @@ function ChooseTemplateModal({
             onClick={(event) =>
               setSortAnchor(toAnchor(event.currentTarget.getBoundingClientRect()))
             }
-            className="flex h-[22px] cursor-pointer items-center gap-[2px] rounded-sm-6 px-[6px] text-body-xs leading-none text-text-secondary transition-colors hover:bg-bg-transparent-light hover:text-text-primary"
+            className="flex h-[22px] items-center gap-[2px] rounded-sm-6 px-[6px] text-body-xs leading-none text-text-secondary transition-colors hover:bg-bg-transparent-light hover:text-text-primary"
           >
             <DashboardIcon name="bars-arrow-up-solid" size={10} />
             {sortLabel}
@@ -286,7 +286,7 @@ function ChooseTemplateModal({
         <button
           type="button"
           onClick={onOpenTemplates}
-          className="flex h-[23px] cursor-pointer items-center gap-[2px] rounded-sm-6 px-[6px] text-body-s leading-none text-text-secondary transition-colors hover:bg-bg-transparent-light hover:text-text-primary"
+          className="flex h-[23px] items-center gap-[2px] rounded-sm-6 px-[6px] text-body-s leading-none text-text-secondary transition-colors hover:bg-bg-transparent-light hover:text-text-primary"
         >
           <DashboardIcon name="table-cells-solid" size={11} />
           Templates table

@@ -242,7 +242,7 @@ function EditableItemAdd({
     <button
       type={type}
       {...props}
-      className={`${BOX} ${padded ? PADDING.padded : PADDING.flush} ${STROKE.rest} cursor-pointer text-left focus-visible:outline-solid focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-bg-selection-controls-selected ${className}`}
+      className={`${BOX} ${padded ? PADDING.padded : PADDING.flush} ${STROKE.rest} text-left focus-visible:outline-solid focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-bg-selection-controls-selected ${className}`}
     >
       <span className={`flex items-center opacity-30 ${rowFor(control)}`}>
         <Glyph control={control} checked={false} faded />

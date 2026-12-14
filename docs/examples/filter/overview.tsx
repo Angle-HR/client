@@ -72,7 +72,7 @@ export default function FilterOverview() {
       <div className="flex h-[300px] items-start">
         <button
           type="button"
-          className="cursor-pointer text-body-s text-text-secondary underline"
+          className="text-body-s text-text-secondary underline"
           onClick={() => setRemoved(false)}
         >
           Put the filter back

@@ -27,7 +27,7 @@ const SEGMENT_BASE =
  * and a 1px blue inside outline, as tabs have.
  */
 const SEGMENT_INTERACTIVE =
-  'cursor-pointer hover:bg-bg-transparent-light aria-expanded:bg-bg-transparent-light focus-visible:bg-bg-transparent-light focus-visible:outline-solid focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-bg-selection-controls-selected'
+  'hover:bg-bg-transparent-light aria-expanded:bg-bg-transparent-light focus-visible:bg-bg-transparent-light focus-visible:outline-solid focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-bg-selection-controls-selected'
 
 /** A pinned look, for the docs' state grids. */
 const SEGMENT_PINNED: Record<FilterSegmentState, string> = {

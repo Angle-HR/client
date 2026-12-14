@@ -74,7 +74,7 @@ const Toggle = forwardRef<HTMLButtonElement, ToggleProps>(function Toggle(
     state,
     // Figma State=Focus: the hover stroke plus a blue ring 2px outside (see focus.ts).
     TOGGLE_FOCUS_RING,
-    disabled ? 'cursor-not-allowed' : 'cursor-pointer',
+    disabled ? 'cursor-not-allowed' : '',
     className,
   ].join(' ')
 

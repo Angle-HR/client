@@ -143,7 +143,7 @@ function CompanySelector({
         aria-label={collapsed ? currentCompany.name : undefined}
         // Figma's items row hugs its content (the toggle's frame takes the
         // rest): hover is bg/Transparent/lighter, 50ms ease in, out ease out.
-        className={`flex h-[28px] cursor-pointer items-center rounded-sm-8 px-[8px] text-left transition-colors duration-50 ease-figma-out hover:bg-bg-transparent-lighter hover:ease-figma-in ${
+        className={`flex h-[28px] items-center rounded-sm-8 px-[8px] text-left transition-colors duration-50 ease-figma-out hover:bg-bg-transparent-lighter hover:ease-figma-in ${
           collapsed ? 'shrink-0' : 'min-w-0'
         }`}
       >

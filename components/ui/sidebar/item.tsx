@@ -183,7 +183,7 @@ function SidebarItem({
   }
 
   return (
-    <button type="button" className={`${sharedClasses} cursor-pointer text-left`} {...sharedProps}>
+    <button type="button" className={`${sharedClasses} text-left`} {...sharedProps}>
       {content}
     </button>
   )

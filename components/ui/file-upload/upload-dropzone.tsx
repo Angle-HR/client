@@ -115,7 +115,7 @@ function UploadDropzone({
         disabled={disabled}
         onClick={onOpen}
         {...drop}
-        className={`group/upload flex size-[72px] shrink-0 cursor-pointer items-center justify-center disabled:cursor-not-allowed ${BOX(error)}`}
+        className={`group/upload flex size-[72px] shrink-0 items-center justify-center disabled:cursor-not-allowed ${BOX(error)}`}
       >
         <MaskIcon
           src={`/dashboard/icons/${smallIcon}.svg`}
@@ -138,7 +138,7 @@ function UploadDropzone({
         disabled={disabled}
         onClick={onOpen}
         {...drop}
-        className={`flex h-[90px] w-full max-w-[300px] cursor-pointer flex-col items-center justify-center gap-[14px] disabled:cursor-not-allowed ${BOX(error)}`}
+        className={`flex h-[90px] w-full max-w-[300px] flex-col items-center justify-center gap-[14px] disabled:cursor-not-allowed ${BOX(error)}`}
       >
         <MaskIcon
           src={`/dashboard/icons/${mediumIcon}.svg`}

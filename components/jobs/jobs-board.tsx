@@ -212,7 +212,7 @@ function BoardColumn({
           aria-haspopup="menu"
           aria-expanded={menuOpen}
           onClick={(event) => onOpenMenu(group.status, event.currentTarget.getBoundingClientRect())}
-          className={`inline-flex cursor-pointer items-center justify-center rounded-xs-4 p-[6px] transition-colors hover:bg-bg-transparent-light hover:text-text-primary ${menuOpen ? 'bg-bg-transparent-light text-text-primary' : 'text-text-secondary'}`}
+          className={`inline-flex items-center justify-center rounded-xs-4 p-[6px] transition-colors hover:bg-bg-transparent-light hover:text-text-primary ${menuOpen ? 'bg-bg-transparent-light text-text-primary' : 'text-text-secondary'}`}
         >
           <DashboardIcon name="ellipsis-horizontal-solid" size={10} />
         </button>
