@@ -1,10 +1,11 @@
 'use client'
 
-import { useEffect, useEffectEvent, useId, useRef, type ReactNode } from 'react'
+import { useId, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 
 import { IconButton } from '../button/icon-button'
 import { MaskIcon } from '../icons/mask-icon'
+import { useDismiss } from '../shared/use-dismiss'
 import { useFocusTrap } from '../shared/use-focus-trap'
 import { Overlay } from '../sidebar/overlay'
 
@@ -82,22 +83,9 @@ function Modal({
   // Focus moves in, stays in, and goes back on close.
   useFocusTrap(panelRef, open)
 
-  // A new onClose on each render doesn't restart the effect.
-  const close = useEffectEvent(() => onClose())
-  useEffect(() => {
-    if (!open) return
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key !== 'Escape') return
-      // An open dropdown inside the dialog gets the first Escape.
-      if (panelRef.current?.querySelector('[aria-expanded="true"]')) return
-      // Stop other Escape handlers (e.g. clearing a selection) from also
-      // firing for the same key press.
-      event.stopPropagation()
-      close()
-    }
-    document.addEventListener('keydown', handleKeyDown, true)
-    return () => document.removeEventListener('keydown', handleKeyDown, true)
-  }, [open])
+  // Escape closes it, once any menu opened inside it has closed (a menu
+  // opened later takes Escape first). The overlay takes the presses outside.
+  useDismiss(open, { outsidePress: false, onDismiss: onClose })
 
   if (!open || typeof document === 'undefined') return null
 

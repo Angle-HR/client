@@ -16,6 +16,7 @@ import { FloatingInput, FloatingInputSection } from '../floating-input/floating-
 import { FLOATING_PANEL } from '../floating-input/floating-input.figma'
 import { MaskIcon } from '../icons/mask-icon'
 import { ListItemSelected } from '../list/list-item-selected'
+import { useDismiss } from '../shared/use-dismiss'
 
 import {
   SEGMENT_FIELD_STATES,
@@ -273,12 +274,13 @@ function TimeInput({
     setOpen(true)
   }
 
+  function trigger() {
+    return withButton ? buttonSlotRef.current?.querySelector('button') : fieldButtonRef.current
+  }
+
   function closeToButton() {
     setOpen(false)
-    const trigger = withButton
-      ? buttonSlotRef.current?.querySelector('button')
-      : fieldButtonRef.current
-    trigger?.focus()
+    trigger()?.focus()
   }
 
   function pick(index: number) {
@@ -287,14 +289,12 @@ function TimeInput({
     closeToButton()
   }
 
-  useEffect(() => {
-    if (!open) return
-    function onPointerDown(event: PointerEvent) {
-      if (!wrapperRef.current?.contains(event.target as Node)) setOpen(false)
-    }
-    document.addEventListener('pointerdown', onPointerDown)
-    return () => document.removeEventListener('pointerdown', onPointerDown)
-  }, [open])
+  // The list handles its own Escape; this one is for focus outside it.
+  useDismiss(open, {
+    inside: [wrapperRef],
+    onDismiss: () => setOpen(false),
+    returnFocus: trigger,
+  })
 
   // Handled keys are marked done, so the Floating Input's own keys stand aside.
   function onListKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {

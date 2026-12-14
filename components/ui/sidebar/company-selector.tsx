@@ -2,7 +2,6 @@
 
 import {
   Fragment,
-  useEffect,
   useId,
   useRef,
   useState,
@@ -17,6 +16,7 @@ import { ListItemDefault } from '../list/list-item-default'
 import { ListItemSelected } from '../list/list-item-selected'
 import { ListItemWithIcon } from '../list/list-item-with-icon'
 import { Divider } from '../notification/divider'
+import { useDismiss } from '../shared/use-dismiss'
 import { usePresence } from '../shared/use-presence'
 import { Slots } from '../slots/slots'
 
@@ -90,6 +90,7 @@ function CompanySelector({
   className = '',
 }: CompanySelectorProps) {
   const wrapperRef = useRef<HTMLDivElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
   const [internalOpen, setInternalOpen] = useState(false)
   const open = controlledOpen ?? internalOpen
   const [submenuKey, setSubmenuKey] = useState<string | null>(null)
@@ -102,22 +103,11 @@ function CompanySelector({
     if (!next) setSubmenuKey(null)
   }
 
-  useEffect(() => {
-    if (!open) return
-    function onDocClick(e: MouseEvent) {
-      if (wrapperRef.current && !wrapperRef.current.contains(e.target as Node)) setOpen(false)
-    }
-    function onKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') setOpen(false)
-    }
-    document.addEventListener('mousedown', onDocClick)
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('mousedown', onDocClick)
-      document.removeEventListener('keydown', onKey)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open])
+  useDismiss(open, {
+    inside: [wrapperRef],
+    onDismiss: () => setOpen(false),
+    returnFocus: () => triggerRef.current,
+  })
 
   const menuMounted = usePresence(open, MENU_MS)
   // The flyout keeps the last submenu it showed while it fades out.
@@ -135,6 +125,7 @@ function CompanySelector({
       } ${className}`}
     >
       <button
+        ref={triggerRef}
         type="button"
         onClick={() => setOpen(!open)}
         aria-haspopup="listbox"

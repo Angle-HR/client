@@ -11,6 +11,8 @@ import {
   type ReactNode,
 } from 'react'
 
+import { useDismiss } from '../shared/use-dismiss'
+
 import type { FilterSegmentState } from './filter.figma'
 
 /**
@@ -96,28 +98,16 @@ const FilterSegment = forwardRef<HTMLButtonElement, FilterSegmentProps>(function
 
   const showMenu = open && menu !== undefined && menu !== null
 
-  // Close on Escape or a press outside, while open.
-  useEffect(() => {
-    if (!showMenu || !onOpenChange) return
-    const close = onOpenChange
-    function onPointerDown(event: PointerEvent) {
-      if (wrapper.current?.contains(event.target as Node)) return
-      restoreFocus.current = false
-      close(false)
-    }
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key !== 'Escape' || event.defaultPrevented) return
-      event.preventDefault()
-      restoreFocus.current = true
-      close(false)
-    }
-    document.addEventListener('pointerdown', onPointerDown)
-    document.addEventListener('keydown', onKeyDown)
-    return () => {
-      document.removeEventListener('pointerdown', onPointerDown)
-      document.removeEventListener('keydown', onKeyDown)
-    }
-  }, [showMenu, onOpenChange])
+  // Close on Escape (focus goes back to the segment) or a press outside
+  // (focus stays where the press put it), while open.
+  useDismiss(showMenu && onOpenChange !== undefined, {
+    inside: [wrapper],
+    onDismiss: (reason) => {
+      if (reason === 'outside') restoreFocus.current = false
+      onOpenChange?.(false)
+    },
+    returnFocus: () => button.current,
+  })
 
   // On open, a menu without a search takes focus on its list, so the arrow
   // keys work at once (a search focuses itself).

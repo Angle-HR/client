@@ -1,10 +1,11 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 import { Button, ListItemSelected, TextButton, TextInput, Toggle } from '@/components/ui'
 import { FloatingInput, FloatingInputSection } from '@/components/ui/floating-input'
+import { useDismiss } from '@/components/ui/shared/use-dismiss'
 import {
   QUESTION_TYPES,
   changeQuestionType,
@@ -144,20 +145,20 @@ function TypePicker({
 }) {
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
 
   // A click anywhere else closes the list, as the dropdown does in the design.
-  useEffect(() => {
-    if (!open) return
-    function handlePointerDown(event: PointerEvent) {
-      if (!root.current?.contains(event.target as Node)) setOpen(false)
-    }
-    document.addEventListener('pointerdown', handlePointerDown)
-    return () => document.removeEventListener('pointerdown', handlePointerDown)
-  }, [open])
+  // Not in Figma: Escape closes it too.
+  useDismiss(open, {
+    inside: [root],
+    onDismiss: () => setOpen(false),
+    returnFocus: () => trigger.current,
+  })
 
   return (
     <div ref={root} className="relative self-start">
       <button
+        ref={trigger}
         type="button"
         aria-haspopup="listbox"
         aria-expanded={open}

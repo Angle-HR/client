@@ -17,6 +17,7 @@ import { ListItemDefault } from '../list/list-item-default'
 import { ListItemMultiSelect } from '../list/list-item-multi-select'
 import { ListItemSelected } from '../list/list-item-selected'
 import { Divider } from '../notification/divider'
+import { useDismiss } from '../shared/use-dismiss'
 import { Slots } from '../slots/slots'
 import { Chip } from '../tags/chip'
 import { Tag } from '../tags/tag'
@@ -202,21 +203,11 @@ function InputSelection({
     return () => clearTimeout(timeout)
   }, [open, instant])
 
-  useEffect(() => {
-    if (!open) return
-    function onDocClick(e: MouseEvent) {
-      if (wrapperRef.current && !wrapperRef.current.contains(e.target as Node)) setOpen(false)
-    }
-    function onKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') openList(false, true)
-    }
-    document.addEventListener('mousedown', onDocClick)
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('mousedown', onDocClick)
-      document.removeEventListener('keydown', onKey)
-    }
-  }, [open])
+  // Escape closes it at once; a press outside lets it fade.
+  useDismiss(open, {
+    inside: [wrapperRef],
+    onDismiss: (reason) => (reason === 'escape' ? openList(false, true) : setOpen(false)),
+  })
 
   function commit(next: string | string[]) {
     if (controlledValue === undefined) setInternalValue(next)

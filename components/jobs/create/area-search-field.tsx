@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 
 import { HelperText, ListItemLocation, SelectionField } from '@/components/ui'
+import { useDismiss } from '@/components/ui/shared/use-dismiss'
 import { autocompleteAddresses, isGooglePlacesConfigured } from '@/lib/google-places'
 import { AREA_OPTIONS } from '@/lib/jobs/draft'
 
@@ -65,21 +66,7 @@ function AreaSearchField({ chosen, onSelect }: AreaSearchFieldProps) {
     }
   }, [query])
 
-  useEffect(() => {
-    if (!open) return
-    function onPointerDown(event: MouseEvent) {
-      if (!containerRef.current?.contains(event.target as Node)) setOpen(false)
-    }
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') setOpen(false)
-    }
-    window.addEventListener('mousedown', onPointerDown)
-    window.addEventListener('keydown', onKeyDown)
-    return () => {
-      window.removeEventListener('mousedown', onPointerDown)
-      window.removeEventListener('keydown', onKeyDown)
-    }
-  }, [open])
+  useDismiss(open, { inside: [containerRef], onDismiss: () => setOpen(false) })
 
   const suggestions = results.filter((place) => !chosen.includes(place))
 

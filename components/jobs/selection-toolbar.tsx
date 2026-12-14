@@ -1,9 +1,10 @@
 'use client'
 
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 import { JOB_STATUS_META } from '@/components/jobs/job-status'
+import { useDismiss } from '@/components/ui/shared/use-dismiss'
 
 import type { JobStatus } from '@/lib/jobs/types'
 
@@ -92,22 +93,13 @@ function SelectionToolbar({
   const rootRef = useRef<HTMLDivElement>(null)
 
   // Escape closes an open menu first, and only then drops the selection.
-  useEffect(() => {
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key !== 'Escape') return
-      if (menu) setMenu(null)
-      else onClear()
-    }
-    function handlePointerDown(event: PointerEvent) {
-      if (menu && !rootRef.current?.contains(event.target as Node)) setMenu(null)
-    }
-    document.addEventListener('keydown', handleKeyDown)
-    document.addEventListener('pointerdown', handlePointerDown)
-    return () => {
-      document.removeEventListener('keydown', handleKeyDown)
-      document.removeEventListener('pointerdown', handlePointerDown)
-    }
-  }, [menu, onClear])
+  // (Inner layer first: two opened together stack in reverse.)
+  useDismiss(menu !== null, {
+    inside: [rootRef],
+    onDismiss: () => setMenu(null),
+    returnFocus: () => rootRef.current?.querySelector<HTMLElement>('[aria-expanded="true"]'),
+  })
+  useDismiss(true, { outsidePress: false, onDismiss: onClear })
 
   const run = (action?: () => void) => () => {
     setMenu(null)

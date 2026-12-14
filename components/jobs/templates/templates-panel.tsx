@@ -2,7 +2,7 @@
 
 import { useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 import { clampLeft, toAnchor } from '@/components/jobs/floating'
@@ -33,6 +33,7 @@ import {
   TextInput,
 } from '@/components/ui'
 import { FloatingInputSection } from '@/components/ui/floating-input'
+import { useDismiss } from '@/components/ui/shared/use-dismiss'
 import { apiMessage } from '@/lib/jobs/api'
 import { exportTemplates, groupTemplates, searchTemplates } from '@/lib/jobs/templates'
 import { useJobTemplates } from '@/lib/queries'
@@ -280,14 +281,7 @@ function TemplatesPanel({ view, search }: TemplatesPanelProps) {
   }, [])
 
   // Escape drops the selection, as it does for jobs.
-  useEffect(() => {
-    if (selectedIds.size === 0) return
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') clearSelection()
-    }
-    document.addEventListener('keydown', handleKeyDown)
-    return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [selectedIds.size, clearSelection])
+  useDismiss(selectedIds.size > 0, { outsidePress: false, onDismiss: clearSelection })
 
   function select(id: string, range: boolean) {
     setSelectedIds((previous) => {

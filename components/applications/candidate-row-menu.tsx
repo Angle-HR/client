@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom'
 
 import { StageAvatar } from '@/components/applications/stage-chip'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
+import { useDismiss } from '@/components/ui/shared/use-dismiss'
 import { moveOptionsFor } from '@/lib/applications/stages'
 
 import type { Applicant } from '@/lib/applications/api'
@@ -89,35 +90,31 @@ function CandidateRowMenu({
   const menuRef = useRef<HTMLUListElement>(null)
   const name = row.name || row.email
 
-  // A press outside, Escape or a scroll closes the menu.
+  function close(): void {
+    setOpen(false)
+    setSubmenu(false)
+  }
+
+  // A press outside or Escape closes the menu.
+  useDismiss(open, {
+    inside: [buttonRef, menuRef],
+    onDismiss: close,
+    returnFocus: () => buttonRef.current,
+  })
+  // So does a scroll: the menu is fixed, so it would be left behind.
   useEffect(() => {
     if (!open) return
-    function close(): void {
+    function onScroll(): void {
       setOpen(false)
       setSubmenu(false)
     }
-    function handlePress(event: MouseEvent): void {
-      const target = event.target as Node
-      if (buttonRef.current?.contains(target) || menuRef.current?.contains(target)) return
-      close()
-    }
-    function handleKey(event: KeyboardEvent): void {
-      if (event.key === 'Escape') close()
-    }
-    document.addEventListener('mousedown', handlePress)
-    document.addEventListener('keydown', handleKey)
-    window.addEventListener('scroll', close, true)
-    return () => {
-      document.removeEventListener('mousedown', handlePress)
-      document.removeEventListener('keydown', handleKey)
-      window.removeEventListener('scroll', close, true)
-    }
+    window.addEventListener('scroll', onScroll, true)
+    return () => window.removeEventListener('scroll', onScroll, true)
   }, [open])
 
   function toggle(): void {
     if (open) {
-      setOpen(false)
-      setSubmenu(false)
+      close()
       return
     }
     const rect = buttonRef.current?.getBoundingClientRect()
@@ -126,8 +123,7 @@ function CandidateRowMenu({
   }
 
   function choose(action: () => void): void {
-    setOpen(false)
-    setSubmenu(false)
+    close()
     action()
   }
 

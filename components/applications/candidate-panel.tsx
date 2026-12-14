@@ -16,6 +16,7 @@ import { ShortcutsDialog } from '@/components/applications/shortcuts-dialog'
 import { StageChip } from '@/components/applications/stage-chip'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 import { Avatar, Button, IconButton, Tabs, getInitials } from '@/components/ui'
+import { useDismiss } from '@/components/ui/shared/use-dismiss'
 import { useFocusTrap } from '@/components/ui/shared/use-focus-trap'
 import { currentRoleFromAnswers } from '@/lib/applications/contact'
 import {
@@ -183,13 +184,6 @@ function CandidatePanel({
       return
     }
 
-    if (event.key === 'Escape') {
-      // The first Escape closes a menu, the next closes the panel.
-      if (moveOpen) setMoveOpen(false)
-      else if (disqualifyOpen) setDisqualifyOpen(false)
-      else close()
-      return
-    }
     const key = event.key.toLowerCase()
     if ((key === 'j' || event.key === 'ArrowRight') && nextId) onOpen(nextId)
     else if ((key === 'k' || event.key === 'ArrowLeft') && previousId) onOpen(previousId)
@@ -203,6 +197,15 @@ function CandidatePanel({
     document.addEventListener('keydown', listener)
     return () => document.removeEventListener('keydown', listener)
   }, [])
+  // Escape closes the panel once its menus and dialogs are closed (each takes
+  // its own Escape first). Not while typing in one of its fields, as with the
+  // other keys.
+  useDismiss(true, {
+    outsidePress: false,
+    onDismiss: close,
+    takesEscape: (event) =>
+      !isTyping(event.target) && !event.altKey && !event.ctrlKey && !event.metaKey,
+  })
 
   return (
     <>

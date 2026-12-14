@@ -1,10 +1,11 @@
 'use client'
 
-import { useEffect, useRef, type ReactElement } from 'react'
+import { useRef, type ReactElement } from 'react'
 
 import { StageAvatar } from '@/components/applications/stage-chip'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 import { Button } from '@/components/ui'
+import { useDismiss } from '@/components/ui/shared/use-dismiss'
 
 import type { PipelineStage } from '@/lib/applications/pipeline'
 
@@ -33,20 +34,19 @@ function MoveToMenu({
   disabled,
 }: MoveToMenuProps): ReactElement {
   const wrapper = useRef<HTMLDivElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
 
-  // A press outside the menu closes it.
-  useEffect(() => {
-    if (!open) return
-    function handlePress(event: MouseEvent): void {
-      if (!wrapper.current?.contains(event.target as Node)) onOpenChange(false)
-    }
-    document.addEventListener('mousedown', handlePress)
-    return () => document.removeEventListener('mousedown', handlePress)
-  }, [open, onOpenChange])
+  // A press outside the menu or Escape closes it.
+  useDismiss(open, {
+    inside: [wrapper],
+    onDismiss: () => onOpenChange(false),
+    returnFocus: () => trigger.current,
+  })
 
   return (
     <div ref={wrapper} className="relative">
       <Button
+        ref={trigger}
         variant="primary"
         accent="blue"
         size="sm"

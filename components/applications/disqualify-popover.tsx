@@ -1,10 +1,11 @@
 'use client'
 
-import { useEffect, useRef, useState, type ReactElement } from 'react'
+import { useRef, useState, type ReactElement } from 'react'
 
 import { NoteField, ReasonField } from '@/components/applications/disqualify-dialog'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 import { Button, Checkbox, TextButton } from '@/components/ui'
+import { useDismiss } from '@/components/ui/shared/use-dismiss'
 import { reasonNeedsNote, type DisqualifyReason } from '@/lib/applications/pipeline'
 import { disqualifyNote } from '@/lib/applications/stages'
 
@@ -33,20 +34,19 @@ function DisqualifyPopover({
   onConfirm,
 }: DisqualifyPopoverProps): ReactElement {
   const wrapper = useRef<HTMLDivElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
 
-  // A press outside the popover closes it.
-  useEffect(() => {
-    if (!open) return
-    function handlePress(event: MouseEvent): void {
-      if (!wrapper.current?.contains(event.target as Node)) onOpenChange(false)
-    }
-    document.addEventListener('mousedown', handlePress)
-    return () => document.removeEventListener('mousedown', handlePress)
-  }, [open, onOpenChange])
+  // A press outside the popover or Escape closes it.
+  useDismiss(open, {
+    inside: [wrapper],
+    onDismiss: () => onOpenChange(false),
+    returnFocus: () => trigger.current,
+  })
 
   return (
     <div ref={wrapper} className="relative">
       <Button
+        ref={trigger}
         variant="secondary"
         accent="red"
         size="sm"

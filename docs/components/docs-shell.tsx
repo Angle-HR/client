@@ -6,6 +6,7 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode 
 import { IconButton } from '@/components/ui/button'
 import { MaskIcon } from '@/components/ui/icons'
 import { Divider } from '@/components/ui/notification/divider'
+import { useDismiss } from '@/components/ui/shared/use-dismiss'
 import { Overlay, Sidebar, SidebarGroupItem, SidebarItem } from '@/components/ui/sidebar'
 import { DOCS_HOME, DOCS_NAV, DOCS_PLAYGROUND } from '@/docs/nav'
 import { useTheme } from '@/providers/theme'
@@ -215,12 +216,7 @@ function DocsShell({ children }: { children: ReactNode }) {
     setMenuOpen(false)
   }, [pathname])
 
-  useEffect(() => {
-    if (!menuOpen) return
-    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && setMenuOpen(false)
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [menuOpen])
+  useDismiss(menuOpen, { outsidePress: false, onDismiss: () => setMenuOpen(false) })
 
   return (
     <div className="flex h-dvh w-full bg-bg-primary">
