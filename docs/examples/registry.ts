@@ -2,6 +2,7 @@
 // docs/examples; the source shown in the Code tab is read from the same file.
 import AvatarFallback from './avatar/fallback'
 import AvatarOverview from './avatar/overview'
+import AvatarPairExample from './avatar/pair'
 import AvatarSizes from './avatar/sizes'
 import AvatarStackDensity from './avatar-stack/density'
 import AvatarStackOverview from './avatar-stack/overview'
@@ -171,6 +172,7 @@ const EXAMPLES: Record<string, ComponentType> = {
   'radio-button/sizes': RadioButtonSizes,
   'avatar/fallback': AvatarFallback,
   'avatar/overview': AvatarOverview,
+  'avatar/pair': AvatarPairExample,
   'avatar/sizes': AvatarSizes,
   'avatar-stack/density': AvatarStackDensity,
   'avatar-stack/overview': AvatarStackOverview,

@@ -112,6 +112,7 @@ const documented = [
   { file: 'components/ui/table/table.tsx', name: 'TableCell' },
   { file: 'components/ui/table/table.tsx', name: 'TableMoreButton' },
   { file: 'components/ui/avatar/avatar.tsx', name: 'Avatar' },
+  { file: 'components/ui/avatar/avatar-pair.tsx', name: 'AvatarPair' },
   { file: 'components/ui/avatar/avatar-stack.tsx', name: 'AvatarStack' },
   { file: 'components/ui/avatar/avatar-icon.tsx', name: 'AvatarIcon' },
   { file: 'components/ui/input/text-input.tsx', name: 'TextInput' },
