@@ -1,11 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { AxiosError, AxiosHeaders, type AxiosAdapter, type InternalAxiosRequestConfig } from 'axios'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ApplicationsView } from '@/components/applications/applications-view'
-import { axiosInstance } from '@/config/axios'
+import { fakeFetch, json, sentJson } from '@/lib/__tests__/fake-fetch'
 
+import type { FakeRequest } from '@/lib/__tests__/fake-fetch'
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn(), prefetch: vi.fn() }),
@@ -37,22 +37,21 @@ const ROUTES: Record<string, unknown> = {
   '/hiring/applicant-settings': { send_status_emails: false },
 }
 
-type Call = InternalAxiosRequestConfig
-const realAdapter = axiosInstance.defaults.adapter
+type Call = FakeRequest
 let calls: Call[] = []
 /** What the server keeps when tags are set; by default, the known ones it was sent. */
 let keptTags: string[] | null = null
 
 function reply(config: Call): unknown {
-  const url = config.url ?? ''
+  const url = config.url
   if (url in ROUTES) return ROUTES[url]
   if (config.method === 'put' && url.endsWith('/tags')) {
-    const sent = (JSON.parse(String(config.data)) as { tag_ids: string[] }).tag_ids
+    const sent = sentJson<{ tag_ids: string[] }>(config).tag_ids
     const known = ROUTES['/hiring/tags'] as Array<{ id: string }>
     return known.filter((tag) => (keptTags ?? sent).includes(tag.id))
   }
   if (url === `/jobs/${JOB}/applications`) {
-    const q = String((config.params as { q?: string } | undefined)?.q ?? '').toLowerCase()
+    const q = (config.params.q ?? '').toLowerCase()
     const items = ROWS.filter((row) => row.name.toLowerCase().includes(q))
     return { items, counts: { received: items.length }, stage_counts: { s1: items.length } }
   }
@@ -82,7 +81,7 @@ function release(only?: RegExp): Promise<void> {
 /** Reads of one application's own record: each is logged as opening it. */
 function recordReads(appId: string): number {
   return calls.filter(
-    (call) => (call.method ?? 'get') === 'get' && call.url === `/jobs/${JOB}/applications/${appId}`,
+    (call) => call.method === 'get' && call.url === `/jobs/${JOB}/applications/${appId}`,
   ).length
 }
 
@@ -109,34 +108,23 @@ function press(key: string, options: KeyboardEventInit = {}): void {
 }
 
 beforeEach(() => {
-  calls = []
   hold = null
   holdRead = null
   keptTags = null
   fail = null
   waiting = []
-  axiosInstance.defaults.adapter = (async (config) => {
-    calls.push(config)
-    const url = config.url ?? ''
-    const write = (config.method ?? 'get') !== 'get'
+  calls = fakeFetch(async (request) => {
+    const { url } = request
+    const write = request.method !== 'get'
     const held = write ? hold : holdRead
     if (held?.test(url)) await new Promise<void>((go) => waiting.push({ url, go }))
-    if (write && fail?.test(url)) {
-      const response = {
-        data: { error: { message: 'Server error' } },
-        status: 500,
-        statusText: 'Error',
-        headers: {},
-        config: { ...config, headers: new AxiosHeaders() },
-      }
-      throw new AxiosError('Server error', 'ERR_BAD_RESPONSE', config, null, response)
-    }
-    return { data: { data: reply(config) }, status: 200, statusText: 'OK', headers: {}, config }
-  }) as AxiosAdapter
+    if (write && fail?.test(url)) return json({ error: { message: 'Server error' } }, 500)
+    return json({ data: reply(request) })
+  })
 })
 afterEach(() => {
   cleanup()
-  axiosInstance.defaults.adapter = realAdapter
+  vi.unstubAllGlobals()
 })
 
 describe('candidates page requests', () => {
@@ -154,8 +142,8 @@ describe('candidates page requests', () => {
       fireEvent.change(search, { target: { value: text } })
 
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Ben Cole' })).toBeNull())
-    const searches = listRequests().filter((call) => (call.params as { q?: string }).q)
-    expect(searches.map((call) => (call.params as { q: string }).q)).toEqual(['anna'])
+    const searches = listRequests().filter((call) => call.params.q)
+    expect(searches.map((call) => call.params.q)).toEqual(['anna'])
   })
 })
 
@@ -196,7 +184,7 @@ describe('changes show before the server answers', () => {
     expect(screen.getAllByRole('button', { name: 'Follow' })).toHaveLength(2)
 
     await release()
-    const sent = calls.filter((call) => call.url?.endsWith('/follow')).map((call) => call.method)
+    const sent = calls.filter((call) => call.url.endsWith('/follow')).map((call) => call.method)
     expect(sent).toEqual(['put', 'delete'])
     expect(screen.getAllByRole('button', { name: 'Follow' })).toHaveLength(2)
   })

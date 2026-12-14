@@ -1,7 +1,6 @@
-import axios from 'axios'
+import { apiClient, sendRequest } from '@/config/api-client'
 
-import { axiosInstance } from '@/config/axios'
-
+import { apiStatus } from './api-error'
 import { applicationListParams, toApplicant, toApplicantDetail } from './applications/api'
 import {
   toAttachment,
@@ -163,7 +162,7 @@ async function allJobRows(query: JobListQuery): Promise<ApiJobListItem[]> {
   const rows: ApiJobListItem[] = []
   let cursor: string | undefined
   for (let page = 0; page < MAX_JOB_PAGES; page += 1) {
-    const { data } = await axiosInstance.get<ApiResponse<ApiJobListItem[]> & CursorMeta>(
+    const { data } = await apiClient.get<ApiResponse<ApiJobListItem[]> & CursorMeta>(
       ENDPOINTS.jobs.list(),
       { params: jobListParams({ ...query, limit: JOBS_PAGE_SIZE, cursor }) },
     )
@@ -183,7 +182,7 @@ async function allJobRows(query: JobListQuery): Promise<ApiJobListItem[]> {
  */
 async function peopleById(): Promise<Map<string, string>> {
   try {
-    const { data } = await axiosInstance.get<ApiResponse<ApiPerson[]>>(ENDPOINTS.hiring.people())
+    const { data } = await apiClient.get<ApiResponse<ApiPerson[]>>(ENDPOINTS.hiring.people())
     return new Map((data.data ?? []).map((person) => [person.user_id ?? '', person.name ?? '']))
   } catch {
     return new Map()
@@ -203,21 +202,21 @@ interface CursorMeta {
 const ifMatch = async (jobId: string, revision?: number): Promise<Record<string, string>> => {
   const current =
     revision ??
-    (await axiosInstance.get<ApiResponse<{ revision?: number }>>(ENDPOINTS.jobs.one(jobId))).data
-      .data.revision
+    (await apiClient.get<ApiResponse<{ revision?: number }>>(ENDPOINTS.jobs.one(jobId))).data.data
+      .revision
   return { 'If-Match': String(current ?? 0) }
 }
 
 const requests = {
   getCountries: async (): Promise<Country[]> => {
-    const { data } = await axiosInstance.get<ApiResponse<Country[]>>(ENDPOINTS.countries())
+    const { data } = await apiClient.get<ApiResponse<Country[]>>(ENDPOINTS.countries())
     return data.data
   },
 
   // ── Product auth ──────────────────────────────────────────────────────────
 
   signup: async (payload: AuthSignupPayload): Promise<AuthSignupData> => {
-    const { data } = await axiosInstance.post<ApiResponse<AuthSignupData>>(
+    const { data } = await apiClient.post<ApiResponse<AuthSignupData>>(
       ENDPOINTS.auth.signup(),
       payload,
     )
@@ -225,7 +224,7 @@ const requests = {
   },
 
   updateSignupEmail: async (payload: AuthSignupPatchPayload): Promise<AuthSignupData> => {
-    const { data } = await axiosInstance.patch<ApiResponse<AuthSignupData>>(
+    const { data } = await apiClient.patch<ApiResponse<AuthSignupData>>(
       ENDPOINTS.auth.signup(),
       payload,
     )
@@ -233,7 +232,7 @@ const requests = {
   },
 
   verifyEmail: async (payload: AuthVerifyEmailPayload): Promise<AuthSessionData> => {
-    const { data } = await axiosInstance.post<ApiResponse<AuthSessionData>>(
+    const { data } = await apiClient.post<ApiResponse<AuthSessionData>>(
       ENDPOINTS.auth.verifyEmail(),
       payload,
     )
@@ -241,7 +240,7 @@ const requests = {
   },
 
   resendVerification: async (payload: AuthResendVerificationPayload): Promise<AuthSignupData> => {
-    const { data } = await axiosInstance.post<ApiResponse<AuthSignupData>>(
+    const { data } = await apiClient.post<ApiResponse<AuthSignupData>>(
       ENDPOINTS.auth.resendVerification(),
       payload,
     )
@@ -249,7 +248,7 @@ const requests = {
   },
 
   login: async (payload: AuthLoginPayload): Promise<AuthLoginResult> => {
-    const { data } = await axiosInstance.post<ApiResponse<AuthLoginResult>>(
+    const { data } = await apiClient.post<ApiResponse<AuthLoginResult>>(
       ENDPOINTS.auth.login(),
       payload,
     )
@@ -257,7 +256,7 @@ const requests = {
   },
 
   requestLoginOtp: async (payload: AuthLoginOtpRequestPayload): Promise<AuthSignupData> => {
-    const { data } = await axiosInstance.post<ApiResponse<AuthSignupData>>(
+    const { data } = await apiClient.post<ApiResponse<AuthSignupData>>(
       ENDPOINTS.auth.loginOtpRequest(),
       payload,
     )
@@ -265,7 +264,7 @@ const requests = {
   },
 
   verifyLoginOtp: async (payload: AuthLoginOtpVerifyPayload): Promise<AuthLoginResult> => {
-    const { data } = await axiosInstance.post<ApiResponse<AuthLoginResult>>(
+    const { data } = await apiClient.post<ApiResponse<AuthLoginResult>>(
       ENDPOINTS.auth.loginOtpVerify(),
       payload,
     )
@@ -273,7 +272,7 @@ const requests = {
   },
 
   verifyLoginTotp: async (payload: AuthTotpLoginPayload): Promise<AuthSessionData> => {
-    const { data } = await axiosInstance.post<ApiResponse<AuthSessionData>>(
+    const { data } = await apiClient.post<ApiResponse<AuthSessionData>>(
       ENDPOINTS.auth.loginTotp(),
       payload,
     )
@@ -281,11 +280,11 @@ const requests = {
   },
 
   logout: async (): Promise<void> => {
-    await axiosInstance.post(ENDPOINTS.auth.logout())
+    await apiClient.post(ENDPOINTS.auth.logout())
   },
 
   forgotPassword: async (payload: AuthForgotPasswordPayload): Promise<AuthForgotPasswordData> => {
-    const { data } = await axiosInstance.post<ApiResponse<AuthForgotPasswordData>>(
+    const { data } = await apiClient.post<ApiResponse<AuthForgotPasswordData>>(
       ENDPOINTS.auth.forgotPassword(),
       payload,
     )
@@ -293,7 +292,7 @@ const requests = {
   },
 
   resetPassword: async (payload: AuthResetPasswordPayload): Promise<AuthResetPasswordData> => {
-    const { data } = await axiosInstance.post<ApiResponse<AuthResetPasswordData>>(
+    const { data } = await apiClient.post<ApiResponse<AuthResetPasswordData>>(
       ENDPOINTS.auth.resetPassword(),
       payload,
     )
@@ -315,17 +314,13 @@ const requests = {
    */
   getPublicJob: async (_companySlug: string, jobId: string): Promise<CareersJobPage | null> => {
     try {
-      const { data } = await axiosInstance.get<ApiResponse<ApiPublicJobData>>(
+      const { data } = await apiClient.get<ApiResponse<ApiPublicJobData>>(
         ENDPOINTS.public.job(jobId),
       )
       return toCareersJobPage(data.data, jobId)
     } catch (error) {
-      if (
-        axios.isAxiosError(error) &&
-        (error.response?.status === 404 || error.response?.status === 410)
-      ) {
-        return null
-      }
+      const status = apiStatus(error)
+      if (status === 404 || status === 410) return null
       throw error
     }
   },
@@ -350,22 +345,24 @@ const requests = {
       const tokens: string[] = []
       uploads[question.key] = tokens
       for (const file of files) {
-        const { data } = await axiosInstance.post<ApiResponse<ApiUploadTarget>>(
+        const { data } = await apiClient.post<ApiResponse<ApiUploadTarget>>(
           ENDPOINTS.public.uploads(job.id),
           toUploadBody(question, file),
         )
         const target = data.data
+        // Never send the file anywhere but where the API said.
+        if (!target.url) throw new Error('The upload target has no URL')
         // The target is a pre-signed URL: it takes exactly the returned headers and no sign-in.
-        await axios.request({
+        await sendRequest({
           url: target.url,
           method: target.method ?? 'PUT',
           headers: target.headers,
-          data: file,
+          body: file,
         })
         if (target.token) tokens.push(target.token)
       }
     }
-    await axiosInstance.post<ApiResponse<ApiApplicationReceipt>>(
+    await apiClient.post<ApiResponse<ApiApplicationReceipt>>(
       ENDPOINTS.public.applications(job.id),
       toApplicationBody({
         questions: job.questions,
@@ -392,7 +389,7 @@ const requests = {
     stageCounts: Record<string, number>
     nextCursor?: string
   }> => {
-    const { data } = await axiosInstance.get<ApiResponse<ApiApplicationPage>>(
+    const { data } = await apiClient.get<ApiResponse<ApiApplicationPage>>(
       ENDPOINTS.jobs.applications(jobId),
       { params: applicationListParams(query, cursor) },
     )
@@ -406,7 +403,7 @@ const requests = {
 
   /** One application with its answers. Reading it records that this person opened it. */
   getApplication: async (jobId: string, appId: string): Promise<ApplicantDetail> => {
-    const { data } = await axiosInstance.get<ApiResponse<ApiApplicationDetail>>(
+    const { data } = await apiClient.get<ApiResponse<ApiApplicationDetail>>(
       ENDPOINTS.jobs.application(jobId, appId),
     )
     return toApplicantDetail(data.data)
@@ -418,7 +415,7 @@ const requests = {
     appId: string,
     fileId: string,
   ): Promise<ApiFileLink> => {
-    const { data } = await axiosInstance.get<ApiResponse<ApiFileLink>>(
+    const { data } = await apiClient.get<ApiResponse<ApiFileLink>>(
       ENDPOINTS.jobs.applicationFile(jobId, appId, fileId),
     )
     return data.data
@@ -435,7 +432,7 @@ const requests = {
       message?: MessageBody
     },
   ): Promise<ApiApplicationResult> => {
-    const { data } = await axiosInstance.post<ApiResponse<ApiApplicationResult>>(
+    const { data } = await apiClient.post<ApiResponse<ApiApplicationResult>>(
       ENDPOINTS.jobs.applicationReview(jobId, appId),
       body,
     )
@@ -448,7 +445,7 @@ const requests = {
     appId: string,
     body: { status: ApplicationStatus; note?: string },
   ): Promise<ApiApplicationResult> => {
-    const { data } = await axiosInstance.post<ApiResponse<ApiApplicationResult>>(
+    const { data } = await apiClient.post<ApiResponse<ApiApplicationResult>>(
       ENDPOINTS.jobs.applicationStatus(jobId, appId),
       body,
     )
@@ -457,7 +454,7 @@ const requests = {
 
   /** The emails written to an application's candidate, newest first. */
   getApplicationEmails: async (jobId: string, appId: string): Promise<Message[]> => {
-    const { data } = await axiosInstance.get<ApiResponse<ApiMessage[]>>(
+    const { data } = await apiClient.get<ApiResponse<ApiMessage[]>>(
       ENDPOINTS.jobs.applicationEmails(jobId, appId),
     )
     return (data.data ?? []).map(toMessage)
@@ -469,7 +466,7 @@ const requests = {
     appId: string,
     body: MessageBody,
   ): Promise<Message> => {
-    const { data } = await axiosInstance.post<ApiResponse<ApiMessage>>(
+    const { data } = await apiClient.post<ApiResponse<ApiMessage>>(
       ENDPOINTS.jobs.applicationEmails(jobId, appId),
       body,
     )
@@ -482,7 +479,7 @@ const requests = {
     appId: string,
     body: MessageBody,
   ): Promise<{ subject: string; body: string }> => {
-    const { data } = await axiosInstance.post<ApiResponse<{ subject?: string; body?: string }>>(
+    const { data } = await apiClient.post<ApiResponse<{ subject?: string; body?: string }>>(
       ENDPOINTS.jobs.applicationEmailPreview(jobId, appId),
       body,
     )
@@ -494,12 +491,12 @@ const requests = {
     appId: string,
     messageId: string,
   ): Promise<void> => {
-    await axiosInstance.delete(ENDPOINTS.jobs.applicationEmail(jobId, appId, messageId))
+    await apiClient.delete(ENDPOINTS.jobs.applicationEmail(jobId, appId, messageId))
   },
 
   /** Files uploaded to the application and not yet sent. */
   getApplicationAttachments: async (jobId: string, appId: string): Promise<Attachment[]> => {
-    const { data } = await axiosInstance.get<ApiResponse<ApiAttachment[]>>(
+    const { data } = await apiClient.get<ApiResponse<ApiAttachment[]>>(
       ENDPOINTS.jobs.applicationAttachments(jobId, appId),
     )
     return (data.data ?? []).map(toAttachment)
@@ -513,11 +510,10 @@ const requests = {
   ): Promise<Attachment> => {
     const form = new FormData()
     form.append('file', file)
-    const { data } = await axiosInstance.post<ApiResponse<ApiAttachment>>(
+    const { data } = await apiClient.post<ApiResponse<ApiAttachment>>(
       ENDPOINTS.jobs.applicationAttachments(jobId, appId),
+      // Sent as a form: the browser writes its type, with the boundary.
       form,
-      // The client's default is JSON; a form needs its own type, with the boundary the browser adds.
-      { headers: { 'Content-Type': 'multipart/form-data' } },
     )
     return toAttachment(data.data)
   },
@@ -527,11 +523,11 @@ const requests = {
     appId: string,
     attachmentId: string,
   ): Promise<void> => {
-    await axiosInstance.delete(ENDPOINTS.jobs.applicationAttachment(jobId, appId, attachmentId))
+    await apiClient.delete(ENDPOINTS.jobs.applicationAttachment(jobId, appId, attachmentId))
   },
 
   getEmailTemplates: async (): Promise<EmailTemplate[]> => {
-    const { data } = await axiosInstance.get<ApiResponse<ApiEmailTemplate[]>>(
+    const { data } = await apiClient.get<ApiResponse<ApiEmailTemplate[]>>(
       ENDPOINTS.hiring.emailTemplates(),
     )
     return (data.data ?? []).map(toEmailTemplate)
@@ -542,30 +538,24 @@ const requests = {
     body: { name: string; subject: string; body: string },
   ): Promise<EmailTemplate> => {
     const { data } = id
-      ? await axiosInstance.put<ApiResponse<ApiEmailTemplate>>(
-          ENDPOINTS.hiring.emailTemplate(id),
-          body,
-        )
-      : await axiosInstance.post<ApiResponse<ApiEmailTemplate>>(
-          ENDPOINTS.hiring.emailTemplates(),
-          body,
-        )
+      ? await apiClient.put<ApiResponse<ApiEmailTemplate>>(ENDPOINTS.hiring.emailTemplate(id), body)
+      : await apiClient.post<ApiResponse<ApiEmailTemplate>>(ENDPOINTS.hiring.emailTemplates(), body)
     return toEmailTemplate(data.data)
   },
 
   deleteEmailTemplate: async (id: string): Promise<void> => {
-    await axiosInstance.delete(ENDPOINTS.hiring.emailTemplate(id))
+    await apiClient.delete(ENDPOINTS.hiring.emailTemplate(id))
   },
 
   getEmailSettings: async (): Promise<{ replyTo: string }> => {
-    const { data } = await axiosInstance.get<ApiResponse<{ reply_to?: string }>>(
+    const { data } = await apiClient.get<ApiResponse<{ reply_to?: string }>>(
       ENDPOINTS.hiring.emailSettings(),
     )
     return { replyTo: data.data.reply_to ?? '' }
   },
 
   setEmailSettings: async (replyTo: string): Promise<{ replyTo: string }> => {
-    const { data } = await axiosInstance.put<ApiResponse<{ reply_to?: string }>>(
+    const { data } = await apiClient.put<ApiResponse<{ reply_to?: string }>>(
       ENDPOINTS.hiring.emailSettings(),
       { reply_to: replyTo },
     )
@@ -573,7 +563,7 @@ const requests = {
   },
 
   getApplicationInterviews: async (jobId: string, appId: string): Promise<Interview[]> => {
-    const { data } = await axiosInstance.get<ApiResponse<ApiInterview[]>>(
+    const { data } = await apiClient.get<ApiResponse<ApiInterview[]>>(
       ENDPOINTS.jobs.applicationInterviews(jobId, appId),
     )
     return (data.data ?? []).map(toInterview)
@@ -584,7 +574,7 @@ const requests = {
     appId: string,
     body: InterviewBody,
   ): Promise<Interview> => {
-    const { data } = await axiosInstance.post<ApiResponse<ApiInterview>>(
+    const { data } = await apiClient.post<ApiResponse<ApiInterview>>(
       ENDPOINTS.jobs.applicationInterviews(jobId, appId),
       body,
     )
@@ -598,7 +588,7 @@ const requests = {
     interviewId: string,
     body: Partial<InterviewBody>,
   ): Promise<Interview> => {
-    const { data } = await axiosInstance.patch<ApiResponse<ApiInterview>>(
+    const { data } = await apiClient.patch<ApiResponse<ApiInterview>>(
       ENDPOINTS.jobs.applicationInterview(jobId, appId, interviewId),
       body,
     )
@@ -613,7 +603,7 @@ const requests = {
     action: 'cancel' | 'complete',
     body?: { note?: string; notify?: boolean },
   ): Promise<Interview> => {
-    const { data } = await axiosInstance.post<ApiResponse<ApiInterview>>(
+    const { data } = await apiClient.post<ApiResponse<ApiInterview>>(
       `${ENDPOINTS.jobs.applicationInterview(jobId, appId, interviewId)}/${action}`,
       body ?? {},
     )
@@ -621,14 +611,14 @@ const requests = {
   },
 
   getApplicationOffers: async (jobId: string, appId: string): Promise<Offer[]> => {
-    const { data } = await axiosInstance.get<ApiResponse<ApiOffer[]>>(
+    const { data } = await apiClient.get<ApiResponse<ApiOffer[]>>(
       ENDPOINTS.jobs.applicationOffers(jobId, appId),
     )
     return (data.data ?? []).map(toOffer)
   },
 
   createOffer: async (jobId: string, appId: string, body: OfferBody): Promise<Offer> => {
-    const { data } = await axiosInstance.post<ApiResponse<ApiOffer>>(
+    const { data } = await apiClient.post<ApiResponse<ApiOffer>>(
       ENDPOINTS.jobs.applicationOffers(jobId, appId),
       body,
     )
@@ -641,7 +631,7 @@ const requests = {
     offerId: string,
     body: Partial<Pick<OfferBody, 'title' | 'body' | 'compensation' | 'start_date'>>,
   ): Promise<Offer> => {
-    const { data } = await axiosInstance.patch<ApiResponse<ApiOffer>>(
+    const { data } = await apiClient.patch<ApiResponse<ApiOffer>>(
       ENDPOINTS.jobs.applicationOffer(jobId, appId, offerId),
       body,
     )
@@ -655,7 +645,7 @@ const requests = {
     offerId: string,
     expiresInDays?: number,
   ): Promise<Offer> => {
-    const { data } = await axiosInstance.post<ApiResponse<ApiOffer>>(
+    const { data } = await apiClient.post<ApiResponse<ApiOffer>>(
       `${ENDPOINTS.jobs.applicationOffer(jobId, appId, offerId)}/send`,
       { expires_in_days: expiresInDays },
     )
@@ -663,11 +653,11 @@ const requests = {
   },
 
   withdrawOffer: async (jobId: string, appId: string, offerId: string): Promise<void> => {
-    await axiosInstance.post(`${ENDPOINTS.jobs.applicationOffer(jobId, appId, offerId)}/withdraw`)
+    await apiClient.post(`${ENDPOINTS.jobs.applicationOffer(jobId, appId, offerId)}/withdraw`)
   },
 
   getOfferAudit: async (jobId: string, appId: string, offerId: string): Promise<OfferEvent[]> => {
-    const { data } = await axiosInstance.get<ApiResponse<ApiOfferEvent[]>>(
+    const { data } = await apiClient.get<ApiResponse<ApiOfferEvent[]>>(
       `${ENDPOINTS.jobs.applicationOffer(jobId, appId, offerId)}/audit`,
     )
     return (data.data ?? []).map(toOfferEvent)
@@ -679,14 +669,14 @@ const requests = {
     appId: string,
     offerId: string,
   ): Promise<ApiFileLink> => {
-    const { data } = await axiosInstance.get<ApiResponse<ApiFileLink>>(
+    const { data } = await apiClient.get<ApiResponse<ApiFileLink>>(
       `${ENDPOINTS.jobs.applicationOffer(jobId, appId, offerId)}/document`,
     )
     return data.data
   },
 
   getOfferTemplates: async (): Promise<OfferTemplate[]> => {
-    const { data } = await axiosInstance.get<ApiResponse<ApiOfferTemplate[]>>(
+    const { data } = await apiClient.get<ApiResponse<ApiOfferTemplate[]>>(
       ENDPOINTS.hiring.offerTemplates(),
     )
     return (data.data ?? []).map(toOfferTemplate)
@@ -697,26 +687,18 @@ const requests = {
     body: { name: string; body: string },
   ): Promise<OfferTemplate> => {
     const { data } = id
-      ? await axiosInstance.put<ApiResponse<ApiOfferTemplate>>(
-          ENDPOINTS.hiring.offerTemplate(id),
-          body,
-        )
-      : await axiosInstance.post<ApiResponse<ApiOfferTemplate>>(
-          ENDPOINTS.hiring.offerTemplates(),
-          body,
-        )
+      ? await apiClient.put<ApiResponse<ApiOfferTemplate>>(ENDPOINTS.hiring.offerTemplate(id), body)
+      : await apiClient.post<ApiResponse<ApiOfferTemplate>>(ENDPOINTS.hiring.offerTemplates(), body)
     return toOfferTemplate(data.data)
   },
 
   deleteOfferTemplate: async (id: string): Promise<void> => {
-    await axiosInstance.delete(ENDPOINTS.hiring.offerTemplate(id))
+    await apiClient.delete(ENDPOINTS.hiring.offerTemplate(id))
   },
 
   /** An offer by the token in its link. Opening it is recorded as a view. */
   getPublicOffer: async (token: string): Promise<PublicOffer> => {
-    const { data } = await axiosInstance.get<ApiResponse<ApiPublicOffer>>(
-      ENDPOINTS.public.offer(token),
-    )
+    const { data } = await apiClient.get<ApiResponse<ApiPublicOffer>>(ENDPOINTS.public.offer(token))
     return toPublicOffer(data.data)
   },
 
@@ -725,7 +707,7 @@ const requests = {
     token: string,
     body: { full_name: string; consent: boolean },
   ): Promise<PublicOffer> => {
-    const { data } = await axiosInstance.post<ApiResponse<ApiPublicOffer>>(
+    const { data } = await apiClient.post<ApiResponse<ApiPublicOffer>>(
       ENDPOINTS.public.offerSign(token),
       body,
     )
@@ -733,12 +715,12 @@ const requests = {
   },
 
   declinePublicOffer: async (token: string, reason?: string): Promise<void> => {
-    await axiosInstance.post(ENDPOINTS.public.offerDecline(token), { reason })
+    await apiClient.post(ENDPOINTS.public.offerDecline(token), { reason })
   },
 
   /** A link to the signed PDF. It works for five minutes. */
   getPublicOfferDocument: async (token: string): Promise<ApiFileLink> => {
-    const { data } = await axiosInstance.get<ApiResponse<ApiFileLink>>(
+    const { data } = await apiClient.get<ApiResponse<ApiFileLink>>(
       ENDPOINTS.public.offerDocument(token),
     )
     return data.data
@@ -746,20 +728,20 @@ const requests = {
 
   /** The job's pipeline: its stages in order, each with how many applications it holds. */
   getStages: async (jobId: string): Promise<PipelineStage[]> => {
-    const { data } = await axiosInstance.get<ApiResponse<ApiStage[]>>(ENDPOINTS.jobs.stages(jobId))
+    const { data } = await apiClient.get<ApiResponse<ApiStage[]>>(ENDPOINTS.jobs.stages(jobId))
     return (data.data ?? []).map(toStage)
   },
 
   /** Adds a custom stage before Hired. Returns the new stage. */
   createStage: async (jobId: string, name: string): Promise<PipelineStage> => {
-    const { data } = await axiosInstance.post<ApiResponse<ApiStage>>(ENDPOINTS.jobs.stages(jobId), {
+    const { data } = await apiClient.post<ApiResponse<ApiStage>>(ENDPOINTS.jobs.stages(jobId), {
       name,
     })
     return toStage(data.data)
   },
 
   renameStage: async (jobId: string, stageId: string, name: string): Promise<PipelineStage[]> => {
-    const { data } = await axiosInstance.patch<ApiResponse<ApiStage[]>>(
+    const { data } = await apiClient.patch<ApiResponse<ApiStage[]>>(
       ENDPOINTS.jobs.stage(jobId, stageId),
       { name },
     )
@@ -768,12 +750,12 @@ const requests = {
 
   /** Removes a custom stage. The server refuses while applications are in it. */
   deleteStage: async (jobId: string, stageId: string): Promise<void> => {
-    await axiosInstance.delete(ENDPOINTS.jobs.stage(jobId, stageId))
+    await apiClient.delete(ENDPOINTS.jobs.stage(jobId, stageId))
   },
 
   /** Puts the open stages in this order. */
   reorderStages: async (jobId: string, stageIds: string[]): Promise<PipelineStage[]> => {
-    const { data } = await axiosInstance.put<ApiResponse<ApiStage[]>>(
+    const { data } = await apiClient.put<ApiResponse<ApiStage[]>>(
       ENDPOINTS.jobs.stagesOrder(jobId),
       { stage_ids: stageIds },
     )
@@ -789,7 +771,7 @@ const requests = {
     appId: string,
     body: { stage_id: string; reason?: string; note?: string; message?: MessageBody },
   ): Promise<ApiApplicationResult & { stage_id?: string }> => {
-    const { data } = await axiosInstance.post<
+    const { data } = await apiClient.post<
       ApiResponse<ApiApplicationResult & { stage_id?: string }>
     >(ENDPOINTS.jobs.applicationStage(jobId, appId), body)
     return data.data
@@ -806,7 +788,7 @@ const requests = {
       message?: MessageBody
     },
   ): Promise<Array<{ applicationId: string; ok: boolean; reason: string }>> => {
-    const { data } = await axiosInstance.post<
+    const { data } = await apiClient.post<
       ApiResponse<Array<{ application_id?: string; ok?: boolean; reason?: string }>>
     >(ENDPOINTS.jobs.bulkStage(jobId), body)
     return (data.data ?? []).map((item) => ({
@@ -817,14 +799,14 @@ const requests = {
   },
 
   getApplicationNotes: async (jobId: string, appId: string): Promise<Note[]> => {
-    const { data } = await axiosInstance.get<ApiResponse<ApiNote[]>>(
+    const { data } = await apiClient.get<ApiResponse<ApiNote[]>>(
       ENDPOINTS.jobs.applicationNotes(jobId, appId),
     )
     return (data.data ?? []).map(toNote)
   },
 
   addApplicationNote: async (jobId: string, appId: string, body: string): Promise<Note> => {
-    const { data } = await axiosInstance.post<ApiResponse<ApiNote>>(
+    const { data } = await apiClient.post<ApiResponse<ApiNote>>(
       ENDPOINTS.jobs.applicationNotes(jobId, appId),
       { body },
     )
@@ -837,7 +819,7 @@ const requests = {
     noteId: string,
     body: string,
   ): Promise<Note> => {
-    const { data } = await axiosInstance.patch<ApiResponse<ApiNote>>(
+    const { data } = await apiClient.patch<ApiResponse<ApiNote>>(
       ENDPOINTS.jobs.applicationNote(jobId, appId, noteId),
       { body },
     )
@@ -845,27 +827,27 @@ const requests = {
   },
 
   deleteApplicationNote: async (jobId: string, appId: string, noteId: string): Promise<void> => {
-    await axiosInstance.delete(ENDPOINTS.jobs.applicationNote(jobId, appId, noteId))
+    await apiClient.delete(ENDPOINTS.jobs.applicationNote(jobId, appId, noteId))
   },
 
   /** The company's tags. */
   getTags: async (): Promise<Tag[]> => {
-    const { data } = await axiosInstance.get<ApiResponse<ApiTag[]>>(ENDPOINTS.hiring.tags())
+    const { data } = await apiClient.get<ApiResponse<ApiTag[]>>(ENDPOINTS.hiring.tags())
     return (data.data ?? []).map(toTag)
   },
 
   createTag: async (body: { name: string; color: string }): Promise<Tag> => {
-    const { data } = await axiosInstance.post<ApiResponse<ApiTag>>(ENDPOINTS.hiring.tags(), body)
+    const { data } = await apiClient.post<ApiResponse<ApiTag>>(ENDPOINTS.hiring.tags(), body)
     return toTag(data.data)
   },
 
   deleteTag: async (tagId: string): Promise<void> => {
-    await axiosInstance.delete(ENDPOINTS.hiring.tag(tagId))
+    await apiClient.delete(ENDPOINTS.hiring.tag(tagId))
   },
 
   /** Replaces an application's tags with these. Returns the tags it now has. */
   setApplicationTags: async (jobId: string, appId: string, tagIds: string[]): Promise<Tag[]> => {
-    const { data } = await axiosInstance.put<ApiResponse<ApiTag[]>>(
+    const { data } = await apiClient.put<ApiResponse<ApiTag[]>>(
       ENDPOINTS.jobs.applicationTags(jobId, appId),
       { tag_ids: tagIds },
     )
@@ -874,8 +856,8 @@ const requests = {
 
   followApplication: async (jobId: string, appId: string, follow: boolean): Promise<void> => {
     const url = ENDPOINTS.jobs.applicationFollow(jobId, appId)
-    if (follow) await axiosInstance.put(url)
-    else await axiosInstance.delete(url)
+    if (follow) await apiClient.put(url)
+    else await apiClient.delete(url)
   },
 
   /** One page of an application's timeline, newest first. */
@@ -884,7 +866,7 @@ const requests = {
     appId: string,
     cursor?: string,
   ): Promise<{ items: ActivityItem[]; nextCursor?: string }> => {
-    const { data } = await axiosInstance.get<ApiResponse<ApiActivityPage>>(
+    const { data } = await apiClient.get<ApiResponse<ApiActivityPage>>(
       ENDPOINTS.jobs.applicationActivity(jobId, appId),
       { params: cursor ? { cursor } : undefined },
     )
@@ -895,7 +877,7 @@ const requests = {
   },
 
   getDisqualificationReasons: async (): Promise<DisqualifyReason[]> => {
-    const { data } = await axiosInstance.get<ApiResponse<ApiReason[]>>(
+    const { data } = await apiClient.get<ApiResponse<ApiReason[]>>(
       ENDPOINTS.hiring.disqualificationReasons(),
     )
     return (data.data ?? []).map(toReason)
@@ -903,9 +885,7 @@ const requests = {
 
   /** The gates that apply to the job, with where each stands. */
   getComplianceGates: async (jobId: string): Promise<ApiGate[]> => {
-    const { data } = await axiosInstance.get<ApiResponse<ApiGate[]>>(
-      ENDPOINTS.jobs.compliance(jobId),
-    )
+    const { data } = await apiClient.get<ApiResponse<ApiGate[]>>(ENDPOINTS.jobs.compliance(jobId))
     return data.data ?? []
   },
 
@@ -916,7 +896,7 @@ const requests = {
     confirmed: boolean,
     revision?: number,
   ): Promise<ApiGate[]> => {
-    const { data } = await axiosInstance.put<ApiResponse<ApiGate[]>>(
+    const { data } = await apiClient.put<ApiResponse<ApiGate[]>>(
       ENDPOINTS.jobs.complianceGate(jobId, gateId),
       { confirmed },
       { headers: await ifMatch(jobId, revision) },
@@ -926,7 +906,7 @@ const requests = {
 
   /** The job's screening rules. A rule flags a candidate for a person to review; it never rejects. */
   getScreeningRules: async (jobId: string): Promise<ApiRulesView> => {
-    const { data } = await axiosInstance.get<ApiResponse<ApiRulesView>>(
+    const { data } = await apiClient.get<ApiResponse<ApiRulesView>>(
       ENDPOINTS.jobs.disqualificationRules(jobId),
     )
     return data.data
@@ -938,7 +918,7 @@ const requests = {
     body: ApiRulesBody,
     revision?: number,
   ): Promise<ApiRulesView> => {
-    const { data } = await axiosInstance.put<ApiResponse<ApiRulesView>>(
+    const { data } = await apiClient.put<ApiResponse<ApiRulesView>>(
       ENDPOINTS.jobs.disqualificationRules(jobId),
       body,
       { headers: await ifMatch(jobId, revision) },
@@ -952,7 +932,7 @@ const requests = {
     body: ApiMarketsBody,
     revision?: number,
   ): Promise<ApiJobView> => {
-    const { data } = await axiosInstance.put<ApiResponse<ApiJobView>>(
+    const { data } = await apiClient.put<ApiResponse<ApiJobView>>(
       ENDPOINTS.jobs.markets(jobId),
       body,
       { headers: await ifMatch(jobId, revision) },
@@ -962,20 +942,18 @@ const requests = {
 
   /** The public link and the share links of a published job. */
   getShareKit: async (jobId: string): Promise<ApiShareKit> => {
-    const { data } = await axiosInstance.get<ApiResponse<ApiShareKit>>(
-      ENDPOINTS.jobs.shareKit(jobId),
-    )
+    const { data } = await apiClient.get<ApiResponse<ApiShareKit>>(ENDPOINTS.jobs.shareKit(jobId))
     return data.data
   },
 
   /** Records that the user saw the duplicate-job warning and kept going. */
   dismissDuplicateWarning: async (jobId: string): Promise<void> => {
-    await axiosInstance.post(ENDPOINTS.jobs.dismissDuplicates(jobId))
+    await apiClient.post(ENDPOINTS.jobs.dismissDuplicates(jobId))
   },
 
   /** What the company must have on file before it can publish. */
   getCompanySetup: async (): Promise<ApiCompanySetup> => {
-    const { data } = await axiosInstance.get<ApiResponse<ApiCompanySetup>>(
+    const { data } = await apiClient.get<ApiResponse<ApiCompanySetup>>(
       ENDPOINTS.organization.agreements(),
     )
     return data.data
@@ -983,7 +961,7 @@ const requests = {
 
   /** Accepts the data processing agreement. `version` is the one `getCompanySetup` asked for. */
   acceptAgreements: async (version: string): Promise<ApiCompanySetup> => {
-    const { data } = await axiosInstance.post<ApiResponse<ApiCompanySetup>>(
+    const { data } = await apiClient.post<ApiResponse<ApiCompanySetup>>(
       ENDPOINTS.organization.agreements(),
       { version },
     )
@@ -991,7 +969,7 @@ const requests = {
   },
 
   recordDpia: async (body: ApiDpiaBody): Promise<ApiCompanySetup> => {
-    const { data } = await axiosInstance.put<ApiResponse<ApiCompanySetup>>(
+    const { data } = await apiClient.put<ApiResponse<ApiCompanySetup>>(
       ENDPOINTS.organization.dpia(),
       body,
     )
@@ -999,7 +977,7 @@ const requests = {
   },
 
   setPrivacyContact: async (body: ApiPrivacyContactBody): Promise<ApiCompanySetup> => {
-    const { data } = await axiosInstance.put<ApiResponse<ApiCompanySetup>>(
+    const { data } = await apiClient.put<ApiResponse<ApiCompanySetup>>(
       ENDPOINTS.organization.privacyContact(),
       body,
     )
@@ -1008,7 +986,7 @@ const requests = {
 
   /** Where the company's verification (KYB) stands. */
   getKyb: async (): Promise<ApiKybState> => {
-    const { data } = await axiosInstance.get<ApiResponse<ApiKybState>>(
+    const { data } = await apiClient.get<ApiResponse<ApiKybState>>(
       ENDPOINTS.organization.verification(),
     )
     return data.data
@@ -1016,7 +994,7 @@ const requests = {
 
   /** First submission, or a full resubmission after a failure. */
   submitKyb: async (body: ApiKybSubmitBody): Promise<ApiKybState> => {
-    const { data } = await axiosInstance.post<ApiResponse<ApiKybState>>(
+    const { data } = await apiClient.post<ApiResponse<ApiKybState>>(
       ENDPOINTS.organization.verification(),
       body,
     )
@@ -1025,7 +1003,7 @@ const requests = {
 
   /** Individuals: asks for a new manual review after a rejection (an empty body). */
   requestKybReview: async (): Promise<ApiKybState> => {
-    const { data } = await axiosInstance.post<ApiResponse<ApiKybState>>(
+    const { data } = await apiClient.post<ApiResponse<ApiKybState>>(
       ENDPOINTS.organization.verification(),
       {},
     )
@@ -1034,7 +1012,7 @@ const requests = {
 
   /** Light retry after number_not_found or name_mismatch; country and address are reused. */
   retryKyb: async (body: ApiKybRetryBody): Promise<ApiKybState> => {
-    const { data } = await axiosInstance.post<ApiResponse<ApiKybState>>(
+    const { data } = await apiClient.post<ApiResponse<ApiKybState>>(
       ENDPOINTS.organization.verificationRetry(),
       body,
     )
@@ -1043,7 +1021,7 @@ const requests = {
 
   /** Clears the registration number and identifiers; name and address stay. Back to not_started. */
   changeKybCountry: async (countryCode: string): Promise<ApiKybState> => {
-    const { data } = await axiosInstance.post<ApiResponse<ApiKybState>>(
+    const { data } = await apiClient.post<ApiResponse<ApiKybState>>(
       ENDPOINTS.organization.verificationChangeCountry(),
       { country_code: countryCode },
     )
@@ -1052,7 +1030,7 @@ const requests = {
 
   /** Accepts an address_mismatch warning, saying whether the address is registered or trading. */
   confirmKybAddress: async (addressType: 'registered' | 'trading'): Promise<ApiKybState> => {
-    const { data } = await axiosInstance.post<ApiResponse<ApiKybState>>(
+    const { data } = await apiClient.post<ApiResponse<ApiKybState>>(
       ENDPOINTS.organization.verificationConfirmAddress(),
       { address_type: addressType },
     )
@@ -1061,7 +1039,7 @@ const requests = {
 
   /** One-click fix for a name_mismatch: the registry's legal name replaces what was typed. */
   confirmKybName: async (): Promise<ApiKybState> => {
-    const { data } = await axiosInstance.post<ApiResponse<ApiKybState>>(
+    const { data } = await apiClient.post<ApiResponse<ApiKybState>>(
       ENDPOINTS.organization.verificationConfirmName(),
     )
     return data.data
@@ -1069,14 +1047,14 @@ const requests = {
 
   /** Company-level switches. Automated screening is off until the legal contact turns it on. */
   getHiringSettings: async (): Promise<ApiHiringSettings> => {
-    const { data } = await axiosInstance.get<ApiResponse<ApiHiringSettings>>(
+    const { data } = await apiClient.get<ApiResponse<ApiHiringSettings>>(
       ENDPOINTS.hiring.settings(),
     )
     return data.data
   },
 
   setAutomatedScreening: async (enabled: boolean): Promise<ApiHiringSettings> => {
-    const { data } = await axiosInstance.put<ApiResponse<ApiHiringSettings>>(
+    const { data } = await apiClient.put<ApiResponse<ApiHiringSettings>>(
       ENDPOINTS.hiring.settings(),
       { automated_screening_enabled: enabled },
     )
@@ -1085,14 +1063,14 @@ const requests = {
 
   /** Whether rejected candidates are blocked from reapplying, and whether they are emailed. */
   getApplicantSettings: async (): Promise<ApiApplicantSettings> => {
-    const { data } = await axiosInstance.get<ApiResponse<ApiApplicantSettings>>(
+    const { data } = await apiClient.get<ApiResponse<ApiApplicantSettings>>(
       ENDPOINTS.hiring.applicantSettings(),
     )
     return data.data
   },
 
   setApplicantSettings: async (body: ApiApplicantSettingsBody): Promise<ApiApplicantSettings> => {
-    const { data } = await axiosInstance.put<ApiResponse<ApiApplicantSettings>>(
+    const { data } = await apiClient.put<ApiResponse<ApiApplicantSettings>>(
       ENDPOINTS.hiring.applicantSettings(),
       body,
     )
@@ -1114,7 +1092,7 @@ const requests = {
   /** Company job-details templates, pinned first. */
   getJobTemplates: async (): Promise<JobTemplate[]> => {
     const [templates, people, departments, me] = await Promise.all([
-      axiosInstance.get<ApiResponse<ApiTemplate[]>>(ENDPOINTS.hiring.templates(), {
+      apiClient.get<ApiResponse<ApiTemplate[]>>(ENDPOINTS.hiring.templates(), {
         params: { kind: 'job_details' },
       }),
       peopleById(),
@@ -1136,26 +1114,26 @@ const requests = {
   },
   /** The signed-in person in the hiring workspace: their permissions and their company. */
   getHiringMe: async (): Promise<ApiHiringMe> => {
-    const { data } = await axiosInstance.get<ApiResponse<ApiHiringMe>>(ENDPOINTS.hiring.me())
+    const { data } = await apiClient.get<ApiResponse<ApiHiringMe>>(ENDPOINTS.hiring.me())
     return data.data ?? {}
   },
 
   /** How many jobs there are in each status, for the tabs. */
   getJobCounts: async (): Promise<Record<JobStatus, number>> => {
-    const { data } = await axiosInstance.get<ApiResponse<ApiJobCounts>>(ENDPOINTS.jobs.counts())
+    const { data } = await apiClient.get<ApiResponse<ApiJobCounts>>(ENDPOINTS.jobs.counts())
     return countsByStatus(data.data ?? {})
   },
 
   /** A single-job status change: pause, resume, close, reopen, archive, to-draft or publish. */
   transitionJob: async (id: string, action: string, revision?: number): Promise<void> => {
-    await axiosInstance.post(ENDPOINTS.jobs.transition(id, action), undefined, {
+    await apiClient.post(ENDPOINTS.jobs.transition(id, action), undefined, {
       headers: await ifMatch(id, revision),
     })
   },
 
   /** Pause, resume, close, reopen, archive or move to draft for up to 100 jobs; not all-or-nothing. */
   bulkJobs: async (action: string, ids: string[]): Promise<ApiBulkResult> => {
-    const { data } = await axiosInstance.post<{ data: ApiBulkResult }>(ENDPOINTS.jobs.bulk(), {
+    const { data } = await apiClient.post<{ data: ApiBulkResult }>(ENDPOINTS.jobs.bulk(), {
       action,
       ids,
     })
@@ -1164,7 +1142,7 @@ const requests = {
 
   /** Copies a job into a new draft owned by the caller, and returns the copy's id. */
   duplicateJob: async (id: string): Promise<string> => {
-    const { data } = await axiosInstance.post<ApiResponse<{ id?: string }>>(
+    const { data } = await apiClient.post<ApiResponse<{ id?: string }>>(
       ENDPOINTS.jobs.duplicate(id),
     )
     return data.data?.id ?? ''
@@ -1172,9 +1150,7 @@ const requests = {
 
   /** The job's hiring team. The creator always has access and is not listed. */
   getJobMembers: async (id: string): Promise<ApiJobMember[]> => {
-    const { data } = await axiosInstance.get<ApiResponse<ApiJobMember[]>>(
-      ENDPOINTS.jobs.members(id),
-    )
+    const { data } = await apiClient.get<ApiResponse<ApiJobMember[]>>(ENDPOINTS.jobs.members(id))
     return data.data ?? []
   },
 
@@ -1187,7 +1163,7 @@ const requests = {
     members: { userId: string; role: JobMemberRole }[],
     revision?: number,
   ): Promise<void> => {
-    await axiosInstance.put(
+    await apiClient.put(
       ENDPOINTS.jobs.members(id),
       { members: members.map((member) => ({ user_id: member.userId, role: member.role })) },
       { headers: await ifMatch(id, revision) },
@@ -1196,12 +1172,12 @@ const requests = {
 
   /** Only drafts can be deleted; the API answers 409 for anything else. */
   deleteJob: async (id: string, revision?: number): Promise<void> => {
-    await axiosInstance.delete(ENDPOINTS.jobs.one(id), { headers: await ifMatch(id, revision) })
+    await apiClient.delete(ENDPOINTS.jobs.one(id), { headers: await ifMatch(id, revision) })
   },
 
   /** The compliance check for a job: what would stop it publishing, and what to look at. Writes nothing. */
   getPublishCheck: async (id: string): Promise<ApiPublishCheck> => {
-    const { data } = await axiosInstance.get<ApiResponse<ApiPublishCheck>>(
+    const { data } = await apiClient.get<ApiResponse<ApiPublishCheck>>(
       ENDPOINTS.jobs.publishCheck(id),
     )
     return data.data ?? {}
@@ -1209,7 +1185,7 @@ const requests = {
 
   /** Publishes the job. The API refuses a blocked job with 422 and every issue in the error. */
   publishJob: async (id: string, revision?: number): Promise<ApiPublishResult> => {
-    const { data } = await axiosInstance.post<ApiResponse<ApiPublishResult>>(
+    const { data } = await apiClient.post<ApiResponse<ApiPublishResult>>(
       ENDPOINTS.jobs.publish(id),
       undefined,
       { headers: await ifMatch(id, revision) },
@@ -1218,23 +1194,21 @@ const requests = {
   },
 
   getJob: async (id: string): Promise<ApiJobView> => {
-    const { data } = await axiosInstance.get<ApiResponse<ApiJobView>>(ENDPOINTS.jobs.one(id))
+    const { data } = await apiClient.get<ApiResponse<ApiJobView>>(ENDPOINTS.jobs.one(id))
     return data.data
   },
 
   /** A new draft. Every field is optional; `template_id` counts as a use of that template. */
   createJob: async (body: ApiJobBody): Promise<ApiJobView> => {
-    const { data } = await axiosInstance.post<ApiResponse<ApiJobView>>(ENDPOINTS.jobs.list(), body)
+    const { data } = await apiClient.post<ApiResponse<ApiJobView>>(ENDPOINTS.jobs.list(), body)
     return data.data
   },
 
   /** Saves whichever fields are sent; nothing is required of a draft. */
   updateJob: async (id: string, body: ApiJobBody, revision?: number): Promise<ApiJobView> => {
-    const { data } = await axiosInstance.patch<ApiResponse<ApiJobView>>(
-      ENDPOINTS.jobs.one(id),
-      body,
-      { headers: await ifMatch(id, revision) },
-    )
+    const { data } = await apiClient.patch<ApiResponse<ApiJobView>>(ENDPOINTS.jobs.one(id), body, {
+      headers: await ifMatch(id, revision),
+    })
     return data.data
   },
 
@@ -1244,7 +1218,7 @@ const requests = {
     body: ApiJobBody,
     revision?: number,
   ): Promise<ApiJobView> => {
-    const { data } = await axiosInstance.put<ApiResponse<ApiJobView>>(
+    const { data } = await apiClient.put<ApiResponse<ApiJobView>>(
       ENDPOINTS.jobs.details(id),
       body,
       { headers: await ifMatch(id, revision) },
@@ -1254,7 +1228,7 @@ const requests = {
 
   /** An empty date clears it; a past date is refused. */
   setJobClosingDate: async (id: string, closingDate: string, revision?: number): Promise<void> => {
-    await axiosInstance.patch(
+    await apiClient.patch(
       ENDPOINTS.jobs.one(id),
       { closing_date: closingDate },
       { headers: await ifMatch(id, revision) },
@@ -1267,7 +1241,7 @@ const requests = {
     status?: string[]
     format?: 'csv' | 'json'
   }): Promise<string> => {
-    const { data } = await axiosInstance.get<string>(ENDPOINTS.jobs.export(), {
+    const { data } = await apiClient.get<string>(ENDPOINTS.jobs.export(), {
       params: {
         ...(options.ids?.length ? { ids: options.ids.join(',') } : {}),
         ...(options.status?.length ? { status: options.status.join(',') } : {}),
@@ -1275,7 +1249,6 @@ const requests = {
       },
       // The body is a file, not an envelope: keep it as the text it is.
       responseType: 'text',
-      transformResponse: (body: string) => body,
     })
     return data
   },
@@ -1285,28 +1258,28 @@ const requests = {
     id: string,
     change: { name?: string; pinned?: boolean },
   ): Promise<void> => {
-    await axiosInstance.patch(ENDPOINTS.hiring.template(id), change)
+    await apiClient.patch(ENDPOINTS.hiring.template(id), change)
   },
 
   /** Without a name the copy is called "<name> (copy)". */
   duplicateTemplate: async (id: string, name?: string): Promise<void> => {
-    await axiosInstance.post(ENDPOINTS.hiring.templateDuplicate(id), name ? { name } : {})
+    await apiClient.post(ENDPOINTS.hiring.templateDuplicate(id), name ? { name } : {})
   },
 
   exportTemplate: async (id: string): Promise<ApiTemplateExport> => {
-    const { data } = await axiosInstance.get<ApiResponse<ApiTemplateExport>>(
+    const { data } = await apiClient.get<ApiResponse<ApiTemplateExport>>(
       ENDPOINTS.hiring.templateExport(id),
     )
     return data.data
   },
 
   deleteTemplate: async (id: string): Promise<void> => {
-    await axiosInstance.delete(ENDPOINTS.hiring.template(id))
+    await apiClient.delete(ENDPOINTS.hiring.template(id))
   },
 
   /** The job's application form: its questions and special categories. */
   getApplicationForm: async (id: string): Promise<ApiApplicationForm> => {
-    const { data } = await axiosInstance.get<ApiResponse<ApiApplicationForm>>(
+    const { data } = await apiClient.get<ApiResponse<ApiApplicationForm>>(
       ENDPOINTS.jobs.applicationForm(id),
     )
     return data.data
@@ -1318,7 +1291,7 @@ const requests = {
     body: ApiApplicationFormBody,
     revision?: number,
   ): Promise<ApiApplicationForm> => {
-    const { data } = await axiosInstance.put<ApiResponse<ApiApplicationForm>>(
+    const { data } = await apiClient.put<ApiResponse<ApiApplicationForm>>(
       ENDPOINTS.jobs.applicationForm(id),
       body,
       { headers: await ifMatch(id, revision) },
@@ -1328,7 +1301,7 @@ const requests = {
 
   /** A company template made from an existing job. */
   saveJobAsTemplate: async (jobId: string, name: string): Promise<void> => {
-    await axiosInstance.post(ENDPOINTS.hiring.templates(), {
+    await apiClient.post(ENDPOINTS.hiring.templates(), {
       kind: 'job_details',
       from_job_id: jobId,
       name,
@@ -1337,19 +1310,19 @@ const requests = {
 
   /** The workspace's members, for assigning and for the people filters. */
   listPeople: async (search?: string): Promise<JobManager[]> => {
-    const { data } = await axiosInstance.get<ApiResponse<ApiPerson[]>>(ENDPOINTS.hiring.people(), {
+    const { data } = await apiClient.get<ApiResponse<ApiPerson[]>>(ENDPOINTS.hiring.people(), {
       params: search?.trim() ? { q: search.trim() } : undefined,
     })
     return (data.data ?? []).map(toManager)
   },
 
   getHiringCatalog: async (): Promise<ApiCatalog> => {
-    const { data } = await axiosInstance.get<ApiResponse<ApiCatalog>>(ENDPOINTS.hiring.catalog())
+    const { data } = await apiClient.get<ApiResponse<ApiCatalog>>(ENDPOINTS.hiring.catalog())
     return data.data
   },
 
   listDepartments: async (): Promise<ApiDepartment[]> => {
-    const { data } = await axiosInstance.get<ApiResponse<ApiDepartment[]>>(
+    const { data } = await apiClient.get<ApiResponse<ApiDepartment[]>>(
       ENDPOINTS.hiring.departments(),
     )
     return data.data ?? []
@@ -1357,7 +1330,7 @@ const requests = {
 
   /** Names are unique ignoring case; an existing name returns the existing department. */
   createDepartment: async (name: string): Promise<ApiDepartment> => {
-    const { data } = await axiosInstance.post<ApiResponse<ApiDepartment>>(
+    const { data } = await apiClient.post<ApiResponse<ApiDepartment>>(
       ENDPOINTS.hiring.departments(),
       { name },
     )
@@ -1365,34 +1338,29 @@ const requests = {
   },
 
   listTimezones: async (): Promise<ApiTimezone[]> => {
-    const { data } = await axiosInstance.get<ApiResponse<ApiTimezone[]>>(
-      ENDPOINTS.hiring.timezones(),
-    )
+    const { data } = await apiClient.get<ApiResponse<ApiTimezone[]>>(ENDPOINTS.hiring.timezones())
     return data.data ?? []
   },
 
   searchSkills: async (search: string, limit = 20): Promise<ApiCatalogItem[]> => {
-    const { data } = await axiosInstance.get<ApiResponse<ApiCatalogItem[]>>(
-      ENDPOINTS.hiring.skills(),
-      { params: { q: search, limit } },
-    )
+    const { data } = await apiClient.get<ApiResponse<ApiCatalogItem[]>>(ENDPOINTS.hiring.skills(), {
+      params: { q: search, limit },
+    })
     return data.data ?? []
   },
 
   getMe: async (): Promise<AuthMeData> => {
-    const { data } = await axiosInstance.get<ApiResponse<AuthMeData>>(ENDPOINTS.auth.me())
+    const { data } = await apiClient.get<ApiResponse<AuthMeData>>(ENDPOINTS.auth.me())
     return data.data
   },
 
   getInvite: async (token: string): Promise<AuthInviteData> => {
-    const { data } = await axiosInstance.get<ApiResponse<AuthInviteData>>(
-      ENDPOINTS.auth.invite(token),
-    )
+    const { data } = await apiClient.get<ApiResponse<AuthInviteData>>(ENDPOINTS.auth.invite(token))
     return data.data
   },
 
   acceptInvite: async (payload: AuthAcceptInvitePayload): Promise<AuthSessionData> => {
-    const { data } = await axiosInstance.post<ApiResponse<AuthSessionData>>(
+    const { data } = await apiClient.post<ApiResponse<AuthSessionData>>(
       ENDPOINTS.auth.acceptInvite(),
       payload,
     )
@@ -1400,22 +1368,22 @@ const requests = {
   },
 
   enrollTotp: async (): Promise<AuthTotpEnrollData> => {
-    const { data } = await axiosInstance.post<ApiResponse<AuthTotpEnrollData>>(
+    const { data } = await apiClient.post<ApiResponse<AuthTotpEnrollData>>(
       ENDPOINTS.auth.totpEnroll(),
     )
     return data.data
   },
 
   confirmTotp: async (payload: AuthTotpConfirmPayload): Promise<void> => {
-    await axiosInstance.post(ENDPOINTS.auth.totpConfirm(), payload)
+    await apiClient.post(ENDPOINTS.auth.totpConfirm(), payload)
   },
 
   disableTotp: async (payload: AuthTotpDisablePayload): Promise<void> => {
-    await axiosInstance.post(ENDPOINTS.auth.totpDisable(), payload)
+    await apiClient.post(ENDPOINTS.auth.totpDisable(), payload)
   },
 
   inviteTeammate: async (payload: OrganizationInvitePayload): Promise<OrganizationInviteData> => {
-    const { data } = await axiosInstance.post<ApiResponse<OrganizationInviteData>>(
+    const { data } = await apiClient.post<ApiResponse<OrganizationInviteData>>(
       ENDPOINTS.organizations.invites(),
       payload,
     )
@@ -1425,21 +1393,21 @@ const requests = {
   // ── Product onboarding reference ──────────────────────────────────────────
 
   getCompanyRoles: async (): Promise<CompanyRole[]> => {
-    const { data } = await axiosInstance.get<ApiResponse<CompanyRole[]>>(
+    const { data } = await apiClient.get<ApiResponse<CompanyRole[]>>(
       ENDPOINTS.onboarding.companyRoles(),
     )
     return data.data
   },
 
   getBusinessTypes: async (): Promise<BusinessType[]> => {
-    const { data } = await axiosInstance.get<ApiResponse<BusinessType[]>>(
+    const { data } = await apiClient.get<ApiResponse<BusinessType[]>>(
       ENDPOINTS.onboarding.businessTypes(),
     )
     return data.data
   },
 
   getOnboardingIndustries: async (): Promise<OnboardingIndustry[]> => {
-    const { data } = await axiosInstance.get<ApiResponse<OnboardingIndustry[]>>(
+    const { data } = await apiClient.get<ApiResponse<OnboardingIndustry[]>>(
       ENDPOINTS.onboarding.industries(),
     )
     return data.data
@@ -1448,7 +1416,7 @@ const requests = {
   // ── Product onboarding steps ──────────────────────────────────────────────
 
   upsertProfile: async (payload: ProductProfilePayload): Promise<ProductProfileData> => {
-    const { data } = await axiosInstance.put<ApiResponse<ProductProfileData>>(
+    const { data } = await apiClient.put<ApiResponse<ProductProfileData>>(
       ENDPOINTS.onboarding.profile(),
       payload,
     )
@@ -1456,7 +1424,7 @@ const requests = {
   },
 
   upsertAddress: async (payload: ProductAddressPayload): Promise<ProductAddressData> => {
-    const { data } = await axiosInstance.put<ApiResponse<ProductAddressData>>(
+    const { data } = await apiClient.put<ApiResponse<ProductAddressData>>(
       ENDPOINTS.onboarding.address(),
       payload,
     )
@@ -1466,7 +1434,7 @@ const requests = {
   searchAddress: async (
     payload: ProductAddressSearchPayload,
   ): Promise<ProductAddressSearchData> => {
-    const { data } = await axiosInstance.post<ApiResponse<ProductAddressSearchData>>(
+    const { data } = await apiClient.post<ApiResponse<ProductAddressSearchData>>(
       ENDPOINTS.onboarding.addressSearch(),
       payload,
     )
@@ -1476,7 +1444,7 @@ const requests = {
   getIdentificationRequirements: async (
     countryId: string,
   ): Promise<IdentificationRequirementsData> => {
-    const { data } = await axiosInstance.get<ApiResponse<IdentificationRequirementsData>>(
+    const { data } = await apiClient.get<ApiResponse<IdentificationRequirementsData>>(
       ENDPOINTS.onboarding.identificationRequirements(),
       { params: { country_id: countryId } },
     )
@@ -1484,7 +1452,7 @@ const requests = {
   },
 
   upsertCompliance: async (payload: ProductCompliancePayload): Promise<ProductComplianceData> => {
-    const { data } = await axiosInstance.put<ApiResponse<ProductComplianceData>>(
+    const { data } = await apiClient.put<ApiResponse<ProductComplianceData>>(
       ENDPOINTS.onboarding.compliance(),
       payload,
     )
@@ -1494,7 +1462,7 @@ const requests = {
   verifyAddress: async (
     payload: ProductAddressVerifyPayload,
   ): Promise<ProductAddressVerifyData> => {
-    const { data } = await axiosInstance.post<ApiResponse<ProductAddressVerifyData>>(
+    const { data } = await apiClient.post<ApiResponse<ProductAddressVerifyData>>(
       ENDPOINTS.onboarding.addressVerify(),
       payload,
     )
@@ -1502,7 +1470,7 @@ const requests = {
   },
 
   upsertBusiness: async (payload: ProductBusinessPayload): Promise<ProductBusinessData> => {
-    const { data } = await axiosInstance.put<ApiResponse<ProductBusinessData>>(
+    const { data } = await apiClient.put<ApiResponse<ProductBusinessData>>(
       ENDPOINTS.onboarding.business(),
       payload,
     )
@@ -1510,14 +1478,14 @@ const requests = {
   },
 
   getOnboardingStatus: async (): Promise<ProductOnboardingStatusData> => {
-    const { data } = await axiosInstance.get<ApiResponse<ProductOnboardingStatusData>>(
+    const { data } = await apiClient.get<ApiResponse<ProductOnboardingStatusData>>(
       ENDPOINTS.onboarding.status(),
     )
     return data.data
   },
 
   completeOnboarding: async (): Promise<ProductOnboardingCompleteData> => {
-    const { data } = await axiosInstance.post<ApiResponse<ProductOnboardingCompleteData>>(
+    const { data } = await apiClient.post<ApiResponse<ProductOnboardingCompleteData>>(
       ENDPOINTS.onboarding.complete(),
     )
     return data.data

@@ -1,28 +1,31 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { axiosInstance } from '@/config/axios'
+import { apiClient } from '@/config/api-client'
 
 import { requests } from '../requests'
 
-vi.mock('@/config/axios', () => ({
-  axiosInstance: { get: vi.fn(), put: vi.fn(), post: vi.fn() },
+import { answer } from './fake-fetch'
+
+vi.mock('@/config/api-client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/config/api-client')>()),
+  apiClient: { get: vi.fn(), put: vi.fn(), post: vi.fn() },
 }))
 
-const api = vi.mocked(axiosInstance)
+const api = vi.mocked(apiClient)
 
 beforeEach(() => vi.clearAllMocks())
 
 describe('organization requests', () => {
   it('accepts the agreement version it was asked for', async () => {
-    api.post.mockResolvedValue({ data: { data: { dpa_accepted: true } } })
+    api.post.mockResolvedValue(answer({ data: { dpa_accepted: true } }))
     const setup = await requests.acceptAgreements('2026-01')
     expect(api.post).toHaveBeenCalledWith('/organization/agreements', { version: '2026-01' })
     expect(setup.dpa_accepted).toBe(true)
   })
 
   it('writes the DPIA and privacy contact', async () => {
-    api.put.mockResolvedValue({ data: { data: {} } })
+    api.put.mockResolvedValue(answer({ data: {} }))
     await requests.recordDpia({ reference: 'https://x', summary: 'cv screening' })
     await requests.setPrivacyContact({ privacy_contact_email: 'p@x.io' })
     expect(api.put).toHaveBeenNthCalledWith(1, '/organization/dpia', {
@@ -35,7 +38,7 @@ describe('organization requests', () => {
   })
 
   it('drives the verification endpoints', async () => {
-    api.post.mockResolvedValue({ data: { data: { status: 'pending' } } })
+    api.post.mockResolvedValue(answer({ data: { status: 'pending' } }))
     await requests.changeKybCountry('GB')
     await requests.confirmKybAddress('trading')
     await requests.confirmKybName()
@@ -50,7 +53,7 @@ describe('organization requests', () => {
 
 describe('settings requests', () => {
   it('turns screening on and sets the reapply block', async () => {
-    api.put.mockResolvedValue({ data: { data: {} } })
+    api.put.mockResolvedValue(answer({ data: {} }))
     await requests.setAutomatedScreening(true)
     await requests.setApplicantSettings({ reapply_block_months: 6 })
     expect(api.put).toHaveBeenNthCalledWith(1, '/hiring/settings', {

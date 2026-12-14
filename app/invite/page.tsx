@@ -7,14 +7,12 @@ import { AuthShell } from '@/components/auth/auth-shell'
 import { getInviteContext, setInviteContext } from '@/components/auth/flow-storage'
 import { InviteAcceptFooter, StepInviteAccept } from '@/components/auth/steps/step-invite-accept'
 import { BannerSmall } from '@/components/ui'
-import { getApiError } from '@/lib/api-error'
+import { apiStatus, getApiError } from '@/lib/api-error'
 import { useInvite } from '@/lib/queries'
-
-import type { AxiosError } from 'axios'
 
 /** The invite email links to {APP_URL}/invite?token=... */
 function messageForInviteError(error: unknown): string {
-  const status = (error as AxiosError | null)?.response?.status
+  const status = apiStatus(error)
   if (status === 410) return 'This invite has expired or has already been used.'
   if (status === 404) return 'We could not find this invite. Check the link in your email.'
   return getApiError(error)?.message ?? 'We could not load this invite. Please try again.'
