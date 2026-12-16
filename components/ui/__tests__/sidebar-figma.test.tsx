@@ -73,6 +73,12 @@ describe('Side-bar matches Figma (7747:274577)', () => {
     )
   })
 
+  it('closed: the items keep 19px clear on their right, before the page card (Not in Figma)', () => {
+    // The designer's spacing (16 Dec 2026): 8px padding, the 33px item, then
+    // 19px to the rail's edge, where the page card starts.
+    expect(SIDEBAR.width.closed - SIDEBAR.paddingX - SIDEBAR_ITEM.collapsedWidth).toBe(19)
+  })
+
   it('opens and closes over 200ms on the strong ease-out (Not in Figma), none with reduced motion', () => {
     render(
       <Sidebar>
@@ -121,8 +127,19 @@ describe('Side-bar matches Figma (7747:274577)', () => {
 })
 
 describe('Side-bar/Item matches Figma (3913:14767)', () => {
-  const { height, radius, paddingX, paddingY, gap, tagGap, icon, collapsedWidth, states, motion } =
-    SIDEBAR_ITEM
+  const {
+    height,
+    radius,
+    paddingX,
+    paddingY,
+    gap,
+    tagGap,
+    icon,
+    collapsedWidth,
+    collapsedInset,
+    states,
+    motion,
+  } = SIDEBAR_ITEM
 
   it(`${height}px tall, ${radius}px corners, padding ${paddingY}/${paddingX}, ${gap}px gap, a ${icon}px icon`, () => {
     render(<SidebarItem label="Inbox" icon={<i />} />)
@@ -215,6 +232,13 @@ describe('Side-bar/Item matches Figma (3913:14767)', () => {
       expect.arrayContaining([`w-[${collapsedWidth}px]`, 'overflow-hidden']),
     )
     expect(classes(item)).toContain('w-full')
+    // 10px each side of the icon: the item's 8px padding, plus the icon's 2px
+    // inset, which eases with the sidebar (200ms) rather than jumping.
+    const iconBox = item.firstElementChild!
+    expect(classes(iconBox)).toEqual(
+      expect.arrayContaining([`ml-[${collapsedInset}px]`, 'transition-[margin]', 'duration-200']),
+    )
+    expect(paddingX + collapsedInset + icon + collapsedInset + paddingX).toBe(collapsedWidth)
     // The label and count stay while they fade out, hidden from AT.
     const label = screen.getByText('Inbox').parentElement!.parentElement!
     expect(label).toHaveAttribute('aria-hidden', 'true')
@@ -395,6 +419,35 @@ describe('Side-bar/Company Selector matches Figma (4048:67662, items 4048:67434)
     // Hugs its content: the toggle's frame takes the rest.
     expect(c).not.toContain('flex-1')
     expect(c).not.toContain('hover:bg-bg-transparent-light')
+  })
+
+  it(`items: a square ${SIDEBAR_COMPANY_ITEM.avatar.size}px avatar with ${SIDEBAR_COMPANY_ITEM.avatar.radius}px corners, open, closed and in the workspace list`, () => {
+    const { avatar } = SIDEBAR_COMPANY_ITEM
+    const square = (el: Element) => {
+      expect(classes(el)).toEqual(
+        expect.arrayContaining([`size-[${avatar.size}px]`, `rounded-[${avatar.radius}px]`]),
+      )
+      expect(el.outerHTML).not.toContain('rounded-full')
+    }
+    const { rerender } = render(
+      <CompanySelector
+        currentCompany={company}
+        companies={[company, { name: 'Monzo' }].map((c, i) => ({ ...c, id: String(i) }))}
+      />,
+    )
+    const button = screen.getByRole('button', { expanded: false, name: /Revolut/ })
+    square(button.querySelector('[aria-hidden="true"]')!)
+    fireEvent.click(button)
+    const list = screen.getByRole('listbox')
+    const listAvatars = list.querySelectorAll(`span.size-\\[${avatar.size}px\\]`)
+    expect(listAvatars.length).toBeGreaterThan(0)
+    listAvatars.forEach(square)
+    rerender(<CompanySelector currentCompany={company} collapsed />)
+    square(
+      screen
+        .getByRole('button', { name: 'Revolut International' })
+        .querySelector('[aria-hidden="true"]')!,
+    )
   })
 
   it(`items: the name in Semibold text/primary, then the ${SIDEBAR_COMPANY_ITEM.chevron.size}px chevron in ${SIDEBAR_COMPANY_ITEM.chevron.colour}, ${SIDEBAR_COMPANY_ITEM.nameGap}px after`, () => {

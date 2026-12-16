@@ -143,7 +143,7 @@ function DashboardSidebar({
         }
         // While KYB is running the frame puts the verification status here in
         // place of the feedback button; both are the same secondary button. The
-        // design drops it on the rail — there is no room for it at 52px — so the
+        // design drops it on the rail — there is no room for it on the rail — so the
         // Sidebar fades it out there (it's passed either way).
         cta={
           loading ? undefined : verification === 'pending' ? (
