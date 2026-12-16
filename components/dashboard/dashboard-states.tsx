@@ -1,7 +1,10 @@
 'use client'
 
+import { useState } from 'react'
+
 import { ErrorScreenArt, WelcomeWatermark } from '@/components/dashboard/empty-state-art'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
+import { SupportDialog } from '@/components/dashboard/support-dialog'
 import { Button, TextButton } from '@/components/ui'
 import { Skeleton } from '@/components/ui/skeleton'
 
@@ -84,12 +87,13 @@ type DashboardErrorKind = 'connection' | 'unknown'
 
 interface DashboardErrorStateProps {
   kind: DashboardErrorKind
-  onContactSupport?: () => void
   /** Re-runs whatever failed (refetch the query, reset the boundary). */
   onRetry?: () => void
 }
 
-function DashboardErrorState({ kind, onContactSupport, onRetry }: DashboardErrorStateProps) {
+function DashboardErrorState({ kind, onRetry }: DashboardErrorStateProps) {
+  const [supportOpen, setSupportOpen] = useState(false)
+
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-[32px]">
       <ErrorScreenArt />
@@ -116,16 +120,22 @@ function DashboardErrorState({ kind, onContactSupport, onRetry }: DashboardError
           </Button>
         ) : null}
         {kind === 'unknown' ? (
-          <TextButton
-            type="button"
-            size="sm"
-            bold
-            // The design sets this in primary text, not the default link blue.
-            className="w-full justify-center"
-            onClick={onContactSupport}
-          >
-            Contact support.
-          </TextButton>
+          // Opens Figma's Support pop-up (6132:38843) here, so every page that
+          // shows this state has it without passing a handler.
+          <>
+            <TextButton
+              type="button"
+              size="sm"
+              bold
+              // The design sets this in primary text, not the default link blue.
+              className="w-full justify-center"
+              aria-haspopup="dialog"
+              onClick={() => setSupportOpen(true)}
+            >
+              Contact support.
+            </TextButton>
+            <SupportDialog open={supportOpen} onClose={() => setSupportOpen(false)} />
+          </>
         ) : null}
       </div>
     </div>

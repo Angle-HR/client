@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useRef, type ReactNode } from 'react'
+import { useId, useRef, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 
 import { IconButton } from '../button/icon-button'
@@ -28,6 +28,8 @@ interface ModalProps {
   gap?: ModalGap
   /** The card's padding. Figma uses 18 on most modals. */
   padding?: ModalPadding
+  /** Where focus starts when it opens, such as a form's first field. The dialog itself by default. */
+  initialFocus?: RefObject<HTMLElement | null>
 }
 
 type ModalWidth = 400 | 500 | 584 | 661 | 700 | 820
@@ -76,12 +78,13 @@ function Modal({
   titleAccent = 'default',
   gap = 28,
   padding = 18,
+  initialFocus,
 }: ModalProps): ReactNode {
   const titleId = useId()
   const panelRef = useRef<HTMLDivElement>(null)
 
   // Focus moves in, stays in, and goes back on close.
-  useFocusTrap(panelRef, open)
+  useFocusTrap(panelRef, open, () => initialFocus?.current)
 
   // Escape closes it, once any menu opened inside it has closed (a menu
   // opened later takes Escape first). The overlay takes the presses outside.
