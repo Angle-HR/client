@@ -28,6 +28,19 @@ import { CompanySelector, Sidebar, SidebarGroupItem, SidebarItem } from '@/compo
 | CTA       | The 24px Secondary Default Button, hugging its label                                                                                       |
 | Collapsed | Items hug to 29px. A count becomes the 4px red dot at the item's top-right corner, and the label shows in a tooltip on hover or focus      |
 
+### Opening and closing (not in Figma)
+
+Figma only draws the two states. Here every part moves between them together, over 200ms on the strong ease-out, so nothing jumps:
+
+- **Sidebar:** the width eases between 220px and 52px.
+- **Labels and counts:** they stay while the items narrow and clip them, fading out over 100ms. Opening, they fade back in over 150ms, starting 50ms in.
+- **Titles:** they fold away, so the items below glide to their place on the rail.
+- **Company selector:** the name folds away, and the toggle glides between the end of the row and its place under the avatar.
+- **Red dot:** a count's dot fades in once the item has narrowed.
+- **CTA:** it fades out, clipped to the sidebar, then leaves the layout.
+
+With reduced motion the sidebar changes at once, and only the fades remain.
+
 ## States
 
 <Example name="sidebar/states" />
@@ -46,16 +59,16 @@ Titles use the same rest and hover colours, with the fill across the whole row.
 
 The workspace's avatar and name, then the sidebar toggle. Clicking the name opens the menu; Theme opens a flyout to its right.
 
-| Part     | Value                                                                                                                                               |
-| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Row      | 28px, 8px corners, padding 8px each side, hugging its content. The 14px square avatar, 8px, the name in Body/S Semibold, a 10px chevron 2px after   |
-| Name     | text/primary, cut off with an ellipsis at 108px (the room the 204px row leaves beside the toggle)                                                   |
-| Chevron  | The outline chevron-down in text/Secondary                                                                                                          |
-| Hover    | bg/Transparent/lighter                                                                                                                              |
-| Toggle   | 12px after the row, in a frame that fills the rest, 3px in from the right. The 24px light Icon Button open, the Tetiary one under the avatar closed |
-| Menu     | [Slots](/docs/components/slots), 246px wide, 4px padding, 12px corners, the small shadow, 32px below the top. 32px List Items                       |
-| Dividers | Divider, padded, across the full row                                                                                                                |
-| Flyout   | 202px of List Item/Selected, 241px from the left and 3px above its row. The Theme row stays at Rest while it is open                                |
+| Part     | Value                                                                                                                                             |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Row      | 28px, 8px corners, padding 8px each side, hugging its content. The 14px square avatar, 8px, the name in Body/S Semibold, a 10px chevron 2px after |
+| Name     | text/primary, cut off with an ellipsis at 108px (the room the 204px row leaves beside the toggle)                                                 |
+| Chevron  | The outline chevron-down in text/Secondary                                                                                                        |
+| Hover    | bg/Transparent/lighter                                                                                                                            |
+| Toggle   | 12px after the row, at the end of it, 3px in from the right. The 24px light Icon Button open; closed, the Tetiary one 12px under the avatar       |
+| Menu     | [Slots](/docs/components/slots), 246px wide, 4px padding, 12px corners, the small shadow, 32px below the top. 32px List Items                     |
+| Dividers | Divider, padded, across the full row                                                                                                              |
+| Flyout   | 202px of List Item/Selected, 241px from the left and 3px above its row. The Theme row stays at Rest while it is open                              |
 
 ## Tooltip
 

@@ -59,6 +59,11 @@ input:-webkit-autofill:active {
   /* Not in Figma: a highlight sweeping across a loading Skeleton (and Chip). */
   --animate-shimmer: shimmer 1.4s ease-in-out infinite;
 
+  /* Not in Figma: the "in progress" spinners (RingSpinner, DualSpinner), once
+     every 1.5s at an even speed. Tailwind's spin keyframes; its own
+     animate-spin is 1s. */
+  --animate-spin-slow: spin 1.5s linear infinite;
+
   /* ══════════════════════════════════════════════════════════════════════════
      SPACING — unified scale for p-*, m-*, gap-*, w-*, h-*, inset-*, etc.
      In rem, so each is its px name at the normal 16px root and grows with the

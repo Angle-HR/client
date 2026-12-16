@@ -14,7 +14,7 @@ import { VerificationDialog } from '@/components/dashboard/verification-dialog'
 import {
   Button,
   CompanySelector,
-  DualSpinner,
+  RingSpinner,
   Sidebar,
   SidebarGroupItem,
   SidebarItem,
@@ -143,17 +143,18 @@ function DashboardSidebar({
         }
         // While KYB is running the frame puts the verification status here in
         // place of the feedback button; both are the same secondary button. The
-        // design drops it on the rail — there is no room for it at 52px.
+        // design drops it on the rail — there is no room for it at 52px — so the
+        // Sidebar fades it out there (it's passed either way).
         cta={
-          collapsed || loading ? undefined : verification === 'pending' ? (
+          loading ? undefined : verification === 'pending' ? (
             <Button
               variant="secondary"
               accent="default"
               size="sm"
               className="w-fit"
-              // Figma's icon/spinner-dual (6094:97481): the dots in the button's text
-              // colour, the tail in text/Tetiary. It turns, which Figma's doesn't.
-              iconPrefix={<DualSpinner className="size-[14px]" />}
+              // Not in Figma, whose icon/spinner-dual (6094:97481) is ten still
+              // dots: a simpler ring that turns slowly (RingSpinner).
+              iconPrefix={<RingSpinner className="size-[14px]" />}
               // Figma opens its "Verification in progress" dialog over the page.
               aria-haspopup="dialog"
               onClick={() => setVerificationOpen(true)}

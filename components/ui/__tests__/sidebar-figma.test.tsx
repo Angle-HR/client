@@ -72,6 +72,52 @@ describe('Side-bar matches Figma (7747:274577)', () => {
       expect.arrayContaining([`w-[${SIDEBAR.width.closed}px]`, `gap-[${SIDEBAR.gap.closed}px]`]),
     )
   })
+
+  it('opens and closes over 200ms on the strong ease-out (Not in Figma), none with reduced motion', () => {
+    render(
+      <Sidebar>
+        <div />
+      </Sidebar>,
+    )
+    expect(classes(screen.getByRole('navigation'))).toEqual(
+      expect.arrayContaining([
+        'transition-[width,gap]',
+        'duration-200',
+        'ease-out-strong',
+        'motion-reduce:transition-none',
+      ]),
+    )
+    // The list clips the labels fading out rather than scrolling sideways.
+    expect(classes(screen.getByRole('navigation').querySelector('.overflow-y-auto'))).toContain(
+      'overflow-x-hidden',
+    )
+  })
+
+  it('closed, the CTA fades out over 100ms and leaves the layout, hidden from AT (Not in Figma)', () => {
+    const { rerender } = render(
+      <Sidebar cta={<button type="button">Send us feedback</button>}>
+        <div />
+      </Sidebar>,
+    )
+    const wrapper = screen.getByRole('button', { name: 'Send us feedback' }).parentElement!
+    expect(classes(wrapper)).toEqual(
+      expect.arrayContaining([
+        'overflow-hidden',
+        'opacity-100',
+        'transition-discrete',
+        'duration-100',
+      ]),
+    )
+    rerender(
+      <Sidebar collapsed cta={<button type="button">Send us feedback</button>}>
+        <div />
+      </Sidebar>,
+    )
+    expect(classes(wrapper)).toEqual(expect.arrayContaining(['hidden', 'opacity-0']))
+    expect(wrapper).toHaveAttribute('aria-hidden', 'true')
+    expect(wrapper).toHaveAttribute('inert')
+    expect(screen.queryByRole('button', { name: 'Send us feedback' })).toBeNull()
+  })
 })
 
 describe('Side-bar/Item matches Figma (3913:14767)', () => {
@@ -164,9 +210,21 @@ describe('Side-bar/Item matches Figma (3913:14767)', () => {
   it(`closed: ${collapsedWidth}px wide, the count becomes the 4px red dot at the top-right corner`, () => {
     render(<SidebarItem label="Inbox" icon={<i />} notificationCount={12} collapsed />)
     const item = screen.getByRole('button', { name: 'Inbox' })
-    expect(classes(item)).toContain(`w-[${collapsedWidth}px]`)
-    expect(screen.queryByText('12')).toBeNull()
+    // The width sits on the item's frame, which clips the fading label.
+    expect(classes(item.parentElement)).toEqual(
+      expect.arrayContaining([`w-[${collapsedWidth}px]`, 'overflow-hidden']),
+    )
+    expect(classes(item)).toContain('w-full')
+    // The label and count stay while they fade out, hidden from AT.
+    const label = screen.getByText('Inbox').parentElement!.parentElement!
+    expect(label).toHaveAttribute('aria-hidden', 'true')
+    expect(classes(label)).toEqual(expect.arrayContaining(['opacity-0', 'duration-100']))
+    expect(label).toContainElement(screen.getByText('12'))
     const dot = item.querySelector('.absolute.top-0.right-0')!
+    // Not in Figma: it fades in once the item has narrowed.
+    expect(classes(dot)).toEqual(
+      expect.arrayContaining(['delay-100', 'duration-100', 'starting:opacity-0']),
+    )
     expect(classes(dot.firstElementChild!.firstElementChild)).toEqual(
       expect.arrayContaining(['size-[4px]', 'bg-bg-notification']),
     )
@@ -177,8 +235,12 @@ describe('Side-bar/Item matches Figma (3913:14767)', () => {
     const item = screen.getByRole('button', { name: 'Inbox' })
     item.getBoundingClientRect = () => ({ top: 100, left: 10 }) as DOMRect
     fireEvent.mouseEnter(item)
-    // Drawn by Tooltip (tooltip-figma.test.tsx checks it against Figma).
-    const tip = screen.getByText('Inbox').closest('[data-size]')!
+    // Drawn by Tooltip (tooltip-figma.test.tsx checks it against Figma). The
+    // other "Inbox" is the label, faded out on the rail.
+    const tip = screen
+      .getAllByText('Inbox')
+      .map((el) => el.closest('[data-size]'))
+      .find(Boolean)!
     expect(tip.getAttribute('data-size')).toBe(SIDEBAR_TOOLTIP.size)
     expect(tip.getAttribute('data-direction')).toBe(SIDEBAR_TOOLTIP.direction)
     expect(tip.querySelector('svg')).not.toBeNull()
@@ -277,6 +339,26 @@ describe('Side-bar/Group Item matches Figma (3941:38297)', () => {
     expect(screen.queryByRole('button', { name: 'Hiring' })).toBeNull()
     expect(screen.getByRole('link', { name: 'Jobs' })).toBeInTheDocument()
   })
+
+  it('closing, the title folds away over 200ms and fades over 100ms (Not in Figma)', () => {
+    const { rerender, container } = render(<SidebarGroupItem title="Hiring" items={items} />)
+    const fold = container.querySelector('section')!.firstElementChild!
+    expect(classes(fold)).toEqual(
+      expect.arrayContaining([
+        'grid-rows-[1fr]',
+        'transition-[grid-template-rows]',
+        'duration-200',
+        'ease-out-strong',
+      ]),
+    )
+    rerender(<SidebarGroupItem title="Hiring" items={items} collapsed />)
+    expect(classes(fold)).toContain('grid-rows-[0fr]')
+    expect(fold).toHaveAttribute('aria-hidden', 'true')
+    expect(fold).toHaveAttribute('inert')
+    expect(classes(fold.firstElementChild)).toEqual(
+      expect.arrayContaining(['min-h-0', 'overflow-hidden', 'opacity-0', 'duration-100']),
+    )
+  })
 })
 
 describe('Side-bar/Company Selector matches Figma (4048:67662, items 4048:67434)', () => {
@@ -330,21 +412,28 @@ describe('Side-bar/Company Selector matches Figma (4048:67662, items 4048:67434)
     const chevron = name.nextElementSibling as HTMLElement
     expect(classes(chevron)).toContain(`text-${SIDEBAR_COMPANY_ITEM.chevron.colour}`)
     expect(chevron.style.width).toBe(`${SIDEBAR_COMPANY_ITEM.chevron.size}px`)
+    // Figma's gap, as a margin so it folds away with the name on the rail.
     expect(classes(name.parentElement!.parentElement)).toContain(
-      `gap-[${SIDEBAR_COMPANY_ITEM.gap}px]`,
+      `ml-[${SIDEBAR_COMPANY_ITEM.gap}px]`,
     )
   })
 
   it(`the toggle: ${SIDEBAR_COMPANY_SELECTOR.gap}px after the items, the light Icon Button open and Tetiary closed`, () => {
+    const { gap } = SIDEBAR_COMPANY_SELECTOR
+    const box = SIDEBAR_COMPANY_SELECTOR.toggle.paddingX * 2 + 24
     const { rerender, container } = render(<CompanySelector currentCompany={company} />)
-    expect(classes(container.firstElementChild)).toContain(
-      `gap-[${SIDEBAR_COMPANY_SELECTOR.gap}px]`,
+    // Open: one 28px row, the toggle's box at its end and the items leaving
+    // room for it and the gap.
+    expect(classes(container.firstElementChild)).toContain('h-[28px]')
+    expect(classes(screen.getByRole('button', { name: /Revolut/ }))).toContain(
+      `max-w-[calc(100%-${box + gap}px)]`,
     )
     let toggle = screen.getByRole('button', { name: 'Open sidebar settings' })
     expect(classes(toggle.parentElement)).toEqual(
       expect.arrayContaining([
-        'flex-1',
-        'justify-end',
+        'absolute',
+        'top-0',
+        `left-[calc(100%-${box}px)]`,
         `px-[${SIDEBAR_COMPANY_SELECTOR.toggle.paddingX}px]`,
         'h-[28px]',
       ]),
@@ -354,11 +443,43 @@ describe('Side-bar/Company Selector matches Figma (4048:67662, items 4048:67434)
       expect.arrayContaining(['text-text-tertiary', 'hover:bg-transparent']),
     )
     rerender(<CompanySelector currentCompany={company} collapsed />)
+    // Closed: the toggle under the avatar, the gap between them.
+    expect(classes(container.firstElementChild)).toContain(`h-[${28 + gap + 28}px]`)
     toggle = screen.getByRole('button', { name: 'Open sidebar settings' })
     expect(classes(toggle)).toEqual(
       expect.arrayContaining(['text-text-secondary', 'hover:bg-bg-btn-default-tet-hover']),
     )
-    expect(classes(toggle.parentElement)).not.toContain('flex-1')
+    expect(classes(toggle.parentElement)).toEqual(
+      expect.arrayContaining([`top-[${28 + gap}px]`, 'left-0']),
+    )
+  })
+
+  it('moves between open and closed with the sidebar, 200ms on the strong ease-out (Not in Figma)', () => {
+    const { rerender, container } = render(<CompanySelector currentCompany={company} />)
+    const motion = ['duration-200', 'ease-out-strong']
+    expect(classes(container.firstElementChild)).toEqual(
+      expect.arrayContaining(['transition-[height]', ...motion]),
+    )
+    const toggle = screen.getByRole('button', { name: 'Open sidebar settings' })
+    expect(classes(toggle.parentElement)).toEqual(
+      expect.arrayContaining(['transition-[top,left]', ...motion]),
+    )
+    // The name folds away and fades, hidden from AT; the button keeps it as its name.
+    rerender(<CompanySelector currentCompany={company} collapsed />)
+    const fold = screen.getByText('Revolut International').parentElement!.parentElement!
+    expect(classes(fold)).toEqual(
+      expect.arrayContaining([
+        'max-w-0',
+        'ml-0',
+        'overflow-hidden',
+        'transition-[max-width,margin-left]',
+      ]),
+    )
+    expect(fold).toHaveAttribute('aria-hidden', 'true')
+    expect(classes(fold.firstElementChild)).toEqual(
+      expect.arrayContaining(['opacity-0', 'duration-100']),
+    )
+    expect(screen.getByRole('button', { name: 'Revolut International' })).toBeInTheDocument()
   })
 
   it(`the menu: ${SIDEBAR_COMPANY_SELECTOR.menu.width}px Slots with the small shadow, full-width dividers, fading in from 5px higher over 50ms`, () => {
