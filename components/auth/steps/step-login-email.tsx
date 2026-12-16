@@ -5,7 +5,7 @@ import { useForm } from 'react-hook-form'
 
 import { ArrowRightIcon } from '@/components/auth/icons'
 import { loginEmailSchema } from '@/components/auth/schemas'
-import { FlowButton, TextButton, TextInput } from '@/components/ui'
+import { FlowButton, TextArrow, TextButton, TextInput } from '@/components/ui'
 
 import type * as z from 'zod/mini'
 
@@ -61,7 +61,7 @@ function StepLoginEmail({ defaultEmail = '', onContinue }: StepLoginEmailProps) 
           <p className="flex flex-wrap items-center justify-center gap-[2px] text-body-s font-medium leading-19_5 text-text-secondary">
             <span>Don&apos;t have an account?</span>
             <TextButton href="/signup" size="md" bold>
-              Signup →
+              Signup <TextArrow />
             </TextButton>
           </p>
         </div>

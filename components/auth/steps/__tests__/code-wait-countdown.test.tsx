@@ -94,7 +94,7 @@ describe('sign-in code screen: Request a new code, refused for now', () => {
       />,
     )
 
-    fireEvent.click(screen.getByRole('button', { name: 'Request a new code →' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Request a new code' }))
     await pass(0)
     expect(screen.getByText(waitText(13))).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Resend in 13s' })).toBeDisabled()
@@ -121,7 +121,7 @@ describe('sign-in code screen: Request a new code, refused for now', () => {
       />,
     )
 
-    fireEvent.click(screen.getByRole('button', { name: 'Request a new code →' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Request a new code' }))
     await pass(0)
     expect(screen.getByText(waitText(13))).toBeInTheDocument()
 
@@ -144,7 +144,7 @@ describe('sign-up code screen: resend, refused for now', () => {
     )
     await pass(0)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Resend email →' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Resend email' }))
     await pass(0)
     expect(screen.getByText(waitText(13))).toBeInTheDocument()
 

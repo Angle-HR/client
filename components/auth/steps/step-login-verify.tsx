@@ -3,7 +3,14 @@
 import { useState } from 'react'
 
 import { ArrowRightIcon } from '@/components/auth/icons'
-import { BannerSmall, FlowButton, OTPInput, TextButton, type OTPInputState } from '@/components/ui'
+import {
+  BannerSmall,
+  FlowButton,
+  OTPInput,
+  TextArrow,
+  TextButton,
+  type OTPInputState,
+} from '@/components/ui'
 import { codeWaitMessage } from '@/lib/api-error'
 import { useCountdown } from '@/lib/use-countdown'
 
@@ -154,7 +161,13 @@ function StepLoginVerify({
             disabled={!canResend}
             onClick={() => void handleResend()}
           >
-            {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : 'Request a new code →'}
+            {resendCooldown > 0 ? (
+              `Resend in ${resendCooldown}s`
+            ) : (
+              <>
+                Request a new code <TextArrow />
+              </>
+            )}
           </TextButton>
         </p>
 

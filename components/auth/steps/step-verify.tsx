@@ -1,14 +1,15 @@
 'use client'
 
-import Link from 'next/link'
 import { useMemo, useState } from 'react'
 
 import { ArrowRightIcon, PencilIcon } from '@/components/auth/icons'
+import { LegalLink } from '@/components/auth/legal-link'
 import {
   BannerSmall,
   FlowButton,
   IconButton,
   OTPInput,
+  TextArrow,
   TextButton,
   type OTPInputState,
 } from '@/components/ui'
@@ -25,6 +26,7 @@ import {
   getVerificationSessionId,
   setVerificationSession,
 } from '@/lib/auth-session'
+import { PRIVACY_POLICY_URL } from '@/lib/legal'
 import { useResendVerification, useVerifyEmail } from '@/lib/mutations'
 import { useCountdown } from '@/lib/use-countdown'
 
@@ -148,7 +150,7 @@ function StepVerify({ email, onEditEmail, onVerified }: StepVerifyProps) {
 
   const helperState = expired ? 'info' : 'neutral'
   const resendLabel =
-    expired || secondsLeft < DEFAULT_TTL_SECONDS * 0.6 ? 'Request a new code →' : 'Resend email →'
+    expired || secondsLeft < DEFAULT_TTL_SECONDS * 0.6 ? 'Request a new code' : 'Resend email'
 
   return (
     <div className="flex w-full flex-col gap-[32px]">
@@ -232,7 +234,13 @@ function StepVerify({ email, onEditEmail, onVerified }: StepVerifyProps) {
               disabled={!canResend}
               onClick={() => void handleResend()}
             >
-              {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : resendLabel}
+              {resendCooldown > 0 ? (
+                `Resend in ${resendCooldown}s`
+              ) : (
+                <>
+                  {resendLabel} <TextArrow />
+                </>
+              )}
             </TextButton>
           </p>
         </div>
@@ -259,9 +267,7 @@ function VerifyFooter() {
       By verifying your email you agree to receive communications from Open HR about our products
       and services. You can unsubscribe at any time using the link in our emails. Learn more about
       how we handle your data in our{' '}
-      <Link href="/privacy-policy" className="text-text-primary hover:underline">
-        privacy policy.
-      </Link>
+      <LegalLink href={PRIVACY_POLICY_URL}>privacy policy.</LegalLink>
     </p>
   )
 }

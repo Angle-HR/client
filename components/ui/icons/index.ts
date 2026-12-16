@@ -25,3 +25,4 @@ export {
   Sidebar as SidebarIcon,
 } from './icons'
 export { MaskIcon } from './mask-icon'
+export { TextArrow } from './text-arrow'
