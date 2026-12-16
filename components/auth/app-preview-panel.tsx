@@ -29,15 +29,16 @@ function SkeletonRow() {
 
 interface NavGroupProps {
   title: string
-  /** Placeholder rows above the optional named item. */
-  rowsBefore: number
-  /** Placeholder rows below it. */
-  rowsAfter?: number
-  /** The one item shown with real text, e.g. "Interview". */
-  namedItem?: string
+  /** Placeholder rows, one per item the dashboard's sidebar has in the group. */
+  rows: number
 }
 
-function NavGroup({ title, rowsBefore, rowsAfter = 0, namedItem }: NavGroupProps) {
+/**
+ * A titled group of placeholder rows, all bars, so the preview reads as the
+ * dashboard's sidebar still loading. Figma's onboarding frame (3530:4943)
+ * draws it this way: the Hiring and Team titles, and no named row.
+ */
+function NavGroup({ title, rows }: NavGroupProps) {
   return (
     <div className="flex w-[204px] flex-col items-start">
       <div className="flex h-[28px] items-center justify-center gap-[4px] overflow-hidden px-[8px] py-[7px]">
@@ -47,23 +48,8 @@ function NavGroup({ title, rowsBefore, rowsAfter = 0, namedItem }: NavGroupProps
         <MaskIcon src="/auth/preview/chevron-down.svg" size={10} className="text-text-secondary" />
       </div>
       <div className="flex w-full flex-col items-start gap-[2px]">
-        {Array.from({ length: rowsBefore }, (_, i) => (
-          <SkeletonRow key={`before-${i}`} />
-        ))}
-        {namedItem ? (
-          <div className="flex h-[27px] w-[204px] items-center gap-[8px] overflow-hidden rounded-sm-7 px-[8px] py-[7px]">
-            <MaskIcon
-              src="/auth/preview/chat-bubble.svg"
-              size={13}
-              className="text-text-secondary"
-            />
-            <span className="text-body-s font-medium leading-19_5 text-text-secondary">
-              {namedItem}
-            </span>
-          </div>
-        ) : null}
-        {Array.from({ length: rowsAfter }, (_, i) => (
-          <SkeletonRow key={`after-${i}`} />
+        {Array.from({ length: rows }, (_, i) => (
+          <SkeletonRow key={i} />
         ))}
       </div>
     </div>
@@ -142,8 +128,11 @@ function AppPreviewPanel({ workspaceName }: AppPreviewPanelProps) {
                 <SkeletonRow />
                 <SkeletonRow />
               </div>
-              <NavGroup title="Hiring" rowsBefore={3} namedItem="Interview" rowsAfter={1} />
-              <NavGroup title="Team" rowsBefore={4} />
+              {/* One row per item in the dashboard's full sidebar (staging's):
+                  Jobs, Candidates, Workflow, Interview and Onboarding; then
+                  Employees, Documents, Compliance and Analytics. */}
+              <NavGroup title="Hiring" rows={5} />
+              <NavGroup title="Team" rows={4} />
             </div>
 
             <div className="mt-auto flex flex-col gap-[8px]">
