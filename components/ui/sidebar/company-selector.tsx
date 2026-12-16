@@ -165,18 +165,23 @@ function CompanySelector({
         </button>
       )}
 
-      {/* The toggle sits in its own 28px-tall box, inset 3px from the edge:
-          filling the rest of the row and right-aligned when open, under the
-          avatar when collapsed. Figma uses the "light" Icon Button open and
-          the Tetiary one collapsed. */}
+      {/* The toggle sits in its own box and fills it. Open, Figma's 30 × 28
+          box at the row's end (2px top and bottom, 3px each side, so the
+          24px "light" Icon Button). Collapsed, the Tetiary one under the
+          avatar. Not in Figma, whose rail toggle is 24px: there it is the
+          items' 33 × 27 at their left edge (sidebar.figma.ts). The box eases
+          between the two with the sidebar, and the button follows it. */}
       <span
-        className={`absolute flex h-[28px] items-center px-[3px] transition-[top,left] duration-200 ease-out-strong motion-reduce:transition-none ${
-          collapsed ? 'top-[40px] left-0' : 'top-0 left-[calc(100%-30px)]'
+        className={`absolute flex transition-[top,left,width,height,padding] duration-200 ease-out-strong motion-reduce:transition-none ${
+          collapsed
+            ? 'top-[40px] left-0 h-[27px] w-[33px] p-0'
+            : 'top-0 left-[calc(100%-30px)] h-[28px] w-[30px] px-[3px] py-[2px]'
         }`}
       >
         <IconButton
           variant={collapsed ? 'tertiary' : 'light'}
           size="sm"
+          className="size-full!"
           icon={
             onIconButtonIcon ?? <MaskIcon src="/dashboard/icons/sidebar-outline.svg" size={14} />
           }

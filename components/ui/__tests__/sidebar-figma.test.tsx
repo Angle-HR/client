@@ -73,10 +73,12 @@ describe('Side-bar matches Figma (7747:274577)', () => {
     )
   })
 
-  it('closed: the items keep 19px clear on their right, before the page card (Not in Figma)', () => {
-    // The designer's spacing (16 Dec 2026): 8px padding, the 33px item, then
-    // 19px to the rail's edge, where the page card starts.
-    expect(SIDEBAR.width.closed - SIDEBAR.paddingX - SIDEBAR_ITEM.collapsedWidth).toBe(19)
+  it('closed: 8px either side of the items, as the open sidebar has (Not in Figma)', () => {
+    // The designer's rail (16 Dec 2026): 8px, the 33px item, 8px to the edge,
+    // where the page card starts.
+    expect(SIDEBAR.width.closed - SIDEBAR.paddingX - SIDEBAR_ITEM.collapsedWidth).toBe(
+      SIDEBAR.paddingX,
+    )
   })
 
   it('opens and closes over 200ms on the strong ease-out (Not in Figma), none with reduced motion', () => {
@@ -487,10 +489,15 @@ describe('Side-bar/Company Selector matches Figma (4048:67662, items 4048:67434)
         'absolute',
         'top-0',
         `left-[calc(100%-${box}px)]`,
-        `px-[${SIDEBAR_COMPANY_SELECTOR.toggle.paddingX}px]`,
+        `w-[${box}px]`,
         'h-[28px]',
+        `px-[${SIDEBAR_COMPANY_SELECTOR.toggle.paddingX}px]`,
+        `py-[${SIDEBAR_COMPANY_SELECTOR.toggle.paddingY}px]`,
       ]),
     )
+    // The button fills its box: 24px once the padding is taken off.
+    expect(classes(toggle)).toContain('size-full!')
+    expect(28 - 2 * SIDEBAR_COMPANY_SELECTOR.toggle.paddingY).toBe(24)
     // light: text/Tetiary, no fill on hover.
     expect(classes(toggle)).toEqual(
       expect.arrayContaining(['text-text-tertiary', 'hover:bg-transparent']),
@@ -502,8 +509,20 @@ describe('Side-bar/Company Selector matches Figma (4048:67662, items 4048:67434)
     expect(classes(toggle)).toEqual(
       expect.arrayContaining(['text-text-secondary', 'hover:bg-bg-btn-default-tet-hover']),
     )
+    // Not in Figma: the same size as the rail's items, at their left edge.
+    const { closed } = SIDEBAR_COMPANY_SELECTOR.toggle
+    expect(closed).toEqual({
+      width: SIDEBAR_ITEM.collapsedWidth,
+      height: SIDEBAR_ITEM.height,
+    })
     expect(classes(toggle.parentElement)).toEqual(
-      expect.arrayContaining([`top-[${28 + gap}px]`, 'left-0']),
+      expect.arrayContaining([
+        `top-[${28 + gap}px]`,
+        'left-0',
+        `w-[${closed.width}px]`,
+        `h-[${closed.height}px]`,
+        'p-0',
+      ]),
     )
   })
 
@@ -515,7 +534,7 @@ describe('Side-bar/Company Selector matches Figma (4048:67662, items 4048:67434)
     )
     const toggle = screen.getByRole('button', { name: 'Open sidebar settings' })
     expect(classes(toggle.parentElement)).toEqual(
-      expect.arrayContaining(['transition-[top,left]', ...motion]),
+      expect.arrayContaining(['transition-[top,left,width,height,padding]', ...motion]),
     )
     // The name folds away and fades, hidden from AT; the button keeps it as its name.
     rerender(<CompanySelector currentCompany={company} collapsed />)
