@@ -6,15 +6,16 @@ import type { ReactNode } from 'react'
  * with the icon, so one drawing serves the 14px sidebar button and the 17px
  * one in the verification dialog.
  *
- * It turns (1s a turn, linear). Not in Figma, whose spinner is still; the
- * design's "in progress" states asked for it.
+ * It turns, once every 1.5s at an even speed (animate-spin-slow), like the
+ * sidebar's RingSpinner. Not in Figma, whose spinner is still; the design's
+ * "in progress" states asked for it.
  */
 function DualSpinner({ className = '' }: { className?: string }): ReactNode {
   return (
     <svg
       viewBox="0 0 17 17"
       aria-hidden="true"
-      className={`shrink-0 animate-spin ${className}`}
+      className={`shrink-0 animate-spin-slow ${className}`}
       data-spinner
     >
       <g fill="currentColor">

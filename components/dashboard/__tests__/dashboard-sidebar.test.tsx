@@ -24,16 +24,23 @@ function renderSidebar(verification: 'pending' | 'verified') {
 }
 
 describe('DashboardSidebar verification button', () => {
-  it('shows Figma’s two-tone dual spinner, turning, while verification is in progress', () => {
+  it('shows a simple turning ring while verification is in progress', () => {
     renderSidebar('pending')
     const button = screen.getByRole('button', { name: 'Verification in progress' })
     const spinner = button.querySelector('svg[data-spinner]')!
-    expect(spinner.getAttribute('class')).toContain('animate-spin')
+    // Slower than Tailwind's 1s animate-spin.
+    expect(spinner.getAttribute('class')).toContain('animate-spin-slow')
     expect(spinner.getAttribute('class')).toContain('size-[14px]')
-    // Seven dots in the button's text colour, three in text/Tetiary.
-    expect(spinner.querySelectorAll('g[fill="currentColor"] path')).toHaveLength(7)
-    expect(spinner.querySelectorAll('g.fill-text-tertiary path')).toHaveLength(3)
-    // Not the old eight-dot spinner.
+    // A faint track and a quarter arc in the button's text colour.
+    const circles = spinner.querySelectorAll('circle')
+    expect(circles).toHaveLength(2)
+    const [track, arc] = [circles[0]!, circles[1]!]
+    expect(track.getAttribute('class')).toBe('stroke-border-transparent-medium')
+    expect(arc.getAttribute('stroke')).toBe('currentColor')
+    expect(arc.getAttribute('stroke-dasharray')).toBe('25 100')
+    expect(arc.getAttribute('stroke-linecap')).toBe('round')
+    // No dots left from Figma's dual spinner, nor the old eight-dot one.
+    expect(spinner.querySelectorAll('path')).toHaveLength(0)
     expect(button.querySelector('[style*="spinner-solid"]')).toBeNull()
   })
 

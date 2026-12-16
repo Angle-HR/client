@@ -93,12 +93,11 @@ export default function SidebarOverview() {
             ]}
           />
         }
+        // Passed open and closed: the sidebar fades it out on the rail.
         cta={
-          collapsed ? undefined : (
-            <Button variant="secondary" accent="default" size="sm" className="w-fit">
-              Send us feedback
-            </Button>
-          )
+          <Button variant="secondary" accent="default" size="sm" className="w-fit">
+            Send us feedback
+          </Button>
         }
       >
         <div className="flex flex-col gap-[2px]">

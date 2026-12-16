@@ -35,15 +35,30 @@ function SidebarGroupItem({
   return (
     <section className={`flex w-full flex-col items-start ${className}`} aria-label={title}>
       {/* The rail has no room for a title, and collapsing a group there would
-          leave no way to reopen it — so groups always render open when collapsed. */}
-      {!collapsed && (
-        <SidebarTitle
-          label={title}
-          closed={!open}
-          controls={listId}
-          onToggle={onToggle ? () => onToggle(!open) : undefined}
-        />
-      )}
+          leave no way to reopen it — so groups always render open when collapsed.
+          Not in Figma: the title folds away (and back) with the sidebar, 200ms
+          on the strong ease-out, so the items below glide rather than jump. It
+          fades on the item labels' timing: out over 100ms, back over 150ms. */}
+      <div
+        aria-hidden={collapsed || undefined}
+        inert={collapsed}
+        className={`grid w-full transition-[grid-template-rows] duration-200 ease-out-strong motion-reduce:transition-none ${
+          collapsed ? 'grid-rows-[0fr]' : 'grid-rows-[1fr]'
+        }`}
+      >
+        <div
+          className={`min-h-0 overflow-hidden transition-opacity ease-out-strong ${
+            collapsed ? 'opacity-0 duration-100' : 'opacity-100 delay-50 duration-150'
+          }`}
+        >
+          <SidebarTitle
+            label={title}
+            closed={!open}
+            controls={listId}
+            onToggle={onToggle ? () => onToggle(!open) : undefined}
+          />
+        </div>
+      </div>
       <div
         id={listId}
         // Removed from the tab order while collapsed — visually hiding via

@@ -38,7 +38,11 @@ function Sidebar({
       aria-label="Primary"
       // Stays at Figma's size on wide screens (globals.css, "Wide screens").
       data-fixed-type=""
-      className={`flex h-full shrink-0 flex-col px-[8px] py-[12px] transition-[width] duration-200 ease-out motion-reduce:transition-none ${
+      // Not in Figma, which only draws the two states: the width eases between
+      // them over 200ms on the strong ease-out, and every part inside moves on
+      // the same timing (item.tsx, group-item.tsx, company-selector.tsx), so
+      // nothing jumps when the sidebar opens or closes.
+      className={`flex h-full shrink-0 flex-col px-[8px] py-[12px] transition-[width,gap] duration-200 ease-out-strong motion-reduce:transition-none ${
         collapsed ? 'w-[52px] gap-[40px]' : 'w-[220px] gap-[8px]'
       } ${className}`}
     >
@@ -47,9 +51,26 @@ function Sidebar({
           overflow-y:auto forces overflow-x too and clipped both to 220px. */}
       <div className="flex min-h-0 flex-1 flex-col gap-[24px]">
         {companySelector}
-        <div className="flex min-h-0 flex-1 flex-col gap-[13px] overflow-y-auto">{children}</div>
+        {/* overflow-x-hidden: while the sidebar narrows, the labels fading out
+            are clipped here rather than scrolling the list sideways. */}
+        <div className="flex min-h-0 flex-1 flex-col gap-[13px] overflow-x-hidden overflow-y-auto">
+          {children}
+        </div>
       </div>
-      {cta}
+      {cta ? (
+        // Not in Figma, which drops the CTA on the rail: it fades out over
+        // 100ms, clipped to the narrowing sidebar, then leaves the layout.
+        // Opening, it's back at once and the widening sidebar uncovers it.
+        <div
+          aria-hidden={collapsed || undefined}
+          inert={collapsed}
+          className={`flex overflow-hidden transition-[opacity,display] transition-discrete duration-100 ease-out-strong ${
+            collapsed ? 'hidden opacity-0' : 'opacity-100'
+          }`}
+        >
+          {cta}
+        </div>
+      ) : null}
       {footer}
     </nav>
   )

@@ -84,9 +84,10 @@ function VerificationDialog({ open, onClose }: VerificationDialogProps): ReactNo
 }
 
 /**
- * Figma's 44px frame: a 29.59px square with 6px corners outlined at 0.5px in
- * text/Secondary, centred stroke (an SVG stroke, since a CSS border sits inside
- * and rounds to whole pixels), and the 17px dual spinner centred on it.
+ * Figma's 44px frame (6138:44130): a 29.59px square with 6px corners outlined
+ * at 0.5px in text/Secondary, dashed 1.4px on and 1.4px off, centred stroke
+ * (an SVG stroke, since a CSS border sits inside, rounds to whole pixels and
+ * can't set its dash lengths), and the 17px dual spinner centred on it.
  */
 function LoaderTile(): ReactNode {
   return (
@@ -104,6 +105,7 @@ function LoaderTile(): ReactNode {
           rx="6"
           stroke="currentColor"
           strokeWidth="0.5"
+          strokeDasharray="1.4 1.4"
         />
       </svg>
       <span className="absolute top-[13.5px] left-[13.5px] size-[17px] text-text-primary">

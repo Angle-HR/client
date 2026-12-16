@@ -16,7 +16,7 @@ function CompanySelectorItem({
   className = '',
 }: CompanySelectorItemProps) {
   return (
-    <span className={`inline-flex min-w-0 items-center gap-[8px] ${className}`}>
+    <span className={`inline-flex min-w-0 items-center ${className}`}>
       <Avatar
         size={14}
         type={avatarUrl ? 'image-border' : 'initials'}
@@ -24,8 +24,24 @@ function CompanySelectorItem({
         text={name[0]}
         aria-hidden
       />
-      {!hideName && (
-        <span className="inline-flex min-w-0 items-center gap-[2px]">
+      {/* Figma's 8px gap is this margin, so it can fold away with the name.
+          Not in Figma: on the rail the name and chevron fold to nothing (200ms,
+          strong ease-out, with the sidebar) and fade out over 100ms, like the
+          item labels, rather than vanishing; opening, they fade back in over
+          150ms, 50ms in. 120px is the longest they get (108 + 2 + 10). */}
+      <span
+        aria-hidden={hideName || undefined}
+        className={`flex min-w-0 overflow-hidden transition-[max-width,margin-left] duration-200 ease-out-strong motion-reduce:transition-none ${
+          hideName ? 'ml-0 max-w-0' : 'ml-[8px] max-w-[120px]'
+        }`}
+      >
+        <span
+          className={`inline-flex items-center gap-[2px] transition-opacity ease-out-strong ${
+            hideName
+              ? 'shrink-0 opacity-0 duration-100'
+              : 'min-w-0 opacity-100 delay-50 duration-150'
+          }`}
+        >
           {/* 108px is the room Figma's 204px selector leaves beside its 34px toggle. */}
           <span className="max-w-[108px] truncate text-body-s leading-[19.5px] font-semibold text-text-primary">
             {name}
@@ -37,7 +53,7 @@ function CompanySelectorItem({
             className="text-text-secondary"
           />
         </span>
-      )}
+      </span>
     </span>
   )
 }

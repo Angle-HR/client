@@ -45,9 +45,13 @@ describe('VerificationDialog', () => {
     expect(rect.getAttribute('width')).toBe('29.59')
     expect(rect.getAttribute('rx')).toBe('6')
     expect(rect.getAttribute('stroke-width')).toBe('0.5')
-    expect(
-      screen.getByRole('dialog').querySelector('[data-spinner]')?.getAttribute('class'),
-    ).toContain('animate-spin')
+    // Figma's dashes: 1.4px on, 1.4px off.
+    expect(rect.getAttribute('stroke-dasharray')).toBe('1.4 1.4')
+    const spinner = screen.getByRole('dialog').querySelector('[data-spinner]')!
+    expect(spinner.getAttribute('class')).toContain('animate-spin-slow')
+    // Figma's dual spinner, not the sidebar's ring: seven dots and three dim ones.
+    expect(spinner.querySelectorAll('g[fill="currentColor"] path')).toHaveLength(7)
+    expect(spinner.querySelectorAll('g.fill-text-tertiary path')).toHaveLength(3)
   })
 
   it('closes from the close button, Escape and the scrim', () => {

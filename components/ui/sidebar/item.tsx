@@ -75,7 +75,7 @@ function SidebarItem({
       <div
         aria-hidden="true"
         // Figma's loading row (skeleton.figma.ts): 5px top and bottom, so the bar is 17px.
-        className={`flex h-[27px] items-center gap-[8px] rounded-sm-7 px-[8px] py-[5px] ${collapsed ? 'w-[29px]' : 'w-full'} ${className}`}
+        className={`flex h-[27px] items-center gap-[8px] rounded-sm-7 px-[8px] py-[5px] transition-[width] duration-200 ease-out-strong motion-reduce:transition-none ${collapsed ? 'w-[29px]' : 'w-full'} ${className}`}
       >
         <Skeleton className="h-full w-full" />
       </div>
@@ -91,25 +91,24 @@ function SidebarItem({
     </span>
   )
 
-  const content = collapsed ? (
+  // Not in Figma: the label (and any count) stays while the sidebar closes,
+  // fading out over 100ms as the item narrows and clips it, so nothing pops
+  // away. Opening, it fades back in over 150ms, 50ms in, once there's room.
+  const content = (
     <>
       {iconBox}
-      {/* A count has nowhere to render on the rail, so it becomes the 4px red
-          dot, pinned to the item's top-right corner as in Figma. */}
-      {(notificationCount !== undefined || unread) && (
-        <span className="absolute top-0 right-0 flex">
-          <Notification size="small" />
-        </span>
-      )}
-      {/* The tooltip stands in for the hidden label. */}
-      {tooltipAt ? <SidebarTooltip label={label} at={tooltipAt} shown={tooltipShown} /> : null}
-    </>
-  ) : (
-    <>
-      {iconBox}
-      <span className="flex min-w-0 flex-1 items-center gap-[8px]">
+      <span
+        aria-hidden={collapsed || undefined}
+        className={`flex min-w-0 flex-1 items-center gap-[8px] transition-opacity ease-out-strong ${
+          collapsed ? 'opacity-0 duration-100' : 'opacity-100 delay-50 duration-150'
+        }`}
+      >
         <span className="flex min-w-0 flex-1 items-center gap-[6px]">
-          <span className="min-w-0 truncate text-body-s leading-[19.5px] font-medium text-current">
+          <span
+            className={`min-w-0 text-body-s leading-[19.5px] font-medium text-current ${
+              collapsed ? 'whitespace-nowrap' : 'truncate'
+            }`}
+          >
             {label}
           </span>
           {tag && <span className="flex shrink-0">{tag}</span>}
@@ -129,10 +128,35 @@ function SidebarItem({
           </span>
         )}
       </span>
+      {/* A count has nowhere to render on the rail, so it becomes the 4px red
+          dot, pinned to the item's top-right corner as in Figma. Not in Figma:
+          it fades in over 100ms once the item has narrowed (100ms in), rather
+          than riding in from the open item's far edge. */}
+      {collapsed && (notificationCount !== undefined || unread) && (
+        <span className="absolute top-0 right-0 flex transition-opacity delay-100 duration-100 ease-out-strong starting:opacity-0">
+          <Notification size="small" />
+        </span>
+      )}
+      {/* The tooltip stands in for the hidden label. */}
+      {collapsed && tooltipAt ? (
+        <SidebarTooltip label={label} at={tooltipAt} shown={tooltipShown} />
+      ) : null}
     </>
   )
 
-  const sharedClasses = `group/item relative flex h-[27px] items-center gap-[8px] rounded-sm-7 px-[8px] py-[7px] transition-colors duration-50 ${collapsed ? 'w-[29px]' : 'w-full'} ${disabled ? disabledClasses : active ? activeClasses : restClasses} ${className}`
+  const sharedClasses = `group/item relative flex h-[27px] w-full items-center gap-[8px] rounded-sm-7 px-[8px] py-[7px] transition-colors duration-50 ${disabled ? disabledClasses : active ? activeClasses : restClasses} ${className}`
+  // The item's width lives on this frame, so it can ease with the sidebar
+  // (200ms, strong ease-out; Not in Figma) while the item keeps its own 50ms
+  // colour fades. Collapsed, it clips the fading label to the 29px item.
+  const frame = (node: ReactNode) => (
+    <span
+      className={`flex rounded-sm-7 transition-[width] duration-200 ease-out-strong motion-reduce:transition-none ${
+        collapsed ? 'w-[29px] overflow-hidden' : 'w-full'
+      }`}
+    >
+      {node}
+    </span>
+  )
   const showTooltip = (element: HTMLElement) => {
     if (!collapsed) return
     const rect = element.getBoundingClientRect()
@@ -159,7 +183,7 @@ function SidebarItem({
   if (disabled) {
     // A span, not a link or button: nothing to click, and nothing for the
     // keyboard to stop on. The rail still shows its tooltip on hover.
-    return (
+    return frame(
       <span
         aria-disabled="true"
         aria-label={collapsed ? label : undefined}
@@ -168,24 +192,24 @@ function SidebarItem({
         onMouseLeave={() => setTooltipShown(false)}
       >
         {content}
-      </span>
+      </span>,
     )
   }
 
   if (href) {
-    return (
-      // Link, not <a>: a plain link reloads the whole page, which resets the
-      // sidebar (open groups, scroll) on every click.
+    // Link, not <a>: a plain link reloads the whole page, which resets the
+    // sidebar (open groups, scroll) on every click.
+    return frame(
       <Link href={href} className={sharedClasses} {...sharedProps}>
         {content}
-      </Link>
+      </Link>,
     )
   }
 
-  return (
+  return frame(
     <button type="button" className={`${sharedClasses} text-left`} {...sharedProps}>
       {content}
-    </button>
+    </button>,
   )
 }
 

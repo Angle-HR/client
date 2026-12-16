@@ -127,16 +127,18 @@ function CompanySelector({
   return (
     <div
       ref={wrapperRef}
-      className={`relative flex gap-[12px] ${
-        collapsed ? 'flex-col items-start justify-center' : 'w-full items-center'
+      // Figma: open, one 28px row, the toggle 12px after the items; closed, the
+      // toggle sits 12px under the avatar (28 + 12 + 28). Not in Figma: the
+      // row grows to that height and the toggle glides between the two spots
+      // with the sidebar (200ms, strong ease-out), instead of jumping.
+      className={`relative w-full transition-[height] duration-200 ease-out-strong motion-reduce:transition-none ${
+        collapsed ? 'h-[68px]' : 'h-[28px]'
       } ${className}`}
       aria-busy={loading || undefined}
     >
       {loading ? (
         // The trigger's 28px row and 8px sides; the bar is the loading row's 17px.
-        <span
-          className={`flex h-[28px] items-center px-[8px] ${collapsed ? 'shrink-0' : 'min-w-0 flex-1'}`}
-        >
+        <span className="flex h-[28px] w-fit items-center px-[8px]">
           <Skeleton className={collapsed ? 'size-[14px]' : 'h-[17px] w-[108px]'} />
         </span>
       ) : (
@@ -150,8 +152,9 @@ function CompanySelector({
           aria-label={collapsed ? currentCompany.name : undefined}
           // Figma's items row hugs its content (the toggle's frame takes the
           // rest): hover is bg/Transparent/lighter, 50ms ease in, out ease out.
-          className={`flex h-[28px] items-center rounded-sm-8 px-[8px] text-left transition-colors duration-50 ease-figma-out hover:bg-bg-transparent-lighter hover:ease-figma-in ${
-            collapsed ? 'shrink-0' : 'min-w-0'
+          // Open, it leaves the toggle its 30px and the 12px gap before it.
+          className={`flex h-[28px] min-w-0 items-center rounded-sm-8 px-[8px] text-left transition-colors duration-50 ease-figma-out hover:bg-bg-transparent-lighter hover:ease-figma-in ${
+            collapsed ? '' : 'max-w-[calc(100%-42px)]'
           }`}
         >
           <CompanySelectorItem
@@ -167,7 +170,9 @@ function CompanySelector({
           avatar when collapsed. Figma uses the "light" Icon Button open and
           the Tetiary one collapsed. */}
       <span
-        className={`flex h-[28px] items-center px-[3px] ${collapsed ? 'shrink-0' : 'flex-1 justify-end'}`}
+        className={`absolute flex h-[28px] items-center px-[3px] transition-[top,left] duration-200 ease-out-strong motion-reduce:transition-none ${
+          collapsed ? 'top-[40px] left-0' : 'top-0 left-[calc(100%-30px)]'
+        }`}
       >
         <IconButton
           variant={collapsed ? 'tertiary' : 'light'}
