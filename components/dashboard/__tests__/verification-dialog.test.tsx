@@ -39,14 +39,54 @@ describe('VerificationDialog', () => {
     expect(note.className).toContain('text-text-secondary')
   })
 
-  it('draws the loader in its outlined square, and the loader turns', () => {
+  // The square's outline: 29.59px at 7.205px with 6px corners, 108.06px round.
+  const OUTLINE_PX = 4 * (29.59 - 2 * 6) + 2 * Math.PI * 6
+
+  function loaderOutline(): Element {
     render(<VerificationDialog open onClose={vi.fn()} />)
-    const rect = screen.getByRole('dialog').querySelector('rect')!
-    expect(rect.getAttribute('width')).toBe('29.59')
-    expect(rect.getAttribute('rx')).toBe('6')
-    expect(rect.getAttribute('stroke-width')).toBe('0.5')
-    // Figma's dashes: 1.4px on, 1.4px off.
-    expect(rect.getAttribute('stroke-dasharray')).toBe('1.4 1.4')
+    return screen.getByRole('dialog').querySelector('svg path[stroke]')!
+  }
+
+  it('draws the loader in its outlined square', () => {
+    const outline = loaderOutline()
+    // Clockwise round the square, starting on its top edge.
+    expect(outline.getAttribute('d')).toMatch(
+      /^M[\d.]+ 7\.205H30\.795A6 6 0 0 1 36\.795 13\.205V30\.795A6 6 0 0 1 30\.795 36\.795H13\.205A6 6 0 0 1 7\.205 30\.795V13\.205A6 6 0 0 1 13\.205 7\.205Z$/,
+    )
+    expect(outline.getAttribute('stroke-width')).toBe('0.5')
+    // Pixels, not pathLength: Chrome sizes pathLength dashes from a rougher
+    // length for the arcs, which threw the last dashes off by almost a pixel.
+    expect(outline.hasAttribute('pathLength')).toBe(false)
+  })
+
+  it('spaces the dashes evenly, with no seam where the outline starts', () => {
+    const outline = loaderOutline()
+    const [on = NaN, off = NaN] = outline.getAttribute('stroke-dasharray')!.split(' ').map(Number)
+    const offset = Number(outline.getAttribute('stroke-dashoffset'))
+    const startX = Number(outline.getAttribute('d')!.match(/^M([\d.]+)/)![1])
+
+    // Dashes and gaps the same length, each within 0.1px of Figma's 1.4px.
+    expect(on).toBe(off)
+    expect(Math.abs(on - 1.4)).toBeLessThan(0.1)
+
+    // Whole dash-and-gap pairs round the outline, the same number on each of
+    // the four sides, so the last dash never runs into the first.
+    const pairs = Math.round(OUTLINE_PX / (on + off))
+    expect(pairs % 4).toBe(0)
+    // What's left over where the outline closes: under a hundredth of a pixel.
+    expect(Math.abs(OUTLINE_PX - pairs * (on + off))).toBeLessThan(0.01)
+
+    // It starts in the middle of a gap (a dash and a half into the pattern), so
+    // a rounding error can only change that gap, never split a dash.
+    expect(offset).toBeCloseTo(on * 1.5, 3)
+
+    // That gap is the one just right of a dash centred on the top's middle
+    // (x = 22), so every side and corner has a dash at its middle.
+    expect(startX - on).toBeCloseTo(22, 3)
+  })
+
+  it('turns the loader', () => {
+    render(<VerificationDialog open onClose={vi.fn()} />)
     const spinner = screen.getByRole('dialog').querySelector('[data-spinner]')!
     expect(spinner.getAttribute('class')).toContain('animate-spin-slow')
     // Figma's dual spinner, not the sidebar's ring: seven dots and three dim ones.
