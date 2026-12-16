@@ -110,9 +110,10 @@ const OUTLINE_PATH =
 
 /**
  * Figma's 44px frame (6138:44130): a 29.59px square with 6px corners outlined
- * at 0.5px in text/Secondary, dashed, centred stroke (an SVG stroke, since a
- * CSS border sits inside, rounds to whole pixels and can't set its dash
- * lengths), and the 17px dual spinner centred on it.
+ * at 0.5px, dashed, centred stroke (an SVG stroke, since a CSS border sits
+ * inside, rounds to whole pixels and can't set its dash lengths), and the 17px
+ * dual spinner centred on it. Not in Figma, whose outline is text/Secondary:
+ * it is text/Tetiary (the designer, 16 Dec 2026).
  */
 function LoaderTile(): ReactNode {
   return (
@@ -120,7 +121,7 @@ function LoaderTile(): ReactNode {
       <svg
         viewBox="0 0 44 44"
         fill="none"
-        className="absolute inset-0 size-full text-text-secondary"
+        className="absolute inset-0 size-full text-text-tertiary"
       >
         <path
           d={OUTLINE_PATH}

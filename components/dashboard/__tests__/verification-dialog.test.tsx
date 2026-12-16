@@ -54,6 +54,9 @@ describe('VerificationDialog', () => {
       /^M[\d.]+ 7\.205H30\.795A6 6 0 0 1 36\.795 13\.205V30\.795A6 6 0 0 1 30\.795 36\.795H13\.205A6 6 0 0 1 7\.205 30\.795V13\.205A6 6 0 0 1 13\.205 7\.205Z$/,
     )
     expect(outline.getAttribute('stroke-width')).toBe('0.5')
+    // Not in Figma (text/Secondary there): text/Tetiary, the designer's change.
+    expect(outline.closest('svg')!.getAttribute('class')).toContain('text-text-tertiary')
+    expect(outline.closest('svg')!.getAttribute('class')).not.toContain('text-text-secondary')
     // Pixels, not pathLength: Chrome sizes pathLength dashes from a rougher
     // length for the arcs, which threw the last dashes off by almost a pixel.
     expect(outline.hasAttribute('pathLength')).toBe(false)
@@ -89,9 +92,46 @@ describe('VerificationDialog', () => {
     render(<VerificationDialog open onClose={vi.fn()} />)
     const spinner = screen.getByRole('dialog').querySelector('[data-spinner]')!
     expect(spinner.getAttribute('class')).toContain('animate-spin-slow')
-    // Figma's dual spinner, not the sidebar's ring: seven dots and three dim ones.
-    expect(spinner.querySelectorAll('g[fill="currentColor"] path')).toHaveLength(7)
-    expect(spinner.querySelectorAll('g.fill-text-tertiary path')).toHaveLength(3)
+    // Figma's dual spinner, not the sidebar's ring: ten dots.
+    expect(spinner.querySelectorAll('path')).toHaveLength(10)
+  })
+
+  it('fades the loader in a gradient, brightest at the dot that leads the turn (Not in Figma)', () => {
+    render(<VerificationDialog open onClose={vi.fn()} />)
+    const dots = [...screen.getByRole('dialog').querySelectorAll('[data-spinner] path')]
+    // Each dot mixes the text colour into text/Tetiary by its own share.
+    const mix = dots.map((dot) => {
+      expect(dot.getAttribute('class')).toBe(
+        'fill-[color-mix(in_oklab,currentColor_var(--dot-mix),var(--color-text-tertiary))]',
+      )
+      return parseFloat((dot as SVGElement).style.getPropertyValue('--dot-mix'))
+    })
+    // From all text colour to all text/Tetiary, in even steps.
+    expect(mix[0]).toBe(100)
+    expect(mix.at(-1)).toBe(0)
+    const step = 100 / (dots.length - 1)
+    mix.slice(1).forEach((m, i) => expect(mix[i]! - m).toBeCloseTo(step, 1))
+
+    // Each dot sits 36° anticlockwise of the one before, so as the spinner
+    // turns clockwise the brightest dot leads and the dimmer ones trail it.
+    const bearing = (d: string) => {
+      const n = d.match(/-?[\d.]+/g)!.map(Number)
+      let x = 0
+      let y = 0
+      for (let i = 0; i < n.length; i += 2) {
+        x += n[i]!
+        y += n[i + 1]!
+      }
+      const pairs = n.length / 2
+      // Clockwise from the top, round the 17px box's centre.
+      return (Math.atan2(x / pairs - 8.5, 8.5 - y / pairs) * 180) / Math.PI
+    }
+    const bearings = dots.map((dot) => bearing(dot.getAttribute('d')!))
+    bearings.slice(1).forEach((b, i) => {
+      const anticlockwise = (((bearings[i]! - b) % 360) + 360) % 360
+      expect(anticlockwise).toBeGreaterThan(30)
+      expect(anticlockwise).toBeLessThan(42)
+    })
   })
 
   it('closes from the close button, Escape and the scrim', () => {
