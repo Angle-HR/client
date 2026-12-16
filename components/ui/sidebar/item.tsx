@@ -29,7 +29,7 @@ interface SidebarItemProps {
   tag?: ReactNode
   /**
    * Icon-only rail. The label becomes a hover tooltip and any count collapses
-   * to a dot, since there is no room for either on the 60px rail.
+   * to a dot, since there is no room for either on the 49px rail.
    */
   collapsed?: boolean
   /**

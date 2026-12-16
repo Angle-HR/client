@@ -4,7 +4,7 @@ import { MaskIcon } from '../icons/mask-icon'
 interface CompanySelectorItemProps {
   name: string
   avatarUrl?: string
-  /** Rail mode: avatar only, since the name has nowhere to go on the 60px rail. */
+  /** Rail mode: avatar only, since the name has nowhere to go on the 49px rail. */
   hideName?: boolean
   className?: string
 }

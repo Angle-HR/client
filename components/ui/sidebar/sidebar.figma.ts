@@ -17,13 +17,13 @@ const SIDEBAR_EASE = {
 /**
  * The whole sidebar. Open: 220 wide, padding 12 top and bottom, 8 each side,
  * 8px between the nav, the CTA and the footer. Closed: 60 wide, 40px apart.
- * Not in Figma, whose closed frame is 52 wide: the designer widened the rail
- * (16 Dec 2026) so its 33px items keep 19px clear before the page card.
+ * Not in Figma, whose closed frame is 52 wide: the designer's rail (16 Dec
+ * 2026) is 49 wide, 8px either side of its 33px items, as the open sidebar has.
  * Inside the nav: the selector 24px above the items, groups 13px apart, and
  * 2px between items (also between the two top links).
  */
 const SIDEBAR = {
-  width: { open: 220, closed: 60 },
+  width: { open: 220, closed: 49 },
   paddingY: 12,
   paddingX: 8,
   gap: { open: 8, closed: 40 },
@@ -156,7 +156,9 @@ const SIDEBAR_COMPANY_ITEM = {
  * Side-bar/Company Selector: the item, 12px, then the sidebar toggle in a
  * frame that fills the rest (padding 2 top and bottom, 3 each side, the button
  * at the right). Open the toggle is the 24px "light" Icon Button (text/Tetiary,
- * no fill on hover); closed it's the 24px Tetiary one, under the avatar.
+ * no fill on hover); closed it's the Tetiary one, under the avatar. Not in
+ * Figma, where it stays 24px closed: on the rail it is the items' size, 33 × 27,
+ * at their left edge (the designer, 16 Dec 2026).
  * The icon is the 14px outline sidebar-left.
  * The menu: Slots, 246 wide, 4px padding, bg/light, shadow Small, 12px
  * corners, 32px below the top. Rows are 32px List Items; the dividers are
@@ -174,6 +176,8 @@ const SIDEBAR_COMPANY_SELECTOR = {
     paddingY: 2,
     paddingX: 3,
     size: 'sm',
+    /** On the rail: the same size as the items (SIDEBAR_ITEM), not 24px. */
+    closed: { width: 33, height: 27 },
     variant: { open: 'light', closed: 'tertiary' },
     icon: 'sidebar-left',
   },
