@@ -1,4 +1,6 @@
 export { Button } from './button'
+export { buttonClasses } from './button-classes'
+export type { ButtonClassOptions } from './button-classes'
 export type { ButtonProps, ButtonVariant, ButtonAccent, ButtonSize } from './button'
 
 export { FlowButton } from './flow-button'

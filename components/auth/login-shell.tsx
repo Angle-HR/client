@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { ChatBubbleLeftRightIcon } from '@/components/auth/icons'
 import { LegalLink } from '@/components/auth/legal-link'
 import { BrandLogo } from '@/components/brand/brand-logo'
+import { buttonClasses } from '@/components/ui/button/button-classes'
 import { PRIVACY_POLICY_URL, TERMS_URL } from '@/lib/legal'
 
 import type { ReactNode } from 'react'
@@ -21,8 +22,8 @@ function LoginShell({ children, footer, hideContact = false }: LoginShellProps) 
     // 16px on phones, so focusing one doesn't zoom either. Pinch-zoom stays:
     // iPhone browsers don't let a page turn it off, and people rely on it.
     <div className="relative flex min-h-dvh touch-manipulation flex-col bg-bg-secondary px-[24px] pb-[24px] pt-[32px] md:px-[64px]">
-      {/* 44px on phones, the header support button's height, with or without
-          it, so every page's content starts at the same place. */}
+      {/* 44px on phones, with or without the support button, so every page's
+          content starts at the same place. */}
       <header className="flex h-[44px] shrink-0 items-center justify-between md:h-auto">
         <BrandLogo />
         {!hideContact ? <ContactFab placement="header" /> : null}
@@ -47,23 +48,34 @@ function LoginShell({ children, footer, hideContact = false }: LoginShellProps) 
   )
 }
 
-const CONTACT_PLACEMENT = {
-  // Figma's floating button, from 768px. Last in the page, as before, so the
-  // keyboard reaches it after the form.
-  corner: 'fixed right-40 bottom-40 hidden size-[48px] p-[12px] md:flex',
-  // Not in Figma (drawn on desktop only): on a phone a fixed corner button
-  // covers the legal text, and anything else once the page scrolls, so it sits
-  // at the end of the header row instead.
-  header: 'flex size-[44px] p-[10px] md:hidden',
-} as const
-
 /** The way to /login/help. Only one placement shows at any width. */
-function ContactFab({ placement = 'corner' }: { placement?: keyof typeof CONTACT_PLACEMENT }) {
+function ContactFab({ placement = 'corner' }: { placement?: 'corner' | 'header' }) {
+  if (placement === 'header') {
+    return (
+      <Link
+        href="/login/help"
+        // Not in Figma (drawn on desktop only): on a phone a fixed corner
+        // button covers the legal text, and anything else once the page
+        // scrolls, so it sits at the end of the header row instead, as the
+        // 32px Secondary Default Button. Its tap area reaches the row's 44px.
+        className={buttonClasses({
+          variant: 'secondary',
+          className:
+            'relative shrink-0 before:absolute before:inset-x-0 before:-inset-y-[6px] md:hidden',
+        })}
+      >
+        <span className="truncate-cap">Contact support</span>
+      </Link>
+    )
+  }
+
   return (
     <Link
       href="/login/help"
-      aria-label="Contact us"
-      className={`shrink-0 items-center justify-center rounded-full bg-bg-secondary text-text-secondary shadow-sm transition-colors hover:bg-bg-primary hover:text-text-primary ${CONTACT_PLACEMENT[placement]}`}
+      aria-label="Contact support"
+      // Figma's floating button, from 768px. Last in the page, as before, so
+      // the keyboard reaches it after the form.
+      className="fixed right-40 bottom-40 hidden size-[48px] shrink-0 items-center justify-center rounded-full bg-bg-secondary p-[12px] text-text-secondary shadow-sm transition-colors hover:bg-bg-primary hover:text-text-primary md:flex"
     >
       <span className="inline-flex size-24">
         <ChatBubbleLeftRightIcon />

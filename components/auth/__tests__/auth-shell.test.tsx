@@ -25,17 +25,20 @@ describe('AuthShell', () => {
 
   it('puts the support button in the header on phones only', () => {
     renderShell()
-    const links = screen.getAllByRole('link', { name: 'Contact us' })
+    const links = screen.getAllByRole('link', { name: 'Contact support' })
     expect(links).toHaveLength(1)
     expect(links[0]?.closest('header')).not.toBeNull()
     expect(links[0]?.getAttribute('href')).toBe('/login/help')
     expect(links[0]?.className).toContain('md:hidden')
     expect(links[0]?.className).not.toContain('fixed')
+    // A labelled button, as on the sign-in pages.
+    expect(links[0]).toHaveTextContent('Contact support')
+    expect(links[0]?.className).toContain('h-[32px]')
   })
 
   it('starts the content where the sign-in pages do on phones, and keeps Figma’s desktop', () => {
     const { container } = renderShell()
-    // The support button's 44px, as on the sign-in pages.
+    // 44px, as on the sign-in pages.
     expect(container.querySelector('header')?.className).toContain('h-[44px]')
     const main = container.querySelector('main')!.className.split(' ')
     expect(main).toContain('pt-[96px]')
@@ -53,6 +56,6 @@ describe('AuthShell', () => {
         <p>Loading</p>
       </AuthShell>,
     )
-    expect(screen.queryByRole('link', { name: 'Contact us' })).toBeNull()
+    expect(screen.queryByRole('link', { name: /Contact/ })).toBeNull()
   })
 })
