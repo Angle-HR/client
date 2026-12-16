@@ -22,7 +22,7 @@ const ROWS = [
 export default function SidebarStates() {
   return (
     <div className="flex flex-wrap items-start gap-[40px]">
-      <div className="grid grid-cols-[auto_204px_29px] items-center gap-x-[24px] gap-y-[8px]">
+      <div className="grid grid-cols-[auto_204px_33px] items-center gap-x-[24px] gap-y-[8px]">
         {ROWS.map(({ state, props }) => (
           <div key={state} className="contents">
             <span className="text-caption-m text-text-tertiary">{state}</span>

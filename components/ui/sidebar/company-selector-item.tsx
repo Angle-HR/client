@@ -4,7 +4,7 @@ import { MaskIcon } from '../icons/mask-icon'
 interface CompanySelectorItemProps {
   name: string
   avatarUrl?: string
-  /** Rail mode: avatar only, since the name has nowhere to go at 52px. */
+  /** Rail mode: avatar only, since the name has nowhere to go on the 60px rail. */
   hideName?: boolean
   className?: string
 }
@@ -17,8 +17,11 @@ function CompanySelectorItem({
 }: CompanySelectorItemProps) {
   return (
     <span className={`inline-flex min-w-0 items-center ${className}`}>
+      {/* Figma's square avatar with 4px corners (4048:67434); the Avatar's
+          default is round. */}
       <Avatar
         size={14}
+        circular={false}
         type={avatarUrl ? 'image-border' : 'initials'}
         src={avatarUrl}
         text={name[0]}

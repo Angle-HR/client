@@ -6,7 +6,7 @@ export const metadata = { title: 'Sidebar' }
 
 # Sidebar
 
-The app's main navigation: the workspace selector, a few top links, groups of pages under titles that open and close, and a call to action at the bottom. It collapses to a 52px rail of icons. The dashboard uses it, and so does this docs site.
+The app's main navigation: the workspace selector, a few top links, groups of pages under titles that open and close, and a call to action at the bottom. It collapses to a 60px rail of icons. The dashboard uses it, and so does this docs site.
 
 ```tsx
 import { CompanySelector, Sidebar, SidebarGroupItem, SidebarItem } from '@/components/ui/sidebar'
@@ -16,23 +16,23 @@ import { CompanySelector, Sidebar, SidebarGroupItem, SidebarItem } from '@/compo
 
 ## Parts
 
-| Part      | Value                                                                                                                                      |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| Sidebar   | 220px open, 52px closed. Padding 12px top and bottom, 8px each side. 8px between the nav, the CTA and the footer (40px closed)             |
-| Nav       | The selector 24px above the items, groups 13px apart, items 2px apart                                                                      |
-| Item      | 27px tall, 7px corners, padding 7px top and bottom and 8px each side, 8px gap. A 13px icon, then the label in Body/S Medium (13/19.5)      |
-| Tag       | Optional, 6px after the label (Figma's "Show Tag")                                                                                         |
-| Count     | The grey plain Notification count (Fira Code, text/Secondary) at the right. Unread with no count is the 4px red dot, centred in a 14px box |
-| Title     | 28px, padding 7px and 8px, Body/xS Medium (12/19.2). A 10px solid caret 4px after it: down when open, turned to point right when closed    |
-| Group     | The title, then its items. On the closed rail there's no title and the items always show                                                   |
-| CTA       | The 24px Secondary Default Button, hugging its label                                                                                       |
-| Collapsed | Items hug to 29px. A count becomes the 4px red dot at the item's top-right corner, and the label shows in a tooltip on hover or focus      |
+| Part      | Value                                                                                                                                                          |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sidebar   | 220px open, 60px closed. Padding 12px top and bottom, 8px each side. 8px between the nav, the CTA and the footer (40px closed)                                 |
+| Nav       | The selector 24px above the items, groups 13px apart, items 2px apart                                                                                          |
+| Item      | 27px tall, 7px corners, padding 7px top and bottom and 8px each side, 8px gap. A 13px icon, then the label in Body/S Medium (13/19.5)                          |
+| Tag       | Optional, 6px after the label (Figma's "Show Tag")                                                                                                             |
+| Count     | The grey plain Notification count (Fira Code, text/Secondary) at the right. Unread with no count is the 4px red dot, centred in a 14px box                     |
+| Title     | 28px, padding 7px and 8px, Body/xS Medium (12/19.2). A 10px solid caret 4px after it: down when open, turned to point right when closed                        |
+| Group     | The title, then its items. On the closed rail there's no title and the items always show                                                                       |
+| CTA       | The 24px Secondary Default Button, hugging its label                                                                                                           |
+| Collapsed | Items are 33px, 10px each side of the icon. A count becomes the 4px red dot at the item's top-right corner, and the label shows in a tooltip on hover or focus |
 
 ### Opening and closing (not in Figma)
 
 Figma only draws the two states. Here every part moves between them together, over 200ms on the strong ease-out, so nothing jumps:
 
-- **Sidebar:** the width eases between 220px and 52px.
+- **Sidebar:** the width eases between 220px and 60px.
 - **Labels and counts:** they stay while the items narrow and clip them, fading out over 100ms. Opening, they fade back in over 150ms, starting 50ms in.
 - **Titles:** they fold away, so the items below glide to their place on the rail.
 - **Company selector:** the name folds away, and the toggle glides between the end of the row and its place under the avatar.

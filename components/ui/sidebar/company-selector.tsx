@@ -207,8 +207,11 @@ function CompanySelector({
                     mainText={company.name}
                     withIcon={false}
                     leadingVisual={
+                      // Not in Figma, which has no workspace list: square
+                      // like the selector's own avatar.
                       <Avatar
                         size={14}
+                        circular={false}
                         type={company.avatarUrl ? 'image-border' : 'initials'}
                         src={company.avatarUrl}
                         text={company.name[0]}

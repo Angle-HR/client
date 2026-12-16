@@ -16,12 +16,14 @@ const SIDEBAR_EASE = {
 
 /**
  * The whole sidebar. Open: 220 wide, padding 12 top and bottom, 8 each side,
- * 8px between the nav, the CTA and the footer. Closed: 52 wide, 40px apart.
+ * 8px between the nav, the CTA and the footer. Closed: 60 wide, 40px apart.
+ * Not in Figma, whose closed frame is 52 wide: the designer widened the rail
+ * (16 Dec 2026) so its 33px items keep 19px clear before the page card.
  * Inside the nav: the selector 24px above the items, groups 13px apart, and
  * 2px between items (also between the two top links).
  */
 const SIDEBAR = {
-  width: { open: 220, closed: 52 },
+  width: { open: 220, closed: 60 },
   paddingY: 12,
   paddingX: 8,
   gap: { open: 8, closed: 40 },
@@ -34,8 +36,9 @@ const SIDEBAR = {
 
 /**
  * Side-bar/Item: 27px tall, 7px corners, padding 7 top and bottom and 8 each
- * side, 8px between parts. Open it fills the 204px column; closed it hugs to
- * 29px. A 13px icon, then the label in Body/S Medium (13/19.5), then a Tag 6px
+ * side, 8px between parts. Open it fills the 204px column; closed it is 33px,
+ * with 10px each side of the icon. Not in Figma, which hugs to 29px (8px each
+ * side): the designer added 2px each side on the rail (16 Dec 2026). A 13px icon, then the label in Body/S Medium (13/19.5), then a Tag 6px
  * after the label ("Show Tag", off in the mockups), then the notification.
  * Text and icon share one colour.
  */
@@ -47,7 +50,9 @@ const SIDEBAR_ITEM = {
   gap: 8,
   tagGap: 6,
   icon: 13,
-  collapsedWidth: 29,
+  collapsedWidth: 33,
+  /** Closed only: the icon sits this much further in, so 10px each side. */
+  collapsedInset: 2,
   font: { size: 13, lineHeight: 19.5, weight: 'medium' },
   states: {
     rest: { bg: null, text: 'text-secondary' },
@@ -139,7 +144,8 @@ const SIDEBAR_COMPANY_ITEM = {
   paddingX: 8,
   gap: 8,
   nameGap: 2,
-  avatar: 14,
+  /** Square, not round: 4px corners. */
+  avatar: { size: 14, radius: 4 },
   chevron: { size: 10, icon: 'chevron-down-outline', colour: 'text-secondary' },
   name: { weight: 'semibold', colour: 'text-primary', maxWidth: 108 },
   hover: 'bg-transparent-lighter',

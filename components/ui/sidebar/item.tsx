@@ -29,7 +29,7 @@ interface SidebarItemProps {
   tag?: ReactNode
   /**
    * Icon-only rail. The label becomes a hover tooltip and any count collapses
-   * to a dot, since there is no room for either at 52px wide.
+   * to a dot, since there is no room for either on the 60px rail.
    */
   collapsed?: boolean
   /**
@@ -75,7 +75,7 @@ function SidebarItem({
       <div
         aria-hidden="true"
         // Figma's loading row (skeleton.figma.ts): 5px top and bottom, so the bar is 17px.
-        className={`flex h-[27px] items-center gap-[8px] rounded-sm-7 px-[8px] py-[5px] transition-[width] duration-200 ease-out-strong motion-reduce:transition-none ${collapsed ? 'w-[29px]' : 'w-full'} ${className}`}
+        className={`flex h-[27px] items-center gap-[8px] rounded-sm-7 py-[5px] transition-[width,padding] duration-200 ease-out-strong motion-reduce:transition-none ${collapsed ? 'w-[33px] px-[10px]' : 'w-full px-[8px]'} ${className}`}
       >
         <Skeleton className="h-full w-full" />
       </div>
@@ -84,7 +84,12 @@ function SidebarItem({
 
   const iconBox = icon && (
     <span
-      className="flex size-[13px] shrink-0 items-center justify-center text-current"
+      // Closed, the icon sits 2px further in (10px each side of the 33px item,
+      // sidebar.figma.ts). A margin rather than the item's padding, so it eases
+      // with the sidebar's 200ms while the item keeps its 50ms colour fades.
+      className={`flex size-[13px] shrink-0 items-center justify-center text-current transition-[margin] duration-200 ease-out-strong motion-reduce:transition-none ${
+        collapsed ? 'ml-[2px]' : 'ml-0'
+      }`}
       aria-hidden="true"
     >
       {icon}
@@ -147,11 +152,11 @@ function SidebarItem({
   const sharedClasses = `group/item relative flex h-[27px] w-full items-center gap-[8px] rounded-sm-7 px-[8px] py-[7px] transition-colors duration-50 ${disabled ? disabledClasses : active ? activeClasses : restClasses} ${className}`
   // The item's width lives on this frame, so it can ease with the sidebar
   // (200ms, strong ease-out; Not in Figma) while the item keeps its own 50ms
-  // colour fades. Collapsed, it clips the fading label to the 29px item.
+  // colour fades. Collapsed, it clips the fading label to the 33px item.
   const frame = (node: ReactNode) => (
     <span
       className={`flex rounded-sm-7 transition-[width] duration-200 ease-out-strong motion-reduce:transition-none ${
-        collapsed ? 'w-[29px] overflow-hidden' : 'w-full'
+        collapsed ? 'w-[33px] overflow-hidden' : 'w-full'
       }`}
     >
       {node}
