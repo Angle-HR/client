@@ -30,11 +30,21 @@ describe('AppPreviewPanel', () => {
         { file: 'chevron-down-sm', tint: 'text-text-secondary' },
         { file: 'sidebar', tint: 'text-text-tertiary' },
         { file: 'chevron-down', tint: 'text-text-secondary' },
-        { file: 'chat-bubble', tint: 'text-text-secondary' },
         { file: 'question-mark', tint: 'text-text-tertiary' },
       ]),
     )
     expect(icons(container).every((icon) => icon.tint)).toBe(true)
+    // The Interview row's icon went with its name.
+    expect(icons(container).some((icon) => icon.file === 'chat-bubble')).toBe(false)
+  })
+
+  it('draws the dashboard sidebar’s rows as loading bars, with no named row', () => {
+    const { container } = render(<AppPreviewPanel workspaceName="Acme" />)
+    // Inbox and Schedule, then Hiring's five and Team's four.
+    expect(container.querySelectorAll('.w-\\[204px\\].h-\\[27px\\]')).toHaveLength(11)
+    expect(container.textContent).not.toContain('Interview')
+    expect(container.textContent).toContain('Hiring')
+    expect(container.textContent).toContain('Team')
   })
 
   it('lays Figma’s gradient behind the window, covering the panel from the bottom left', () => {
