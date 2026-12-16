@@ -84,10 +84,35 @@ function VerificationDialog({ open, onClose }: VerificationDialogProps): ReactNo
 }
 
 /**
+ * The loader square's dashes. Figma dashes it 1.4px on and 1.4px off, but that
+ * doesn't divide the 108.06px outline evenly, so the browser ran the last dash
+ * into the first at the top left. Instead the outline is cut into exactly 40
+ * dashes and 40 gaps of 1.3507px, 10 to a side, with a dash on the middle of
+ * every side and every corner, so all four look the same.
+ *
+ * The lengths are in pixels, not pathLength: Chrome sizes pathLength dashes
+ * from a rougher length for the arcs (107.1px), which threw the last dashes
+ * off by almost a pixel.
+ */
+const OUTLINE_LENGTH = 4 * (29.59 - 2 * 6) + 2 * Math.PI * 6
+const DASH = +(OUTLINE_LENGTH / 80).toFixed(4)
+
+/**
+ * The 29.59px square at 7.205px with 6px corners, drawn clockwise from the
+ * middle of the gap just right of the top's middle dash. Starting in a gap (a
+ * dashoffset of one and a half dashes) means a rounding error can only narrow
+ * or widen that one gap; it can never split a dash.
+ */
+const OUTLINE_PATH =
+  `M${+(22 + DASH).toFixed(4)} 7.205H30.795A6 6 0 0 1 36.795 13.205V30.795` +
+  'A6 6 0 0 1 30.795 36.795H13.205A6 6 0 0 1 7.205 30.795V13.205' +
+  'A6 6 0 0 1 13.205 7.205Z'
+
+/**
  * Figma's 44px frame (6138:44130): a 29.59px square with 6px corners outlined
- * at 0.5px in text/Secondary, dashed 1.4px on and 1.4px off, centred stroke
- * (an SVG stroke, since a CSS border sits inside, rounds to whole pixels and
- * can't set its dash lengths), and the 17px dual spinner centred on it.
+ * at 0.5px in text/Secondary, dashed, centred stroke (an SVG stroke, since a
+ * CSS border sits inside, rounds to whole pixels and can't set its dash
+ * lengths), and the 17px dual spinner centred on it.
  */
 function LoaderTile(): ReactNode {
   return (
@@ -97,15 +122,12 @@ function LoaderTile(): ReactNode {
         fill="none"
         className="absolute inset-0 size-full text-text-secondary"
       >
-        <rect
-          x="7.205"
-          y="7.205"
-          width="29.59"
-          height="29.59"
-          rx="6"
+        <path
+          d={OUTLINE_PATH}
           stroke="currentColor"
           strokeWidth="0.5"
-          strokeDasharray="1.4 1.4"
+          strokeDasharray={`${DASH} ${DASH}`}
+          strokeDashoffset={+(DASH * 1.5).toFixed(4)}
         />
       </svg>
       <span className="absolute top-[13.5px] left-[13.5px] size-[17px] text-text-primary">
