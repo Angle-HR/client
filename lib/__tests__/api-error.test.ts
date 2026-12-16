@@ -5,10 +5,14 @@ import { ApiError } from '@/config/api-client'
 
 import {
   apiStatus,
+  applyApiError,
   codeWaitMessage,
   formatWait,
+  getApiError,
   getFieldErrors,
   getRetryAfterSeconds,
+  isServerFailure,
+  SERVER_ERROR_MESSAGE,
   verificationCodeError,
 } from '../api-error'
 
@@ -114,5 +118,51 @@ describe('apiStatus', () => {
     // A plain error that happens to carry a response is not the API's.
     expect(apiStatus(Object.assign(new Error('x'), { response: { status: 404 } }))).toBeUndefined()
     expect(apiStatus(undefined)).toBeUndefined()
+  })
+})
+
+/** The server's answer when it crashes, as staging sends it. */
+const internalError = () =>
+  apiFailure(500, {
+    error: { code: 'INTERNAL_ERROR', message: 'internal server error' },
+    meta: { request_id: 'cc7bbdc0cbb8241a29b50b11' },
+  })
+
+describe('server failures', () => {
+  it("show a friendly message instead of the server's own", () => {
+    expect(applyApiError(internalError())).toBe(
+      'Something went wrong on our side. Please try again in a few minutes.',
+    )
+  })
+
+  it('never use a fallback that blames the person', () => {
+    expect(applyApiError(internalError(), undefined, {}, 'Incorrect email or password')).toBe(
+      SERVER_ERROR_MESSAGE,
+    )
+  })
+
+  it('cover a 5xx with no body, as a proxy sends', () => {
+    expect(applyApiError(apiFailure(503, '<html>Service Unavailable</html>'))).toBe(
+      SERVER_ERROR_MESSAGE,
+    )
+  })
+
+  it('hide the body, so screens reading the message use their own wording', () => {
+    expect(getApiError(internalError())).toBeUndefined()
+    expect(isServerFailure(internalError())).toBe(true)
+  })
+
+  it("leave refusals alone: a 4xx still shows the server's message", () => {
+    const refused = apiFailure(409, {
+      error: { code: 'CONFLICT', message: 'email already in use' },
+    })
+    expect(isServerFailure(refused)).toBe(false)
+    expect(getApiError(refused)?.code).toBe('CONFLICT')
+    expect(applyApiError(refused)).toBe('Email already in use')
+  })
+
+  it('are not errors that never reached the server', () => {
+    expect(isServerFailure(new Error('offline'))).toBe(false)
+    expect(applyApiError(new Error('offline'))).toBe('Something went wrong. Please try again.')
   })
 })

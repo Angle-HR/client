@@ -9,6 +9,14 @@ type FieldErrorMap<T extends FieldValues> = Partial<Record<string, Path<T>>>
 
 const DEFAULT_FALLBACK_MESSAGE = 'Something went wrong. Please try again.'
 
+/**
+ * Shown when the server itself failed (a 5xx). Its own message is written for
+ * engineers ("internal server error"), so it is never shown. The wording
+ * follows the "on our side" error states in Figma; this sentence is Not in
+ * Figma.
+ */
+const SERVER_ERROR_MESSAGE = 'Something went wrong on our side. Please try again in a few minutes.'
+
 /** The API words some messages in lower case ("wrong email or password"); show them as sentences. */
 function capitalize(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1)
@@ -17,7 +25,9 @@ function capitalize(text: string): string {
 const isText = (value: unknown): value is string => typeof value === 'string' && value.trim() !== ''
 
 function getApiError(error: unknown): ApiErrorBody['error'] | undefined {
-  if (!isApiError(error)) return undefined
+  // A server failure doesn't count: its message is for engineers, so callers
+  // fall back to their own wording.
+  if (!isApiError(error) || isServerFailure(error)) return undefined
   const body = error.response?.data as Partial<ApiErrorBody> | undefined
   // Only a real code and message count: a proxy's page or a malformed body
   // (a number for the message, a blank one) would otherwise be shown, or throw.
@@ -29,6 +39,12 @@ function getApiError(error: unknown): ApiErrorBody['error'] | undefined {
 /** The status the API answered with; undefined when it didn't answer, or the error isn't the API's. */
 function apiStatus(error: unknown): number | undefined {
   return isApiError(error) ? error.response?.status : undefined
+}
+
+/** Whether the server failed on the request (a 5xx), rather than refusing it. */
+function isServerFailure(error: unknown): boolean {
+  const status = apiStatus(error)
+  return status !== undefined && status >= 500
 }
 
 /** Whether the API answered 401: no session, or one that has expired. */
@@ -65,6 +81,10 @@ function getFieldErrors(error: unknown): ApiFieldError[] {
  * error `code` is known for this form; otherwise returns a message to show as a
  * fallback (e.g. in a Banner). Returns `undefined` when the error was mapped to
  * a field, since no separate fallback message is needed in that case.
+ *
+ * A server failure always gets SERVER_ERROR_MESSAGE, not `fallbackMessage`:
+ * some fallbacks describe the person's mistake ("Incorrect email or password"),
+ * which a 5xx isn't.
  */
 function applyApiError<T extends FieldValues>(
   error: unknown,
@@ -72,6 +92,7 @@ function applyApiError<T extends FieldValues>(
   fieldMap: FieldErrorMap<T> = {},
   fallbackMessage = DEFAULT_FALLBACK_MESSAGE,
 ): string | undefined {
+  if (isServerFailure(error)) return SERVER_ERROR_MESSAGE
   const apiError = getApiError(error)
   if (!apiError) return fallbackMessage
 
@@ -146,6 +167,8 @@ export {
   getApiErrorDetails,
   getFieldErrors,
   getRetryAfterSeconds,
+  isServerFailure,
   isUnauthorized,
+  SERVER_ERROR_MESSAGE,
 }
 export type { ApiFieldError, FieldErrorMap }

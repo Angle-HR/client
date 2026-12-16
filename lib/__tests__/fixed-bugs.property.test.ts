@@ -9,7 +9,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { pasteHtml } from '@/components/ui/textarea/paste-html'
 import { endsSession } from '@/config/api-client'
-import { formatWait, getRetryAfterSeconds, verificationCodeError } from '@/lib/api-error'
+import {
+  formatWait,
+  getRetryAfterSeconds,
+  SERVER_ERROR_MESSAGE,
+  verificationCodeError,
+} from '@/lib/api-error'
 import { canReorderStage, disqualifyNote } from '@/lib/applications/stages'
 import { toApplicationBody } from '@/lib/careers/api'
 import { CALLING, toE164 } from '@/lib/careers/phone'
@@ -175,7 +180,10 @@ describe('104955c: a wrong or throttled one-time code gets a readable message', 
         const text = verificationCodeError(toError(f))
         expect(text.trim()).not.toBe('')
         expect(text).not.toMatch(/NaN|undefined|null|\[object|Infinity/)
-        if (
+        // The server failing is never read as a wrong code, whatever its body says.
+        if (f.status >= 500) {
+          expect(text).toBe(SERVER_ERROR_MESSAGE)
+        } else if (
           f.code === 'invalid_verification_code' &&
           typeof f.message === 'string' &&
           f.message.trim()
