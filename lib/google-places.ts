@@ -92,6 +92,20 @@ function toAddressParts(details: GooglePlaceDetails): Omit<ProductAddressSuggest
   }
 }
 
+/**
+ * Google answered a lookup with an error rather than results: a refused key, a
+ * spent quota, an outage. Thrown so a failure isn't shown as "no matches".
+ */
+class PlacesLookupError extends Error {
+  readonly status: number
+
+  constructor(status: number) {
+    super(`Google Places answered ${status}`)
+    this.name = 'PlacesLookupError'
+    this.status = status
+  }
+}
+
 interface AutocompleteOptions {
   /** ISO-3166-1 alpha-2, e.g. `gb`. Confines results to the business's country. */
   regionCode?: string
@@ -104,7 +118,8 @@ interface AutocompleteOptions {
 /**
  * Suggestions for a partial address. Returns `place_id` and the display text
  * only; the structured address needs `fetchPlaceAddress`, which is the call
- * Google charges for.
+ * Google charges for. Throws `PlacesLookupError` when Google answers with an
+ * error, so callers can tell that apart from an empty list.
  */
 async function autocompleteAddresses(
   input: string,
@@ -128,7 +143,7 @@ async function autocompleteAddresses(
     }),
   })
 
-  if (!response.ok) return []
+  if (!response.ok) throw new PlacesLookupError(response.status)
 
   const data = (await response.json()) as GoogleAutocompleteResponse
   return (data.suggestions ?? [])
@@ -175,14 +190,24 @@ async function fetchPlaceAddress(
 
 /**
  * Looks up a whole address the person typed themselves and returns Google's
- * best match, or null when it recognises nothing. Used to check the manual form
- * so the same "you entered / suggested" choice can be offered.
+ * best match, or null when it recognises nothing or Google answers with an
+ * error. Used to check the manual form so the same "you entered / suggested"
+ * choice can be offered.
  */
 async function resolveTypedAddress(
   input: string,
   options: AutocompleteOptions = {},
 ): Promise<ProductAddressSuggestion | null> {
-  const [best] = await autocompleteAddresses(input, options)
+  let suggestions: ProductAddressSuggestion[]
+  try {
+    suggestions = await autocompleteAddresses(input, options)
+  } catch (error) {
+    // Google couldn't check it, which counts as no match: the caller then lets
+    // a manually typed address stand as typed.
+    if (error instanceof PlacesLookupError) return null
+    throw error
+  }
+  const [best] = suggestions
   if (!best) return null
   return fetchPlaceAddress(best.place_id, options.sessionToken)
 }
@@ -192,5 +217,6 @@ export {
   createSessionToken,
   fetchPlaceAddress,
   isGooglePlacesConfigured,
+  PlacesLookupError,
   resolveTypedAddress,
 }

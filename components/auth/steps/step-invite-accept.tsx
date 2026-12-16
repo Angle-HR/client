@@ -1,9 +1,9 @@
 'use client'
 
-import Link from 'next/link'
-
 import { ArrowRightIcon } from '@/components/auth/icons'
+import { LegalLink } from '@/components/auth/legal-link'
 import { FlowButton, TextInput } from '@/components/ui'
+import { PRIVACY_POLICY_URL, TERMS_URL } from '@/lib/legal'
 
 interface StepInviteAcceptProps {
   companyName: string
@@ -73,15 +73,11 @@ function InviteAcceptFooter({
       <div className="flex flex-col gap-[10px]">
         <p className="flex flex-wrap items-center gap-[2px]">
           <span>By clicking Accept invite, you agree to our</span>
-          <Link href="/privacy-policy" className="text-text-primary hover:underline">
-            privacy policy
-          </Link>
+          <LegalLink href={PRIVACY_POLICY_URL}>privacy policy</LegalLink>
         </p>
         <p className="flex flex-wrap items-center gap-[2px]">
           <span>and</span>
-          <Link href="/terms" className="text-text-primary hover:underline">
-            data processing agreement.
-          </Link>
+          <LegalLink href={TERMS_URL}>data processing agreement.</LegalLink>
         </p>
       </div>
     </div>

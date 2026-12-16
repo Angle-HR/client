@@ -3,8 +3,15 @@
 import { useState } from 'react'
 
 import { ArrowRightIcon } from '@/components/auth/icons'
-import { BannerSmall, FlowButton, OTPInput, TextButton, type OTPInputState } from '@/components/ui'
-import { formatWait } from '@/lib/api-error'
+import {
+  BannerSmall,
+  FlowButton,
+  OTPInput,
+  TextArrow,
+  TextButton,
+  type OTPInputState,
+} from '@/components/ui'
+import { codeWaitMessage } from '@/lib/api-error'
 import { useCountdown } from '@/lib/use-countdown'
 
 const OTP_LENGTH = 6
@@ -41,15 +48,21 @@ function StepLoginVerify({
   const [submitting, setSubmitting] = useState(false)
   const [resendCooldown, setResendCooldown] = useCountdown(resendInSeconds)
   const [resending, setResending] = useState(false)
+  // A resend was refused for now. The message follows the resend countdown, so
+  // its number drops each second, and goes when that reaches 0 (Not in Figma).
+  const [waitNotice, setWaitNotice] = useState(false)
 
   const canResend = resendCooldown <= 0 && !resending
   const expired = secondsLeft <= 0
+  const waitText = waitNotice && resendCooldown > 0 ? codeWaitMessage(resendCooldown) : undefined
+  const shownError = errorText ?? waitText
 
   async function handleResend() {
     if (!canResend) return
     setResending(true)
     setOtpState('rest')
     setErrorText(undefined)
+    setWaitNotice(false)
     try {
       const result = await onResend()
       setResendCooldown(result.resendIn)
@@ -58,8 +71,7 @@ function StepLoginVerify({
         setSecondsLeft(result.expiresIn)
         setResendBanner(true)
       } else {
-        setErrorText(`Please wait ${formatWait(result.resendIn)} before requesting another code.`)
-        setOtpState('error')
+        setWaitNotice(true)
       }
     } catch {
       setOtpState('error')
@@ -71,6 +83,7 @@ function StepLoginVerify({
 
   async function verify(value: string) {
     if (submitting) return
+    setWaitNotice(false)
     if (expired) {
       setOtpState('error')
       setErrorText('Verification timed out. Request a new code.')
@@ -118,22 +131,23 @@ function StepLoginVerify({
           length={OTP_LENGTH}
           label="Verification Code"
           value={code}
-          state={otpState}
+          state={waitText && !errorText ? 'error' : otpState}
           helperText={
-            errorText
+            shownError
               ? undefined
               : expired
                 ? 'Verification timed out. Request a new code.'
                 : `Expires in ${secondsLeft} Secs`
           }
           helperState={expired ? 'info' : 'neutral'}
-          errorText={errorText}
+          errorText={shownError}
           autoSubmit={false}
           onChange={(next) => {
             setCode(next)
-            if (otpState !== 'rest' || errorText) {
+            if (otpState !== 'rest' || errorText || waitNotice) {
               setOtpState('rest')
               setErrorText(undefined)
+              setWaitNotice(false)
             }
           }}
         />
@@ -147,7 +161,13 @@ function StepLoginVerify({
             disabled={!canResend}
             onClick={() => void handleResend()}
           >
-            {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : 'Request a new code →'}
+            {resendCooldown > 0 ? (
+              `Resend in ${resendCooldown}s`
+            ) : (
+              <>
+                Request a new code <TextArrow />
+              </>
+            )}
           </TextButton>
         </p>
 

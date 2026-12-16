@@ -1,15 +1,23 @@
 'use client'
 
 import { zodResolver } from '@hookform/resolvers/zod'
-import Link from 'next/link'
 import { useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 
 import { ArrowRightIcon, EyeIcon, EyeOffIcon } from '@/components/auth/icons'
+import { LegalLink } from '@/components/auth/legal-link'
 import { PASSWORD_HINT, signupSchema } from '@/components/auth/schemas'
-import { BannerSmall, FlowButton, IconButton, TextButton, TextInput } from '@/components/ui'
+import {
+  BannerSmall,
+  FlowButton,
+  IconButton,
+  TextArrow,
+  TextButton,
+  TextInput,
+} from '@/components/ui'
 import { applyApiError } from '@/lib/api-error'
 import { getVerificationSessionId, setVerificationSession } from '@/lib/auth-session'
+import { PRIVACY_POLICY_URL, TERMS_URL } from '@/lib/legal'
 import { useSignup, useUpdateSignupEmail } from '@/lib/mutations'
 
 import type { AuthSignupData } from '@/lib/types'
@@ -149,7 +157,7 @@ function StepCredentials({ defaultEmail = '', onContinue }: StepCredentialsProps
           <p className="flex flex-wrap items-center justify-center gap-[2px] text-body-s font-medium leading-19_5 text-text-secondary">
             <span>Already have an account?</span>
             <TextButton href="/login" size="md" bold>
-              Login →
+              Login <TextArrow />
             </TextButton>
           </p>
         </div>
@@ -163,15 +171,11 @@ function CredentialsFooter() {
     <div className="flex flex-col gap-[10px] text-body-xs leading-19_2 text-text-secondary">
       <p className="flex flex-wrap items-center gap-[2px]">
         <span>By signing up, you agree to our</span>
-        <Link href="/privacy-policy" className="text-text-primary hover:underline">
-          privacy policy.
-        </Link>
+        <LegalLink href={PRIVACY_POLICY_URL}>privacy policy.</LegalLink>
       </p>
       <p className="flex flex-wrap items-center gap-[2px]">
         <span>and</span>
-        <Link href="/terms" className="text-text-primary hover:underline">
-          data processing agreement.
-        </Link>
+        <LegalLink href={TERMS_URL}>data processing agreement.</LegalLink>
       </p>
     </div>
   )
