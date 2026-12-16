@@ -112,6 +112,15 @@ function formatWait(seconds: number): string {
   return `${Math.ceil(seconds / 60)} min`
 }
 
+/**
+ * Shown while a new sign-in or verification code can't be requested yet.
+ * Screens pass the seconds left on a running countdown, so the number drops
+ * each second (Not in Figma).
+ */
+function codeWaitMessage(seconds: number): string {
+  return `Please wait for ${formatWait(seconds)} before requesting another code.`
+}
+
 const WRONG_CODE_MESSAGE = 'Incorrect code. Check the email and try again.'
 
 /**
@@ -129,6 +138,7 @@ function verificationCodeError(error: unknown): string {
 
 export {
   apiStatus,
+  codeWaitMessage,
   formatWait,
   verificationCodeError,
   applyApiError,

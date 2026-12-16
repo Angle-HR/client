@@ -13,8 +13,8 @@ import {
   type OTPInputState,
 } from '@/components/ui'
 import {
-  formatWait,
   applyApiError,
+  codeWaitMessage,
   getRetryAfterSeconds,
   verificationCodeError,
 } from '@/lib/api-error'
@@ -61,10 +61,16 @@ function StepVerify({ email, onEditEmail, onVerified }: StepVerifyProps) {
   const [otpState, setOtpState] = useState<OTPInputState>('rest')
   const [errorText, setErrorText] = useState<string>()
   const [fallbackError, setFallbackError] = useState<string>()
+  // A resend was refused for now. The banner follows the resend countdown, so
+  // its number drops each second, and goes when that reaches 0 (Not in Figma).
+  const [waitNotice, setWaitNotice] = useState(false)
   const [resendBanner, setResendBanner] = useState(false)
 
   const expired = secondsLeft <= 0
   const canResend = resendCooldown <= 0 && !resendVerification.isPending
+  const bannerError =
+    fallbackError ??
+    (waitNotice && resendCooldown > 0 ? codeWaitMessage(resendCooldown) : undefined)
 
   const sessionId = useMemo(() => getVerificationSessionId(), [])
 
@@ -77,6 +83,7 @@ function StepVerify({ email, onEditEmail, onVerified }: StepVerifyProps) {
   async function handleResend() {
     if (!sessionId || !canResend) return
     setFallbackError(undefined)
+    setWaitNotice(false)
     try {
       const result = await resendVerification.mutateAsync({
         verification_session_id: sessionId,
@@ -91,7 +98,7 @@ function StepVerify({ email, onEditEmail, onVerified }: StepVerifyProps) {
       const retryAfter = getRetryAfterSeconds(err)
       if (retryAfter) {
         setResendCooldown(retryAfter)
-        setFallbackError(`Please wait ${formatWait(retryAfter)} before requesting another code.`)
+        setWaitNotice(true)
         return
       }
       setFallbackError(applyApiError(err))
@@ -100,6 +107,7 @@ function StepVerify({ email, onEditEmail, onVerified }: StepVerifyProps) {
 
   async function verify(value: string) {
     setFallbackError(undefined)
+    setWaitNotice(false)
 
     if (!sessionId) {
       setOtpState('error')
@@ -164,14 +172,17 @@ function StepVerify({ email, onEditEmail, onVerified }: StepVerifyProps) {
         </div>
       </header>
 
-      {fallbackError ? (
+      {bannerError ? (
         <BannerSmall
           state="error"
           outline={false}
           showCloseButton
-          onClose={() => setFallbackError(undefined)}
+          onClose={() => {
+            setFallbackError(undefined)
+            setWaitNotice(false)
+          }}
         >
-          {fallbackError}
+          {bannerError}
         </BannerSmall>
       ) : null}
 

@@ -5,6 +5,7 @@ import { ApiError } from '@/config/api-client'
 
 import {
   apiStatus,
+  codeWaitMessage,
   formatWait,
   getFieldErrors,
   getRetryAfterSeconds,
@@ -93,6 +94,13 @@ describe('formatWait', () => {
   it('uses seconds for short waits and minutes for long ones', () => {
     expect(formatWait(45)).toBe('45s')
     expect(formatWait(869)).toBe('15 min')
+  })
+})
+
+describe('codeWaitMessage', () => {
+  it('says how long to wait before another code can be requested', () => {
+    expect(codeWaitMessage(13)).toBe('Please wait for 13s before requesting another code.')
+    expect(codeWaitMessage(300)).toBe('Please wait for 5 min before requesting another code.')
   })
 })
 
