@@ -1,0 +1,348 @@
+/**
+ * Sample data for the mock API (server.mjs). Shapes follow the Api* types in
+ * lib/types.d.ts, lib/jobs/api-types.ts and lib/organization/api-types.ts.
+ * Edit freely: the server copies this on start.
+ */
+
+import { makeApplications } from './applications.mjs'
+
+const ME_ID = 'u-0000-me'
+
+const days = (n) => new Date(Date.now() - n * 86_400_000).toISOString()
+const ahead = (n) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10)
+
+export const me = {
+  id: ME_ID,
+  email: 'designer@example.test',
+  email_verified: true,
+  account_type: 'business',
+  first_name: 'Jerry',
+  last_name: 'Demo',
+  legal_full_name: 'Jerry Demo',
+  region: 'UK',
+  totp_enabled: false,
+  onboarding: {
+    status: 'completed',
+    current_step: 'done',
+    completed_steps: ['verify_email', 'profile', 'identification_address', 'compliance'],
+  },
+  roles: ['owner'],
+  permissions: ['*'],
+  csrf_token: 'mock-csrf-token',
+}
+
+export const people = [
+  {
+    user_id: ME_ID,
+    name: 'Jerry Demo',
+    email: 'designer@example.test',
+    roles: ['owner'],
+    team: 'Design',
+    timezone: 'Europe/London',
+  },
+  {
+    user_id: 'u-alice',
+    name: 'Alice Morgan',
+    email: 'alice@example.test',
+    roles: ['admin'],
+    team: 'People',
+    timezone: 'Europe/Dublin',
+  },
+  {
+    user_id: 'u-bob',
+    name: 'Bob Okafor',
+    email: 'bob@example.test',
+    roles: ['hiring_manager'],
+    team: 'Engineering',
+    timezone: 'Africa/Lagos',
+  },
+  {
+    user_id: 'u-diana',
+    name: 'Diana Reyes',
+    email: 'diana@example.test',
+    roles: ['recruiter'],
+    team: 'Talent',
+    timezone: 'America/New_York',
+  },
+  {
+    user_id: 'u-lucas',
+    name: 'Lucas Chen',
+    email: 'lucas@example.test',
+    roles: ['interviewer'],
+    team: 'Engineering',
+    timezone: 'Asia/Singapore',
+  },
+]
+
+export const hiringMe = {
+  user_id: ME_ID,
+  company_name: 'Northwind Studio',
+  company_address: '1 Example Street, London, EC1A 1AA',
+  roles: ['owner'],
+  permissions: [
+    'jobs.view',
+    'jobs.create',
+    'jobs.edit',
+    'jobs.publish',
+    'jobs.delete',
+    'applications.view',
+    'applications.manage',
+    'people.manage',
+    'settings.manage',
+  ],
+}
+
+export const departments = [
+  { id: 'd-design', name: 'Design' },
+  { id: 'd-eng', name: 'Engineering' },
+  { id: 'd-ops', name: 'Operations' },
+  { id: 'd-sales', name: 'Sales' },
+]
+
+const dept = (id) => departments.find((d) => d.id === id)?.name
+const person = (id) => {
+  const p = people.find((x) => x.user_id === id)
+  return { user_id: p.user_id, name: p.name }
+}
+
+export function blankJob() {
+  return {
+    title: '',
+    department_id: undefined,
+    department_name: undefined,
+    employment_type: 'full_time',
+    workplace_type: 'hybrid',
+    location_mode: 'markets',
+    markets: ['UK'],
+    managers: [],
+    applicant_count: 0,
+    new_applicant_count: 0,
+    description_sections: {},
+  }
+}
+
+function job(n, fields) {
+  const id = `j-${String(n).padStart(3, '0')}`
+  return {
+    ...blankJob(),
+    id,
+    job_code: `JOB-${String(n).padStart(4, '0')}`,
+    revision: 3,
+    created_by: ME_ID,
+    department_name: dept(fields.department_id),
+    ...fields,
+  }
+}
+
+export const jobs = [
+  job(1, {
+    title: 'Senior Product Designer',
+    status: 'published',
+    department_id: 'd-design',
+    managers: [person('u-alice'), person(ME_ID)],
+    applicant_count: 48,
+    new_applicant_count: 6,
+    created_at: days(30),
+    updated_at: days(2),
+    published_at: days(28),
+    closing_date: ahead(14),
+  }),
+  job(2, {
+    title: 'Frontend Engineer',
+    status: 'published',
+    department_id: 'd-eng',
+    workplace_type: 'remote',
+    location_mode: 'anywhere',
+    managers: [person('u-bob')],
+    applicant_count: 112,
+    new_applicant_count: 19,
+    created_at: days(21),
+    updated_at: days(1),
+    published_at: days(20),
+    closing_date: ahead(9),
+  }),
+  job(3, {
+    title: 'Operations Coordinator',
+    status: 'paused',
+    department_id: 'd-ops',
+    workplace_type: 'onsite',
+    managers: [person('u-diana')],
+    applicant_count: 23,
+    new_applicant_count: 0,
+    created_at: days(40),
+    updated_at: days(5),
+    published_at: days(38),
+  }),
+  job(4, {
+    title: 'Account Executive',
+    status: 'draft',
+    department_id: 'd-sales',
+    employment_type: 'full_time',
+    managers: [person(ME_ID)],
+    created_at: days(3),
+    updated_at: days(0),
+    current_step: 'application_form',
+  }),
+  job(5, {
+    title: 'Design Intern',
+    status: 'draft',
+    department_id: 'd-design',
+    employment_type: 'internship',
+    created_at: days(1),
+    updated_at: days(1),
+    current_step: 'job_details',
+  }),
+  job(6, {
+    title: 'Backend Engineer',
+    status: 'closed',
+    department_id: 'd-eng',
+    workplace_type: 'remote',
+    managers: [person('u-bob'), person('u-lucas')],
+    applicant_count: 87,
+    created_at: days(90),
+    updated_at: days(45),
+    published_at: days(88),
+    closing_date: ahead(-45),
+  }),
+  job(7, {
+    title: 'Office Manager',
+    status: 'archived',
+    department_id: 'd-ops',
+    workplace_type: 'onsite',
+    applicant_count: 12,
+    created_at: days(200),
+    updated_at: days(150),
+    published_at: days(198),
+  }),
+]
+
+export const templates = [
+  {
+    id: 't-design',
+    name: 'Design role (UK)',
+    kind: 'job_details',
+    created_by: ME_ID,
+    pinned: true,
+    use_count: 4,
+    last_used_at: days(3),
+    updated_at: days(10),
+    payload: { department_id: 'd-design', employment_type: 'full_time', workplace_type: 'hybrid' },
+  },
+  {
+    id: 't-eng',
+    name: 'Remote engineer',
+    kind: 'job_details',
+    created_by: 'u-bob',
+    pinned: false,
+    use_count: 2,
+    last_used_at: days(20),
+    updated_at: days(25),
+    payload: { department_id: 'd-eng', employment_type: 'full_time', workplace_type: 'remote' },
+  },
+]
+
+const opt = (value, label) => ({ value, label })
+
+export const catalog = {
+  currencies: ['GBP', 'EUR', 'USD'],
+  employment_types: [
+    opt('full_time', 'Full-time'),
+    opt('part_time', 'Part-time'),
+    opt('contract', 'Contract'),
+    opt('internship', 'Internship'),
+  ],
+  workplace_types: [opt('onsite', 'On-site'), opt('hybrid', 'Hybrid'), opt('remote', 'Remote')],
+  location_modes: [opt('markets', 'Specific countries'), opt('anywhere', 'Anywhere')],
+  travel_frequencies: [
+    opt('none', 'No travel'),
+    opt('occasional', 'Occasional'),
+    opt('frequent', 'Frequent'),
+  ],
+  visa_policies: [opt('not_offered', 'Not offered'), opt('offered', 'Offered')],
+  pay_periods: [opt('year', 'Per year'), opt('month', 'Per month'), opt('hour', 'Per hour')],
+  pay_types: [opt('range', 'Range'), opt('fixed', 'Fixed')],
+  seniority_levels: [
+    { id: 's-junior', name: 'Junior', slug: 'junior' },
+    { id: 's-mid', name: 'Mid', slug: 'mid' },
+    { id: 's-senior', name: 'Senior', slug: 'senior' },
+    { id: 's-lead', name: 'Lead', slug: 'lead' },
+  ],
+  experience_ranges: [
+    { id: 'e-0-2', name: '0–2 years', slug: '0-2' },
+    { id: 'e-3-5', name: '3–5 years', slug: '3-5' },
+    { id: 'e-5', name: '5+ years', slug: '5-plus' },
+  ],
+  industries: [
+    { id: 'i-software', name: 'Software', slug: 'software' },
+    { id: 'i-retail', name: 'Retail', slug: 'retail' },
+  ],
+  markets: [
+    { code: 'UK', name: 'United Kingdom', is_open: true, currencies: ['GBP'] },
+    { code: 'IE', name: 'Ireland', is_open: true, currencies: ['EUR'] },
+  ],
+  max_title_length: 120,
+}
+
+export const verification = {
+  kind: 'business',
+  status: 'verified',
+  display: 'verified',
+  tier: 1,
+  country_code: 'GB',
+  can_publish: true,
+  can_retry: false,
+  registry_name: 'NORTHWIND STUDIO LTD',
+  registered_address: '1 Example Street, London, EC1A 1AA',
+  verified_at: days(60),
+}
+
+export const companySetup = {
+  dpa_version: '2026-01',
+  dpa_accepted: true,
+  dpa_accepted_at: days(60),
+  automated_screening_enabled: false,
+  dpia_version: 0,
+  privacy_contact_email: 'privacy@example.test',
+  kyb_status: 'verified',
+}
+
+const stage = (key, name, position, final = false) => ({
+  id: `st-${key}`,
+  key,
+  name,
+  kind: key,
+  position,
+  count: 0,
+  final,
+})
+
+export const stages = [
+  stage('applied', 'Applied', 0),
+  stage('shortlisted', 'Shortlisted', 1),
+  stage('interview', 'Interview', 2),
+  stage('offer', 'Offer', 3),
+  stage('hired', 'Hired', 4, true),
+  stage('disqualified', 'Disqualified', 5, true),
+]
+
+export const tags = [
+  { id: 'tag-strong', name: 'Strong portfolio', color: 'green' },
+  { id: 'tag-referral', name: 'Referral', color: 'blue' },
+  { id: 'tag-visa', name: 'Needs visa', color: 'orange' },
+]
+
+export const disqualificationReasons = [
+  { code: 'not_qualified', label: 'Not qualified' },
+  { code: 'position_filled', label: 'Position filled' },
+  { code: 'withdrew', label: 'Candidate withdrew' },
+  { code: 'other', label: 'Other' },
+]
+
+export const applicantSettings = {
+  send_status_emails: true,
+  reapply_block_months: 0,
+  reapply_block_available: true,
+}
+
+/** Demo candidates per job id (applications.mjs). */
+export const applications = makeApplications(jobs, stages, tags)
