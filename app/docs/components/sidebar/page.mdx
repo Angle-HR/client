@@ -103,6 +103,7 @@ The sidebar is a `nav` named "Primary". The current page's item has `aria-curren
 - `loading` on the selector: while the workspace is still loading, a Skeleton bar stands in for the avatar and name, and the row can't be opened. The toggle still works. The dashboard uses it while the account loads.
 - Reduced motion turns off the group and menu motion.
 - Figma doesn't prototype the theme flyout opening; it opens as its close plays in reverse.
+- Not in Figma: resting the pointer on Theme for 100ms opens its flyout, as a click does. Moving onto another row closes it after 300ms, so the pointer can cut across the row below on its way in. A click only opens it, and taps leave the work to the click.
 
 **Figma oddities, kept out:**
 

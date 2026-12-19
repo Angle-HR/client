@@ -1,5 +1,4 @@
-import type { Job, JobStatus } from './types'
-import type { AvatarColour } from '@/components/ui'
+import type { Job, JobStatus, PersonColour } from './types'
 
 /**
  * Filtering and sorting for the jobs list. Figma: "Search, Filtering and
@@ -33,7 +32,7 @@ interface FilterOption {
   value: string
   label: string
   /** People options show an initials avatar. */
-  avatarColour?: AvatarColour
+  avatarColour?: PersonColour
   avatarUrl?: string
   /** Status options show the status glyph. */
   status?: JobStatus

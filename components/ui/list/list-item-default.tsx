@@ -1,6 +1,6 @@
 'use client'
 
-import { forwardRef, type ReactNode, type MouseEventHandler } from 'react'
+import { forwardRef, type ReactNode, type MouseEventHandler, type PointerEventHandler } from 'react'
 
 import { ListItemContent, type SubTextAlignment } from './list-item-content'
 import { ROW_MOTION, ROW_SIZE, type ListItemSize } from './list-item-shared'
@@ -26,6 +26,7 @@ interface ListItemDefaultProps {
    * represents the current value in a listbox. */
   selected?: boolean
   onClick?: MouseEventHandler<HTMLLIElement>
+  onPointerEnter?: PointerEventHandler<HTMLLIElement>
   /** The row's id, e.g. for a combobox's aria-activedescendant. */
   id?: string
   className?: string
@@ -46,6 +47,7 @@ const ListItemDefault = forwardRef<HTMLLIElement, ListItemDefaultProps>(function
     disabled = false,
     selected = false,
     onClick,
+    onPointerEnter,
     id,
     className = '',
   },
@@ -83,6 +85,7 @@ const ListItemDefault = forwardRef<HTMLLIElement, ListItemDefaultProps>(function
       aria-selected={selected}
       aria-disabled={disabled}
       onClick={disabled ? undefined : onClick}
+      onPointerEnter={disabled ? undefined : onPointerEnter}
       className={classes}
     >
       {leadingVisual && <span className="inline-flex shrink-0 items-center">{leadingVisual}</span>}

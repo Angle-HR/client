@@ -1,6 +1,21 @@
 @import "tailwindcss";
 @import "../styles/design-system/index.css";
 
+/* `dark:` follows the app's theme choice: Dark mode, or System theme on a
+   device set to dark. Tailwind's own `dark:` reads only the device, so it would
+   ignore a chosen Light mode. Same rule as the dark tokens in
+   styles/design-system/tokens.css. */
+@custom-variant dark {
+  &:where([data-theme="dark"], [data-theme="dark"] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme="light"]), :root:not([data-theme="light"]) *) {
+      @slot;
+    }
+  }
+}
+
 * {
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizelegibility;
@@ -168,6 +183,8 @@ input:-webkit-autofill:active {
      FONT WEIGHT — font-*
      ══════════════════════════════════════════════════════════════════════════ */
   --font-weight-regular: 400;
+  /* Figma's Typography/font weight/Regular-450 (Inter/Body/S/Regular-450). */
+  --font-weight-regular-450: 450;
   --font-weight-medium: 500;
   --font-weight-medium-550: 550;
   --font-weight-semibold: 600;
@@ -470,6 +487,7 @@ input:-webkit-autofill:active {
   --color-bg-avatar-red: var(--bg-avatar-red);
   --color-bg-avatar-grey: var(--bg-avatar-grey);
   --color-bg-avatar-teal: var(--bg-avatar-teal);
+
 
   /* ── Background / Tags ── */
   --color-bg-tags-green: var(--bg-tags-green);

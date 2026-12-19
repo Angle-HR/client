@@ -9,8 +9,14 @@ import type {
 } from './api-types'
 import type { JobFilter, JobSort } from './filters'
 import type { JobTemplate } from './templates'
-import type { Job, JobEmploymentType, JobManager, JobStatus, JobWorkplace } from './types'
-import type { AvatarColour } from '@/components/ui'
+import type {
+  Job,
+  JobEmploymentType,
+  JobManager,
+  JobStatus,
+  JobWorkplace,
+  PersonColour,
+} from './types'
 
 /**
  * Between the hiring API and the jobs screens: API rows in, the screens' types
@@ -20,7 +26,8 @@ import type { AvatarColour } from '@/components/ui'
  * field says what stands in.
  */
 
-const COLOURS: AvatarColour[] = [
+/** Every person tint (no grey: see PersonColour). */
+const COLOURS: PersonColour[] = [
   'green',
   'purple',
   'aqua',
@@ -29,21 +36,29 @@ const COLOURS: AvatarColour[] = [
   'blue',
   'fuchsia',
   'red',
-  'grey',
   'teal',
 ]
 
 /** The same person always gets the same initials tint. */
-function colourFor(key: string): AvatarColour {
+function colourFor(key: string): PersonColour {
   let hash = 0
   for (const character of key) hash = (hash * 31 + character.charCodeAt(0)) >>> 0
-  return COLOURS[hash % COLOURS.length] ?? 'grey'
+  return COLOURS[hash % COLOURS.length] ?? 'blue'
 }
 
 function toManager(person: ApiListPerson | ApiPerson): JobManager {
   const name = person.name?.trim() || 'Unknown'
   const email = 'email' in person ? person.email : undefined
-  return { id: person.user_id, name, colour: colourFor(person.user_id || name), email }
+  const team = 'team' in person ? person.team?.trim() || undefined : undefined
+  const timezone = 'timezone' in person ? person.timezone || undefined : undefined
+  return {
+    id: person.user_id,
+    name,
+    colour: colourFor(person.user_id || name),
+    email,
+    team,
+    timezone,
+  }
 }
 
 // The API calls a live job "published"; the screens call it open.

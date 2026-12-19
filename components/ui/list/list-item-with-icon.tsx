@@ -1,6 +1,6 @@
 'use client'
 
-import { forwardRef, type ReactNode, type MouseEventHandler } from 'react'
+import { forwardRef, type ReactNode, type MouseEventHandler, type PointerEventHandler } from 'react'
 
 import { MaskIcon } from '../icons/mask-icon'
 
@@ -24,6 +24,7 @@ interface ListItemWithIconProps {
   state?: ListItemWithIconState
   disabled?: boolean
   onClick?: MouseEventHandler<HTMLLIElement>
+  onPointerEnter?: PointerEventHandler<HTMLLIElement>
   className?: string
 }
 
@@ -42,6 +43,7 @@ const ListItemWithIcon = forwardRef<HTMLLIElement, ListItemWithIconProps>(functi
     state,
     disabled = false,
     onClick,
+    onPointerEnter,
     className = '',
   },
   ref,
@@ -73,6 +75,7 @@ const ListItemWithIcon = forwardRef<HTMLLIElement, ListItemWithIconProps>(functi
       aria-selected={false}
       aria-disabled={disabled}
       onClick={disabled ? undefined : onClick}
+      onPointerEnter={disabled ? undefined : onPointerEnter}
       className={classes}
     >
       <ListItemContent

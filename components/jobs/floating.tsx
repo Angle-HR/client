@@ -1,6 +1,14 @@
 'use client'
 
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from 'react'
 import { createPortal } from 'react-dom'
 
 import { useDismiss } from '@/components/ui/shared/use-dismiss'
@@ -34,8 +42,20 @@ interface FloatingProps {
   children: ReactNode
   /** Focus the first item on open. Off for popovers that own a text field. */
   focusFirstItem?: boolean
+  /**
+   * More parts that count as inside, usually the trigger: a press on it then
+   * doesn't close the popover first, so the trigger can toggle it.
+   */
+  inside?: ReadonlyArray<RefObject<HTMLElement | null>>
+  /**
+   * Where focus goes when it closes, usually the trigger. Without it focus goes
+   * back to whatever had it on open, which is nothing in Safari: it doesn't
+   * focus a button on click.
+   */
+  returnFocus?: () => HTMLElement | null
 }
 
+const NO_REFS: ReadonlyArray<RefObject<HTMLElement | null>> = []
 const ITEMS = '[role="menuitem"], [role="option"], [role="menuitemcheckbox"]'
 const PANEL_LIST = '[data-floating-panel] [role="listbox"][tabindex="0"]'
 
@@ -55,6 +75,8 @@ function Floating({
   onClose,
   children,
   focusFirstItem = true,
+  inside = NO_REFS,
+  returnFocus,
 }: FloatingProps): ReactNode {
   const ref = useRef<HTMLDivElement>(null)
   const [position, setPosition] = useState<{ top: number; left: number } | null>(null)
@@ -70,10 +92,12 @@ function Floating({
 
   // Closing hands focus back to whatever opened the popover, unless the user
   // has already put it somewhere else (by clicking into a field, say).
+  const focusTarget = useEffectEvent(() => returnFocus?.() ?? null)
   useEffect(() => {
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
     return () => {
-      if (document.activeElement === document.body) opener?.focus({ preventScroll: true })
+      if (document.activeElement !== document.body) return
+      ;(focusTarget() ?? opener)?.focus({ preventScroll: true })
     }
   }, [])
 
@@ -88,7 +112,7 @@ function Floating({
   }, [placed, focusFirstItem])
 
   // Escape or a press outside closes it; focus then goes back (above).
-  useDismiss(true, { inside: [ref], onDismiss: onClose })
+  useDismiss(true, { inside: [ref, ...inside], onDismiss: onClose, returnFocus })
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {

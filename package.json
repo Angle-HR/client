@@ -8,6 +8,7 @@
   ],
   "scripts": {
     "dev": "node scripts/copy-flags.mjs && node scripts/build-docs.mjs && next dev",
+    "dev:mock": "node scripts/mock-api/dev.mjs",
     "build": "node scripts/copy-flags.mjs && node scripts/build-docs.mjs && next build",
     "copy-flags": "node scripts/copy-flags.mjs",
     "start": "next start",

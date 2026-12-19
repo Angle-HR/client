@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { applyFilters, filterOptions } from '../jobs/filters'
-import { assignedMessage, listNames } from '../jobs/people'
+import { assignedMessage, listNames, shortNames } from '../jobs/people'
 
 import type { Job } from '../jobs/types'
 
@@ -76,5 +76,18 @@ describe('jobs with several managers', () => {
 
   it('offer each manager as a filter option', () => {
     expect(filterOptions([job], 'managedBy').map((o) => o.value)).toEqual(['Alice', 'Dylan'])
+  })
+})
+
+describe('shortNames', () => {
+  it('names up to two people in full', () => {
+    expect(shortNames([])).toBe('')
+    expect(shortNames(['Alice'])).toBe('Alice')
+    expect(shortNames(['Alice', 'Dylan'])).toBe('Alice and Dylan')
+  })
+
+  it('counts everyone after the first two', () => {
+    expect(shortNames(['Alice', 'Dylan', 'Kira'])).toBe('Alice, Dylan and 1 other')
+    expect(shortNames(['Alice', 'Dylan', 'Kira', 'Sholly'])).toBe('Alice, Dylan and 2 others')
   })
 })

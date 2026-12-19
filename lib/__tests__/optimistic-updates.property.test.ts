@@ -34,6 +34,9 @@ function applicant(id: string, stageId: string, followed: boolean, tagIds: strin
     followed,
     noteCount: 0,
     tagIds,
+    experience: '',
+    company: '',
+    links: [],
   }
 }
 

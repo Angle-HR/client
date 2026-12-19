@@ -2,6 +2,7 @@
 
 import { type ReactElement } from 'react'
 
+import { CandidateLinks } from '@/components/applications/candidate-links'
 import { CandidateRowMenu } from '@/components/applications/candidate-row-menu'
 import { StageChip } from '@/components/applications/stage-chip'
 import { TagPill } from '@/components/applications/tag-pill'
@@ -24,7 +25,8 @@ const cellText = 'text-body-xs leading-19_2 font-medium text-text-secondary'
 
 /**
  * Column widths from the design (ATS/Candidate table). Experience, Company and
- * Link have no data in the list (rows carry no answers), so their cells stay empty.
+ * Link come from list fields only the local mock sends so far; a row without
+ * them leaves the cell empty.
  */
 const COLUMNS = [
   { label: 'Candidate', className: 'min-w-[261px] flex-1' },
@@ -167,9 +169,16 @@ function CandidatesTable({
             <div role="cell" className={`w-[130px] shrink-0 truncate px-[12px] ${cellText}`}>
               {row.country ? marketName(row.country) : null}
             </div>
-            <div role="cell" className={`w-[140px] shrink-0 px-[12px] ${cellText}`} />
-            <div role="cell" className={`w-[100px] shrink-0 px-[12px] ${cellText}`} />
-            <div role="cell" className={`w-[120px] shrink-0 px-[12px] ${cellText}`} />
+            <div role="cell" className={`w-[140px] shrink-0 truncate px-[12px] ${cellText}`}>
+              {row.experience}
+            </div>
+            <div role="cell" className={`w-[100px] shrink-0 truncate px-[12px] ${cellText}`}>
+              {row.company}
+            </div>
+            {/* Figma Table/Link-item: 12px in each side. */}
+            <div role="cell" className="flex w-[120px] shrink-0 items-center px-[12px]">
+              <CandidateLinks links={row.links} name={name} />
+            </div>
             <div role="cell" className="flex w-[32px] shrink-0 items-center justify-center">
               <CandidateRowMenu
                 row={row}

@@ -110,7 +110,7 @@ describe('team membership', () => {
 
 describe('splitting invites', () => {
   const directory: JobManager[] = [
-    { id: 'creator', name: 'Justus', colour: 'grey', email: 'justus@openhr.com' },
+    { id: 'creator', name: 'Justus', colour: 'blue', email: 'justus@openhr.com' },
     { id: 'u-mira', name: 'Mira', colour: 'red', email: 'mira@openhr.com' },
   ]
 
@@ -127,11 +127,11 @@ describe('splitting invites', () => {
 
 describe('suggestions and collapsing', () => {
   const directory: JobManager[] = [
-    { id: 'a', name: 'A', colour: 'grey' },
-    { id: 'b', name: 'B', colour: 'grey' },
-    { id: 'c', name: 'C', colour: 'grey' },
-    { id: 'd', name: 'D', colour: 'grey' },
-    { id: 'e', name: 'E', colour: 'grey' },
+    { id: 'a', name: 'A', colour: 'blue' },
+    { id: 'b', name: 'B', colour: 'blue' },
+    { id: 'c', name: 'C', colour: 'blue' },
+    { id: 'd', name: 'D', colour: 'blue' },
+    { id: 'e', name: 'E', colour: 'blue' },
   ]
 
   it('suggests people without access, up to three', () => {

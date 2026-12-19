@@ -26,6 +26,14 @@ interface ApiApplicationSummary {
   followed?: boolean
   note_count?: number
   tag_ids?: string[]
+  /**
+   * For the table's Experience, Company and Link columns (Figma
+   * Table/Candidates-Item). Not sent by the API yet, only by the local mock;
+   * the names are ours until the server picks its own.
+   */
+  experience?: string
+  company?: string
+  links?: Array<{ type?: string; url?: string }>
 }
 
 /** `GET /jobs/{id}/applications`: one page, newest first. `counts` are for the whole job. */
