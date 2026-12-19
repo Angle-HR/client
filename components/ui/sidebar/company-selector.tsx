@@ -2,10 +2,11 @@
 
 import {
   Fragment,
+  useEffect,
   useId,
   useRef,
   useState,
-  type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react'
 
@@ -82,6 +83,15 @@ interface CompanySelectorProps {
 // (ease in): sidebar.figma.ts, SIDEBAR_COMPANY_SELECTOR.
 const MENU_MS = 50
 
+// Not in Figma, which only shows the flyout opened by a click: resting the
+// pointer on a row that has a flyout opens it too. A short wait stops it
+// flashing open as the pointer passes over the row.
+const SUBMENU_OPEN_MS = 100
+// Moving onto another row closes the flyout after this long, so the pointer
+// can cut across the row below on its way into the flyout. Entering the
+// flyout cancels it.
+const SUBMENU_CLOSE_MS = 300
+
 function CompanySelector({
   currentCompany,
   menuItems = [],
@@ -102,12 +112,56 @@ function CompanySelector({
   const open = controlledOpen ?? internalOpen
   const [submenuKey, setSubmenuKey] = useState<string | null>(null)
   const [submenuTop, setSubmenuTop] = useState(32)
+  const submenuTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const listId = useId()
+
+  function cancelSubmenuTimer() {
+    clearTimeout(submenuTimer.current)
+  }
+  useEffect(() => cancelSubmenuTimer, [])
 
   function setOpen(next: boolean) {
     if (controlledOpen === undefined) setInternalOpen(next)
     onToggle?.(next)
-    if (!next) setSubmenuKey(null)
+    if (!next) {
+      cancelSubmenuTimer()
+      setSubmenuKey(null)
+    }
+  }
+
+  // The flyout hangs off the row that opened it, 3px above the row's top so
+  // its first item lines up with the row. Measured against the menu (the row's
+  // offsetParent) and added to the menu's layout top, so the menu's slide-in
+  // can't shift it.
+  function openSubmenu(key: string, row: HTMLElement) {
+    cancelSubmenuTimer()
+    const menu = row.offsetParent as HTMLElement | null
+    const rowTop = row.getBoundingClientRect().top
+    setSubmenuTop(
+      menu
+        ? menu.offsetTop + rowTop - menu.getBoundingClientRect().top - 3
+        : rowTop - (wrapperRef.current?.getBoundingClientRect().top ?? 0) - 3,
+    )
+    setSubmenuKey(key)
+  }
+
+  // Hover only: a tap fires pointerenter just before its click, and the click
+  // does the work.
+  const isTouch = (event: ReactPointerEvent) => event.pointerType === 'touch'
+
+  function hoverSubmenuRow(key: string, event: ReactPointerEvent<HTMLLIElement>) {
+    if (isTouch(event)) return
+    cancelSubmenuTimer()
+    if (submenuKey === key) return
+    const row = event.currentTarget
+    submenuTimer.current = setTimeout(() => openSubmenu(key, row), SUBMENU_OPEN_MS)
+  }
+
+  function hoverPlainRow(event: ReactPointerEvent<HTMLLIElement>) {
+    if (isTouch(event)) return
+    cancelSubmenuTimer()
+    if (submenuKey === null) return
+    submenuTimer.current = setTimeout(() => setSubmenuKey(null), SUBMENU_CLOSE_MS)
   }
 
   useDismiss(open, {
@@ -224,6 +278,7 @@ function CompanySelector({
                       />
                     }
                     onClick={() => onSwitchCompany?.(company.id)}
+                    onPointerEnter={hoverPlainRow}
                   />
                 ))}
                 <li role="presentation" className="flex h-[4px] items-center">
@@ -233,21 +288,11 @@ function CompanySelector({
               </>
             )}
             {menuItems.map((item) => {
-              const handleClick = (event: ReactMouseEvent<HTMLLIElement>) => {
+              const handleClick = (event: { currentTarget: HTMLLIElement }) => {
                 if (item.submenu) {
-                  // The flyout hangs off the row that opened it, 3px above the
-                  // row's top so its first item lines up with the row. Measured
-                  // against the menu (the row's offsetParent) and added to the
-                  // menu's layout top, so the menu's slide-in can't shift it.
-                  const row = event.currentTarget
-                  const menu = row.offsetParent as HTMLElement | null
-                  const rowTop = row.getBoundingClientRect().top
-                  setSubmenuTop(
-                    menu
-                      ? menu.offsetTop + rowTop - menu.getBoundingClientRect().top - 3
-                      : rowTop - (wrapperRef.current?.getBoundingClientRect().top ?? 0) - 3,
-                  )
-                  setSubmenuKey((k) => (k === item.key ? null : item.key))
+                  // A click opens the flyout and leaves it open: hovering has
+                  // usually opened it already, so a toggle would shut it again.
+                  openSubmenu(item.key, event.currentTarget)
                   return
                 }
                 item.onClick?.()
@@ -277,6 +322,7 @@ function CompanySelector({
                         </span>
                       }
                       onClick={handleClick}
+                      onPointerEnter={(event) => hoverSubmenuRow(item.key, event)}
                     />
                   ) : (
                     <ListItemDefault
@@ -284,6 +330,7 @@ function CompanySelector({
                       icon={item.icon}
                       withIcon={!!item.icon}
                       onClick={handleClick}
+                      onPointerEnter={hoverPlainRow}
                       className="w-full!"
                     />
                   )}
@@ -312,7 +359,7 @@ function CompanySelector({
           }`}
           style={{ top: submenuTop }}
         >
-          <ul role="listbox" className="flex w-full flex-col">
+          <ul role="listbox" className="flex w-full flex-col" onPointerEnter={cancelSubmenuTimer}>
             {activeSubmenu.map((sub) => (
               <ListItemSelected
                 key={sub.key}

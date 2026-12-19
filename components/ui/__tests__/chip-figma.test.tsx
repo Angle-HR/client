@@ -24,7 +24,7 @@ function parts(props: Partial<Parameters<typeof Chip>[0]>) {
   const root = container.firstElementChild as HTMLElement
   const main = root.firstElementChild as HTMLElement
   const spans = Array.from(main.children) as HTMLElement[]
-  const iconWrap = spans.find((s) => s.querySelector('.size-\\[14px\\]')) ?? null
+  const iconWrap = spans.find((s) => s.querySelector('.min-w-\\[14px\\]')) ?? null
   const label = spans.find((s) => s.textContent === 'Chip' && s.tagName === 'SPAN') ?? null
   const out = {
     root: root.className,
@@ -65,7 +65,8 @@ describe('Chip matches Figma', () => {
     expect(p.root).toContain('rounded-sm-7')
     expect(p.main).toContain('pl-[3px]')
     expect(p.iconWrap).toContain('pr-[3px]')
-    expect(p.iconBox).toContain('size-[14px]')
+    expect(p.iconBox).toContain('h-[14px]')
+    expect(p.iconBox).toContain('min-w-[14px]')
     expect(p.iconBox).toContain('rounded-xs-4')
     expect(p.label).toContain('text-body-s')
     expect(p.label).toContain('pl-[1px]')
@@ -117,7 +118,7 @@ describe('Chip matches Figma', () => {
 
   it('oddity: disabled Medium keeps the icon space but hides the glyph', () => {
     const p = parts({ disabled: true, boldText: true })
-    expect(p.iconBox).toContain('size-[14px]')
+    expect(p.iconBox).toContain('h-[14px]')
     expect(p.hasGlyph).toBe(false)
     expect(parts({ disabled: true }).hasGlyph).toBe(true)
   })
@@ -205,5 +206,25 @@ describe('ChipRemoveButton matches Figma', () => {
 
   it('transparent state hides it', () => {
     expect(cls({ state: 'transparent' })).toContain('opacity-0')
+  })
+})
+
+describe('Chip label and icon slot', () => {
+  // The label is trimmed to its capitals, so clipping it vertically cuts the
+  // tails off g, j, p, q and y. It may only clip across, to end in "…".
+  it('clips the label across only, never down', () => {
+    const p = parts({})
+    expect(p.label).toContain('overflow-x-clip')
+    expect(p.label).not.toMatch(/\b(truncate|overflow-hidden|overflow-clip)\b/)
+  })
+
+  it('lets the icon slot widen for an avatar stack', () => {
+    const { container, unmount } = render(
+      <Chip label="Alice and Bob" icon={<span data-testid="stack" style={{ width: 24 }} />} />,
+    )
+    const box = container.querySelector('[data-testid="stack"]')!.parentElement!
+    expect(box.className).toContain('min-w-[14px]')
+    expect(box.className).not.toContain('size-[14px]')
+    unmount()
   })
 })

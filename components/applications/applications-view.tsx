@@ -1,12 +1,13 @@
 'use client'
 
-import { useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useMemo, useState, type ReactElement } from 'react'
 
 import { AddStageDialog } from '@/components/applications/add-stage-dialog'
 import { BulkBar } from '@/components/applications/bulk-bar'
 import { findResume, openApplicationFile } from '@/components/applications/candidate-files'
 import { CandidatePanel } from '@/components/applications/candidate-panel'
+import { CandidatesBoard } from '@/components/applications/candidates-board'
 import {
   CandidatesTopBar,
   JobHeader,
@@ -14,13 +15,15 @@ import {
   type HeaderPerson,
 } from '@/components/applications/candidates-header'
 import { CandidatesTable } from '@/components/applications/candidates-table'
-import { CandidatesToolbar } from '@/components/applications/candidates-toolbar'
+import {
+  CandidatesToolbar,
+  type CandidatesView,
+} from '@/components/applications/candidates-toolbar'
 import { DisqualifyDialog } from '@/components/applications/disqualify-dialog'
 import { NO_FILTERS, type CandidateFilters } from '@/components/applications/filter-menu'
-import { ManageStagesDialog } from '@/components/applications/manage-stages-dialog'
 import { OfferPromptDialog } from '@/components/applications/offer-dialog'
 import { JobToast, type JobToastState } from '@/components/jobs/job-toast'
-import { Button, type AvatarColour } from '@/components/ui'
+import { Button } from '@/components/ui'
 import { canDecideApplications } from '@/lib/applications/access'
 import {
   ALL_TAB,
@@ -31,7 +34,7 @@ import {
   type CandidateTarget,
   type StageTab,
 } from '@/lib/applications/stages'
-import { apiMessage } from '@/lib/jobs/api'
+import { apiMessage, colourFor } from '@/lib/jobs/api'
 import { previewJobFrom } from '@/lib/jobs/application-preview'
 import {
   useBulkMoveStage,
@@ -59,12 +62,12 @@ import type { PanelTab } from '@/components/applications/candidate-panel'
 import type { Applicant } from '@/lib/applications/api'
 import type { MessageBody } from '@/lib/applications/communications'
 import type { PipelineStage } from '@/lib/applications/pipeline'
+import type { ApiJobMember } from '@/lib/jobs/api-types'
+import type { JobMemberRole } from '@/lib/requests'
 
 interface ApplicationsViewProps {
   jobId: string
 }
-
-const FALLBACK_COLOUR: AvatarColour = 'grey'
 
 /**
  * The decision target for a table row. Rows carry no canDecide, so it is taken as
@@ -88,11 +91,19 @@ function ApplicationsView({ jobId }: ApplicationsViewProps): ReactElement {
   const [tab, setTab] = useState<StageTab>('all')
   const [search, setSearch] = useState('')
   const [oldestFirst, setOldestFirst] = useState(false)
+  const [layout, setLayout] = useState<CandidatesView>('list')
+  // The pinned toolbar's height, so the grid's column titles pin just under it.
+  const [pinnedHeight, setPinnedHeight] = useState(0)
+  const measurePinned = useCallback((node: HTMLDivElement | null) => {
+    if (!node) return
+    const observer = new ResizeObserver(() => setPinnedHeight(node.getBoundingClientRect().height))
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [])
   const [openId, setOpenId] = useState<string | null>(null)
   const [openTab, setOpenTab] = useState<PanelTab>('overview')
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set())
   const [addingStage, setAddingStage] = useState(false)
-  const [managingStages, setManagingStages] = useState(false)
   const [filters, setFilters] = useState<CandidateFilters>(NO_FILTERS)
   const [openAction, setOpenAction] = useState<'compose' | 'schedule' | 'offer' | undefined>()
   // Moving to Offer asks whether to send the letter now.
@@ -147,6 +158,36 @@ function ApplicationsView({ jobId }: ApplicationsViewProps): ReactElement {
       }),
     [],
   )
+  // Reviewers are the job's team. A change shows at once and is saved in the
+  // background; a failure puts the old team back and says so.
+  const saveReviewers = useMutation({
+    mutationFn: (rows: ApiJobMember[]) =>
+      requests.setJobMembers(
+        jobId,
+        rows.map((row) => ({
+          userId: row.user_id ?? '',
+          role: (row.role as JobMemberRole | undefined) ?? 'hiring_manager',
+        })),
+        job.data?.revision,
+      ),
+    onMutate: async (rows) => {
+      const key = queryKeys.jobMembers(jobId)
+      await queryClient.cancelQueries({ queryKey: key })
+      const previous = queryClient.getQueryData<ApiJobMember[]>(key)
+      queryClient.setQueryData(key, rows)
+      return { previous }
+    },
+    onError: (cause, _rows, context) => {
+      queryClient.setQueryData(queryKeys.jobMembers(jobId), context?.previous)
+      reportError(cause)
+    },
+    // The job's revision moves on with every change, so fetch both again.
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.jobMembers(jobId) })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.job(jobId) })
+    },
+  })
+
   const openCandidate = useCallback(
     (appId: string, panelTab: PanelTab = 'overview', action?: 'compose' | 'schedule' | 'offer') => {
       setOpenTab(panelTab)
@@ -302,114 +343,191 @@ function ApplicationsView({ jobId }: ApplicationsViewProps): ReactElement {
   })
   const preview = view ? previewJobFrom(view, '') : null
   const details = view
-    ? [view.job_code, preview?.team, preview?.workplace, preview?.location]
-        .filter(Boolean)
-        .join(' ⋅ ')
-    : ''
+    ? [view.job_code, preview?.team, preview?.workplace, preview?.location].filter(
+        (part): part is string => Boolean(part),
+      )
+    : []
 
   const hiringPeople = people.data ?? []
   const creatorPerson = view?.created_by
     ? hiringPeople.find((person) => person.id === view.created_by)
     : undefined
   const creator: HeaderPerson | null = creatorPerson
-    ? { name: creatorPerson.name, colour: creatorPerson.colour }
+    ? {
+        name: creatorPerson.name,
+        colour: creatorPerson.colour,
+        avatarUrl: creatorPerson.avatarUrl,
+        email: creatorPerson.email,
+        team: creatorPerson.team,
+        timezone: creatorPerson.timezone,
+      }
     : null
   const reviewers: HeaderPerson[] = (members.data ?? [])
     .filter((member) => member.name)
-    .map((member) => ({
-      name: member.name ?? '',
-      colour:
-        hiringPeople.find((person) => person.id === member.user_id)?.colour ?? FALLBACK_COLOUR,
-    }))
+    .map((member) => {
+      const person = hiringPeople.find((p) => p.id === member.user_id)
+      return {
+        name: member.name ?? '',
+        // Someone not in the people list still gets their own tint, never grey.
+        colour: person?.colour ?? colourFor(member.user_id || member.name || ''),
+        avatarUrl: person?.avatarUrl,
+      }
+    })
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
       <CandidatesTopBar title={view?.title ?? ''} total={total} />
-      <div className="flex min-h-0 flex-1 flex-col gap-[20px] overflow-y-auto px-[24px] pt-[20px] pb-[24px]">
-        <JobHeader
-          title={view?.title ?? ''}
-          details={details}
-          creator={creator}
-          reviewers={reviewers}
-          publishedOn={view?.published_at?.slice(0, 10) ?? ''}
-        />
-        <WorkflowBanner />
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+        {/* Figma 10670:729414: 40px top, 32px sides and bottom, 20px between rows. */}
+        <section className="flex flex-col gap-[20px] px-[32px] pt-[40px] pb-[32px]">
+          <JobHeader
+            title={view?.title ?? ''}
+            details={details}
+            creator={creator}
+            reviewers={reviewers}
+            publishedOn={view?.published_at?.slice(0, 10) ?? ''}
+            reviewerPicker={
+              canDecide && view
+                ? {
+                    // The creator always has access, and the API refuses them in the team.
+                    people: hiringPeople
+                      .filter((person) => person.id && person.id !== view.created_by)
+                      .map((person) => ({
+                        id: person.id as string,
+                        name: person.name,
+                        colour: person.colour,
+                        avatarUrl: person.avatarUrl,
+                      })),
+                    selectedIds: (members.data ?? []).flatMap((member) =>
+                      member.user_id ? [member.user_id] : [],
+                    ),
+                    onChange: (ids) => {
+                      const current = members.data ?? []
+                      // Anyone kept keeps their role; anyone added joins as a hiring manager, as Assign does.
+                      saveReviewers.mutate(
+                        ids.map(
+                          (id) =>
+                            current.find((member) => member.user_id === id) ?? {
+                              user_id: id,
+                              name: hiringPeople.find((person) => person.id === id)?.name,
+                              role: 'hiring_manager',
+                            },
+                        ),
+                      )
+                    },
+                  }
+                : undefined
+            }
+          />
+          <WorkflowBanner />
+        </section>
+        {/* Figma: the stage bar spans the card straight under the header. */}
         <CandidatesToolbar
           tab={activeTab}
           onTabChange={setTab}
           tabs={tabs}
           onAddStage={canDecide ? () => setAddingStage(true) : undefined}
-          onManageStages={canDecide ? () => setManagingStages(true) : undefined}
           tags={tags.data ?? []}
           filters={filters}
           onFiltersChange={setFilters}
           search={search}
           onSearchChange={setSearch}
-          onToggleSort={() => setOldestFirst((value) => !value)}
+          oldestFirst={oldestFirst}
+          onSortChange={setOldestFirst}
+          view={layout}
+          onViewChange={setLayout}
+          ref={measurePinned}
         />
+        {/* 20px under the search, kept at the end of the pinned toolbar.
+            Not in Figma (the user's call, 19 Dec): 32px sides, so the
+            messages, the bulk bar and the table's edge start on the header's
+            line, like the banner and the search. Figma runs the table across
+            the whole card. */}
+        <div className="flex flex-col gap-[20px] px-[32px] pb-[24px]">
+          {applications.isError ? (
+            <p role="alert" className="text-body-s text-text-secondary">
+              We couldn&apos;t load the applications. Try again in a moment.
+            </p>
+          ) : rows.length === 0 && !loading ? (
+            <p className="text-body-s text-text-secondary">
+              {settledSearch.trim() || filters.tag || filters.followed
+                ? 'No candidates match. Clear the search or filters to see everyone.'
+                : 'No applications here yet.'}
+            </p>
+          ) : (
+            <>
+              {layout === 'grid' ? (
+                <CandidatesBoard
+                  rows={rows}
+                  // A stage tab shows that stage's column alone.
+                  stages={
+                    activeTab === ALL_TAB
+                      ? stages
+                      : stages.filter((stage) => stage.id === activeTab)
+                  }
+                  selectedId={openId}
+                  onOpen={openCandidate}
+                  onMove={(row, stage) => pickStage(targetOfRow(row), stage)}
+                  canDecide={canDecide}
+                  stickyTop={pinnedHeight}
+                />
+              ) : (
+                <>
+                  {checked.size > 0 ? (
+                    <BulkBar
+                      count={checked.size}
+                      options={stages
+                        .filter((stage) => stage.kind !== 'applied')
+                        .map((stage) => ({ stage, enabled: canDecide }))}
+                      pending={bulk.isPending}
+                      disabled={!canDecide}
+                      onPick={pickBulkStage}
+                      onClear={() => setChecked(new Set())}
+                    />
+                  ) : null}
+                  <div className="overflow-x-auto">
+                    <CandidatesTable
+                      rows={rows}
+                      stages={stages}
+                      tags={tags.data ?? []}
+                      selectedId={openId}
+                      checked={checked}
+                      onCheck={(id, on) =>
+                        setChecked((current) => {
+                          const next = new Set(current)
+                          if (on) next.add(id)
+                          else next.delete(id)
+                          return next
+                        })
+                      }
+                      onCheckAll={(on) =>
+                        setChecked(on ? new Set(rows.map((row) => row.id)) : new Set())
+                      }
+                      onOpen={openCandidate}
+                      onPick={(row, stage) => pickStage(targetOfRow(row), stage)}
+                      onToggleFollow={(row) => toggleFollow(row.id, !row.followed)}
+                      onDownloadCv={(row) => downloadCv(row.id)}
+                      canDecide={canDecide}
+                    />
+                  </div>
+                </>
+              )}
+            </>
+          )}
 
-        {applications.isError ? (
-          <p role="alert" className="text-body-s text-text-secondary">
-            We couldn&apos;t load the applications. Try again in a moment.
-          </p>
-        ) : rows.length === 0 && !loading ? (
-          <p className="text-body-s text-text-secondary">
-            {settledSearch.trim() || filters.tag || filters.followed
-              ? 'No candidates match. Clear the search or filters to see everyone.'
-              : 'No applications here yet.'}
-          </p>
-        ) : (
-          <>
-            {checked.size > 0 ? (
-              <BulkBar
-                count={checked.size}
-                options={stages
-                  .filter((stage) => stage.kind !== 'applied')
-                  .map((stage) => ({ stage, enabled: canDecide }))}
-                pending={bulk.isPending}
-                disabled={!canDecide}
-                onPick={pickBulkStage}
-                onClear={() => setChecked(new Set())}
-              />
-            ) : null}
-            <div className="overflow-x-auto">
-              <CandidatesTable
-                rows={rows}
-                stages={stages}
-                tags={tags.data ?? []}
-                selectedId={openId}
-                checked={checked}
-                onCheck={(id, on) =>
-                  setChecked((current) => {
-                    const next = new Set(current)
-                    if (on) next.add(id)
-                    else next.delete(id)
-                    return next
-                  })
-                }
-                onCheckAll={(on) => setChecked(on ? new Set(rows.map((row) => row.id)) : new Set())}
-                onOpen={openCandidate}
-                onPick={(row, stage) => pickStage(targetOfRow(row), stage)}
-                onToggleFollow={(row) => toggleFollow(row.id, !row.followed)}
-                onDownloadCv={(row) => downloadCv(row.id)}
-                canDecide={canDecide}
-              />
-            </div>
-          </>
-        )}
-
-        {applications.hasNextPage ? (
-          <Button
-            type="button"
-            variant="secondary"
-            size="md"
-            className="w-fit"
-            loading={applications.isFetchingNextPage}
-            onClick={() => void applications.fetchNextPage()}
-          >
-            Load more
-          </Button>
-        ) : null}
+          {applications.hasNextPage ? (
+            <Button
+              type="button"
+              variant="secondary"
+              size="md"
+              className="w-fit"
+              loading={applications.isFetchingNextPage}
+              onClick={() => void applications.fetchNextPage()}
+            >
+              Load more
+            </Button>
+          ) : null}
+        </div>
       </div>
 
       {openId ? (
@@ -465,13 +583,6 @@ function ApplicationsView({ jobId }: ApplicationsViewProps): ReactElement {
           onClose={() => setOfferTarget(null)}
           onMoveOnly={() => moveTo(offerTarget.target, offerTarget.stage)}
           onSend={() => moveTo(offerTarget.target, offerTarget.stage, true)}
-        />
-      ) : null}
-      {managingStages ? (
-        <ManageStagesDialog
-          jobId={jobId}
-          stages={stages}
-          onClose={() => setManagingStages(false)}
         />
       ) : null}
       {addingStage ? (

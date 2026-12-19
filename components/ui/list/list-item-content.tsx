@@ -24,7 +24,19 @@ interface ListItemContentProps {
   disabled?: boolean
   /** Pins the hover look (the row's state="hover"): icon text/Secondary. */
   hover?: boolean
+  /**
+   * The main text's style. Figma's component uses Body/S (13px); an instance
+   * can override it to Body/xS (12px), as the person hover card does.
+   */
+  mainTextStyle?: MainTextStyle
   className?: string
+}
+
+type MainTextStyle = 'body-s' | 'body-xs'
+
+const MAIN_TEXT: Record<MainTextStyle, string> = {
+  'body-s': 'text-body-s',
+  'body-xs': 'text-body-xs',
 }
 
 // Values from list-item.figma.ts (LIST_ITEM_SIZES, LIST_ITEM_CONTENT).
@@ -52,6 +64,7 @@ function ListItemContent({
   danger = false,
   disabled = false,
   hover = false,
+  mainTextStyle = 'body-s',
   className = '',
 }: ListItemContentProps) {
   const toned = tone(danger, disabled)
@@ -83,7 +96,7 @@ function ListItemContent({
       >
         <span
           data-truncates
-          className={`text-body-s truncate ${mainColour} ${subTextAlignment === 'right' ? 'min-w-0 flex-1' : ''}`}
+          className={`${MAIN_TEXT[mainTextStyle]} truncate ${mainColour} ${subTextAlignment === 'right' ? 'min-w-0 flex-1' : ''}`}
         >
           {mainText}
         </span>
@@ -111,4 +124,4 @@ function ListItemContent({
 }
 
 export { ListItemContent }
-export type { ListItemContentProps, SubTextAlignment }
+export type { ListItemContentProps, MainTextStyle, SubTextAlignment }

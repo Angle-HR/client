@@ -57,6 +57,10 @@ interface ApiPerson {
   name?: string
   email?: string
   roles?: string[]
+  /** Not sent by the API yet: their team, such as "Design". */
+  team?: string
+  /** Not sent by the API yet: an IANA time zone, such as "Europe/London". */
+  timezone?: string
 }
 
 /** A row of `GET /jobs/{id}/members`: someone on the job's hiring team. The creator is not listed. */

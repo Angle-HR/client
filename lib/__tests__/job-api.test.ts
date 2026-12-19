@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { apiClient } from '@/config/api-client'
+import { forAll, gen } from '@/lib/testing/property'
 
 import {
   BULK_ACTIONS,
@@ -150,6 +151,14 @@ describe('statuses', () => {
 })
 
 describe('people and templates', () => {
+  // Grey initials vanish on a grey chip or row, so no person is ever grey.
+  it('never gives a person the grey tint, whatever their id or name', () => {
+    forAll(gen.text(24), (key) => {
+      expect(colourFor(key)).not.toBe('grey')
+    })
+    expect(colourFor('')).not.toBe('grey')
+  })
+
   it('gives a person the same tint every time', () => {
     expect(colourFor('u_1')).toBe(colourFor('u_1'))
     expect(toManager({ user_id: 'u_1', name: 'Alice' })).toEqual({

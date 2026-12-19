@@ -147,6 +147,30 @@ describe('candidates page requests', () => {
   })
 })
 
+describe('candidates page layout', () => {
+  // The list's own box: the one after the pinned toolbar (its 20px top gap
+  // now ends the toolbar, so the toolbar stays the same height when pinned).
+  const listWrapper = (el: HTMLElement): string[] =>
+    (el.closest('div.pb-\\[24px\\]') as HTMLElement).className.split(/\s+/)
+
+  it('starts the table 32px in, on the header line', async () => {
+    renderPage()
+    await screen.findByRole('button', { name: 'Anna Bell' })
+    const sides = listWrapper(screen.getByRole('table', { name: 'Candidates' }))
+    expect(sides).toContain('px-[32px]')
+    expect(sides).not.toContain('px-[24px]')
+  })
+
+  it('starts the empty message 32px in too, with no padding of its own', async () => {
+    renderPage()
+    await screen.findByRole('button', { name: 'Anna Bell' })
+    fireEvent.change(screen.getByPlaceholderText('Search'), { target: { value: 'nobody' } })
+    const message = await screen.findByText(/No candidates match/)
+    expect(listWrapper(message)).toContain('px-[32px]')
+    expect(message.className).not.toMatch(/\bp[xl]-/)
+  })
+})
+
 describe('changes show before the server answers', () => {
   it('Follow changes at once, and the record is not read again', async () => {
     renderPage()
@@ -354,5 +378,93 @@ describe('candidate panel keyboard', () => {
 
     const panel = await screen.findByRole('dialog', { name: 'Ben Cole' })
     expect(document.activeElement).toBe(panel.querySelector('[aria-label="Next candidate"]'))
+  })
+})
+
+describe('candidates grid view', () => {
+  it('switches the table for one column per stage, and back', async () => {
+    renderPage()
+    await screen.findByRole('button', { name: 'Anna Bell' })
+    fireEvent.click(screen.getByRole('button', { name: 'Grid view' }))
+    expect(screen.queryByRole('table', { name: 'Candidates' })).toBeNull()
+    const applied = screen.getByRole('region', { name: 'Applied' })
+    expect(
+      [...applied.querySelectorAll('article')].map((card) => card.getAttribute('aria-label')),
+    ).toEqual(['Anna Bell', 'Ben Cole', 'Cara Diaz'])
+    expect(screen.getByRole('region', { name: 'Shortlisted' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'List view' }))
+    expect(screen.getByRole('table', { name: 'Candidates' })).toBeInTheDocument()
+  })
+
+  it('opens a candidate from their card', async () => {
+    renderPage()
+    await screen.findByRole('button', { name: 'Anna Bell' })
+    fireEvent.click(screen.getByRole('button', { name: 'Grid view' }))
+    fireEvent.click(screen.getByRole('article', { name: 'Ben Cole' }))
+    expect(await screen.findByRole('dialog', { name: 'Ben Cole' })).toBeInTheDocument()
+  })
+})
+
+describe('stage bar and search while scrolling', () => {
+  it('stay pinned under the top bar, on the card background, as the page scrolls', async () => {
+    renderPage()
+    await screen.findByRole('button', { name: 'Anna Bell' })
+    const pinned = screen.getByRole('tablist', { name: 'Candidate stage' }).closest('.sticky')
+    expect(pinned).not.toBeNull()
+    const block = pinned as HTMLElement
+    expect(block.className.split(/\s+/)).toEqual(
+      expect.arrayContaining(['sticky', 'top-0', 'z-10', 'bg-bg-secondary']),
+    )
+    // The search pins with the bar, in the same block.
+    expect(block.contains(screen.getByPlaceholderText('Search'))).toBe(true)
+    // A sticky element only sticks inside its parent, so its parent must be
+    // the page's scroll area itself, not a wrapper as tall as the block.
+    const scroller = block.parentElement as HTMLElement
+    expect(scroller.className.split(/\s+/)).toContain('overflow-y-auto')
+    // The header and the list scroll in the same area, above and below it,
+    // and the list is not part of what stays pinned.
+    expect(scroller.contains(screen.getByRole('heading', { name: 'Designer' }))).toBe(true)
+    const table = screen.getByRole('table', { name: 'Candidates' })
+    expect(scroller.contains(table)).toBe(true)
+    expect(block.contains(table)).toBe(false)
+  })
+
+  it('keeps 20px under the search, inside the pinned block, not above the list', async () => {
+    renderPage()
+    const table = await screen.findByRole('table', { name: 'Candidates' })
+    const block = screen.getByRole('tablist', { name: 'Candidate stage' }).closest('.sticky')
+    expect((block as HTMLElement).className.split(/\s+/)).toContain('pb-[20px]')
+    const list = block?.nextElementSibling as HTMLElement
+    expect(list.contains(table)).toBe(true)
+    expect(list.className).not.toMatch(/(^|\s)(pt|py|p)-/)
+  })
+
+  it('pin the grid column titles just under that block, at its measured height', async () => {
+    // jsdom lays nothing out: report a size for the pinned block alone.
+    const observed = new Map<Element, () => void>()
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(private readonly report: ResizeObserverCallback) {}
+        observe(node: Element) {
+          observed.set(node, () => this.report([], this as unknown as ResizeObserver))
+        }
+        unobserve() {}
+        disconnect() {}
+      },
+    )
+    renderPage()
+    await screen.findByRole('button', { name: 'Anna Bell' })
+    const block = screen
+      .getByRole('tablist', { name: 'Candidate stage' })
+      .closest('.sticky') as HTMLElement
+    vi.spyOn(block, 'getBoundingClientRect').mockReturnValue({ height: 101.5 } as DOMRect)
+    act(() => observed.get(block)?.())
+    fireEvent.click(screen.getByRole('button', { name: 'Grid view' }))
+    const applied = screen.getByRole('region', { name: 'Applied' })
+    const title = document.getElementById(applied.getAttribute('aria-describedby') ?? '')
+    const titles = title?.parentElement?.parentElement as HTMLElement
+    expect(titles.className).toMatch(/\bsticky\b/)
+    expect(titles.style.top).toBe('101.5px')
   })
 })

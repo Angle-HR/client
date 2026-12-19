@@ -29,12 +29,18 @@ interface ChipProps {
   withIcon?: boolean
   /** Figma's "With Text". When false only the icon shows; the label is kept for screen readers. */
   withText?: boolean
-  /** A 14px avatar or glyph. */
+  /**
+   * A 14px avatar or glyph, or a 14px <AvatarStack>: the slot is 14px tall and
+   * as wide as what it holds, as Figma's wrapper hugs its avatar stack.
+   */
   icon?: ReactNode
   onRemove?: () => void
   onClick?: MouseEventHandler<HTMLButtonElement>
   disabled?: boolean
   'aria-label'?: string
+  /** For a chip that opens a list or menu. */
+  'aria-haspopup'?: 'listbox' | 'menu' | 'dialog'
+  'aria-expanded'?: boolean
   className?: string
 }
 
@@ -159,7 +165,7 @@ function Chip({
     <>
       {showIcon && (
         <span className="inline-flex shrink-0 pr-[3px]">
-          <span className="inline-flex size-[14px] items-center justify-center overflow-hidden rounded-xs-4">
+          <span className="inline-flex h-[14px] min-w-[14px] items-center justify-center overflow-hidden rounded-xs-4">
             {!hideIconGlyph && icon}
           </span>
         </span>

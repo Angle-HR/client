@@ -340,7 +340,7 @@ function PermissionsStep({
                         person={
                           row.kind === 'creator'
                             ? row.person
-                            : { name: row.member.name, colour: 'grey' }
+                            : { name: row.member.name, colour: colourFor(row.member.userId) }
                         }
                       />
                     ),

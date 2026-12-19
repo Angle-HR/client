@@ -20,20 +20,22 @@ import { Tabs } from '@/components/ui/tabs'
 
 ## Parts
 
-| Part           | Value                                                                                                                                     |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| Bar            | 41px tall, fills its container, clips its content. A 0.5px line along the bottom, border/transparent/medium (black 8%, white 10% dark)    |
-| Row            | 37px, sits on the bottom edge of the bar, so tabs touch the hairline                                                                      |
-| Start          | 7px each side: the `leading` slot, then the tabs, no gap between them                                                                     |
-| Tabs           | 4px apart                                                                                                                                 |
-| End            | the `trailing` slot, 10px each side, actions 2px apart, centred on the row                                                                |
-| Tab            | 37px tall (14px top and bottom, 12px each side round cap-height text), hugs its label. Top corners 10px, 8px on hover                     |
-| Label          | Inter/Body/xS/Medium, 12px, trimmed to cap height. text/secondary (#666, #b3b3b3 dark); text/primary (#333, #ebebeb) on hover or selected |
-| Counter        | 3px after the label, bottom-aligned so the baselines meet. Inter/Caption/M/Regular, 11px, trimmed to cap height                           |
-| Counter dot    | "·", 3px from the number, text/tertiary (#999, #818181 dark)                                                                              |
-| Counter number | text/tertiary in every state, selected included                                                                                           |
-| Hover fill     | bg/transparent/lighter: black 2%, white 3% in dark                                                                                        |
-| Underline      | selected only: 1px along the tab's bottom edge, border/selection-controls/rest (#666, #b3b3b3 dark)                                       |
+| Part           | Value                                                                                                                                                                                                                                                                                           |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Bar            | 41px tall, fills its container, clips its content. A 0.5px line along the bottom, border/transparent/medium (black 8%, white 10% dark)                                                                                                                                                          |
+| Row            | 37px, sits on the bottom edge of the bar, so tabs touch the hairline                                                                                                                                                                                                                            |
+| Start          | 7px each side: the `leading` slot, then the tabs, no gap between them                                                                                                                                                                                                                           |
+| Tabs           | 4px apart; `tabGap={0}` for the candidates bar, whose tabs touch                                                                                                                                                                                                                                |
+| After tabs     | the `afterTabs` slot, straight after the last tab with no gap, outside the tab list. The candidates bar puts its "+" here                                                                                                                                                                       |
+| End            | the `trailing` slot, 10px each side, actions 2px apart, centred on the row                                                                                                                                                                                                                      |
+| Too many tabs  | Not in Figma. The tabs and the `afterTabs` slot scroll sideways in their own space, with no scrollbar; the `leading` and `trailing` slots never shrink. A 24px fade marks each edge where tabs are cut off, and the selected tab scrolls into view (no animation) on load, click and arrow keys |
+| Tab            | 37px tall (14px top and bottom, 12px each side round cap-height text), hugs its label. Top corners 10px, 8px on hover                                                                                                                                                                           |
+| Label          | Inter/Body/xS/Medium, 12px, trimmed to cap height. text/secondary (#666, #b3b3b3 dark); text/primary (#333, #ebebeb) on hover or selected                                                                                                                                                       |
+| Counter        | 3px after the label, bottom-aligned so the baselines meet. Inter/Caption/M/Regular, 11px, trimmed to cap height                                                                                                                                                                                 |
+| Counter dot    | "·", 3px from the number, text/tertiary (#999, #818181 dark)                                                                                                                                                                                                                                    |
+| Counter number | text/tertiary in every state, selected included                                                                                                                                                                                                                                                 |
+| Hover fill     | bg/transparent/lighter: black 2%, white 3% in dark                                                                                                                                                                                                                                              |
+| Underline      | selected only: 1px along the tab's bottom edge, border/selection-controls/rest (#666, #b3b3b3 dark)                                                                                                                                                                                             |
 
 ## States
 

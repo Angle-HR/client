@@ -45,6 +45,30 @@ interface Applicant {
   followed: boolean
   noteCount: number
   tagIds: string[]
+  /** As the candidate put it, e.g. "4 yrs". Empty when unknown. */
+  experience: string
+  company: string
+  links: ApplicantLink[]
+}
+
+type ApplicantLinkKind = 'website' | 'linkedin' | 'github' | 'x'
+
+interface ApplicantLink {
+  kind: ApplicantLinkKind
+  url: string
+}
+
+const LINK_KINDS: ReadonlyArray<ApplicantLinkKind> = ['website', 'linkedin', 'github', 'x']
+
+/** Links with a web address only; a type the app doesn't know counts as a website. */
+function toLinks(links: ApiApplicationSummary['links']): ApplicantLink[] {
+  return (links ?? []).flatMap((link) => {
+    const url = link.url?.trim() ?? ''
+    if (!/^https?:\/\//i.test(url)) return []
+    const type = link.type === 'twitter' ? 'x' : link.type
+    const kind = LINK_KINDS.find((known) => known === type) ?? 'website'
+    return [{ kind, url }]
+  })
 }
 
 interface ApplicantAnswer {
@@ -103,6 +127,9 @@ function toApplicant(row: ApiApplicationSummary): Applicant {
     followed: row.followed ?? false,
     noteCount: row.note_count ?? 0,
     tagIds: row.tag_ids ?? [],
+    experience: row.experience?.trim() ?? '',
+    company: row.company?.trim() ?? '',
+    links: toLinks(row.links),
   }
 }
 
@@ -177,6 +204,15 @@ export {
   answerText,
   toApplicant,
   toApplicantDetail,
+  toLinks,
   toStatus,
 }
-export type { Applicant, ApplicantAnswer, ApplicantDetail, ApplicantFile, ApplicationStatus }
+export type {
+  Applicant,
+  ApplicantAnswer,
+  ApplicantDetail,
+  ApplicantFile,
+  ApplicantLink,
+  ApplicantLinkKind,
+  ApplicationStatus,
+}

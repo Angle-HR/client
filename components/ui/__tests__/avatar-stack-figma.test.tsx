@@ -35,7 +35,7 @@ describe('AvatarStack matches Figma (709:48349)', () => {
     for (const slot of slots(container)) expect(slot.className).not.toMatch(/ring|outline|border/)
   })
 
-  it('the more tile is a circular blue Icon avatar at the stack size', () => {
+  it('the more tile is a circular grey Icon avatar at the stack size', () => {
     for (const size of AVATAR_SIZES) {
       const { container, unmount } = render(
         <AvatarStack size={size} maxVisible={2}>
@@ -48,8 +48,8 @@ describe('AvatarStack matches Figma (709:48349)', () => {
       expect(avatar.className).toContain(`size-[${size}px]`)
       expect(avatar.className).toContain('rounded-full')
       const fill = avatar.firstElementChild as HTMLElement
-      expect(fill.className).toContain('bg-bg-avatar-blue')
-      expect(fill.className).toContain('text-text-avatar-blue')
+      expect(fill.className).toContain('bg-bg-avatar-grey')
+      expect(fill.className).toContain('text-text-avatar-grey')
       unmount()
     }
   })

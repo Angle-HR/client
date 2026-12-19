@@ -53,6 +53,8 @@ const CHIP_LOADING = {
  * 4px radius, an avatar or glyph swapped in; Figma's is the square 14px photo
  * avatar with a border, Avatar type="image-border" circular={false}) with 3px
  * after it, then the label
+ * The icon's wrapper is 14px tall and hugs its content, so it can also hold a
+ * 14px avatar stack (the candidates header's Reviewers chip, 10670:729425).
  * (13px Body S, Regular or Medium) with 1px before it and 4px after it, or 2px
  * after it when a remove button follows. The remove button is 20×20, padding
  * 3, rounded on the right (0/7/7/0), with a 14px solid x-mark.

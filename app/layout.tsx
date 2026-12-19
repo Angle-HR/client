@@ -9,7 +9,8 @@ import './globals.css'
 
 const inter = Inter({
   subsets: ['latin'],
-  weight: ['400', '500', '600'],
+  // No `weight`: the variable font, so Figma's in-between weights (450, 550)
+  // render as drawn instead of snapping to 500 or 600.
   // Not --font-sans: typography.css sets that on :root, which would replace
   // this list and drop next/font's size-matched "Inter Fallback". The tokens
   // read these instead.
