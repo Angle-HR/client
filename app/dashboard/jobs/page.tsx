@@ -475,6 +475,8 @@ function JobsPage() {
             onSelect={selectJob}
             onOpenMenu={(jobId, rect) => setRowMenu({ jobId, anchor: toAnchor(rect) })}
             onOpenJob={(jobId) => router.push(`/dashboard/jobs/${toShortId(jobId)}/applications`)}
+            people={people}
+            onAddManager={controller.addManager}
           />
         </div>
       ) : (

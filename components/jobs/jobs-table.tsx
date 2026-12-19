@@ -5,6 +5,7 @@ import { useRef, useState } from 'react'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 import { JOB_STATUS_META, formatPostedDate, dotted } from '@/components/jobs/job-status'
 import { ManagersChip } from '@/components/jobs/managers-chip'
+import { ManagersPicker } from '@/components/jobs/managers-picker'
 import {
   Checkbox,
   Chip,
@@ -21,7 +22,7 @@ import {
   TableTitle,
 } from '@/components/ui'
 
-import type { Job, JobStatus } from '@/lib/jobs/types'
+import type { Job, JobManager, JobStatus } from '@/lib/jobs/types'
 
 /**
  * The list view of the jobs page: one collapsible group per status, with the
@@ -52,7 +53,13 @@ interface JobsTableProps {
   onOpenMenu: OpenJobMenu
   /** Opens the job's candidates. A click anywhere on the row does this. */
   onOpenJob: OpenJob
+  /** Everyone who could manage a job, offered by the Managed by chip. */
+  people?: ReadonlyArray<JobManager>
+  /** Someone picked from a job's Managed by list. Without it the chip is plain. */
+  onAddManager?: AddManager
 }
+
+type AddManager = (jobId: string, person: JobManager) => void
 
 interface JobRowProps {
   job: Job
@@ -61,11 +68,22 @@ interface JobRowProps {
   onSelect: SelectJob
   onOpenMenu: OpenJobMenu
   onOpenJob: OpenJob
+  people: ReadonlyArray<JobManager>
+  onAddManager?: AddManager
 }
 
 const [managedBy, location, totalApplicants, newApplicants, datePosted] = TABLE_COLUMNS.jobs
 
-function JobRow({ job, selected, menuOpen, onSelect, onOpenMenu, onOpenJob }: JobRowProps) {
+function JobRow({
+  job,
+  selected,
+  menuOpen,
+  onSelect,
+  onOpenMenu,
+  onOpenJob,
+  people,
+  onAddManager,
+}: JobRowProps) {
   // The checkbox's change event does not carry modifier keys, so the click
   // that precedes it records whether Shift was down.
   const shiftHeld = useRef(false)
@@ -112,7 +130,16 @@ function JobRow({ job, selected, menuOpen, onSelect, onOpenMenu, onOpenJob }: Jo
         />
       </TableCell>
       <TableCell width={managedBy.width}>
-        <ManagersChip managers={job.managers} />
+        {onAddManager && job.managers.length > 0 ? (
+          <ManagersPicker
+            managers={job.managers}
+            people={people}
+            creatorId={job.createdBy.id}
+            onAdd={(person) => onAddManager(job.id, person)}
+          />
+        ) : (
+          <ManagersChip managers={job.managers} />
+        )}
       </TableCell>
       <TableCell width={location.width} text={dotted(job.location, job.workplace)} />
       <TableCell width={totalApplicants.width} text={job.totalApplicants} />
@@ -136,6 +163,8 @@ function JobsTable({
   onSelect,
   onOpenMenu,
   onOpenJob,
+  people = [],
+  onAddManager,
 }: JobsTableProps) {
   const [collapsed, setCollapsed] = useState<ReadonlySet<JobStatus>>(new Set())
 
@@ -174,6 +203,8 @@ function JobsTable({
                     onSelect={onSelect}
                     onOpenMenu={onOpenMenu}
                     onOpenJob={onOpenJob}
+                    people={people}
+                    onAddManager={onAddManager}
                   />
                 ))}
           </TableGroup>
@@ -184,4 +215,4 @@ function JobsTable({
 }
 
 export { JobsTable }
-export type { JobGroup, JobsTableProps, OpenJob, OpenJobMenu, SelectJob }
+export type { AddManager, JobGroup, JobsTableProps, OpenJob, OpenJobMenu, SelectJob }

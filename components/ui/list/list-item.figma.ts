@@ -30,6 +30,9 @@ const LIST_ITEM_CONTENT = {
   sub: { style: 'Body/xS/Regular', size: 12, colour: 'text-light' },
   separator: { char: '·', style: 'Body/S/Regular', colour: 'text-light' },
   icon: { rest: 'text-tertiary', hover: 'text-secondary' },
+  // The component's note: "When replacing an icon with an image, set size to
+  // 16px", as the Managed by list's avatars are (7964:212981).
+  imageSize: 16,
   iconContainerFill: 'bg-transparent-light',
   disabledOpacity: 0.3, // the whole Content, in Content's own Disabled state
 } as const
