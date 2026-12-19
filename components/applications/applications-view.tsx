@@ -500,9 +500,6 @@ function ApplicationsView({ jobId }: ApplicationsViewProps): ReactElement {
                           return next
                         })
                       }
-                      onCheckAll={(on) =>
-                        setChecked(on ? new Set(rows.map((row) => row.id)) : new Set())
-                      }
                       onOpen={openCandidate}
                       onPick={(row, stage) => pickStage(targetOfRow(row), stage)}
                       onToggleFollow={(row) => toggleFollow(row.id, !row.followed)}

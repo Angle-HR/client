@@ -128,7 +128,6 @@ const tableProps = {
   selectedId: null,
   checked: new Set<string>(),
   onCheck: vi.fn(),
-  onCheckAll: vi.fn(),
   onOpen: vi.fn(),
   onPick: vi.fn(),
   onToggleFollow: vi.fn(),
@@ -175,6 +174,99 @@ const card = (name: string) => screen.getByRole('article', { name })
 // A column's title sits in the board's title row; the column points to it.
 const title = (name: string) =>
   document.getElementById(column(name).getAttribute('aria-describedby') ?? '')!
+
+// Figma Table/Candidates-Title (9616:457301) and Table/Candidates-Item, List
+// (9598:455262): "Candidate" and the names start 32 and 33px in; the row's
+// checkbox shows only on hover or when ticked, and a ticked row is blue.
+describe('Candidates table lead cells, as in Figma', () => {
+  const lead = (row: HTMLElement) => within(row).getAllByRole('cell')[0]!
+  const control = (row: HTMLElement) =>
+    within(row).getByRole('checkbox').closest('span.inline-flex') as HTMLElement
+
+  it('has no checkbox in the header: a 10px blank, 8px, then "Candidate", 2px in', () => {
+    render(<CandidatesTable {...tableProps} rows={ROWS} />)
+    const header = screen.getAllByRole('row')[0]!
+    expect(within(header).queryByRole('checkbox')).toBeNull()
+    const first = within(header).getAllByRole('columnheader')[0]!
+    expect(first).toHaveTextContent('Candidate')
+    expect(first).toHaveClass('gap-[8px]', 'px-[2px]')
+    const blank = first.firstElementChild as HTMLElement
+    expect(blank).toHaveClass('size-[10px]')
+    expect(blank.getAttribute('aria-hidden')).toBe('true')
+    // A line under it only, 32px, 12px in each side.
+    expect(header).toHaveClass('h-[32px]', 'px-[12px]', 'border-b')
+    expect(header.className).not.toContain('border-y')
+  })
+
+  it('a row is 40px, 12px in, the 11px checkbox then the name 4px on, with no padding round the box', () => {
+    render(<CandidatesTable {...tableProps} rows={ROWS} />)
+    const row = screen.getAllByRole('row')[1]!
+    expect(row).toHaveClass('h-[40px]', 'px-[12px]', 'gap-[2px]')
+    expect(row.className).not.toContain('px-[16px]')
+    expect(lead(row)).toHaveClass('gap-[4px]')
+    const box = control(row)
+    expect(box.parentElement).toBe(lead(row))
+    expect(box.className).not.toContain('px-[3px]')
+    expect(box.querySelector('.size-\\[11px\\]')).not.toBeNull()
+    expect(box.nextElementSibling).toHaveTextContent('Amara Okafor')
+  })
+
+  it('at rest the checkbox is there but clear, and shows on hover or keyboard focus', () => {
+    render(<CandidatesTable {...tableProps} rows={ROWS} />)
+    const box = control(screen.getAllByRole('row')[1]!)
+    expect(box).toHaveClass(
+      'opacity-0',
+      'group-hover/table-row:opacity-100',
+      'focus-within:opacity-100',
+    )
+    expect(screen.getAllByRole('row')[1]!).toHaveClass('hover:bg-bg-transparent-light')
+  })
+
+  it('a ticked row is blue with its box shown; the other rows keep theirs clear', () => {
+    render(<CandidatesTable {...tableProps} rows={ROWS} checked={new Set(['a2'])} />)
+    const [, amara, liam] = screen.getAllByRole('row') as HTMLElement[]
+    expect(liam!.getAttribute('aria-selected')).toBe('true')
+    expect(liam).toHaveClass('bg-bg-transparent-blue-accent-lighter')
+    expect(control(liam!)).toHaveClass('opacity-100')
+    expect(control(liam!)).not.toHaveClass('opacity-0')
+    expect(amara!.getAttribute('aria-selected')).toBe('false')
+    expect(amara!.className).not.toContain('blue-accent')
+    expect(control(amara!)).toHaveClass('opacity-0')
+  })
+
+  it('the row open in the panel keeps the hover fill and is marked current, not ticked', () => {
+    render(<CandidatesTable {...tableProps} rows={ROWS} selectedId="a1" />)
+    const [, amara, liam] = screen.getAllByRole('row') as HTMLElement[]
+    expect(amara!.getAttribute('aria-current')).toBe('true')
+    expect(amara!.getAttribute('aria-selected')).toBe('false')
+    expect(amara!.className).toMatch(/(^| )bg-bg-transparent-light( |$)/)
+    expect(amara!.className).not.toContain('blue-accent')
+    expect(control(amara!)).toHaveClass('opacity-0')
+    expect(liam!.getAttribute('aria-current')).toBeNull()
+  })
+
+  it('a ticked open row is just ticked', () => {
+    render(
+      <CandidatesTable {...tableProps} rows={ROWS} selectedId="a1" checked={new Set(['a1'])} />,
+    )
+    const amara = screen.getAllByRole('row')[1]!
+    expect(amara).toHaveClass('bg-bg-transparent-blue-accent-lighter')
+    expect(amara.className).not.toMatch(/(^| )bg-bg-transparent-light( |$)/)
+  })
+
+  it('ticking a box does not open the candidate; the name and the row do', () => {
+    const onCheck = vi.fn()
+    const onOpen = vi.fn()
+    render(<CandidatesTable {...tableProps} rows={ROWS} onCheck={onCheck} onOpen={onOpen} />)
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select Liam Chen' }))
+    expect(onCheck).toHaveBeenCalledWith('a2', true)
+    expect(onOpen).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Liam Chen' }))
+    expect(onOpen).toHaveBeenLastCalledWith('a2')
+    fireEvent.click(within(screen.getAllByRole('row')[3]!).getAllByRole('cell')[2]!)
+    expect(onOpen).toHaveBeenLastCalledWith('a3')
+  })
+})
 
 describe('Candidates grid view', () => {
   it('has one column per stage, in pipeline order, each with its count', () => {

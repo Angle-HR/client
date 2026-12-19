@@ -7,7 +7,7 @@ import { CandidateRowMenu } from '@/components/applications/candidate-row-menu'
 import { StageChip } from '@/components/applications/stage-chip'
 import { TagPill } from '@/components/applications/tag-pill'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
-import { Checkbox } from '@/components/ui'
+import { Checkbox, TableLeadCell, TableRow, TableTitle } from '@/components/ui'
 import { findStage } from '@/lib/applications/stages'
 import { marketName } from '@/lib/markets'
 
@@ -46,7 +46,6 @@ interface CandidatesTableProps {
   /** The rows ticked for a bulk move. */
   checked: ReadonlySet<string>
   onCheck: (id: string, checked: boolean) => void
-  onCheckAll: (checked: boolean) => void
   onOpen: (id: string, tab?: 'communications' | 'notes', action?: 'compose' | 'schedule') => void
   /** A stage picked from a row's menu. */
   onPick: (row: Applicant, stage: PipelineStage) => void
@@ -64,7 +63,6 @@ function CandidatesTable({
   selectedId,
   checked,
   onCheck,
-  onCheckAll,
   onOpen,
   onPick,
   onToggleFollow,
@@ -73,22 +71,18 @@ function CandidatesTable({
 }: CandidatesTableProps): ReactElement {
   return (
     <div role="table" aria-label="Candidates" className="flex min-w-[1055px] flex-col">
+      {/* Figma Table/Candidates-Title (9616:457301): 32px, a line under it only. */}
       <div
         role="row"
-        className="flex h-[32px] items-center gap-[2px] border-y border-border-transparent-light bg-bg-transparent-lighter px-[12px]"
+        className="flex h-[32px] items-center gap-[2px] border-b border-border-transparent-light bg-bg-transparent-lighter px-[12px]"
       >
+        {/* Figma: 2px in, a 10px chevron at 0% opacity, then the label 8px on,
+            so "Candidate" starts 32px in, over the names. No checkbox. */}
         <span
           role="columnheader"
-          className={`${COLUMNS[0].className} flex shrink-0 items-center gap-[8px] pl-[2px] ${cellText}`}
+          className={`${COLUMNS[0].className} flex shrink-0 items-center gap-[8px] px-[2px] ${cellText}`}
         >
-          <span className="flex shrink-0 items-center px-[3px]">
-            <Checkbox
-              size="sm"
-              aria-label="Select every candidate"
-              checked={rows.length > 0 && rows.every((row) => checked.has(row.id))}
-              onChange={(event) => onCheckAll(event.target.checked)}
-            />
-          </span>
+          <span aria-hidden className="size-[10px] shrink-0" />
           {COLUMNS[0].label}
         </span>
         {COLUMNS.slice(1).map((column) => (
@@ -108,39 +102,38 @@ function CandidatesTable({
         const stage = findStage(stages, row.stageId)
         const isChecked = checked.has(row.id)
         const rowTags = tags.filter((tag) => row.tagIds.includes(tag.id))
-        const selected = row.id === selectedId
+        const open = row.id === selectedId
         const name = row.name || row.email
         return (
-          <div
+          // Figma Table/Candidates-Item, List (9598:455262): hover and ticked
+          // fills, and the checkbox only on hover or when ticked.
+          <TableRow
             key={row.id}
-            role="row"
-            aria-selected={selected}
+            layout="candidates"
+            selected={isChecked}
             onClick={(event) => {
               // Controls inside the row keep their own clicks.
               if ((event.target as HTMLElement).closest('button, a, input, label')) return
               onOpen(row.id)
             }}
-            className={`group flex h-[40px] shrink-0 cursor-pointer items-center gap-[2px] px-[12px] transition-colors ${selected ? 'bg-bg-transparent-light' : 'hover:bg-bg-transparent-light'}`}
+            // Not in Figma: the row open in the side panel keeps the hover fill.
+            className={`cursor-pointer ${open && !isChecked ? 'bg-bg-transparent-light' : ''}`}
+            aria-current={open || undefined}
           >
-            <div role="cell" className="flex min-w-[261px] flex-1 items-center gap-[4px]">
-              {/* The checkbox shows on the hovered or open row, and on every row once one is ticked. */}
-              <span
-                className={`flex shrink-0 items-center px-[3px] ${selected || isChecked || checked.size > 0 ? 'visible' : 'invisible group-hover:visible'}`}
-              >
+            <TableLeadCell
+              selected={isChecked}
+              control={
                 <Checkbox
-                  size="sm"
+                  size={11}
                   aria-label={`Select ${name}`}
                   checked={isChecked}
                   onChange={(event) => onCheck(row.id, event.target.checked)}
                 />
-              </span>
-              <button
-                type="button"
-                onClick={() => onOpen(row.id)}
-                className="min-w-0 truncate text-left text-body-s leading-19_5 font-medium text-text-primary"
-              >
+              }
+            >
+              <TableTitle width="hug" onClick={() => onOpen(row.id)}>
                 {name}
-              </button>
+              </TableTitle>
               {row.isNew ? (
                 <span className="shrink-0 rounded-xs-4 bg-bg-avatar-blue px-[4px] text-caption-m leading-17_6 text-text-avatar-blue">
                   New
@@ -159,7 +152,7 @@ function CandidatesTable({
                   +{rowTags.length - 2}
                 </span>
               ) : null}
-            </div>
+            </TableLeadCell>
             <div role="cell" className="flex w-[124px] shrink-0 items-center px-[10px]">
               {stage ? <StageChip kind={stage.kind} name={stage.name} /> : null}
             </div>
@@ -193,7 +186,7 @@ function CandidatesTable({
                 canDecide={canDecide}
               />
             </div>
-          </div>
+          </TableRow>
         )
       })}
     </div>
