@@ -166,7 +166,7 @@ const routes = [
       return ok(action === 'publish' ? { job, warnings: [] } : job)
     },
   ],
-  // Each job's team, kept per job so a change sticks. Starts as Alice and Bob.
+  // Each job's team, kept per job so a change sticks.
   ['GET', '/jobs/:id/members', ({ id }) => ok(membersOf(id))],
   [
     'PUT',
@@ -182,6 +182,20 @@ const routes = [
         const person = db.people.find((p) => p.user_id === row.user_id)
         return { user_id: row.user_id, name: person?.name, email: person?.email, role: row.role }
       })
+      // The list's Managed by is the creator, when they were on it, and the
+      // hiring managers: those already shown keep their place, new ones go last.
+      const managing = new Set(
+        db.members[id].filter((m) => m.role === 'hiring_manager').map((m) => m.user_id),
+      )
+      const kept = (job.managers ?? []).filter(
+        (m) => m.user_id === job.created_by || managing.has(m.user_id),
+      )
+      job.managers = [
+        ...kept,
+        ...db.members[id]
+          .filter((m) => managing.has(m.user_id) && !kept.some((k) => k.user_id === m.user_id))
+          .map((m) => ({ user_id: m.user_id, name: m.name })),
+      ]
       job.revision += 1
       job.updated_at = now()
       return ok(db.members[id])
@@ -388,7 +402,16 @@ function setFollow(jobId, appId, followed) {
 }
 
 function membersOf(id) {
-  db.members[id] ??= db.people.slice(1, 3).map((p) => ({ ...p, role: 'hiring_manager' }))
+  if (!db.members[id]) {
+    // A job's team starts as the managers the list shows, less its creator.
+    const job = db.jobs.find((j) => j.id === id)
+    db.members[id] = (job?.managers ?? [])
+      .filter((m) => m.user_id !== job.created_by)
+      .map((m) => {
+        const person = db.people.find((p) => p.user_id === m.user_id)
+        return { ...person, role: 'hiring_manager' }
+      })
+  }
   return db.members[id]
 }
 

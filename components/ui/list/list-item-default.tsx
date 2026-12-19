@@ -14,6 +14,8 @@ interface ListItemDefaultProps {
   withIcon?: boolean
   iconContainer?: boolean
   icon?: ReactNode
+  /** The icon is an image, such as an avatar: Figma sizes its slot 16px. */
+  imageIcon?: boolean
   /** A leading visual (e.g. a flag) rendered before the content, outside the
    * square icon slot so non-square artwork isn't clipped. Not in Figma. */
   leadingVisual?: ReactNode
@@ -40,6 +42,7 @@ const ListItemDefault = forwardRef<HTMLLIElement, ListItemDefaultProps>(function
     withIcon = true,
     iconContainer = false,
     icon,
+    imageIcon = false,
     leadingVisual,
     size = 32,
     danger = false,
@@ -96,6 +99,7 @@ const ListItemDefault = forwardRef<HTMLLIElement, ListItemDefaultProps>(function
         withIcon={withIcon}
         iconContainer={iconContainer}
         icon={icon}
+        imageIcon={imageIcon}
         size={size}
         hover={resolvedState === 'hover'}
         danger={danger}

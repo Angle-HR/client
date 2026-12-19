@@ -9,7 +9,7 @@ import { changeJobs, shiftJobCounts } from '@/lib/jobs/optimistic'
 import { assignedMessage } from '@/lib/jobs/people'
 import { useJobs } from '@/lib/queries'
 import { queryKeys } from '@/lib/query-keys'
-import { requests } from '@/lib/requests'
+import { requests, type JobMemberRole } from '@/lib/requests'
 
 import type { ExportFormat, ExportScope } from '@/components/jobs/job-modals'
 import type { JobToastState } from '@/components/jobs/job-toast'
@@ -220,6 +220,71 @@ function useJobsController() {
     [jobs, moveJobs, notify, queryClient, reload, reportFailures, showJobs],
   )
 
+  // Adds to a job wait for the one before on the same job, so each starts
+  // from the team the last one saved.
+  const adding = useRef(new Map<string, Promise<unknown>>())
+
+  /**
+   * Someone picked from a job's Managed by list: they show on the job at once
+   * and join its team as a hiring manager. The rest of the team, and their
+   * roles, stay as the server has them.
+   */
+  const addManager = useCallback(
+    (jobId: string, person: JobManager) => {
+      const job = jobs.find((item) => item.id === jobId)
+      const personId = person.id
+      if (!job || !personId || personId === job.createdBy.id) return
+      if (job.managers.some((manager) => manager.id === personId)) return
+
+      showJobs(new Map([[jobId, { managers: [...job.managers, person] }]]), [])
+      const before = adding.current.get(jobId)
+      const run = (before ?? Promise.resolve()).then(async () => {
+        const members = await requests.getJobMembers(jobId)
+        const others = members
+          .filter(
+            (row) => row.user_id && row.user_id !== personId && row.user_id !== job.createdBy.id,
+          )
+          .map((row) => ({
+            userId: row.user_id as string,
+            role: (row.role as JobMemberRole | undefined) ?? 'hiring_manager',
+          }))
+        // After an add before this one, the revision on the list is out of
+        // date, so the server is asked for it.
+        await requests.setJobMembers(
+          jobId,
+          [...others, { userId: personId, role: 'hiring_manager' }],
+          before ? undefined : job.revision,
+        )
+      })
+      const settled = run.then(
+        // The job has a new revision now, so the next change asks the server for it.
+        () => showJobs(new Map([[jobId, { revision: undefined }]]), []),
+        (error: unknown) => {
+          // Only this person goes back: any added since stay.
+          queryClient.setQueriesData<Job[]>(
+            { queryKey: queryKeys.jobs, predicate: ({ queryKey }) => queryKey[2] !== 'counts' },
+            (list) =>
+              list?.map((item) =>
+                item.id === jobId
+                  ? { ...item, managers: item.managers.filter((m) => m.id !== personId) }
+                  : item,
+              ),
+          )
+          reportFailures([{ error }])
+        },
+      )
+      adding.current.set(jobId, settled)
+      void settled.then(() => {
+        // The lists reload once the last add to this job is saved, so an
+        // earlier reload doesn't take away someone still being added.
+        if (adding.current.get(jobId) !== settled) return
+        adding.current.delete(jobId)
+        return reload()
+      })
+    },
+    [jobs, queryClient, reload, reportFailures, showJobs],
+  )
+
   /** Reopening happens straight away; every other status asks first. */
   const requestStatus = useCallback(
     (jobIds: string[], status: JobStatus) => {
@@ -379,6 +444,7 @@ function useJobsController() {
   return {
     jobsQuery,
     jobs,
+    addManager,
     dialog,
     toast,
     notify,

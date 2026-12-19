@@ -8,7 +8,7 @@ import { useJobsController } from '@/components/jobs/use-jobs-controller'
 import { JOB_FIXTURES } from '@/lib/jobs/fixtures'
 import { queryKeys } from '@/lib/query-keys'
 
-import type { Job, JobStatus } from '@/lib/jobs/types'
+import type { Job, JobManager, JobStatus } from '@/lib/jobs/types'
 import type { ReactNode } from 'react'
 
 const AFTER: Record<string, JobStatus> = {
@@ -28,6 +28,14 @@ const server = vi.hoisted(() => ({
   hold: new Set<string>(),
   refuse: new Set<string>(),
   listReads: 0,
+  /** Each job's team, as `GET /jobs/:id/members` gives it. */
+  members: {} as Record<string, Array<{ user_id: string; role: string }>>,
+  /** What each `PUT /jobs/:id/members` sent, in order. */
+  saves: [] as Array<{
+    id: string
+    members: Array<{ userId: string; role: string }>
+    revision?: number
+  }>,
 }))
 
 /** Waits for `release()` when calls named `name` are held. */
@@ -53,6 +61,28 @@ vi.mock('@/lib/requests', () => ({
     transitionJob: async (id: string, action: string) => {
       await maybeHold('transitionJob')
       change(id, action)
+    },
+    getJobMembers: async (id: string) => {
+      await maybeHold('getJobMembers')
+      return (server.members[id] ?? []).map((row) => ({ ...row }))
+    },
+    setJobMembers: async (
+      id: string,
+      members: Array<{ userId: string; role: string }>,
+      revision?: number,
+    ) => {
+      await maybeHold('setJobMembers')
+      server.saves.push({ id, members, revision })
+      if (server.refuse.has(id)) throw new Error('That job cannot be changed')
+      server.members[id] = members.map((row) => ({ user_id: row.userId, role: row.role }))
+      const job = server.jobs.find((item) => item.id === id)!
+      job.managers = [
+        ...job.managers.filter((m) => m.id === job.createdBy.id),
+        ...members
+          .filter((row) => row.role === 'hiring_manager')
+          .map((row) => PEOPLE.find((p) => p.id === row.userId)!),
+      ]
+      job.revision = (job.revision ?? 0) + 1
     },
     bulkJobs: async (action: string, ids: string[]) => {
       await maybeHold('bulkJobs')
@@ -97,12 +127,22 @@ async function setup() {
 
 const OPEN = JOB_FIXTURES.filter((job) => job.status === 'open').map((job) => job.id)
 
+const PEOPLE: JobManager[] = [
+  { id: 'u-me', name: 'Jerry', colour: 'fuchsia' },
+  { id: 'u-alice', name: 'Alice', colour: 'green' },
+  { id: 'u-bob', name: 'Bob', colour: 'yellow' },
+  { id: 'u-lucas', name: 'Lucas', colour: 'blue' },
+]
+const [ME, ALICE, BOB, LUCAS] = PEOPLE as [JobManager, JobManager, JobManager, JobManager]
+
 beforeEach(() => {
   server.jobs = JOB_FIXTURES.map((job) => ({ ...job, revision: 1 }))
   server.held = []
   server.hold = new Set()
   server.refuse = new Set()
   server.listReads = 0
+  server.members = {}
+  server.saves = []
 })
 afterEach(cleanup)
 
@@ -213,6 +253,124 @@ describe('changing a job status', () => {
     await release('transitionJob')
     await waitFor(() => expect(statusOf(OPEN[0]!)).toBe('paused'))
     expect(result.current.toast?.kind).toBe('error')
+    await release()
+  })
+})
+
+describe('adding a manager from the Managed by list', () => {
+  /** The first open job, made by me and managed by me and Alice; Bob reviews. */
+  function teamJob() {
+    const job = server.jobs.find((item) => item.id === OPEN[0])!
+    job.createdBy = ME
+    job.managers = [ME, ALICE]
+    server.members[job.id] = [
+      { user_id: ALICE.id!, role: 'hiring_manager' },
+      { user_id: BOB.id!, role: 'interviewer' },
+    ]
+    return job.id
+  }
+  const managersOf = (view: Awaited<ReturnType<typeof setup>>, id: string) =>
+    view.result.current.jobs.find((job) => job.id === id)?.managers.map((m) => m.name)
+
+  it('shows them at once, and adds them to the team the server has as a hiring manager', async () => {
+    const id = teamJob()
+    const view = await setup()
+    server.hold.add('getJobMembers')
+    act(() => view.result.current.addManager(id, LUCAS))
+
+    await waitFor(() => expect(managersOf(view, id)).toEqual(['Jerry', 'Alice', 'Lucas']))
+    expect(server.saves).toHaveLength(0)
+    await release()
+    await waitFor(() => expect(server.saves).toHaveLength(1))
+    // Bob keeps his role, and the creator is never sent.
+    expect(server.saves[0]).toEqual({
+      id,
+      revision: 1,
+      members: [
+        { userId: ALICE.id, role: 'hiring_manager' },
+        { userId: BOB.id, role: 'interviewer' },
+        { userId: LUCAS.id, role: 'hiring_manager' },
+      ],
+    })
+    await waitFor(() => expect(server.listReads).toBeGreaterThan(1))
+    expect(managersOf(view, id)).toEqual(['Jerry', 'Alice', 'Lucas'])
+  })
+
+  it('makes someone already on the team in another role a hiring manager', async () => {
+    const id = teamJob()
+    const view = await setup()
+    act(() => view.result.current.addManager(id, BOB))
+    await waitFor(() => expect(server.saves).toHaveLength(1))
+    expect(server.saves[0]!.members).toEqual([
+      { userId: ALICE.id, role: 'hiring_manager' },
+      { userId: BOB.id, role: 'hiring_manager' },
+    ])
+  })
+
+  it('adds nobody who already manages the job, or made it', async () => {
+    const id = teamJob()
+    // The creator isn't shown as a manager here, so only being the creator stops them.
+    server.jobs.find((item) => item.id === id)!.managers = [ALICE]
+    const view = await setup()
+    act(() => view.result.current.addManager(id, ALICE))
+    act(() => view.result.current.addManager(id, ME))
+    await act(() => new Promise((done) => setTimeout(done, 20)))
+    expect(server.saves).toHaveLength(0)
+    expect(managersOf(view, id)).toEqual(['Alice'])
+  })
+
+  it('two added quickly are saved one after the other, the second with the first in', async () => {
+    const id = teamJob()
+    const view = await setup()
+    server.hold.add('setJobMembers')
+    act(() => view.result.current.addManager(id, LUCAS))
+    await waitFor(() => expect(server.held).toHaveLength(1))
+    act(() => view.result.current.addManager(id, BOB))
+    await waitFor(() => expect(managersOf(view, id)).toEqual(['Jerry', 'Alice', 'Lucas', 'Bob']))
+    // The second waits for the first to be saved before it reads the team.
+    expect(server.held).toHaveLength(1)
+    const reads = server.listReads
+
+    server.hold.delete('setJobMembers')
+    await release()
+    await waitFor(() => expect(server.saves).toHaveLength(2))
+    expect(server.saves[1]!.members.map((row) => row.userId)).toEqual([ALICE.id, LUCAS.id, BOB.id])
+    // The list's revision is out of date after the first, so the server is asked.
+    expect(server.saves[1]!.revision).toBeUndefined()
+    await waitFor(() => expect(server.listReads).toBe(reads + 1))
+    await act(() => new Promise((done) => setTimeout(done, 20)))
+    expect(server.listReads).toBe(reads + 1)
+    expect(managersOf(view, id)).toEqual(['Jerry', 'Alice', 'Lucas', 'Bob'])
+  })
+
+  it('takes back only the one the server refuses, and says so', async () => {
+    const id = teamJob()
+    const view = await setup()
+    server.hold.add('setJobMembers')
+    server.hold.add('getJobs')
+    act(() => view.result.current.addManager(id, LUCAS))
+    await waitFor(() => expect(server.held).toHaveLength(1))
+    server.refuse.add(id)
+    await release('setJobMembers')
+    await waitFor(() => expect(view.result.current.toast?.kind).toBe('error'))
+    expect(managersOf(view, id)).toEqual(['Jerry', 'Alice'])
+    expect(view.result.current.toast?.message).toBe('1 job could not be changed')
+    server.hold.clear()
+    await release()
+  })
+
+  it('asks the server for the new revision before the next change to the job', async () => {
+    const id = teamJob()
+    const view = await setup()
+    server.hold.add('getJobs')
+    act(() => view.result.current.addManager(id, LUCAS))
+    await waitFor(() => expect(server.saves).toHaveLength(1))
+    await waitFor(() =>
+      expect(
+        view.client.getQueryData<Job[]>(queryKeys.jobList({}))!.find((job) => job.id === id)
+          ?.revision,
+      ).toBeUndefined(),
+    )
     await release()
   })
 })
