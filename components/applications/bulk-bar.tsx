@@ -49,7 +49,9 @@ function BulkBar({
       aria-label="Selected candidates"
       // 6px, plus the wrapped button's own 6px, keeps 12px between the count
       // and "Move to"; the two buttons sit 2px apart, as Filter and Sort do.
-      className={`flex h-[32px] items-center gap-[6px] ${place === 'header' ? 'pr-[12px]' : 'pl-[12px]'}`}
+      // Over the table's header row: its 31px above the row's line, centred
+      // with the checkbox and titles. Beside the grid's search: 32px.
+      className={`flex items-center gap-[6px] ${place === 'header' ? 'h-[31px] pr-[12px]' : 'h-[32px] pl-[12px]'}`}
     >
       <p
         aria-live="polite"

@@ -116,10 +116,11 @@ function CandidatesTable({
     <div className="flex flex-col">
       {selection ? (
         // Over the header row and pinned with it. It starts after the
-        // header's checkbox, which stays clickable.
+        // header's checkbox, which stays clickable. 31px: the row's content
+        // above its 1px line, so the count centres with the checkbox and titles.
         <div
           style={{ top: stickyTop }}
-          className="sticky z-[3] -mb-[32px] ml-[33px] h-[32px] w-fit self-start"
+          className="sticky z-[3] -mb-[31px] ml-[33px] h-[31px] w-fit self-start"
         >
           {selection}
         </div>
@@ -144,15 +145,18 @@ function CandidatesTable({
             role="row"
             className="group/table-head flex h-[32px] min-w-[1055px] items-center gap-[2px] border-b border-border-transparent-light bg-bg-transparent-lighter px-[12px]"
           >
-            {/* Figma Table/Candidates-Title (9616:457301): 2px in, the 17px
-              checkbox at 0% opacity (Hoverable), then the label 2px on, so
-              "Candidate" starts 33px in, over the names. The checkbox shows on
+            {/* Figma Table/Candidates-Title (9616:457301): the 17px checkbox at
+              0% opacity (Hoverable), then the label, so "Candidate" starts 33px
+              in, over the names. Figma puts its box 2px in, 2px left of the
+              rows' boxes; hidden, that didn't show. Now it shows, so it sits
+              flush, in line with the rows' boxes (the user's call, 20 Dec), and
+              the label is 4px on, as a row's name is. The checkbox shows on
               hover, as a row's does, and stays while any row is ticked:
               part-ticked (Figma has no such header; the user's reference)
               when some are, ticked when all are. */}
             <span
               role="columnheader"
-              className={`${COLUMNS[0].className} flex shrink-0 items-center gap-[2px] px-[2px] ${cellText}`}
+              className={`${COLUMNS[0].className} flex shrink-0 items-center gap-[4px] pr-[2px] ${cellText}`}
             >
               {onCheckAll && rows.length > 0 ? (
                 <span
