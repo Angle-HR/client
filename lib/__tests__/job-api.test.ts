@@ -230,7 +230,6 @@ describe('apiMessage', () => {
 
 describe('serverJobQuery', () => {
   const people = [{ id: 'u_1', name: 'Alice', colour: 'green' as const }]
-  const today = new Date(2026, 9, 9)
 
   it('hands the API what it can apply itself', () => {
     expect(
@@ -241,11 +240,10 @@ describe('serverJobQuery', () => {
           { field: 'employmentType', operator: 'is', values: ['Part-time'] },
           { field: 'createdBy', operator: 'is', values: ['Alice'] },
           { field: 'location', operator: 'is', values: ['UK'] },
-          { field: 'createdOn', operator: 'is', values: ['30d'] },
+          { field: 'createdOn', operator: 'is', values: ['2026-09-09'] },
         ],
         sort: { field: 'dateCreated', direction: 'asc' },
         people,
-        today,
       }),
     ).toEqual({
       q: 'analyst',
@@ -254,6 +252,7 @@ describe('serverJobQuery', () => {
       createdBy: 'u_1',
       market: 'UK',
       createdFrom: '2026-09-09',
+      createdTo: '2026-09-09',
       sort: 'created_at',
       order: 'asc',
     })
@@ -272,7 +271,6 @@ describe('serverJobQuery', () => {
         ],
         sort: { field: 'totalApplicants', direction: 'desc' },
         people,
-        today,
       }),
     ).toEqual({})
   })

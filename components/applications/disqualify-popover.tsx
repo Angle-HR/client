@@ -44,7 +44,7 @@ function DisqualifyPopover({
   })
 
   return (
-    <div ref={wrapper} className="relative">
+    <div ref={wrapper} className="relative flex">
       <Button
         ref={trigger}
         variant="secondary"

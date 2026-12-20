@@ -10,6 +10,7 @@ import {
   FloatingInputSearch,
   FloatingInputSection,
 } from '@/components/ui/floating-input'
+import { useCloseOnLeave } from '@/components/ui/shared/use-close-on-leave'
 
 import type { PersonColour } from '@/lib/jobs/types'
 
@@ -35,12 +36,64 @@ interface ReviewersPickerProps {
   icon?: ReactNode
 }
 
+interface PeopleListProps {
+  people: ReviewerOption[]
+  selectedIds: readonly string[]
+  onToggle: (id: string) => void
+  /** Names the list for screen readers. */
+  'aria-label': string
+}
+
+/**
+ * The people list a picker opens: Figma 10670:729493's Floating Input, 168px,
+ * a search box, then one section of 32px selected list items with 16px
+ * avatars. Ticking stays open, so several people can be changed in a row. A
+ * fresh search each time it opens.
+ */
+function PeopleList({ people, selectedIds, onToggle, 'aria-label': label }: PeopleListProps) {
+  const [query, setQuery] = useState('')
+  const term = query.trim().toLowerCase()
+  const shown = term ? people.filter((person) => person.name.toLowerCase().includes(term)) : people
+  return (
+    <FloatingInput
+      width={168}
+      maxHeight={304}
+      search={
+        <FloatingInputSearch
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder="Search…"
+          aria-label="Search people"
+          autoFocus
+        />
+      }
+      listProps={{ 'aria-label': label, 'aria-multiselectable': true }}
+    >
+      <FloatingInputSection>
+        {shown.map((person) => (
+          <ListItemSelected
+            key={person.id}
+            mainText={person.name}
+            icon={<PersonAvatar person={person} size={16} />}
+            selected={selectedIds.includes(person.id)}
+            onClick={() => onToggle(person.id)}
+          />
+        ))}
+        {shown.length === 0 ? (
+          <ListItemDefault withIcon={false} mainText="No matches" disabled />
+        ) : null}
+      </FloatingInputSection>
+    </FloatingInput>
+  )
+}
+
 /**
  * The reviewers chip and the list it opens. Figma: 10670:729493, where the
  * design system's Floating Input (search, then one section of 32px selected
  * list items with avatars) sits 2px under the chip and 2px left of it, 168px
  * wide. Ticking or unticking someone saves at once; the list stays open so
- * several people can be changed in a row.
+ * several people can be changed in a row, and closes 500ms after the mouse
+ * leaves the chip and the list (not in Figma).
  */
 function ReviewersPicker({
   people,
@@ -51,11 +104,7 @@ function ReviewersPicker({
   icon,
 }: ReviewersPickerProps): ReactElement {
   const [anchor, setAnchor] = useState<AnchorRect | null>(null)
-  const [query, setQuery] = useState('')
   const open = anchor !== null
-
-  const term = query.trim().toLowerCase()
-  const shown = term ? people.filter((person) => person.name.toLowerCase().includes(term)) : people
 
   function toggle(id: string) {
     onChange(
@@ -67,8 +116,9 @@ function ReviewersPicker({
 
   function close() {
     setAnchor(null)
-    setQuery('')
   }
+
+  const leave = useCloseOnLeave(open, close, 500)
 
   return (
     <>
@@ -81,6 +131,7 @@ function ReviewersPicker({
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-label={`Team: ${fullLabel}. Change team`}
+        {...leave}
         onClick={(event) => {
           if (open) close()
           else setAnchor(toAnchor(event.currentTarget.getBoundingClientRect()))
@@ -94,40 +145,20 @@ function ReviewersPicker({
           onClose={close}
           focusFirstItem={false}
         >
-          <FloatingInput
-            width={168}
-            maxHeight={304}
-            search={
-              <FloatingInputSearch
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder="Search…"
-                aria-label="Search people"
-                autoFocus
-              />
-            }
-            listProps={{ 'aria-label': 'Team', 'aria-multiselectable': true }}
-          >
-            <FloatingInputSection>
-              {shown.map((person) => (
-                <ListItemSelected
-                  key={person.id}
-                  mainText={person.name}
-                  icon={<PersonAvatar person={person} size={16} />}
-                  selected={selectedIds.includes(person.id)}
-                  onClick={() => toggle(person.id)}
-                />
-              ))}
-              {shown.length === 0 ? (
-                <ListItemDefault withIcon={false} mainText="No matches" disabled />
-              ) : null}
-            </FloatingInputSection>
-          </FloatingInput>
+          {/* Boxless: it only listens for the mouse coming and going. */}
+          <div className="contents" {...leave}>
+            <PeopleList
+              people={people}
+              selectedIds={selectedIds}
+              onToggle={toggle}
+              aria-label="Team"
+            />
+          </div>
         </Floating>
       ) : null}
     </>
   )
 }
 
-export { ReviewersPicker }
-export type { ReviewerOption, ReviewersPickerProps }
+export { PeopleList, ReviewersPicker }
+export type { PeopleListProps, ReviewerOption, ReviewersPickerProps }

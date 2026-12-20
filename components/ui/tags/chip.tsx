@@ -1,6 +1,6 @@
 'use client'
 
-import { type MouseEventHandler, type ReactNode } from 'react'
+import { type MouseEventHandler, type PointerEventHandler, type ReactNode } from 'react'
 
 import { showFullTextIfTruncated } from '../shared/overflow-title'
 import { Skeleton } from '../skeleton/skeleton'
@@ -41,6 +41,9 @@ interface ChipProps {
   /** For a chip that opens a list or menu. */
   'aria-haspopup'?: 'listbox' | 'menu' | 'dialog'
   'aria-expanded'?: boolean
+  /** The mouse coming and going, e.g. for a list that closes once it has gone. */
+  onPointerEnter?: PointerEventHandler<HTMLElement>
+  onPointerLeave?: PointerEventHandler<HTMLElement>
   className?: string
 }
 

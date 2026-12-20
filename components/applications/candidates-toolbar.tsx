@@ -1,6 +1,6 @@
 'use client'
 
-import { type ReactElement, type Ref } from 'react'
+import { type ReactElement, type ReactNode, type Ref } from 'react'
 
 import { FilterMenu, type CandidateFilters } from '@/components/applications/filter-menu'
 import { SortMenu } from '@/components/applications/sort-menu'
@@ -26,6 +26,8 @@ interface CandidatesToolbarProps {
   onSortChange: (oldestFirst: boolean) => void
   view: CandidatesView
   onViewChange: (view: CandidatesView) => void
+  /** The grid's bulk bar while cards are picked, beside the search box. */
+  selection?: ReactNode
   /** The pinned block, for anything that pins under it (the grid's column titles). */
   ref?: Ref<HTMLDivElement>
 }
@@ -54,6 +56,7 @@ function CandidatesToolbar({
   onSortChange,
   view,
   onViewChange,
+  selection,
   ref,
 }: CandidatesToolbarProps): ReactElement {
   // Not in Figma (the user's call, 19 Dec): once scrolled up to the top bar,
@@ -116,17 +119,19 @@ function CandidatesToolbar({
           </div>
         }
       />
-      {/* Not in Figma (the user's call, 19 Dec): Figma has the search 20px in;
-          here it starts 32px in, on the line of the title, the banner and the
-          first tab's label. Still 240px wide. */}
-      <div className="w-[272px] pt-[12px] pl-[32px]">
-        <TextInput
-          placeholder="Search"
-          showPrefixIcon
-          prefixIcon={<DashboardIcon name="magnifying-glass-outline" size={14} />}
-          value={search}
-          onChange={(event) => onSearchChange(event.target.value)}
-        />
+      {/* Figma: the 240px search starts 20px in, so its icon sits just left of
+          the title's line, as the tabs' boxes do. */}
+      <div className="flex items-center">
+        <div className="w-[260px] shrink-0 pt-[12px] pl-[20px]">
+          <TextInput
+            placeholder="Search"
+            showPrefixIcon
+            prefixIcon={<DashboardIcon name="magnifying-glass-outline" size={14} />}
+            value={search}
+            onChange={(event) => onSearchChange(event.target.value)}
+          />
+        </div>
+        {selection ? <div className="pt-[12px]">{selection}</div> : null}
       </div>
     </div>
   )

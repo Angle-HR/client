@@ -1,13 +1,13 @@
 'use client'
 
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useCallback, useMemo, useState, type ReactElement } from 'react'
+import { useCallback, useMemo, useRef, useState, type ReactElement } from 'react'
 
 import { AddStageDialog } from '@/components/applications/add-stage-dialog'
 import { BulkBar } from '@/components/applications/bulk-bar'
 import { findResume, openApplicationFile } from '@/components/applications/candidate-files'
 import { CandidatePanel } from '@/components/applications/candidate-panel'
-import { CandidatesBoard } from '@/components/applications/candidates-board'
+import { CandidatesBoard, boardOrder } from '@/components/applications/candidates-board'
 import {
   CandidatesTopBar,
   JobHeader,
@@ -34,6 +34,7 @@ import {
   type CandidateTarget,
   type StageTab,
 } from '@/lib/applications/stages'
+import { useStarred } from '@/lib/applications/starred'
 import { apiMessage, colourFor } from '@/lib/jobs/api'
 import { previewJobFrom } from '@/lib/jobs/application-preview'
 import {
@@ -56,6 +57,7 @@ import {
 } from '@/lib/queries'
 import { queryKeys } from '@/lib/query-keys'
 import { requests } from '@/lib/requests'
+import { nextSelection } from '@/lib/selection'
 import { useSettledValue } from '@/lib/use-settled-value'
 
 import type { PanelTab } from '@/components/applications/candidate-panel'
@@ -103,6 +105,12 @@ function ApplicationsView({ jobId }: ApplicationsViewProps): ReactElement {
   const [openId, setOpenId] = useState<string | null>(null)
   const [openTab, setOpenTab] = useState<PanelTab>('overview')
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set())
+  // The last row ticked or unticked, where a Shift-click's run starts.
+  const lastChecked = useRef<string | null>(null)
+  const clearChecked = (): void => {
+    setChecked(new Set())
+    lastChecked.current = null
+  }
   const [addingStage, setAddingStage] = useState(false)
   const [filters, setFilters] = useState<CandidateFilters>(NO_FILTERS)
   const [openAction, setOpenAction] = useState<'compose' | 'schedule' | 'offer' | undefined>()
@@ -117,6 +125,7 @@ function ApplicationsView({ jobId }: ApplicationsViewProps): ReactElement {
   const members = useJobMembers(jobId)
   const people = usePeople()
   const me = useHiringMe()
+  const stars = useStarred(me.data?.user_id)
   const stageList = useStages(jobId)
   const stages = useMemo<PipelineStage[]>(() => stageList.data ?? [], [stageList.data])
   const tags = useTags()
@@ -292,7 +301,7 @@ function ApplicationsView({ jobId }: ApplicationsViewProps): ReactElement {
       {
         onSuccess: (results) => {
           const refused = results.filter((item) => !item.ok).length
-          setChecked(new Set())
+          clearChecked()
           if (refused === 0) {
             done(`${ids.length} candidate${ids.length === 1 ? '' : 's'} moved to ${stage.name}`)
             return
@@ -312,6 +321,13 @@ function ApplicationsView({ jobId }: ApplicationsViewProps): ReactElement {
   function pickBulkStage(stage: PipelineStage): void {
     if (stage.kind === 'disqualified') setDisqualifyTarget('bulk')
     else moveChecked(stage)
+  }
+
+  /** Ticks or picks a candidate; `range` runs from the last one, in `order` (on-screen order). */
+  function check(order: ReadonlyArray<string>, id: string, range: boolean): void {
+    const anchor = lastChecked.current
+    setChecked((current) => nextSelection(order, current, anchor, id, range))
+    lastChecked.current = id
   }
 
   function toggleFollow(appId: string, next: boolean): void {
@@ -373,6 +389,28 @@ function ApplicationsView({ jobId }: ApplicationsViewProps): ReactElement {
         avatarUrl: person?.avatarUrl,
       }
     })
+
+  // A stage tab shows that stage's column alone.
+  const gridStages =
+    activeTab === ALL_TAB ? stages : stages.filter((stage) => stage.id === activeTab)
+
+  // How many are ticked, Move to and Clear: over the table's header row, or in
+  // the grid's search row (the grid has no header row; see BulkBar).
+  const bulkBar =
+    checked.size > 0 ? (
+      <BulkBar
+        count={checked.size}
+        options={stages
+          .filter((stage) => stage.kind !== 'applied')
+          .map((stage) => ({ stage, enabled: canDecide }))}
+        pending={bulk.isPending}
+        disabled={!canDecide}
+        onPick={pickBulkStage}
+        onAddStage={canDecide ? () => setAddingStage(true) : undefined}
+        onClear={clearChecked}
+        place={layout === 'grid' ? 'toolbar' : 'header'}
+      />
+    ) : undefined
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
@@ -436,20 +474,21 @@ function ApplicationsView({ jobId }: ApplicationsViewProps): ReactElement {
           onSortChange={setOldestFirst}
           view={layout}
           onViewChange={setLayout}
+          selection={layout === 'grid' ? bulkBar : undefined}
           ref={measurePinned}
         />
         {/* 20px under the search, kept at the end of the pinned toolbar.
-            Not in Figma (the user's call, 19 Dec): 32px sides, so the
-            messages, the bulk bar and the table's edge start on the header's
-            line, like the banner and the search. Figma runs the table across
-            the whole card. */}
-        <div className="flex flex-col gap-[20px] px-[32px] pb-[24px]">
+            Figma (Job Creation/empty, ATS page): the table runs across the
+            whole card, so "Candidate" and the names land on the title's line
+            (12px + the 17px checkbox + 4px). The messages, the grid and Load
+            more start on that line too (32px in). */}
+        <div className="flex flex-col gap-[20px] pb-[24px]">
           {applications.isError ? (
-            <p role="alert" className="text-body-s text-text-secondary">
+            <p role="alert" className="px-[32px] text-body-s text-text-secondary">
               We couldn&apos;t load the applications. Try again in a moment.
             </p>
           ) : rows.length === 0 && !loading ? (
-            <p className="text-body-s text-text-secondary">
+            <p className="px-[32px] text-body-s text-text-secondary">
               {settledSearch.trim() || filters.tag || filters.followed
                 ? 'No candidates match. Clear the search or filters to see everyone.'
                 : 'No applications here yet.'}
@@ -457,60 +496,49 @@ function ApplicationsView({ jobId }: ApplicationsViewProps): ReactElement {
           ) : (
             <>
               {layout === 'grid' ? (
-                <CandidatesBoard
+                <div className="px-[32px]">
+                  <CandidatesBoard
+                    rows={rows}
+                    // A stage tab shows that stage's column alone.
+                    stages={gridStages}
+                    selectedId={openId}
+                    onOpen={openCandidate}
+                    checked={checked}
+                    onCheck={(id, { range }) => check(boardOrder(rows, gridStages), id, range)}
+                    onMove={(row, stage) => pickStage(targetOfRow(row), stage)}
+                    canDecide={canDecide}
+                    stickyTop={pinnedHeight}
+                  />
+                </div>
+              ) : (
+                // The table scrolls sideways in its own rows, so its header can pin (see CandidatesTable).
+                <CandidatesTable
                   rows={rows}
-                  // A stage tab shows that stage's column alone.
-                  stages={
-                    activeTab === ALL_TAB
-                      ? stages
-                      : stages.filter((stage) => stage.id === activeTab)
-                  }
+                  stages={stages}
                   selectedId={openId}
+                  checked={checked}
+                  starred={stars.ids}
+                  onCheck={(id, { range }) =>
+                    check(
+                      rows.map((row) => row.id),
+                      id,
+                      range,
+                    )
+                  }
                   onOpen={openCandidate}
-                  onMove={(row, stage) => pickStage(targetOfRow(row), stage)}
+                  onPick={(row, stage) => pickStage(targetOfRow(row), stage)}
+                  onToggleFollow={(row) => toggleFollow(row.id, !row.followed)}
+                  onDownloadCv={(row) => downloadCv(row.id)}
                   canDecide={canDecide}
+                  selection={layout === 'list' ? bulkBar : undefined}
+                  onCheckAll={(all) => {
+                    if (!all) return clearChecked()
+                    // Everyone shown, on top of anyone ticked before a search hid them.
+                    setChecked((current) => new Set([...current, ...rows.map((row) => row.id)]))
+                    lastChecked.current = null
+                  }}
                   stickyTop={pinnedHeight}
                 />
-              ) : (
-                <>
-                  {checked.size > 0 ? (
-                    <BulkBar
-                      count={checked.size}
-                      options={stages
-                        .filter((stage) => stage.kind !== 'applied')
-                        .map((stage) => ({ stage, enabled: canDecide }))}
-                      pending={bulk.isPending}
-                      disabled={!canDecide}
-                      onPick={pickBulkStage}
-                      onClear={() => setChecked(new Set())}
-                    />
-                  ) : null}
-                  <div className="overflow-x-auto">
-                    <CandidatesTable
-                      rows={rows}
-                      stages={stages}
-                      tags={tags.data ?? []}
-                      selectedId={openId}
-                      checked={checked}
-                      onCheck={(id, on) =>
-                        setChecked((current) => {
-                          const next = new Set(current)
-                          if (on) next.add(id)
-                          else next.delete(id)
-                          return next
-                        })
-                      }
-                      onCheckAll={(on) =>
-                        setChecked(on ? new Set(rows.map((row) => row.id)) : new Set())
-                      }
-                      onOpen={openCandidate}
-                      onPick={(row, stage) => pickStage(targetOfRow(row), stage)}
-                      onToggleFollow={(row) => toggleFollow(row.id, !row.followed)}
-                      onDownloadCv={(row) => downloadCv(row.id)}
-                      canDecide={canDecide}
-                    />
-                  </div>
-                </>
               )}
             </>
           )}
@@ -520,7 +548,7 @@ function ApplicationsView({ jobId }: ApplicationsViewProps): ReactElement {
               type="button"
               variant="secondary"
               size="md"
-              className="w-fit"
+              className="mx-[32px] w-fit"
               loading={applications.isFetchingNextPage}
               onClick={() => void applications.fetchNextPage()}
             >
@@ -552,6 +580,8 @@ function ApplicationsView({ jobId }: ApplicationsViewProps): ReactElement {
           onPick={pickStage}
           onDisqualify={disqualifyCandidate}
           onToggleFollow={toggleFollow}
+          starred={stars.ids.has(openId)}
+          onToggleStar={stars.ready ? stars.setStarred : undefined}
           onDownloadCv={downloadCv}
         />
       ) : null}

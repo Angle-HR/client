@@ -41,6 +41,13 @@ interface TabsProps<Key extends string = string> {
    * candidates bar (Candidate-table-title) has none.
    */
   tabGap?: TabGap
+  /**
+   * `tab`: Figma's Tab/Tab, a 41px bar on a 0.5px line. `selection`: ATS/Selection
+   * (10051:415884), the candidate panel's: 6px above a 37px row, tabs 6px in
+   * from the sides with no gap, on a 1px border/Transparent/medium line that
+   * counts in its 44px.
+   */
+  bar?: 'tab' | 'selection'
   /** Names the tab list for screen readers. */
   'aria-label'?: string
   className?: string
@@ -65,9 +72,11 @@ function Tabs<Key extends string = string>({
   afterTabs,
   trailing,
   tabGap = 4,
+  bar = 'tab',
   className = '',
   ...props
 }: TabsProps<Key>): ReactNode {
+  const selection = bar === 'selection'
   const listRef = useRef<HTMLDivElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const [edges, setEdges] = useState<Edges>({ start: false, end: false })
@@ -139,11 +148,11 @@ function Tabs<Key extends string = string>({
     // inset shadow because browsers round a 0.5px border up to a whole pixel
     // on 1x screens. The 37px row sits on the bottom edge.
     <div
-      className={`flex h-[41px] w-full shrink-0 items-end justify-between overflow-clip shadow-[inset_0_-0.5px_0_0_var(--color-border-transparent-medium)] ${className}`}
+      className={`flex w-full shrink-0 items-end justify-between overflow-clip ${selection ? 'h-[44px] border-b border-border-transparent-medium bg-bg-secondary' : 'h-[41px] shadow-[inset_0_-0.5px_0_0_var(--color-border-transparent-medium)]'} ${className}`}
     >
       {/* Figma "stepper-wrapper": 7px each side, leading slot then the tabs, no gap;
           anything after the tabs follows the last one with no gap either. */}
-      <div className="flex h-[37px] min-w-0 items-center px-[7px]">
+      <div className={`flex h-[37px] min-w-0 items-center ${selection ? 'px-[6px]' : 'px-[7px]'}`}>
         {leading ? <div className="flex shrink-0 items-center">{leading}</div> : null}
         {/* Not in Figma: the tabs and the slot after them scroll sideways
             when they don't fit, with no scrollbar, and fade where cut off. */}
@@ -159,7 +168,7 @@ function Tabs<Key extends string = string>({
             ref={listRef}
             role="tablist"
             aria-label={props['aria-label']}
-            className={`flex shrink-0 items-center ${TAB_GAP[tabGap]}`}
+            className={`flex shrink-0 items-center ${selection ? '' : TAB_GAP[tabGap]}`}
             onKeyDown={handleKeyDown}
           >
             {tabs.map((tab) => (

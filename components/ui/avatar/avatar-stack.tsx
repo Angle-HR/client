@@ -14,6 +14,12 @@ interface AvatarStackProps {
   /** How many faces to show before the "more" tile. */
   maxVisible?: number
   showOverflow?: boolean
+  /**
+   * Replaces the "more" tile and always shows it, on top, as Figma's "with
+   * more" stacks do: e.g. a button to add someone (the candidate panel's
+   * Assigned swaps the tile for a blue plus, 10670:729761).
+   */
+  more?: ReactNode
   className?: string
 }
 
@@ -73,12 +79,13 @@ function AvatarStack({
   density = 'standard',
   maxVisible = 4,
   showOverflow = true,
+  more,
   className = '',
 }: AvatarStackProps) {
   const items = Array.isArray(children) ? children : [children]
   const visible = items.slice(0, maxVisible)
   const hidden = items.length - visible.length
-  const withMore = showOverflow && hidden > 0
+  const withMore = Boolean(more) || (showOverflow && hidden > 0)
   const gap = overlap[density][size]
 
   return (
@@ -103,7 +110,16 @@ function AvatarStack({
           {child}
         </span>
       ))}
-      {withMore && (
+      {more ? (
+        <span
+          data-avatar-stack-more=""
+          className={`relative inline-flex ${visible.length > 0 ? gap : ''}`}
+          style={{ zIndex: visible.length + 1 }}
+        >
+          {more}
+        </span>
+      ) : null}
+      {withMore && !more && (
         <span
           role="img"
           aria-label={`${formatCount(hidden)} more`}

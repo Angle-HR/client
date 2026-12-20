@@ -390,6 +390,7 @@ input:-webkit-autofill:active {
   --color-bg-transparent-medium: var(--bg-transparent-medium);
   --color-bg-inverted: var(--bg-inverted);
   --color-bg-transparent-strong: var(--bg-transparent-strong);
+  --color-bg-transparent-inverted-strong: var(--bg-transparent-inverted-strong);
   --color-bg-transparent-blue-accent-lighter: var(--bg-transparent-blue-accent-lighter);
   --color-bg-transparent-blue-accent-light: var(--bg-transparent-blue-accent-light);
   --color-bg-transparent-blue-accent-medium: var(--bg-transparent-blue-accent-medium);

@@ -3,7 +3,7 @@
 import { type ReactNode } from 'react'
 
 import { DashboardIcon } from '@/components/dashboard/nav-config'
-import { Floating, clampLeft } from '@/components/jobs/floating'
+import { Floating, atPointer, clampLeft } from '@/components/jobs/floating'
 import { JOB_STATUS_META } from '@/components/jobs/job-status'
 import { ListItemDefault } from '@/components/ui'
 import { FloatingInput, FloatingInputSection } from '@/components/ui/floating-input'
@@ -79,9 +79,18 @@ interface JobRowMenuProps {
   onAction: (action: JobRowAction) => void
   onChangeStatus: (status: JobStatus) => void
   onClose: () => void
+  /** Opened by a right-click: the anchor is the pointer, and the menu starts there. */
+  atPoint?: boolean
 }
 
-function JobRowMenu({ job, anchor, onAction, onChangeStatus, onClose }: JobRowMenuProps) {
+function JobRowMenu({
+  job,
+  anchor,
+  onAction,
+  onChangeStatus,
+  onClose,
+  atPoint = false,
+}: JobRowMenuProps) {
   const act = (action: JobRowAction) => () => {
     onClose()
     onAction(action)
@@ -94,10 +103,14 @@ function JobRowMenu({ job, anchor, onAction, onChangeStatus, onClose }: JobRowMe
       onClose={onClose}
       // Opens to the left of the trigger, level with it, and slides up when it
       // would run off the bottom of the window.
-      place={({ width, height }) => ({
-        left: Math.max(8, anchor.left - width - 3),
-        top: Math.max(8, Math.min(anchor.top, window.innerHeight - height - 6)),
-      })}
+      place={(size) =>
+        atPoint
+          ? atPointer({ x: anchor.left, y: anchor.top }, size)
+          : {
+              left: Math.max(8, anchor.left - size.width - 3),
+              top: Math.max(8, Math.min(anchor.top, window.innerHeight - size.height - 6)),
+            }
+      }
       width={190}
     >
       <FloatingInputSection>

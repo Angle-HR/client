@@ -40,7 +40,8 @@ interface JobGroup {
 type SelectJob = (jobId: string, options: { range: boolean }) => void
 
 /** Opens the row's action menu, anchored to the button that was pressed. */
-type OpenJobMenu = (jobId: string, anchor: DOMRect) => void
+/** `atPoint`: opened by a right-click, so the anchor is the pointer. */
+type OpenJobMenu = (jobId: string, anchor: DOMRect, atPoint?: boolean) => void
 
 type OpenJob = (jobId: string) => void
 
@@ -91,10 +92,23 @@ function JobRow({
   return (
     <TableRow
       selected={selected}
+      // Shift would also stretch the page's text selection to the click.
+      onMouseDown={(event) => {
+        if (event.shiftKey) event.preventDefault()
+      }}
       onClick={(event) => {
         // Checkboxes, menus and links on the row keep their own clicks.
         if ((event.target as HTMLElement).closest('button, input, label, a')) return
-        onOpenJob(job.id)
+        // Shift-click ticks the run from the last ticked job to this one.
+        if (event.shiftKey) onSelect(job.id, { range: true })
+        else onOpenJob(job.id)
+      }}
+      // A right-click, or a two-finger click on a trackpad, opens the row's
+      // ··· menu at the pointer in place of the browser's. Links keep theirs.
+      onContextMenu={(event) => {
+        if ((event.target as HTMLElement).closest('a, input')) return
+        event.preventDefault()
+        onOpenMenu(job.id, new DOMRect(event.clientX, event.clientY, 0, 0), true)
       }}
       className="cursor-pointer"
     >
@@ -116,7 +130,13 @@ function JobRow({
           </span>
         }
       >
-        <TableTitle onClick={() => onOpenJob(job.id)}>{job.title}</TableTitle>
+        <TableTitle
+          onClick={(event) =>
+            event.shiftKey ? onSelect(job.id, { range: true }) : onOpenJob(job.id)
+          }
+        >
+          {job.title}
+        </TableTitle>
       </TableLeadCell>
       <TableCell>
         <Chip

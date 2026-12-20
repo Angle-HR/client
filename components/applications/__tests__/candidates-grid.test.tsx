@@ -1,11 +1,12 @@
-import { act, createEvent, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
+import { CARD_SURFACE } from '@/components/jobs/jobs-board'
 import { toLinks, type Applicant } from '@/lib/applications/api'
 import { forAll, gen } from '@/lib/testing/property'
 
 import { CandidateLinks } from '../candidate-links'
-import { CandidatesBoard } from '../candidates-board'
+import { CandidatesBoard, boardOrder } from '../candidates-board'
 import { CandidatesTable } from '../candidates-table'
 import { STAGE_GLYPH } from '../stage-chip'
 
@@ -124,17 +125,80 @@ describe('Link cell', () => {
 
 const tableProps = {
   stages: STAGES,
-  tags: [],
   selectedId: null,
   checked: new Set<string>(),
   onCheck: vi.fn(),
-  onCheckAll: vi.fn(),
   onOpen: vi.fn(),
   onPick: vi.fn(),
   onToggleFollow: vi.fn(),
   onDownloadCv: vi.fn(),
   canDecide: true,
 }
+
+describe('Candidates table name marks, as in Figma 12607:517252', () => {
+  const mark = (name: string) => screen.queryByRole('img', { name })
+
+  // Figma Table/Candidates-Item, List, as updated in 12607:517252.
+  it('shows New as the empty xSmall tag, then Starred and Following as 10px icons', () => {
+    render(
+      <CandidatesTable
+        {...tableProps}
+        starred={new Set(['a1'])}
+        rows={[applicant('a1', 'Amara Okafor', 's-applied', { isNew: true, followed: true })]}
+      />,
+    )
+    const cell = screen.getByRole('button', { name: 'Amara Okafor' }).parentElement!
+    expect(cell).toHaveClass('gap-[4px]')
+    const tag = within(cell).getByText('New').parentElement!
+    expect(tag).toHaveClass('bg-bg-tags-empty', 'text-text-tags-empty', 'rounded-xs-4')
+    expect(within(cell).getByText('New')).toHaveClass('px-[4px]', 'py-[3px]', 'text-caption-m')
+    expect(tag.querySelector('rect')?.getAttribute('stroke-dasharray')).toBe('2 2')
+
+    const marks = [...cell.querySelectorAll('[role=img]')]
+    expect(marks.map((node) => node.getAttribute('aria-label'))).toEqual(['Starred', 'Following'])
+    // The tag comes first, straight after the name.
+    expect(tag.compareDocumentPosition(marks[0]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(mark('Starred')).toHaveClass('text-text-tags-fuchsia')
+    expect(mark('Following')).toHaveClass('text-text-tags-blue')
+    for (const [label, file] of [
+      ['Starred', 'star-solid'],
+      ['Following', 'user-check-solid'],
+    ] as const) {
+      const icon = mark(label)!.firstElementChild as HTMLElement
+      expect(icon.getAttribute('style')).toContain(`/dashboard/icons/${file}.svg`)
+      expect(icon.style.width).toBe('10px')
+    }
+  })
+
+  it('draws no star for a candidate someone else starred: stars are per person', () => {
+    render(
+      <CandidatesTable
+        {...tableProps}
+        starred={new Set(['other'])}
+        rows={[applicant('a1', 'Amara Okafor', 's-applied')]}
+      />,
+    )
+    expect(mark('Starred')).toBeNull()
+  })
+
+  it('shows neither when the candidate is seen and not followed, and no New pill', () => {
+    render(<CandidatesTable {...tableProps} rows={ROWS} />)
+    expect(mark('Starred')).toBeNull()
+    expect(mark('Following')).toBeNull()
+    expect(screen.queryByText('New')).toBeNull()
+  })
+
+  it('leaves tags out of the row, as Figma’s list row has none', () => {
+    render(
+      <CandidatesTable
+        {...tableProps}
+        rows={[applicant('a1', 'Amara Okafor', 's-applied', { tagIds: ['t1', 't2', 't3'] })]}
+      />,
+    )
+    const cell = screen.getByRole('button', { name: 'Amara Okafor' }).parentElement!
+    expect(cell.textContent).toBe('Amara Okafor')
+  })
+})
 
 describe('Candidates table fills every Figma column', () => {
   it('shows experience, company and links in their columns', () => {
@@ -176,7 +240,164 @@ const card = (name: string) => screen.getByRole('article', { name })
 const title = (name: string) =>
   document.getElementById(column(name).getAttribute('aria-describedby') ?? '')!
 
+// Figma Table/Candidates-Title (9616:457301) and Table/Candidates-Item, List
+// (9598:455262): "Candidate" and the names start 32 and 33px in; the row's
+// checkbox shows only on hover or when ticked, and a ticked row is blue.
+describe('Candidates table lead cells, as in Figma', () => {
+  const lead = (row: HTMLElement) => within(row).getAllByRole('cell')[0]!
+  const control = (row: HTMLElement) =>
+    within(row).getByRole('checkbox').closest('span.inline-flex') as HTMLElement
+
+  // Figma Table/Candidates-Title 9616:457301: its checkbox is at 0% opacity.
+  it('has no checkbox in the header: a 17px blank, 2px, then "Candidate", 2px in (33px in all)', () => {
+    render(<CandidatesTable {...tableProps} rows={ROWS} />)
+    const header = screen.getAllByRole('row')[0]!
+    expect(within(header).queryByRole('checkbox')).toBeNull()
+    const first = within(header).getAllByRole('columnheader')[0]!
+    expect(first).toHaveTextContent('Candidate')
+    expect(first).toHaveClass('gap-[2px]', 'px-[2px]')
+    const blank = first.firstElementChild as HTMLElement
+    expect(blank).toHaveClass('size-[17px]')
+    expect(blank.getAttribute('aria-hidden')).toBe('true')
+    // A line under it only, 32px, 12px in each side.
+    expect(header).toHaveClass('h-[32px]', 'px-[12px]', 'border-b')
+    expect(header.className).not.toContain('border-y')
+  })
+
+  it('a row is 40px, 12px in, the 11px checkbox then the name 4px on, with no padding round the box', () => {
+    render(<CandidatesTable {...tableProps} rows={ROWS} />)
+    const row = screen.getAllByRole('row')[1]!
+    expect(row).toHaveClass('h-[40px]', 'px-[12px]', 'gap-[2px]')
+    expect(row.className).not.toContain('px-[16px]')
+    expect(lead(row)).toHaveClass('gap-[4px]')
+    const box = control(row)
+    expect(box.parentElement).toBe(lead(row))
+    expect(box.className).not.toContain('px-[3px]')
+    expect(box.querySelector('.size-\\[11px\\]')).not.toBeNull()
+    expect(box.nextElementSibling).toHaveTextContent('Amara Okafor')
+  })
+
+  it('at rest the checkbox is there but clear, and shows on hover or keyboard focus', () => {
+    render(<CandidatesTable {...tableProps} rows={ROWS} />)
+    const box = control(screen.getAllByRole('row')[1]!)
+    expect(box).toHaveClass(
+      'opacity-0',
+      'group-hover/table-row:opacity-100',
+      'focus-within:opacity-100',
+    )
+    expect(screen.getAllByRole('row')[1]!).toHaveClass('hover:bg-bg-transparent-light')
+  })
+
+  it('a ticked row is blue with its box shown; the other rows keep theirs clear', () => {
+    render(<CandidatesTable {...tableProps} rows={ROWS} checked={new Set(['a2'])} />)
+    const [, amara, liam] = screen.getAllByRole('row') as HTMLElement[]
+    expect(liam!.getAttribute('aria-selected')).toBe('true')
+    expect(liam).toHaveClass('bg-bg-transparent-blue-accent-lighter')
+    expect(control(liam!)).toHaveClass('opacity-100')
+    expect(control(liam!)).not.toHaveClass('opacity-0')
+    expect(amara!.getAttribute('aria-selected')).toBe('false')
+    expect(amara!.className).not.toContain('blue-accent')
+    expect(control(amara!)).toHaveClass('opacity-0')
+  })
+
+  it('the row open in the panel keeps the hover fill and is marked current, not ticked', () => {
+    render(<CandidatesTable {...tableProps} rows={ROWS} selectedId="a1" />)
+    const [, amara, liam] = screen.getAllByRole('row') as HTMLElement[]
+    expect(amara!.getAttribute('aria-current')).toBe('true')
+    expect(amara!.getAttribute('aria-selected')).toBe('false')
+    expect(amara!.className).toMatch(/(^| )bg-bg-transparent-light( |$)/)
+    expect(amara!.className).not.toContain('blue-accent')
+    expect(control(amara!)).toHaveClass('opacity-0')
+    expect(liam!.getAttribute('aria-current')).toBeNull()
+  })
+
+  it('a ticked open row is just ticked', () => {
+    render(
+      <CandidatesTable {...tableProps} rows={ROWS} selectedId="a1" checked={new Set(['a1'])} />,
+    )
+    const amara = screen.getAllByRole('row')[1]!
+    expect(amara).toHaveClass('bg-bg-transparent-blue-accent-lighter')
+    expect(amara.className).not.toMatch(/(^| )bg-bg-transparent-light( |$)/)
+  })
+
+  it('Shift-click on a row or its name ticks the run instead of opening it', () => {
+    const onCheck = vi.fn()
+    const onOpen = vi.fn()
+    render(<CandidatesTable {...tableProps} rows={ROWS} onCheck={onCheck} onOpen={onOpen} />)
+    fireEvent.click(within(screen.getAllByRole('row')[3]!).getAllByRole('cell')[2]!, {
+      shiftKey: true,
+    })
+    expect(onCheck).toHaveBeenLastCalledWith('a3', { range: true })
+    fireEvent.click(screen.getByRole('button', { name: 'Liam Chen' }), { shiftKey: true })
+    expect(onCheck).toHaveBeenLastCalledWith('a2', { range: true })
+    expect(onOpen).not.toHaveBeenCalled()
+  })
+
+  it('Shift-click on a checkbox ticks the run too; a plain click ticks it alone', () => {
+    const onCheck = vi.fn()
+    render(<CandidatesTable {...tableProps} rows={ROWS} onCheck={onCheck} />)
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select Sofia Martinez' }), {
+      shiftKey: true,
+    })
+    expect(onCheck).toHaveBeenLastCalledWith('a3', { range: true })
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select Amara Okafor' }))
+    expect(onCheck).toHaveBeenLastCalledWith('a1', { range: false })
+  })
+
+  it('Shift on a press does not stretch the page’s text selection', () => {
+    render(<CandidatesTable {...tableProps} rows={ROWS} />)
+    expect(fireEvent.mouseDown(screen.getAllByRole('row')[1]!, { shiftKey: true })).toBe(false)
+    expect(fireEvent.mouseDown(screen.getAllByRole('row')[1]!)).toBe(true)
+  })
+
+  it('ticking a box does not open the candidate; the name and the row do', () => {
+    const onCheck = vi.fn()
+    const onOpen = vi.fn()
+    render(<CandidatesTable {...tableProps} rows={ROWS} onCheck={onCheck} onOpen={onOpen} />)
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select Liam Chen' }))
+    expect(onCheck).toHaveBeenCalledWith('a2', { range: false })
+    expect(onOpen).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Liam Chen' }))
+    expect(onOpen).toHaveBeenLastCalledWith('a2')
+    fireEvent.click(within(screen.getAllByRole('row')[3]!).getAllByRole('cell')[2]!)
+    expect(onOpen).toHaveBeenLastCalledWith('a3')
+  })
+})
+
+describe('Candidates table: right-click', () => {
+  it('opens the row’s ··· menu at the pointer in place of the browser’s', () => {
+    const onOpen = vi.fn()
+    render(<CandidatesTable {...tableProps} rows={ROWS} onOpen={onOpen} />)
+    const cell = within(screen.getAllByRole('row')[2]!).getAllByRole('cell')[2]!
+    expect(fireEvent.contextMenu(cell, { clientX: 300, clientY: 200 })).toBe(false)
+    const menu = screen.getByRole('menu')
+    expect(within(menu).getByRole('menuitem', { name: /View profile/ })).toBeInTheDocument()
+    expect(menu.style.left).toBe('300px')
+    expect(menu.style.top).toBe('200px')
+    expect(onOpen).not.toHaveBeenCalled()
+    fireEvent.click(within(menu).getByRole('menuitem', { name: /View profile/ }))
+    expect(onOpen).toHaveBeenCalledWith('a2')
+  })
+
+  it('leaves the browser’s menu on a link, so it can be copied or opened', () => {
+    render(<CandidatesTable {...tableProps} rows={ROWS} />)
+    const link = within(screen.getAllByRole('row')[1]!).getByRole('link')
+    expect(fireEvent.contextMenu(link)).toBe(true)
+    expect(screen.queryByRole('menu')).toBeNull()
+  })
+})
+
 describe('Candidates grid view', () => {
+  it('marks a new candidate with the list’s empty xSmall New tag, 4px after the name', () => {
+    renderBoard({ rows: [applicant('a1', 'Amara Okafor', 's-applied', { isNew: true })] })
+    const heading = screen.getByRole('heading', { name: /Amara Okafor/ })
+    expect(heading).toHaveClass('gap-[4px]')
+    const tag = within(heading).getByText('New').parentElement!
+    expect(tag).toHaveClass('bg-bg-tags-empty', 'text-text-tags-empty', 'rounded-xs-4')
+    expect(tag.querySelector('rect')?.getAttribute('stroke-dasharray')).toBe('2 2')
+    expect(heading.innerHTML).not.toContain('bg-avatar-blue')
+  })
+
   it('has one column per stage, in pipeline order, each with its count', () => {
     renderBoard()
     expect(
@@ -224,26 +445,74 @@ describe('Candidates grid view', () => {
     expect(onOpen).toHaveBeenCalledWith('a1')
   })
 
+  it('Shift-click picks a card instead of opening it: alone when none is picked', () => {
+    const { onOpen, onCheck } = renderBoard({ onCheck: vi.fn() })
+    fireEvent.click(card('Amara Okafor'), { shiftKey: true })
+    expect(onCheck).toHaveBeenCalledWith('a1', { range: false })
+    expect(onOpen).not.toHaveBeenCalled()
+    // Shift on the name, the card's button, picks too.
+    fireEvent.click(within(card('Liam Chen')).getByRole('button', { name: 'Liam Chen' }), {
+      shiftKey: true,
+    })
+    expect(onCheck).toHaveBeenLastCalledWith('a2', { range: false })
+    expect(onOpen).not.toHaveBeenCalled()
+  })
+
+  it('with cards picked, Shift-click runs from the last one and unpicks a picked card', () => {
+    const { onCheck } = renderBoard({ onCheck: vi.fn(), checked: new Set(['a1']) })
+    fireEvent.click(card('Sofia Martinez'), { shiftKey: true })
+    expect(onCheck).toHaveBeenLastCalledWith('a3', { range: true })
+    fireEvent.click(card('Amara Okafor, selected'), { shiftKey: true })
+    expect(onCheck).toHaveBeenLastCalledWith('a1', { range: false })
+  })
+
+  it('draws a picked card as Selected and names it so', () => {
+    renderBoard({ onCheck: vi.fn(), checked: new Set(['a3']) })
+    expect(card('Sofia Martinez, selected').className).toContain('blue-alpha-5')
+    expect(card('Liam Chen').className).not.toContain('blue-alpha-5')
+  })
+
+  it('Shift on a press does not stretch the page\u2019s text selection', () => {
+    renderBoard({ onCheck: vi.fn() })
+    expect(fireEvent.mouseDown(card('Amara Okafor'), { shiftKey: true })).toBe(false)
+    expect(fireEvent.mouseDown(card('Amara Okafor'))).toBe(true)
+  })
+
+  it('runs go down each column, then on to the next', () => {
+    expect(boardOrder(ROWS, STAGES)).toEqual(['a1', 'a2', 'a3'])
+    expect(boardOrder(ROWS, [STAGES[1]!, STAGES[0]!])).toEqual(['a2', 'a3', 'a1'])
+  })
+
   it('shows the open candidate as Figma\u2019s Selected card', () => {
     renderBoard({ selectedId: 'a2' })
     expect(card('Liam Chen').className).toContain('blue-alpha-5')
     expect(card('Amara Okafor').className).not.toContain('blue-alpha-5')
   })
 
-  function drag(from: HTMLElement, to: HTMLElement, { drop = true } = {}): void {
-    const data: Record<string, string> = {}
-    const dataTransfer = {
-      setData: (type: string, value: string) => (data[type] = value),
-      getData: (type: string) => data[type] ?? '',
-      effectAllowed: 'move',
-      dropEffect: 'move',
-    }
-    vi.useFakeTimers()
-    fireEvent.dragStart(from, { dataTransfer })
-    act(() => vi.runAllTimers())
-    vi.useRealTimers()
-    fireEvent.dragOver(to, { dataTransfer })
-    if (drop) fireEvent.drop(to, { dataTransfer })
+  // jsdom does no layout, so the hit test is told what is under the pointer.
+  let under: Element | null = null
+  Object.defineProperty(document, 'elementsFromPoint', {
+    configurable: true,
+    value: () => (under ? [under] : []),
+  })
+
+  function hold(from: HTMLElement, over: HTMLElement): void {
+    fireEvent.pointerDown(from, {
+      button: 0,
+      pointerId: 1,
+      pointerType: 'mouse',
+      clientX: 10,
+      clientY: 10,
+    })
+    moveOver(over)
+  }
+  function moveOver(over: HTMLElement | null): void {
+    under = over
+    fireEvent.pointerMove(window, { pointerId: 1, clientX: 60, clientY: 40 })
+  }
+  function drag(from: HTMLElement, to: HTMLElement): void {
+    hold(from, to)
+    fireEvent.pointerUp(window, { pointerId: 1 })
   }
 
   it('moves a card dropped on another stage, through the Move to path', () => {
@@ -259,8 +528,11 @@ describe('Candidates grid view', () => {
   })
 
   it('lets only someone who may move candidates drag them', () => {
-    renderBoard({ canDecide: false })
-    expect(card('Amara Okafor')).toHaveAttribute('draggable', 'false')
+    const { onMove } = renderBoard({ canDecide: false })
+    expect(card('Amara Okafor')).not.toHaveAttribute('data-board-card')
+    drag(card('Amara Okafor'), column('Shortlisted'))
+    expect(document.querySelector('[data-board-lifted]')).toBeNull()
+    expect(onMove).not.toHaveBeenCalled()
   })
 
   it('takes a card dropped on a column title too', () => {
@@ -269,23 +541,34 @@ describe('Candidates grid view', () => {
     expect(onMove).toHaveBeenCalledWith(ROWS[0], STAGES[2])
   })
 
-  // jsdom has no DragEvent, so a drag event can't be given relatedTarget when made.
-  function leave(from: HTMLElement, to: HTMLElement): void {
-    const event = createEvent.dragLeave(from)
-    Object.defineProperty(event, 'relatedTarget', { value: to })
-    fireEvent(from, event)
-  }
+  it('lifts the card as the jobs board does: the placeholder left behind, the veil on the stage held over', () => {
+    renderBoard()
+    hold(card('Amara Okafor'), column('Shortlisted'))
+    expect(card('Amara Okafor').className).toContain('bg-transparent-medium')
+    const copy = document.querySelector<HTMLElement>('[data-board-lifted]')!
+    for (const token of CARD_SURFACE.lifted.split(' '))
+      expect(copy.firstElementChild).toHaveClass(token)
+    // The label sits in a row placed over the part of the column on screen.
+    expect(
+      within(column('Shortlisted'))
+        .getByText('Ordered by date applied')
+        .closest('.bg-bg-transparent-inverted-strong'),
+    ).not.toBeNull()
+    fireEvent.pointerUp(window, { pointerId: 1 })
+  })
 
   it('keeps a stage lit while the card moves from its title down into its column', () => {
     renderBoard()
-    drag(card('Amara Okafor'), title('Shortlisted'), { drop: false })
-    expect(title('Shortlisted')).toHaveClass('bg-bg-transparent-light')
-    leave(title('Shortlisted'), column('Shortlisted'))
+    hold(card('Amara Okafor'), title('Shortlisted'))
     expect(title('Shortlisted')).toHaveClass('bg-bg-transparent-light')
     expect(column('Shortlisted')).toHaveClass('bg-bg-transparent-light')
-    leave(column('Shortlisted'), column('Applied'))
+    moveOver(column('Shortlisted'))
+    expect(title('Shortlisted')).toHaveClass('bg-bg-transparent-light')
+    expect(column('Shortlisted')).toHaveClass('bg-bg-transparent-light')
+    moveOver(column('Applied'))
     expect(column('Shortlisted')).toHaveClass('bg-bg-transparent-lighter')
     expect(title('Shortlisted')).toHaveClass('bg-bg-transparent-lighter')
+    fireEvent.pointerUp(window, { pointerId: 1 })
   })
 })
 
@@ -314,11 +597,75 @@ describe('Candidates grid column titles while scrolling', () => {
   it('scroll sideways with the columns, whichever is scrolled', () => {
     renderBoard()
     const { titles, columns } = rowsOf()
+    fireEvent.wheel(columns, { deltaX: 120 })
     columns.scrollLeft = 120
     fireEvent.scroll(columns)
     expect(titles.scrollLeft).toBe(120)
+    fireEvent.wheel(titles, { deltaX: -80 })
     titles.scrollLeft = 40
     fireEvent.scroll(titles)
     expect(columns.scrollLeft).toBe(40)
+  })
+
+  it('don’t pull the columns back when the title row’s scroll arrives a frame late', () => {
+    renderBoard()
+    const { titles, columns } = rowsOf()
+    fireEvent.wheel(columns, { deltaX: 120 })
+    columns.scrollLeft = 120
+    fireEvent.scroll(columns)
+    // The columns move on before the title row's own scroll event comes in.
+    columns.scrollLeft = 200
+    fireEvent.scroll(titles)
+    expect(columns.scrollLeft).toBe(200)
+    fireEvent.scroll(columns)
+    expect(titles.scrollLeft).toBe(200)
+  })
+
+  it('keep in step on the same frame while a held card scrolls the columns by itself', () => {
+    const frames: FrameRequestCallback[] = []
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => frames.push(cb))
+    vi.stubGlobal('cancelAnimationFrame', () => {})
+    try {
+      renderBoard()
+      const { titles, columns } = rowsOf()
+      columns.setAttribute('style', 'overflow-x: auto')
+      Object.defineProperties(columns, {
+        scrollWidth: { configurable: true, get: () => 3000 },
+        clientWidth: { configurable: true, get: () => 1000 },
+      })
+      columns.getBoundingClientRect = () =>
+        ({ left: 0, right: 1000, top: 0, bottom: 600, width: 1000, height: 600 }) as DOMRect
+      fireEvent.pointerDown(card('Amara Okafor'), {
+        button: 0,
+        pointerId: 1,
+        pointerType: 'mouse',
+        clientX: 500,
+        clientY: 300,
+      })
+      fireEvent.pointerMove(window, { pointerId: 1, clientX: 995, clientY: 300 })
+      for (let time = 1000; time <= 1500; time += 16) {
+        const due = frames.splice(0)
+        act(() => {
+          for (const frame of due) frame(time)
+        })
+        // No scroll event yet: the titles followed in the same frame.
+        expect(titles.scrollLeft).toBe(columns.scrollLeft)
+      }
+      expect(columns.scrollLeft).toBeGreaterThan(200)
+    } finally {
+      fireEvent.pointerUp(window, { pointerId: 1 })
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('let a drag that scrolls the columns lead too', () => {
+    renderBoard()
+    const { titles, columns } = rowsOf()
+    fireEvent.wheel(titles, { deltaX: 40 })
+    fireEvent.pointerDown(card('Amara Okafor'), { button: 0, pointerId: 1, pointerType: 'mouse' })
+    fireEvent.pointerUp(window, { pointerId: 1 })
+    columns.scrollLeft = 90
+    fireEvent.scroll(columns)
+    expect(titles.scrollLeft).toBe(90)
   })
 })

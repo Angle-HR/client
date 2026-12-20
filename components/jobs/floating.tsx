@@ -63,6 +63,20 @@ function toAnchor(rect: DOMRect): AnchorRect {
   return { top: rect.top, left: rect.left, right: rect.right, bottom: rect.bottom }
 }
 
+/**
+ * A menu opened by a right-click (or a two-finger click) on a row: its
+ * top-left corner at the pointer, flipped to the pointer's left or above it
+ * when it would run off the window, as the system's own context menus do.
+ */
+function atPointer(
+  point: { x: number; y: number },
+  size: { width: number; height: number },
+): { top: number; left: number } {
+  const left = point.x + size.width > window.innerWidth - 8 ? point.x - size.width : point.x
+  const top = point.y + size.height > window.innerHeight - 8 ? point.y - size.height : point.y
+  return { left: Math.max(8, left), top: Math.max(8, top) }
+}
+
 /** Keeps a popover's left edge inside the window with an 8px margin. */
 function clampLeft(left: number, width: number): number {
   return Math.max(8, Math.min(left, window.innerWidth - width - 8))
@@ -81,14 +95,26 @@ function Floating({
   const ref = useRef<HTMLDivElement>(null)
   const [position, setPosition] = useState<{ top: number; left: number } | null>(null)
 
-  // Measured before paint so the popover never flashes in the wrong place.
-  useLayoutEffect(() => {
+  const placeNow = useEffectEvent(() => {
     const element = ref.current
     if (!element) return
     setPosition(place({ width: element.offsetWidth, height: element.offsetHeight }))
-    // `place` is recreated every render; the anchor is what actually changes.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  })
+
+  // Measured before paint so the popover never flashes in the wrong place.
+  useLayoutEffect(() => {
+    placeNow()
   }, [anchor.top, anchor.left, anchor.right, anchor.bottom])
+
+  // A page of another width (the Filter menu's 266px calendar, say) is placed
+  // again before paint, so a right-aligned popover stays right-aligned.
+  // Height changes (a search narrowing the list) leave it where it is.
+  const placedWidth = useRef<number | null>(null)
+  useLayoutEffect(() => {
+    const width = ref.current?.offsetWidth ?? null
+    if (placedWidth.current !== null && width !== placedWidth.current) placeNow()
+    placedWidth.current = width
+  })
 
   // Closing hands focus back to whatever opened the popover, unless the user
   // has already put it somewhere else (by clicking into a field, say).
@@ -150,5 +176,5 @@ function Floating({
   )
 }
 
-export { Floating, clampLeft, toAnchor }
+export { Floating, atPointer, clampLeft, toAnchor }
 export type { AnchorRect, FloatingProps }

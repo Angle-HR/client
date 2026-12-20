@@ -1,18 +1,19 @@
 'use client'
 
-import { type ReactElement } from 'react'
+import { useRef, type ReactElement, type ReactNode } from 'react'
 
 import { CandidateLinks } from '@/components/applications/candidate-links'
-import { CandidateRowMenu } from '@/components/applications/candidate-row-menu'
+import { CandidateRowMenu, type RowMenuHandle } from '@/components/applications/candidate-row-menu'
 import { StageChip } from '@/components/applications/stage-chip'
-import { TagPill } from '@/components/applications/tag-pill'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
-import { Checkbox } from '@/components/ui'
+import { Checkbox, TableLeadCell, TableRow, TableTitle, Tag } from '@/components/ui'
+import { useLinkedScroll } from '@/components/ui/shared/use-linked-scroll'
+import { HoverTooltip } from '@/components/ui/tooltip'
 import { findStage } from '@/lib/applications/stages'
 import { marketName } from '@/lib/markets'
 
 import type { Applicant } from '@/lib/applications/api'
-import type { PipelineStage, Tag } from '@/lib/applications/pipeline'
+import type { PipelineStage } from '@/lib/applications/pipeline'
 
 const DATE = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 
@@ -41,12 +42,13 @@ const COLUMNS = [
 interface CandidatesTableProps {
   rows: Applicant[]
   stages: ReadonlyArray<PipelineStage>
-  tags: ReadonlyArray<Tag>
   selectedId: string | null
   /** The rows ticked for a bulk move. */
   checked: ReadonlySet<string>
-  onCheck: (id: string, checked: boolean) => void
-  onCheckAll: (checked: boolean) => void
+  /** The rows the signed-in person starred (kept in the browser, see lib/applications/starred). */
+  starred?: ReadonlySet<string>
+  /** A row ticked or unticked. `range` is true when Shift was held, to tick the run from the last one. */
+  onCheck: (id: string, options: { range: boolean }) => void
   onOpen: (id: string, tab?: 'communications' | 'notes', action?: 'compose' | 'schedule') => void
   /** A stage picked from a row's menu. */
   onPick: (row: Applicant, stage: PipelineStage) => void
@@ -54,148 +56,259 @@ interface CandidatesTableProps {
   onDownloadCv: (row: Applicant) => void
   /** Whether the signed-in person may move or disqualify this job's applications. */
   canDecide: boolean
+  /**
+   * While rows are ticked: the selection bar, drawn over the header row in
+   * place of its titles (they stay for screen readers), so the rows never move.
+   */
+  selection?: ReactNode
+  /** The header's checkbox: `true` ticks every row shown, `false` unticks them all. */
+  onCheckAll?: (all: boolean) => void
+  /** How far down the page's scroll area the header row pins (under the pinned toolbar). */
+  stickyTop?: number
+}
+
+const NO_STARS: ReadonlySet<string> = new Set()
+
+/**
+ * One mark after a candidate's name. Not in Figma: the name on hover, since a
+ * dot or an icon alone doesn't say what it means.
+ */
+function RowMark({ icon, label, tint }: { icon: string; label: string; tint: string }) {
+  return (
+    // Not in Figma (the user's call, 20 Dec): hovering a mark names it in our Tooltip.
+    <HoverTooltip label={label} className="shrink-0">
+      <span role="img" aria-label={label} className={`inline-flex ${tint}`}>
+        <DashboardIcon name={icon} size={10} />
+      </span>
+    </HoverTooltip>
+  )
 }
 
 /** The applicants of the job: one row each, and a click on a row opens its overview. */
 function CandidatesTable({
   rows,
   stages,
-  tags,
   selectedId,
   checked,
+  starred = NO_STARS,
   onCheck,
-  onCheckAll,
   onOpen,
   onPick,
   onToggleFollow,
   onDownloadCv,
   canDecide,
+  selection,
+  onCheckAll,
+  stickyTop = 0,
 }: CandidatesTableProps): ReactElement {
+  const shiftHeld = useRef(false)
+  // Each row's ··· menu, so a right-click on the row can open it.
+  const menus = useRef(new Map<string, RowMenuHandle>())
+  const head = useRef<HTMLDivElement>(null)
+  const body = useRef<HTMLDivElement>(null)
+  // The header row and the rows scroll sideways as one.
+  useLinkedScroll(head, body)
+  const titles = selection ? 'opacity-0' : ''
+  const anyChecked = rows.some((row) => checked.has(row.id))
+  const allChecked = anyChecked && rows.every((row) => checked.has(row.id))
+
   return (
-    <div role="table" aria-label="Candidates" className="flex min-w-[1055px] flex-col">
-      <div
-        role="row"
-        className="flex h-[32px] items-center gap-[2px] border-y border-border-transparent-light bg-bg-transparent-lighter px-[12px]"
-      >
-        <span
-          role="columnheader"
-          className={`${COLUMNS[0].className} flex shrink-0 items-center gap-[8px] pl-[2px] ${cellText}`}
+    <div className="flex flex-col">
+      {selection ? (
+        // Over the header row and pinned with it. It starts after the
+        // header's checkbox, which stays clickable.
+        <div
+          style={{ top: stickyTop }}
+          className="sticky z-[3] -mb-[32px] ml-[33px] h-[32px] w-fit self-start"
         >
-          <span className="flex shrink-0 items-center px-[3px]">
-            <Checkbox
-              size="sm"
-              aria-label="Select every candidate"
-              checked={rows.length > 0 && rows.every((row) => checked.has(row.id))}
-              onChange={(event) => onCheckAll(event.target.checked)}
-            />
-          </span>
-          {COLUMNS[0].label}
-        </span>
-        {COLUMNS.slice(1).map((column) => (
-          <span
-            key={column.label}
-            role="columnheader"
-            className={`${column.className} shrink-0 px-[12px] ${cellText}`}
-          >
-            {column.label}
-          </span>
-        ))}
-        <span role="columnheader" className="flex w-[32px] shrink-0 justify-center">
-          <DashboardIcon name="ellipsis-horizontal-solid" size={11} />
-        </span>
-      </div>
-      {rows.map((row) => {
-        const stage = findStage(stages, row.stageId)
-        const isChecked = checked.has(row.id)
-        const rowTags = tags.filter((tag) => row.tagIds.includes(tag.id))
-        const selected = row.id === selectedId
-        const name = row.name || row.email
-        return (
+          {selection}
+        </div>
+      ) : null}
+      <div role="table" aria-label="Candidates" className="flex flex-col">
+        {/* Not in Figma (the user's call, 20 Dec): the header row stays pinned
+            under the stage bar and the search while the rows scroll. A sticky
+            row can't sit inside the sideways scroller (that scroller would be
+            the one it sticks to), so it's its own scroller, on the card's
+            background (the row's fill is see-through), kept in step with the
+            rows' sideways scroll. */}
+        <div
+          role="rowgroup"
+          ref={head}
+          // Nothing in it takes focus, so Chrome would make the scroller a tab stop.
+          tabIndex={-1}
+          style={{ top: stickyTop }}
+          className="sticky z-[2] overflow-x-auto overscroll-x-contain bg-bg-secondary outline-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
+          {/* Figma Table/Candidates-Title (9616:457301): 32px, a line under it only. */}
           <div
-            key={row.id}
             role="row"
-            aria-selected={selected}
-            onClick={(event) => {
-              // Controls inside the row keep their own clicks.
-              if ((event.target as HTMLElement).closest('button, a, input, label')) return
-              onOpen(row.id)
-            }}
-            className={`group flex h-[40px] shrink-0 cursor-pointer items-center gap-[2px] px-[12px] transition-colors ${selected ? 'bg-bg-transparent-light' : 'hover:bg-bg-transparent-light'}`}
+            className="group/table-head flex h-[32px] min-w-[1055px] items-center gap-[2px] border-b border-border-transparent-light bg-bg-transparent-lighter px-[12px]"
           >
-            <div role="cell" className="flex min-w-[261px] flex-1 items-center gap-[4px]">
-              {/* The checkbox shows on the hovered or open row, and on every row once one is ticked. */}
+            {/* Figma Table/Candidates-Title (9616:457301): 2px in, the 17px
+              checkbox at 0% opacity (Hoverable), then the label 2px on, so
+              "Candidate" starts 33px in, over the names. The checkbox shows on
+              hover, as a row's does, and stays while any row is ticked:
+              part-ticked (Figma has no such header; the user's reference)
+              when some are, ticked when all are. */}
+            <span
+              role="columnheader"
+              className={`${COLUMNS[0].className} flex shrink-0 items-center gap-[2px] px-[2px] ${cellText}`}
+            >
+              {onCheckAll && rows.length > 0 ? (
+                <span
+                  className={`inline-flex shrink-0 transition-opacity duration-[50ms] ease-figma-out group-hover/table-head:duration-[20ms] group-hover/table-head:ease-figma-in ${anyChecked ? 'opacity-100' : 'opacity-0 group-hover/table-head:opacity-100 focus-within:opacity-100'}`}
+                >
+                  <Checkbox
+                    size={11}
+                    aria-label={allChecked ? 'Clear selection' : 'Select all candidates'}
+                    checked={allChecked ? true : anyChecked ? 'indeterminate' : false}
+                    // Part-ticked ticks the rest; ticked unticks them all.
+                    onChange={() => onCheckAll(!allChecked)}
+                  />
+                </span>
+              ) : (
+                <span aria-hidden className="size-[17px] shrink-0" />
+              )}
+              <span className={titles}>{COLUMNS[0].label}</span>
+            </span>
+            {COLUMNS.slice(1).map((column) => (
               <span
-                className={`flex shrink-0 items-center px-[3px] ${selected || isChecked || checked.size > 0 ? 'visible' : 'invisible group-hover:visible'}`}
+                key={column.label}
+                role="columnheader"
+                className={`${column.className} shrink-0 px-[12px] ${cellText} ${titles}`}
               >
-                <Checkbox
-                  size="sm"
-                  aria-label={`Select ${name}`}
-                  checked={isChecked}
-                  onChange={(event) => onCheck(row.id, event.target.checked)}
-                />
+                {column.label}
               </span>
-              <button
-                type="button"
-                onClick={() => onOpen(row.id)}
-                className="min-w-0 truncate text-left text-body-s leading-19_5 font-medium text-text-primary"
-              >
-                {name}
-              </button>
-              {row.isNew ? (
-                <span className="shrink-0 rounded-xs-4 bg-bg-avatar-blue px-[4px] text-caption-m leading-17_6 text-text-avatar-blue">
-                  New
-                </span>
-              ) : null}
-              {row.followed ? (
-                <span className="inline-flex shrink-0 text-text-secondary" title="Following">
-                  <DashboardIcon name="star-solid" size={10} />
-                </span>
-              ) : null}
-              {rowTags.slice(0, 2).map((tag) => (
-                <TagPill key={tag.id} tag={tag} />
-              ))}
-              {rowTags.length > 2 ? (
-                <span className="shrink-0 text-caption-m text-text-secondary">
-                  +{rowTags.length - 2}
-                </span>
-              ) : null}
-            </div>
-            <div role="cell" className="flex w-[124px] shrink-0 items-center px-[10px]">
-              {stage ? <StageChip kind={stage.kind} name={stage.name} /> : null}
-            </div>
-            <div role="cell" className={`w-[110px] shrink-0 px-[12px] ${cellText}`}>
-              {formatDate(row.submittedAt)}
-            </div>
-            <div role="cell" className={`w-[130px] shrink-0 truncate px-[12px] ${cellText}`}>
-              {row.country ? marketName(row.country) : null}
-            </div>
-            <div role="cell" className={`w-[140px] shrink-0 truncate px-[12px] ${cellText}`}>
-              {row.experience}
-            </div>
-            <div role="cell" className={`w-[100px] shrink-0 truncate px-[12px] ${cellText}`}>
-              {row.company}
-            </div>
-            {/* Figma Table/Link-item: 12px in each side. */}
-            <div role="cell" className="flex w-[120px] shrink-0 items-center px-[12px]">
-              <CandidateLinks links={row.links} name={name} />
-            </div>
-            <div role="cell" className="flex w-[32px] shrink-0 items-center justify-center">
-              <CandidateRowMenu
-                row={row}
-                stages={stages}
-                onView={() => onOpen(row.id)}
-                onPick={(stage) => onPick(row, stage)}
-                onAddNote={() => onOpen(row.id, 'notes')}
-                onCompose={() => onOpen(row.id, 'communications', 'compose')}
-                onSchedule={() => onOpen(row.id, 'communications', 'schedule')}
-                onToggleFollow={() => onToggleFollow(row)}
-                onDownloadCv={() => onDownloadCv(row)}
-                canDecide={canDecide}
-              />
-            </div>
+            ))}
+            <span role="columnheader" className={`flex w-[32px] shrink-0 justify-center ${titles}`}>
+              <DashboardIcon name="ellipsis-horizontal-solid" size={11} />
+            </span>
           </div>
-        )
-      })}
+        </div>
+        <div
+          role="rowgroup"
+          ref={body}
+          className="flex flex-col overflow-x-auto overscroll-x-contain"
+        >
+          <div className="flex min-w-[1055px] flex-col">
+            {rows.map((row) => {
+              const stage = findStage(stages, row.stageId)
+              const isChecked = checked.has(row.id)
+              const open = row.id === selectedId
+              const name = row.name || row.email
+              return (
+                // Figma Table/Candidates-Item, List (9598:455262): hover and ticked
+                // fills, and the checkbox only on hover or when ticked.
+                <TableRow
+                  key={row.id}
+                  layout="candidates"
+                  selected={isChecked}
+                  // The checkbox's change event doesn't carry Shift, so the click
+                  // before it notes it. Shift would also stretch the page's text
+                  // selection to the click.
+                  onClickCapture={(event) => {
+                    shiftHeld.current = event.shiftKey
+                  }}
+                  onMouseDown={(event) => {
+                    if (event.shiftKey) event.preventDefault()
+                  }}
+                  onClick={(event) => {
+                    // Controls inside the row keep their own clicks.
+                    if ((event.target as HTMLElement).closest('button, a, input, label')) return
+                    // Shift-click ticks the run from the last ticked row to this one.
+                    if (event.shiftKey) onCheck(row.id, { range: true })
+                    else onOpen(row.id)
+                  }}
+                  // A right-click, or a two-finger click on a trackpad, opens the
+                  // row's ··· menu at the pointer in place of the browser's.
+                  // Links keep theirs.
+                  onContextMenu={(event) => {
+                    if ((event.target as HTMLElement).closest('a, input')) return
+                    event.preventDefault()
+                    menus.current.get(row.id)?.openAt(event.clientX, event.clientY)
+                  }}
+                  // Not in Figma: the row open in the side panel keeps the hover fill.
+                  className={`cursor-pointer ${open && !isChecked ? 'bg-bg-transparent-light' : ''}`}
+                  aria-current={open || undefined}
+                >
+                  <TableLeadCell
+                    selected={isChecked}
+                    control={
+                      <Checkbox
+                        size={11}
+                        aria-label={`Select ${name}`}
+                        checked={isChecked}
+                        onChange={() => onCheck(row.id, { range: shiftHeld.current })}
+                      />
+                    }
+                  >
+                    <TableTitle
+                      width="hug"
+                      onClick={(event) =>
+                        event.shiftKey ? onCheck(row.id, { range: true }) : onOpen(row.id)
+                      }
+                    >
+                      {name}
+                    </TableTitle>
+                    {/* Figma Table/Candidates-Item, List (9598:455262, updated in
+                  12607:517252): after the name, 4px apart, New as an Empty
+                  xSmall tag, then Starred and Following as 10px solid icons. No
+                  other tags in the row. */}
+                    {row.isNew ? <Tag label="New" color="empty" size="xs" /> : null}
+                    {starred.has(row.id) ? (
+                      <RowMark icon="star-solid" label="Starred" tint="text-text-tags-fuchsia" />
+                    ) : null}
+                    {row.followed ? (
+                      <RowMark
+                        icon="user-check-solid"
+                        label="Following"
+                        tint="text-text-tags-blue"
+                      />
+                    ) : null}
+                  </TableLeadCell>
+                  <div role="cell" className="flex w-[124px] shrink-0 items-center px-[10px]">
+                    {stage ? <StageChip kind={stage.kind} name={stage.name} /> : null}
+                  </div>
+                  <div role="cell" className={`w-[110px] shrink-0 px-[12px] ${cellText}`}>
+                    {formatDate(row.submittedAt)}
+                  </div>
+                  <div role="cell" className={`w-[130px] shrink-0 truncate px-[12px] ${cellText}`}>
+                    {row.country ? marketName(row.country) : null}
+                  </div>
+                  <div role="cell" className={`w-[140px] shrink-0 truncate px-[12px] ${cellText}`}>
+                    {row.experience}
+                  </div>
+                  <div role="cell" className={`w-[100px] shrink-0 truncate px-[12px] ${cellText}`}>
+                    {row.company}
+                  </div>
+                  {/* Figma Table/Link-item: 12px in each side. */}
+                  <div role="cell" className="flex w-[120px] shrink-0 items-center px-[12px]">
+                    <CandidateLinks links={row.links} name={name} />
+                  </div>
+                  <div role="cell" className="flex w-[32px] shrink-0 items-center justify-center">
+                    <CandidateRowMenu
+                      ref={(handle) => {
+                        if (handle) menus.current.set(row.id, handle)
+                        else menus.current.delete(row.id)
+                      }}
+                      row={row}
+                      stages={stages}
+                      onView={() => onOpen(row.id)}
+                      onPick={(stage) => onPick(row, stage)}
+                      onAddNote={() => onOpen(row.id, 'notes')}
+                      onCompose={() => onOpen(row.id, 'communications', 'compose')}
+                      onSchedule={() => onOpen(row.id, 'communications', 'schedule')}
+                      onToggleFollow={() => onToggleFollow(row)}
+                      onDownloadCv={() => onDownloadCv(row)}
+                      canDecide={canDecide}
+                    />
+                  </div>
+                </TableRow>
+              )
+            })}
+          </div>
+        </div>
+      </div>
     </div>
   )
 }

@@ -257,10 +257,7 @@ interface ServerQueryInput {
   sort: JobSort | null
   /** The workspace's people, to turn a chosen name into the user id the API filters by. */
   people: JobManager[]
-  today?: Date
 }
-
-const CREATED_WITHIN_DAYS: Record<string, number> = { '7d': 7, '30d': 30, '12m': 365 }
 
 /**
  * The part of the page's search, filters and sort that `GET /jobs` can apply
@@ -268,13 +265,7 @@ const CREATED_WITHIN_DAYS: Record<string, number> = { '7d': 7, '30d': 30, '12m':
  * comes back, so a filter the API cannot express — several values, "is not",
  * "and", applicant counts, the other sorts — simply stays local.
  */
-function serverJobQuery({
-  search,
-  filters,
-  sort,
-  people,
-  today = new Date(),
-}: ServerQueryInput): JobListQuery {
+function serverJobQuery({ search, filters, sort, people }: ServerQueryInput): JobListQuery {
   const query: JobListQuery = {}
   if (search.trim()) query.q = search.trim()
 
@@ -306,15 +297,13 @@ function serverJobQuery({
         if (single === 'Anywhere') query.locationMode = 'anywhere'
         else if (single && /^[A-Z]{2}$/.test(single)) query.market = single
         break
-      case 'createdOn': {
-        const days = single ? CREATED_WITHIN_DAYS[single] : undefined
-        if (days) {
-          const from = new Date(today)
-          from.setDate(from.getDate() - days)
-          query.createdFrom = localIso(from)
+      case 'createdOn':
+        // One day from the calendar: from and to are the same date.
+        if (single) {
+          query.createdFrom = single
+          query.createdTo = single
         }
         break
-      }
       default:
         break
     }
@@ -329,10 +318,6 @@ function serverJobQuery({
   }
   return query
 }
-
-const two = (value: number) => String(value).padStart(2, '0')
-const localIso = (date: Date) =>
-  `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`
 
 /**
  * What to tell the user when a call fails: the API's own message, with the

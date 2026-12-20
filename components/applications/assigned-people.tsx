@@ -1,0 +1,116 @@
+'use client'
+
+import { useRef, useState, type ReactElement } from 'react'
+
+import { PeopleList, type ReviewerOption } from '@/components/applications/reviewers-picker'
+import { DashboardIcon } from '@/components/dashboard/nav-config'
+import { Floating, toAnchor, type AnchorRect } from '@/components/jobs/floating'
+import { PersonAvatar } from '@/components/jobs/person-avatar'
+import { Avatar, AvatarStack } from '@/components/ui'
+import { useCloseOnLeave } from '@/components/ui/shared/use-close-on-leave'
+import { HoverTooltip } from '@/components/ui/tooltip'
+import { useAssignees } from '@/lib/applications/assignees'
+
+interface AssignedPeopleProps {
+  appId: string
+  /** Everyone who can be assigned: the workspace's people. */
+  people: ReviewerOption[]
+  /** False for people who can't act on this job's applications: the faces show, the plus doesn't. */
+  canAssign: boolean
+}
+
+/**
+ * The panel's Assigned people. Figma 10670:729761: a 20px avatar stack, faces
+ * (photos with their hairline edge) 6px over each other, then the "more" tile
+ * swapped for a blue plus (Icon, Blue, 14px plus), on top. Not in Figma: the
+ * plus opens the people list the job header's team picker uses (10670:729493),
+ * 2px under the plus, closing 500ms after the mouse leaves, as that one does;
+ * each face names its person on hover. Assignees are kept in this browser
+ * (see lib/applications/assignees): the API has none yet.
+ */
+function AssignedPeople({ appId, people, canAssign }: AssignedPeopleProps): ReactElement | null {
+  const { ids, setIds } = useAssignees(appId)
+  const [anchor, setAnchor] = useState<AnchorRect | null>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const open = anchor !== null
+  const close = () => setAnchor(null)
+  const leave = useCloseOnLeave(open, close, 500)
+
+  // Someone no longer in the workspace drops out of the stack.
+  const assigned = ids.flatMap((id) => people.filter((person) => person.id === id))
+  if (!canAssign && assigned.length === 0) return null
+
+  function toggle(id: string) {
+    setIds(ids.includes(id) ? ids.filter((current) => current !== id) : [...ids, id])
+  }
+
+  const names = assigned.map((person) => person.name).join(', ')
+
+  return (
+    <>
+      <AvatarStack
+        size={20}
+        maxVisible={assigned.length}
+        showOverflow={false}
+        className="self-start"
+        more={
+          canAssign ? (
+            <button
+              ref={trigger}
+              type="button"
+              aria-label={assigned.length ? `Assigned: ${names}. Change assignees` : 'Add assignee'}
+              aria-haspopup="listbox"
+              aria-expanded={open}
+              className="inline-flex cursor-pointer rounded-full outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-text-tags-blue"
+              {...leave}
+              onClick={(event) => {
+                if (open) close()
+                else setAnchor(toAnchor(event.currentTarget.getBoundingClientRect()))
+              }}
+            >
+              <Avatar
+                size={20}
+                circular
+                type="icon"
+                colour="blue"
+                icon={<DashboardIcon name="plus-solid" size={14} />}
+                aria-hidden="true"
+              />
+            </button>
+          ) : undefined
+        }
+      >
+        {assigned.map((person) => (
+          <HoverTooltip key={person.id} label={person.name}>
+            <span role="img" aria-label={person.name} className="inline-flex">
+              <PersonAvatar person={person} size={20} circular />
+            </span>
+          </HoverTooltip>
+        ))}
+      </AvatarStack>
+      {anchor ? (
+        <Floating
+          anchor={anchor}
+          place={() => ({ top: anchor.bottom + 2, left: anchor.left })}
+          inside={[trigger]}
+          returnFocus={() => trigger.current}
+          onClose={close}
+          focusFirstItem={false}
+        >
+          {/* Boxless: it only listens for the mouse coming and going. */}
+          <div className="contents" {...leave}>
+            <PeopleList
+              people={people}
+              selectedIds={ids}
+              onToggle={toggle}
+              aria-label="Assignees"
+            />
+          </div>
+        </Floating>
+      ) : null}
+    </>
+  )
+}
+
+export { AssignedPeople }
+export type { AssignedPeopleProps }

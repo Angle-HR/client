@@ -37,6 +37,8 @@ Each avatar overlaps the one before it, with a thin crescent cut out where they 
 
 When there are more people than `maxVisible`, a round grey icon avatar with an ellipsis follows the faces (Figma's is blue; grey reads as "more" rather than another person), at the stack's size. Screen readers hear how many are hidden ("2 more"). `showOverflow={false}` leaves it out.
 
+`more` swaps the tile for your own and always shows it, last and on top, 6px over the faces at 20px. The candidate panel's Assigned uses it for Figma's blue plus (Icon, Blue, a 14px plus; 10670:729761), a button that opens the people list.
+
 ## States
 
 <AvatarStackStates density="standard" />

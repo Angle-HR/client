@@ -16,6 +16,8 @@
 import { randomUUID } from 'node:crypto'
 import { createServer } from 'node:http'
 
+import { hash, seeded } from './applications.mjs'
+import { makeCandidateDetail, makeResumePdf } from './candidate-detail.mjs'
 import * as seed from './data.mjs'
 
 const PORT = Number(process.env.MOCK_API_PORT ?? 4010)
@@ -38,6 +40,8 @@ const db = structuredClone({
   applicantSettings: seed.applicantSettings,
   applications: seed.applications,
   members: {},
+  // Per application: notes, emails, interviews and the timeline, rolled on first read.
+  extras: {},
 })
 
 const ok = (data, meta = {}) => ({
@@ -258,12 +262,224 @@ const routes = [
     '/jobs/:id/applications/:appId/follow',
     ({ id, appId }) => setFollow(id, appId, false),
   ],
-  ['GET', '/jobs/:id/applications/:appId/activity', () => ok({ items: [] })],
-  ['GET', '/jobs/:id/applications/:appId/notes', () => ok([])],
-  ['GET', '/jobs/:id/applications/:appId/emails', () => ok([])],
-  ['GET', '/jobs/:id/applications/:appId/interviews', () => ok([])],
-  ['GET', '/jobs/:id/applications/:appId/offers', () => ok([])],
+  ...candidateRoutes(),
 ]
+
+/** The panel's tabs and files, from candidate-detail.mjs. */
+function candidateRoutes() {
+  const withExtras = (handler) => (params, q, body) => {
+    const app = appOf(params.id, params.appId)
+    if (!app) return fail(404, 'NOT_FOUND', 'application not found')
+    return handler(extrasOf(params.id, app), app, params, body ?? {}, q)
+  }
+  return [
+    [
+      'GET',
+      '/jobs/:id/applications/:appId/activity',
+      withExtras((x) => ok({ items: x.activity, next_cursor: '' })),
+    ],
+    ['GET', '/jobs/:id/applications/:appId/notes', withExtras((x) => ok(x.notes))],
+    [
+      'POST',
+      '/jobs/:id/applications/:appId/notes',
+      withExtras((x, app, _p, body) => {
+        const note = {
+          id: `${app.id}-note-${randomUUID().slice(0, 8)}`,
+          author_id: db.hiringMe.user_id,
+          body: String(body.body ?? ''),
+          mine: true,
+          created_at: now(),
+          updated_at: now(),
+        }
+        x.notes.unshift(note)
+        app.note_count = x.notes.length
+        logEvent(x, 'note_added')
+        return ok(note)
+      }),
+    ],
+    [
+      'PATCH',
+      '/jobs/:id/applications/:appId/notes/:noteId',
+      withExtras((x, _app, { noteId }, body) => {
+        const note = x.notes.find((n) => n.id === noteId)
+        if (!note) return fail(404, 'NOT_FOUND', 'note not found')
+        Object.assign(note, { body: String(body.body ?? note.body), updated_at: now() })
+        logEvent(x, 'note_edited')
+        return ok(note)
+      }),
+    ],
+    [
+      'DELETE',
+      '/jobs/:id/applications/:appId/notes/:noteId',
+      withExtras((x, app, { noteId }) => {
+        x.notes = x.notes.filter((n) => n.id !== noteId)
+        app.note_count = x.notes.length
+        logEvent(x, 'note_deleted')
+        return ok({})
+      }),
+    ],
+    ['GET', '/jobs/:id/applications/:appId/emails', withExtras((x) => ok(x.emails))],
+    [
+      'POST',
+      '/jobs/:id/applications/:appId/emails',
+      withExtras((x, app, _p, body) => {
+        const message = {
+          id: `${app.id}-mail-${randomUUID().slice(0, 8)}`,
+          subject: String(body.subject ?? ''),
+          body: String(body.body ?? ''),
+          status: body.schedule_at ? 'scheduled' : 'sent',
+          error: '',
+          sender_id: db.hiringMe.user_id,
+          template_id: body.template_id ?? '',
+          scheduled_at: body.schedule_at ?? '',
+          sent_at: body.schedule_at ? '' : now(),
+          created_at: now(),
+          attachments: [],
+        }
+        x.emails.unshift(message)
+        logEvent(x, 'message_queued')
+        return ok(message)
+      }),
+    ],
+    ['GET', '/jobs/:id/applications/:appId/interviews', withExtras((x) => ok(x.interviews))],
+    [
+      'POST',
+      '/jobs/:id/applications/:appId/interviews',
+      withExtras((x, app, { id }, body) => {
+        const job = db.jobs.find((j) => j.id === id)
+        const minutes = Number(body.duration_minutes) || 30
+        const interview = {
+          id: `${app.id}-interview-${randomUUID().slice(0, 8)}`,
+          job_id: id,
+          application_id: app.id,
+          candidate_name: app.name,
+          job_title: job?.title,
+          job_code: job?.job_code,
+          kind: body.kind ?? 'video',
+          location: body.location ?? '',
+          notes: body.notes ?? '',
+          starts_at: body.starts_at,
+          ends_at: new Date(Date.parse(body.starts_at) + minutes * 60_000).toISOString(),
+          duration_minutes: minutes,
+          timezone: body.timezone ?? 'Europe/London',
+          interviewer_ids: body.interviewer_ids ?? [],
+          status: 'scheduled',
+          created_by: db.hiringMe.user_id,
+        }
+        x.interviews.push(interview)
+        logEvent(x, 'interview_scheduled')
+        return ok(interview)
+      }),
+    ],
+    [
+      'PATCH',
+      '/jobs/:id/applications/:appId/interviews/:interviewId',
+      withExtras((x, _app, { interviewId }, body) => {
+        const interview = x.interviews.find((i) => i.id === interviewId)
+        if (!interview) return fail(404, 'NOT_FOUND', 'interview not found')
+        Object.assign(interview, body)
+        const minutes = Number(interview.duration_minutes) || 30
+        interview.ends_at = new Date(
+          Date.parse(interview.starts_at) + minutes * 60_000,
+        ).toISOString()
+        logEvent(x, 'interview_updated')
+        return ok(interview)
+      }),
+    ],
+    [
+      'POST',
+      '/jobs/:id/applications/:appId/interviews/:interviewId/:action',
+      withExtras((x, _app, { interviewId, action }) => {
+        const interview = x.interviews.find((i) => i.id === interviewId)
+        if (!interview) return fail(404, 'NOT_FOUND', 'interview not found')
+        interview.status = action === 'complete' ? 'completed' : 'cancelled'
+        logEvent(x, action === 'complete' ? 'interview_completed' : 'interview_cancelled')
+        return ok(interview)
+      }),
+    ],
+    ['GET', '/jobs/:id/applications/:appId/offers', () => ok([])],
+    [
+      'GET',
+      '/jobs/:id/applications/:appId/files/:fileId',
+      ({ id, appId, fileId }) => {
+        const app = appOf(id, appId)
+        if (!app?.has_files || fileId !== `${appId}-cv`)
+          return fail(404, 'NOT_FOUND', 'file not found')
+        return ok({
+          url: `/api/v1/mock-files/${encodeURIComponent(id)}/${encodeURIComponent(appId)}.pdf`,
+          filename: `CV - ${app.name}.pdf`,
+          expires_at: new Date(Date.now() + 5 * 60_000).toISOString(),
+        })
+      },
+    ],
+    [
+      'GET',
+      '/mock-files/:id/:file',
+      ({ id, file }) => {
+        const app = appOf(id, file.replace(/\.pdf$/, ''))
+        if (!app?.has_files) return fail(404, 'NOT_FOUND', 'file not found')
+        const job = db.jobs.find((j) => j.id === id)
+        return {
+          status: 200,
+          type: 'application/pdf',
+          raw: makeResumePdf({
+            name: app.name,
+            email: app.email,
+            phone: app.detail.phone,
+            place: regionName(app.country),
+            role: app.detail.role ?? job?.title ?? '',
+            company: app.detail.company,
+            years: app.detail.years,
+            cv: extrasOf(id, app).cv,
+          }),
+        }
+      },
+    ],
+  ]
+}
+
+const REGIONS = new Intl.DisplayNames(['en-GB'], { type: 'region' })
+function regionName(code) {
+  try {
+    return (code && REGIONS.of(code)) || ''
+  } catch {
+    return code ?? ''
+  }
+}
+
+function extrasOf(jobId, app) {
+  if (!db.extras[app.id]) {
+    const stage = db.stages.find((s) => s.id === app.stage_id)
+    db.extras[app.id] = makeCandidateDetail({
+      app: { ...app, job_id: jobId },
+      rng: seeded(hash(`${app.id}:detail`)),
+      people: db.people,
+      meId: db.hiringMe.user_id,
+      stageName: stage?.name ?? 'Applied',
+      stageKey: stage?.key ?? 'applied',
+    })
+    const job = db.jobs.find((j) => j.id === jobId)
+    for (const interview of db.extras[app.id].interviews) {
+      interview.job_title = job?.title
+      interview.job_code = job?.job_code
+    }
+  }
+  return db.extras[app.id]
+}
+
+/** A line at the top of the timeline, by the signed-in person. */
+function logEvent(extras, type, data = {}) {
+  const me = db.people.find((p) => p.user_id === db.hiringMe.user_id)
+  const id = Math.max(0, ...extras.activity.map((e) => e.id)) + 1
+  extras.activity.unshift({
+    id,
+    type,
+    actor_id: me?.user_id ?? '',
+    actor_name: me?.name ?? '',
+    created_at: now(),
+    data,
+  })
+}
 
 // Demo candidates (applications.mjs). `detail` holds what only the single
 // application read returns.
@@ -320,48 +536,66 @@ function applicationDetail(jobId, app) {
     can_decide: true,
     decided_at: app.decided_at,
     tags: db.tags.filter((t) => app.tag_ids.includes(t.id)),
+    // The sections and types the real apply form uses, so the panel reads them.
     answers: [
       {
         question_id: 'q-phone',
         label: 'Phone number',
-        section: 'Contact',
-        type: 'phone',
+        section: 'personal_information',
+        type: 'phone_number',
         value: detail.phone,
+      },
+      {
+        question_id: 'q-role',
+        label: 'Current role',
+        section: 'profile',
+        type: 'short_text',
+        value: detail.role ?? '',
       },
       {
         question_id: 'q-company',
         label: 'Current company',
-        section: 'Experience',
+        section: 'profile',
         type: 'short_text',
         value: detail.company,
       },
       {
         question_id: 'q-years',
         label: 'Years of experience',
-        section: 'Experience',
+        section: 'profile',
         type: 'number',
         value: detail.years,
       },
       {
         question_id: 'q-notice',
         label: 'Notice period',
-        section: 'Experience',
+        section: 'profile',
         type: 'short_text',
         value: detail.notice,
       },
+      ...app.links
+        .filter((link) => link.type === 'website')
+        .map((link) => ({
+          question_id: 'q-website',
+          label: 'Portfolio or website',
+          section: 'profile',
+          type: 'url',
+          value: link.url,
+        })),
       {
         question_id: 'q-rtw',
-        label: 'Do you have the right to work in the UK?',
-        section: 'Eligibility',
+        label: 'Are you authorized to work in the UK?',
+        section: 'eligibility',
         type: 'single_choice',
-        value: detail.right_to_work,
+        value: detail.right_to_work.startsWith('Yes') ? 'Yes' : 'No',
       },
+      ...extrasOf(jobId, app).screening,
       ...(app.has_files
         ? [
             {
               question_id: 'q-cv',
               label: 'CV',
-              section: 'Documents',
+              section: 'profile',
               type: 'file',
               file_id: fileId,
             },
@@ -386,11 +620,20 @@ function moveStage(jobId, appId, stageId) {
   const app = appOf(jobId, appId)
   const target = db.stages.find((s) => s.id === stageId)
   if (!app || !target) return null
+  const from = db.stages.find((s) => s.id === app.stage_id)
+  // Rolled before the move, so the made-up history is of the stage it was in.
+  const extras = extrasOf(jobId, app)
   app.stage_id = target.id
   app.status =
     target.key === 'hired' ? 'hired' : target.key === 'disqualified' ? 'rejected' : 'in_review'
   app.decided_at = target.final ? now() : undefined
   app.opened = true
+  if (from?.id !== target.id) {
+    logEvent(extras, 'stage_changed', {
+      from_stage: from?.name ?? '',
+      to_stage: target.name,
+    })
+  }
   return app
 }
 
@@ -470,6 +713,11 @@ createServer(async (req, res) => {
   }
 
   if (DELAY) await new Promise((r) => setTimeout(r, DELAY))
+  if (result.raw) {
+    res.writeHead(result.status, { 'Content-Type': result.type })
+    res.end(result.raw)
+    return
+  }
   res.writeHead(result.status, { 'Content-Type': 'application/json' })
   res.end(JSON.stringify(result.body))
 }).listen(PORT, () => {

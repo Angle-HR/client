@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, type HTMLAttributes, type ReactNode } from 'react'
+import { useState, type HTMLAttributes, type MouseEvent, type ReactNode } from 'react'
 
 import { TextButton } from '../button/text-button'
 import { MaskIcon } from '../icons/mask-icon'
@@ -270,7 +270,7 @@ function TableColumnLabels({ columns, action }: TableColumnLabelsProps) {
 
 /* ── Rows ──────────────────────────────────────────────────────────────── */
 
-type TableRowLayout = 'list' | 'short'
+type TableRowLayout = 'list' | 'candidates' | 'short'
 
 // Figma: hover fades in over 20ms (ease in) and out over 50ms (ease out).
 // Selected and hovered stacks the hover fill over the blue one.
@@ -289,12 +289,17 @@ const rowFillHover = {
 }
 const rowLayout: Record<TableRowLayout, string> = {
   list: 'h-[40px] gap-[2px] px-[16px]',
+  // Table/Candidates-Item, List (9598:455262): the same row, 12px in each side.
+  candidates: 'h-[40px] gap-[2px] px-[12px]',
   short: 'h-[40px] gap-[2px] px-[6px] rounded-lg-10',
 }
 
 interface TableRowProps extends HTMLAttributes<HTMLElement> {
   selected?: boolean
-  /** `list` is the table's row; `short` is the template picker's (10px corners, 6px sides). */
+  /**
+   * `list` is the jobs table's row; `candidates` the candidates table's (12px
+   * sides); `short` is the template picker's (10px corners, 6px sides).
+   */
   layout?: TableRowLayout
   /**
    * `button` for a row that is itself the control, like the template picker's
@@ -367,8 +372,8 @@ function TableLeadCell({
 
 interface TableTitleProps {
   children: ReactNode
-  /** Renders the title as a button, e.g. to open the row. */
-  onClick?: () => void
+  /** Renders the title as a button, e.g. to open the row. Gets the click, so Shift can be read. */
+  onClick?: (event: MouseEvent<HTMLButtonElement>) => void
   /** `fill` (the List row) takes the free width; `hug` (the short row) fits the text. */
   width?: 'fill' | 'hug'
 }
