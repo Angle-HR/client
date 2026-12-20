@@ -36,6 +36,7 @@ That's the jobs page's own `JobsTable`, with demo jobs. In Figma these component
 A `Table` holds `TableGroup`s. Each group starts with a `TableGroupHeader`; give the first one `columns={<TableColumnLabels columns={…} />}`. Rows use the same column widths, from `TABLE_COLUMNS`, so labels and cells line up.
 
 - `TableLeadCell` fills the free width. Its `control` (the checkbox) is hidden until the row is hovered, focused within or selected.
+- Not in Figma: while a menu or list opened from a row is up (its ··· menu, a right-click on the row, or Managed by), the row keeps its hover look and shows its checkbox, so it's clear which row the menu is for. It keys off the trigger's `aria-expanded="true"`, so any trigger in the row that sets it gets this.
 - `TableCell` with `width` is fixed; without it, it hugs, as the department chip does, which keeps the chip against the next column.
 - `TableCell text={…}` is plain text in the row's text style, cut off with "…".
 - `TableActionCell` with a `TableMoreButton` ends the row.

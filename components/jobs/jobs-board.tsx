@@ -11,10 +11,11 @@ import {
   dotted,
 } from '@/components/jobs/job-status'
 import { ManagersChip } from '@/components/jobs/managers-chip'
+import { ManagersPicker } from '@/components/jobs/managers-picker'
 import { Chip } from '@/components/ui'
 
 import type { JobGroup, SelectJob } from '@/components/jobs/jobs-table'
-import type { Job, JobStatus } from '@/lib/jobs/types'
+import type { Job, JobManager, JobStatus } from '@/lib/jobs/types'
 
 /**
  * The board (grid) view of the jobs page: a Kanban with one column per status.
@@ -41,6 +42,25 @@ interface JobsBoardProps {
   onOpen: (jobId: string) => void
   onMoveJob: (jobId: string, status: JobStatus) => void
   onOpenColumnMenu: (status: JobStatus, anchor: DOMRect) => void
+  /** The card whose job menu is open, so it keeps its hover look. */
+  menuJobId?: string | null
+  /**
+   * A right-click (or the keyboard's menu key) on a card: the list's job menu,
+   * opened at the point. Not in Figma, which has no menu on the card.
+   */
+  onOpenJobMenu?: (jobId: string, point: DOMRect) => void
+  /**
+   * Turns each card's Managed by chip into the list's picker, to add people
+   * (not in Figma, where the card's chip is plain; the user's call, 20 Dec).
+   */
+  managing?: Managing
+}
+
+/** Everyone who could manage a job, and what to do with the one picked. */
+interface Managing {
+  people: ReadonlyArray<JobManager>
+  onAdd: (jobId: string, person: JobManager) => void
+  onRemove?: (jobId: string, person: JobManager) => void
 }
 
 // Card surfaces. Each state stacks a wash over the card's own background the
@@ -57,6 +77,12 @@ const CARD_SURFACE = {
   lifted:
     'outline-border-light bg-[image:linear-gradient(var(--bg-transparent-lighter),var(--bg-transparent-lighter))]',
   liftedSelected:
+    'outline-transparent bg-[image:linear-gradient(var(--bg-transparent-light),var(--bg-transparent-light)),linear-gradient(var(--color-blue-alpha-5),var(--color-blue-alpha-5))]',
+  // While its job menu is open the card keeps its Hover look, as a list row
+  // does (not in Figma; the user's call, 20 Dec).
+  menuOpen:
+    'outline-border-light bg-[image:linear-gradient(var(--bg-transparent-lighter),var(--bg-transparent-lighter))]',
+  menuOpenSelected:
     'outline-transparent bg-[image:linear-gradient(var(--bg-transparent-light),var(--bg-transparent-light)),linear-gradient(var(--color-blue-alpha-5),var(--color-blue-alpha-5))]',
 }
 
@@ -82,6 +108,10 @@ type JobCardProps =
       onSelect: SelectJob
       onOpen: (jobId: string) => void
       drag: CardDrag
+      /** Its job menu is open. */
+      menuOpen?: boolean
+      onOpenMenu?: (jobId: string, point: DOMRect) => void
+      managing?: Managing
       lifted?: false
     }
   | {
@@ -99,9 +129,14 @@ function JobCard(props: JobCardProps) {
       : CARD_SURFACE.lifted
     : props.dragging
       ? CARD_SURFACE.placeholder
-      : selected
-        ? CARD_SURFACE.selected
-        : CARD_SURFACE.rest
+      : props.menuOpen
+        ? selected
+          ? CARD_SURFACE.menuOpenSelected
+          : CARD_SURFACE.menuOpen
+        : selected
+          ? CARD_SURFACE.selected
+          : CARD_SURFACE.rest
+  const live = props.lifted ? null : props
   const className = `flex w-full shrink-0 rounded-lg-10 bg-bg-secondary p-[4px] shadow-slots-xsmall outline-[0.5px] -outline-offset-[0.5px] transition-colors select-none ${surface}`
   const content = (
     <div
@@ -110,9 +145,37 @@ function JobCard(props: JobCardProps) {
       {/* Figma trims the title to its cap height: a 19px box with the text
             sitting 1px above centre. */}
       <h3 className="flex h-[19px] w-full items-center px-[2px] pb-[2px]">
-        <span className="truncate text-body-s leading-19_5 font-medium text-text-primary">
-          {job.title}
-        </span>
+        {live ? (
+          // The card's own control: a card can't be a button with the Managed
+          // by button inside it, so the title is the button, and a click
+          // anywhere on the card still opens the job (the article's onClick).
+          <button
+            type="button"
+            aria-pressed={selected}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                event.preventDefault()
+                live.onOpen(job.id)
+              } else if (event.key === ' ') {
+                // Space picks, as a tick box would; Shift+Space picks a run.
+                event.preventDefault()
+                if (event.shiftKey) live.onSelect(job.id, { range: live.anySelected && !selected })
+                else live.onSelect(job.id, { range: false })
+              }
+            }}
+            // A button clicks on Space's keyup; the keydown above already picked.
+            onKeyUp={(event) => {
+              if (event.key === ' ') event.preventDefault()
+            }}
+            className="min-w-0 cursor-grab truncate text-left text-body-s leading-19_5 font-medium text-text-primary outline-none"
+          >
+            {job.title}
+          </button>
+        ) : (
+          <span className="truncate text-body-s leading-19_5 font-medium text-text-primary">
+            {job.title}
+          </span>
+        )}
       </h3>
       <Chip
         tone="secondary"
@@ -130,7 +193,17 @@ function JobCard(props: JobCardProps) {
         aria-label={`${job.totalApplicants} applicants, ${job.newApplicants} new`}
         icon={<ChipGlyph name="users-solid" />}
       />
-      <ManagersChip managers={job.managers} />
+      {live?.managing ? (
+        <ManagersPicker
+          managers={job.managers}
+          people={live.managing.people}
+          creatorId={job.createdBy.id}
+          onAdd={(person) => live.managing?.onAdd(job.id, person)}
+          onRemove={(person) => live.managing?.onRemove?.(job.id, person)}
+        />
+      ) : (
+        <ManagersChip managers={job.managers} />
+      )}
       <Chip
         fill="transparent"
         label={formatPostedDate(job.postedAt)}
@@ -140,34 +213,45 @@ function JobCard(props: JobCardProps) {
   )
 
   if (props.lifted) return <div className={className}>{content}</div>
-  const { onSelect, onOpen, anySelected, drag } = props
+  const { onSelect, onOpen, drag, onOpenMenu } = props
   // Shift picks: a run from the last picked card, or this card alone when
   // nothing is picked yet; a picked card is unpicked.
-  const pick = () => onSelect(job.id, { range: anySelected && !selected })
+  const pick = () => onSelect(job.id, { range: props.anySelected && !selected })
 
   return (
     // The hairline is an inset outline so it takes no layout space, like the
     // Figma stroke it stands for.
     <article
-      aria-pressed={selected}
-      role="button"
-      tabIndex={0}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter') {
-          event.preventDefault()
-          onOpen(job.id)
-        } else if (event.key === ' ') {
-          // Space picks, as a tick box would; Shift+Space picks a run.
-          event.preventDefault()
-          if (event.shiftKey) pick()
-          else onSelect(job.id, { range: false })
-        }
-      }}
+      aria-label={job.title}
       // Shift would also stretch the page's text selection to the click.
       onMouseDown={(event: MouseEvent<HTMLElement>) => {
         if (event.shiftKey) event.preventDefault()
       }}
-      onClick={(event) => (event.shiftKey ? pick() : onOpen(job.id))}
+      onClick={(event) => {
+        const target = event.target as HTMLElement
+        // Clicks from a popup it opened (portalled, but they still bubble up
+        // the React tree) and from the card's other controls are theirs.
+        if (!event.currentTarget.contains(target)) return
+        const control = target.closest('button, a, input, label')
+        if (control && !control.matches('h3 > button')) return
+        if (event.shiftKey) pick()
+        else onOpen(job.id)
+      }}
+      // A right-click, or a two-finger click on a trackpad, opens the job's
+      // menu (the list's ··· menu) at the pointer in place of the browser's.
+      // The keyboard's menu key has no pointer: it opens just inside the card.
+      onContextMenu={
+        onOpenMenu
+          ? (event) => {
+              event.preventDefault()
+              const card = event.currentTarget.getBoundingClientRect()
+              const keyed = event.clientX === 0 && event.clientY === 0
+              const x = keyed ? card.left + 12 : event.clientX
+              const y = keyed ? card.top + 12 : event.clientY
+              onOpenMenu(job.id, new DOMRect(x, y, 0, 0))
+            }
+          : undefined
+      }
       {...drag}
       className={`${className} cursor-grab`}
     >
@@ -187,6 +271,9 @@ interface BoardColumnProps {
   active: boolean
   menuOpen: boolean
   onOpenMenu: (status: JobStatus, anchor: DOMRect) => void
+  menuJobId?: string | null
+  onOpenJobMenu?: (jobId: string, point: DOMRect) => void
+  managing?: Managing
   onSelect: SelectJob
   onOpen: (jobId: string) => void
   drop: ReturnType<ReturnType<typeof useBoardDrag>['columnProps']>
@@ -201,6 +288,9 @@ function BoardColumn({
   active,
   menuOpen,
   onOpenMenu,
+  menuJobId,
+  onOpenJobMenu,
+  managing,
   onSelect,
   onOpen,
   drop,
@@ -258,6 +348,9 @@ function BoardColumn({
             onSelect={onSelect}
             onOpen={onOpen}
             drag={cardDrag(job.id)}
+            menuOpen={menuJobId === job.id}
+            onOpenMenu={onOpenJobMenu}
+            managing={managing}
           />
         ))}
 
@@ -275,6 +368,9 @@ function JobsBoard({
   onOpen,
   onMoveJob,
   onOpenColumnMenu,
+  menuJobId = null,
+  onOpenJobMenu,
+  managing,
 }: JobsBoardProps) {
   const board = useBoardDrag({ onDrop: (jobId, status) => onMoveJob(jobId, status as JobStatus) })
   const lifted = board.liftedId
@@ -299,6 +395,9 @@ function JobsBoard({
             active={board.over === group.status || board.landed === group.status}
             menuOpen={menuStatus === group.status}
             onOpenMenu={onOpenColumnMenu}
+            menuJobId={menuJobId}
+            onOpenJobMenu={onOpenJobMenu}
+            managing={managing}
             onSelect={onSelect}
             onOpen={onOpen}
             drop={board.columnProps(group.status)}

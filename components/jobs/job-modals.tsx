@@ -225,13 +225,18 @@ function AssignJobsModal({ me, people: members, current, onSave, onClose }: Assi
           label="Assign to"
           placeholder="Search for an option..."
           multiple
-          listSearchPlaceholder="Assign to…"
+          // Figma's Floating Input search (7964:213037).
+          listSearchPlaceholder="Search…"
+          listSearchLabel="Search people"
           selectionStyle="chip"
           // The design ends at this row: there is no invite flow behind it yet.
+          // Its section title is Figma's placeholder "Menu section Title"
+          // here; the Managed by list's Figma calls the same section "Add".
           footerAction={{
             label: 'Invite new team members',
             icon: <DashboardIcon name="user-plus-solid" size={14} />,
             onClick: () => {},
+            section: 'Add',
           }}
           options={people.map((person) => ({
             value: person.name,

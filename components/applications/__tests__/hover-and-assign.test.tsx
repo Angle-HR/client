@@ -91,32 +91,48 @@ describe('jobs Filter menu: each field opens beside the menu on hover', () => {
 
   const list = (name: string) => screen.queryByRole('listbox', { name }) as HTMLElement | null
 
-  it('opens a long list (Team) after a short rest, without moving focus', () => {
+  // jsdom does no layout: the open list is placed left of the menu by hand.
+  const placeList = (name: string) => {
+    const box = list(name)!.closest<HTMLElement>('.absolute')!
+    box.getBoundingClientRect = () => new DOMRect(0, 0, 178, 300)
+    return box
+  }
+  const move = (el: HTMLElement, x: number, y: number) =>
+    fireEvent.pointerMove(el, { pointerType: 'mouse', clientX: x, clientY: y })
+
+  it('opens a long list (Team) as soon as the pointer reaches it, without moving focus', () => {
     const { row, hover } = open()
     hover(row(/Team/))
-    expect(list('Team')).toBeNull()
-    act(() => vi.advanceTimersByTime(100))
     expect(list('Team')).not.toBeNull()
     expect(list('Team')!.contains(document.activeElement)).toBe(false)
   })
 
-  it('waits a little longer before switching, so the pointer can cut across rows', () => {
-    const { row, hover } = open()
-    hover(row(/Team/))
-    act(() => vi.advanceTimersByTime(100))
-    hover(row(/Managed by/))
-    act(() => vi.advanceTimersByTime(200))
-    expect(list('Team')).not.toBeNull()
-    act(() => vi.advanceTimersByTime(100))
+  it('switches at once going up and down the menu', () => {
+    const { row } = open()
+    move(row(/Team/), 300, 100)
+    placeList('Team')
+    move(row(/Managed by/), 300, 160)
     expect(list('Team')).toBeNull()
     expect(list('Managed by')).not.toBeNull()
   })
 
+  it('holds the open list while the pointer heads into it, and switches if it stops', () => {
+    const { row } = open()
+    move(row(/Team/), 300, 100)
+    placeList('Team')
+    // Down and to the left, towards the list: cutting across Managed by.
+    move(row(/Managed by/), 280, 120)
+    act(() => vi.advanceTimersByTime(299))
+    expect(list('Team')).not.toBeNull()
+    act(() => vi.advanceTimersByTime(1))
+    expect(list('Managed by')).not.toBeNull()
+  })
+
   it('keeps the open list once the pointer is in it', () => {
-    const { row, hover } = open()
-    hover(row(/Team/))
-    act(() => vi.advanceTimersByTime(100))
-    hover(row(/Location/))
+    const { row } = open()
+    move(row(/Team/), 300, 100)
+    placeList('Team')
+    move(row(/Location/), 280, 120)
     fireEvent.pointerEnter(list('Team')!.closest('.absolute')!)
     act(() => vi.advanceTimersByTime(500))
     expect(list('Team')).not.toBeNull()
@@ -133,7 +149,6 @@ describe('jobs Filter menu: each field opens beside the menu on hover', () => {
   it('opens Created on as the calendar', () => {
     const { row, hover } = open()
     hover(row(/Created on/))
-    act(() => vi.advanceTimersByTime(100))
     expect(screen.getByRole('group', { name: 'Created on' })).toBeInTheDocument()
   })
 })

@@ -27,7 +27,7 @@ function job(id: string, title: string, status: JobStatus): Job {
   }
 }
 
-function renderTable() {
+function renderTable(overrides: Partial<JobsTableProps> = {}) {
   const props: JobsTableProps = {
     groups: [
       {
@@ -41,6 +41,7 @@ function renderTable() {
     onSelect: vi.fn(),
     onOpenMenu: vi.fn(),
     onOpenJob: vi.fn(),
+    ...overrides,
   }
   render(<JobsTable {...props} />)
   return props
@@ -103,5 +104,91 @@ describe('Jobs table: right-click', () => {
       true,
     )
     expect(onOpenJob).not.toHaveBeenCalled()
+  })
+})
+
+describe('Jobs table: dragging rows to another group (after Linear; not in Figma)', () => {
+  // jsdom does no layout, so the hit test is told what is under the pointer.
+  let under: Element | null = null
+  Object.defineProperty(document, 'elementsFromPoint', {
+    configurable: true,
+    value: () => (under ? [under] : []),
+  })
+  const group = (status: string) =>
+    document.querySelector<HTMLElement>(`[data-board-column="${status}"]`)!
+  const pill = () => document.querySelector<HTMLElement>('[data-board-lifted]')
+  function dragTo(from: HTMLElement, target: Element | null) {
+    fireEvent.pointerDown(from, {
+      button: 0,
+      pointerId: 1,
+      pointerType: 'mouse',
+      clientX: 100,
+      clientY: 100,
+    })
+    under = target
+    fireEvent.pointerMove(window, { pointerId: 1, clientX: 140, clientY: 160 })
+  }
+  const release = () => fireEvent.pointerUp(window, { pointerId: 1 })
+
+  it('a held row shows a pill with its status glyph and title, and lights up the group under it', () => {
+    renderTable({ onMoveJobs: vi.fn() })
+    dragTo(row('UX Researcher'), group('open'))
+    expect(pill()).toHaveTextContent('UX Researcher')
+    expect(group('open')).toHaveClass('bg-bg-table-open')
+    expect(group('paused').className).not.toMatch(/bg-bg-table-/)
+    release()
+  })
+
+  it('letting go over another group moves the job there', () => {
+    const onMoveJobs = vi.fn()
+    renderTable({ onMoveJobs })
+    dragTo(row('UX Researcher'), group('open'))
+    release()
+    expect(onMoveJobs).toHaveBeenCalledWith(['j3'], 'open')
+  })
+
+  it('a ticked row takes every ticked job, and the pill counts them', () => {
+    const onMoveJobs = vi.fn()
+    renderTable({ onMoveJobs, selectedIds: new Set(['j1', 'j2']) })
+    dragTo(row('Product Manager'), group('paused'))
+    expect(pill()).toHaveTextContent('2 jobs')
+    release()
+    expect(onMoveJobs).toHaveBeenCalledWith(['j1', 'j2'], 'paused')
+  })
+
+  it('an unticked row goes alone, whatever else is ticked', () => {
+    const onMoveJobs = vi.fn()
+    renderTable({ onMoveJobs, selectedIds: new Set(['j1', 'j2']) })
+    dragTo(row('UX Researcher'), group('open'))
+    release()
+    expect(onMoveJobs).toHaveBeenCalledWith(['j3'], 'open')
+  })
+
+  it('does nothing over its own group, or after Escape', () => {
+    const onMoveJobs = vi.fn()
+    renderTable({ onMoveJobs })
+    dragTo(row('UX Researcher'), group('paused'))
+    release()
+    dragTo(row('UX Researcher'), group('open'))
+    fireEvent.keyDown(window, { key: 'Escape' })
+    release()
+    expect(onMoveJobs).not.toHaveBeenCalled()
+  })
+
+  it('the click that ends a drag does not open the job', () => {
+    const onOpenJob = vi.fn()
+    renderTable({ onMoveJobs: vi.fn(), onOpenJob })
+    dragTo(row('UX Researcher'), group('open'))
+    release()
+    fireEvent.click(row('UX Researcher'))
+    expect(onOpenJob).not.toHaveBeenCalled()
+  })
+
+  it('rows stay put, and keep their text selectable, without onMoveJobs', () => {
+    renderTable()
+    expect(row('UX Researcher')).not.toHaveClass('select-none')
+    expect(document.querySelector('[data-board-column]')).toBeNull()
+    dragTo(row('UX Researcher'), null)
+    expect(pill()).toBeNull()
   })
 })

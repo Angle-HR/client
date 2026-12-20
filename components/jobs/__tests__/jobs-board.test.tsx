@@ -55,8 +55,7 @@ function renderBoard(props: Partial<JobsBoardProps> = {}) {
 }
 
 const column = (label: string) => screen.getByRole('region', { name: label })
-const card = (title: string) =>
-  screen.getAllByRole('button', { name: new RegExp(title) }).find((el) => el.tagName === 'ARTICLE')!
+const card = (title: string) => screen.getByRole('article', { name: title })
 const lifted = () => document.querySelector<HTMLElement>('[data-board-lifted]')
 const shield = () => document.querySelector<HTMLElement>('[data-board-shield]')
 
@@ -88,6 +87,52 @@ function release() {
   fireEvent.pointerUp(window, { pointerId: 1 })
 }
 
+describe('Jobs board: the job menu on a card (the list’s, not in Figma)', () => {
+  it('a right-click opens it at the pointer in place of the browser’s menu', () => {
+    const onOpenJobMenu = vi.fn()
+    const { onOpen } = renderBoard({ onOpenJobMenu })
+    const proceeded = fireEvent.contextMenu(card('UX Researcher'), { clientX: 220, clientY: 140 })
+    expect(proceeded).toBe(false)
+    expect(onOpenJobMenu).toHaveBeenCalledTimes(1)
+    const [id, point] = onOpenJobMenu.mock.calls[0]!
+    expect(id).toBe('j3')
+    expect([point.left, point.top]).toEqual([220, 140])
+    expect(onOpen).not.toHaveBeenCalled()
+  })
+
+  it('the keyboard’s menu key (no pointer) opens it just inside the card', () => {
+    const onOpenJobMenu = vi.fn()
+    renderBoard({ onOpenJobMenu })
+    fireEvent.contextMenu(card('UX Researcher'), { clientX: 0, clientY: 0 })
+    const [, point] = onOpenJobMenu.mock.calls[0]!
+    // jsdom's card box is at 0,0.
+    expect([point.left, point.top]).toEqual([12, 12])
+  })
+
+  it('leaves the browser’s menu alone when there is no job menu', () => {
+    renderBoard()
+    expect(fireEvent.contextMenu(card('UX Researcher'))).toBe(true)
+  })
+
+  it('keeps the card in its Hover look while its menu is open, picked or not', () => {
+    renderBoard({ menuJobId: 'j3', onOpenJobMenu: vi.fn() })
+    for (const token of CARD_SURFACE.menuOpen.split(' ')) {
+      expect(card('UX Researcher')).toHaveClass(token)
+    }
+    expect(CARD_SURFACE.menuOpen).not.toMatch(/hover:/)
+    for (const token of CARD_SURFACE.rest.split(' ')) {
+      expect(card('Visual Designer')).toHaveClass(token)
+    }
+  })
+
+  it('a picked card keeps the picked Hover look while its menu is open', () => {
+    renderBoard({ menuJobId: 'j3', selectedIds: new Set(['j3']), onOpenJobMenu: vi.fn() })
+    for (const token of CARD_SURFACE.menuOpenSelected.split(' ')) {
+      expect(card('UX Researcher')).toHaveClass(token)
+    }
+  })
+})
+
 describe('Jobs board: clicks and Shift', () => {
   it('a press that hardly moves is a click: it opens the job and picks nothing', () => {
     const { onSelect, onOpen } = renderBoard()
@@ -115,12 +160,16 @@ describe('Jobs board: clicks and Shift', () => {
     expect(onSelect).toHaveBeenLastCalledWith('j1', { range: false })
   })
 
-  it('Enter opens the job, Space picks it', () => {
+  it('Enter opens the job, Space picks it (on its title, the card’s button)', () => {
     const { onSelect, onOpen } = renderBoard()
-    fireEvent.keyDown(card('Visual Designer'), { key: 'Enter' })
+    const title = (name: string) => within(card(name)).getByRole('button', { name })
+    expect(title('Visual Designer')).toHaveAttribute('aria-pressed', 'false')
+    fireEvent.keyDown(title('Visual Designer'), { key: 'Enter' })
     expect(onOpen).toHaveBeenCalledWith('j1')
-    fireEvent.keyDown(card('Product Manager'), { key: ' ' })
+    fireEvent.keyDown(title('Product Manager'), { key: ' ' })
     expect(onSelect).toHaveBeenLastCalledWith('j2', { range: false })
+    // Space's keyup would click the button and open the job too.
+    expect(fireEvent.keyUp(title('Product Manager'), { key: ' ' })).toBe(false)
   })
 
   it('Shift on a press does not stretch the page’s text selection', () => {
@@ -390,5 +439,48 @@ describe('Jobs board: scrolls by itself near its edges while a card is held', ()
     setUp()
     scrollLeft = 2000
     expect(2000 - holdAt(10, 1000)).toBeGreaterThan(1000)
+  })
+})
+
+describe('Jobs board: Managed by on a card adds people, as in the list (not in Figma)', () => {
+  const BOB = { id: 'u-bob', name: 'Bob Okafor', colour: 'yellow' as const }
+  const managing = () => ({ people: [ME, BOB], onAdd: vi.fn() })
+
+  it('the chip opens the list; picking someone adds them, and the job stays shut', () => {
+    const m = managing()
+    const { onOpen } = renderBoard({ managing: m })
+    const chip = within(card('Visual Designer')).getByRole('button', {
+      name: 'Managed by Alice Morgan. Add a manager',
+    })
+    fireEvent.click(chip)
+    expect(chip).toHaveAttribute('aria-expanded', 'true')
+    const list = screen.getByRole('listbox', { name: 'Managed by' })
+    // Alice already manages it, so only Bob is offered.
+    fireEvent.click(within(list).getByRole('option', { name: /Bob Okafor/ }))
+    expect(m.onAdd).toHaveBeenCalledWith('j1', BOB)
+    expect(onOpen).not.toHaveBeenCalled()
+  })
+
+  it('a press in the list does not start a drag of the card', () => {
+    renderBoard({ managing: managing() })
+    fireEvent.click(within(card('Visual Designer')).getByRole('button', { name: /^Managed by/ }))
+    const option = screen.getByRole('option', { name: /Bob Okafor/ })
+    fireEvent.pointerDown(option, {
+      button: 0,
+      pointerId: 1,
+      pointerType: 'mouse',
+      clientX: 10,
+      clientY: 10,
+    })
+    fireEvent.pointerMove(window, { pointerId: 1, clientX: 80, clientY: 90 })
+    expect(lifted()).toBeNull()
+    fireEvent.pointerUp(window, { pointerId: 1 })
+  })
+
+  it('stays a plain chip without managing, and on the copy in hand', () => {
+    renderBoard()
+    expect(
+      within(card('Visual Designer')).queryByRole('button', { name: /^Managed by/ }),
+    ).toBeNull()
   })
 })

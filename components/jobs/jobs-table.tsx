@@ -3,6 +3,7 @@
 import { useRef, useState } from 'react'
 
 import { DashboardIcon } from '@/components/dashboard/nav-config'
+import { useBoardDrag } from '@/components/jobs/board-drag'
 import { JOB_STATUS_META, formatPostedDate, dotted } from '@/components/jobs/job-status'
 import { ManagersChip } from '@/components/jobs/managers-chip'
 import { ManagersPicker } from '@/components/jobs/managers-picker'
@@ -29,6 +30,14 @@ import type { Job, JobManager, JobStatus } from '@/lib/jobs/types'
  * column labels riding on the first group's header. Built from the design
  * system's Table (components/ui/table, Figma Table/Job-Title 6970:149719 and
  * Table/Jobs-Item 6970:150550).
+ *
+ * Not in Figma (the user's call, 20 Dec, after Linear): a row can be dragged
+ * to another group to change its status. A small pill with the status glyph
+ * and title follows the pointer; dragging a ticked row takes every ticked job
+ * ("3 jobs"). The group under the pointer takes its status tint, as a board
+ * column does in Figma's "On drag to the destination", and keeps it after the
+ * drop until the pointer leaves. Where the job lands in the group is set by
+ * the list's order, as on the board.
  */
 
 interface JobGroup {
@@ -58,6 +67,10 @@ interface JobsTableProps {
   people?: ReadonlyArray<JobManager>
   /** Someone picked from a job's Managed by list. Without it the chip is plain. */
   onAddManager?: AddManager
+  /** Someone unticked in a job's Managed by list. */
+  onRemoveManager?: AddManager
+  /** Rows dropped on another group. Unset, rows can't be dragged. */
+  onMoveJobs?: (jobIds: string[], status: JobStatus) => void
 }
 
 type AddManager = (jobId: string, person: JobManager) => void
@@ -71,6 +84,25 @@ interface JobRowProps {
   onOpenJob: OpenJob
   people: ReadonlyArray<JobManager>
   onAddManager?: AddManager
+  onRemoveManager?: AddManager
+  drag?: RowDrag
+}
+
+type RowDrag = ReturnType<ReturnType<typeof useBoardDrag>['cardProps']>
+
+/** The copy that follows the pointer while rows are dragged (after Linear; not in Figma). */
+function JobDragPill({ job, count }: { job: Job; count: number }) {
+  const meta = JOB_STATUS_META[job.status]
+  return (
+    <div className="flex h-[32px] max-w-[320px] items-center gap-[6px] rounded-lg-10 bg-bg-primary px-[10px] shadow-md outline-[0.5px] -outline-offset-[0.5px] outline-border-transparent-medium">
+      <span className={`inline-flex shrink-0 ${meta.iconClass}`}>
+        <DashboardIcon name={meta.icon} size={14} />
+      </span>
+      <span className="truncate text-body-s leading-19_5 font-medium text-text-primary">
+        {count > 1 ? `${count} jobs` : job.title}
+      </span>
+    </div>
+  )
 }
 
 const [managedBy, location, totalApplicants, newApplicants, datePosted] = TABLE_COLUMNS.jobs
@@ -84,6 +116,8 @@ function JobRow({
   onOpenJob,
   people,
   onAddManager,
+  onRemoveManager,
+  drag,
 }: JobRowProps) {
   // The checkbox's change event does not carry modifier keys, so the click
   // that precedes it records whether Shift was down.
@@ -110,7 +144,9 @@ function JobRow({
         event.preventDefault()
         onOpenMenu(job.id, new DOMRect(event.clientX, event.clientY, 0, 0), true)
       }}
-      className="cursor-pointer"
+      {...drag}
+      // Dragging the row would otherwise select its text.
+      className={`cursor-pointer ${drag ? 'select-none' : ''}`}
     >
       <TableLeadCell
         selected={selected}
@@ -150,12 +186,13 @@ function JobRow({
         />
       </TableCell>
       <TableCell width={managedBy.width}>
-        {onAddManager && job.managers.length > 0 ? (
+        {onAddManager ? (
           <ManagersPicker
             managers={job.managers}
             people={people}
             creatorId={job.createdBy.id}
             onAdd={(person) => onAddManager(job.id, person)}
+            onRemove={onRemoveManager ? (person) => onRemoveManager(job.id, person) : undefined}
           />
         ) : (
           <ManagersChip managers={job.managers} />
@@ -185,8 +222,23 @@ function JobsTable({
   onOpenJob,
   people = [],
   onAddManager,
+  onRemoveManager,
+  onMoveJobs,
 }: JobsTableProps) {
   const [collapsed, setCollapsed] = useState<ReadonlySet<JobStatus>>(new Set())
+  // A ticked row brings the other ticked jobs with it.
+  const movingIds = (jobId: string) =>
+    selectedIds.has(jobId) && selectedIds.size > 1 ? [...selectedIds] : [jobId]
+  const board = useBoardDrag({
+    onDrop: (jobId, status) => onMoveJobs?.(movingIds(jobId), status as JobStatus),
+    enabled: Boolean(onMoveJobs),
+    // The pointer sits 16px into the pill, level with its middle.
+    grabAt: { x: 16, y: 16 },
+    fitContent: true,
+  })
+  const lifted = board.liftedId
+    ? groups.flatMap((group) => group.jobs).find((job) => job.id === board.liftedId)
+    : undefined
 
   function toggleGroup(status: JobStatus) {
     setCollapsed((previous) => {
@@ -202,8 +254,13 @@ function JobsTable({
     <Table aria-label="Jobs" className="min-w-[900px]">
       {groups.map((group, index) => {
         const isCollapsed = collapsed.has(group.status)
+        const active = board.over === group.status || board.landed === group.status
         return (
-          <TableGroup key={group.status}>
+          <TableGroup
+            key={group.status}
+            {...(onMoveJobs ? board.columnProps(group.status) : {})}
+            className={`flex flex-col transition-colors ${active ? JOB_STATUS_META[group.status].tintClass : ''}`}
+          >
             <TableGroupHeader
               type={group.status}
               label={JOB_STATUS_META[group.status].label}
@@ -211,6 +268,8 @@ function JobsTable({
               collapsed={isCollapsed}
               columns={index === 0 ? <TableColumnLabels columns={TABLE_COLUMNS.jobs} /> : null}
               onToggle={() => toggleGroup(group.status)}
+              // Held over or just dropped on: the header in its Hover tint.
+              state={active ? 'hover' : undefined}
             />
             {isCollapsed
               ? null
@@ -225,11 +284,16 @@ function JobsTable({
                     onOpenJob={onOpenJob}
                     people={people}
                     onAddManager={onAddManager}
+                    onRemoveManager={onRemoveManager}
+                    drag={onMoveJobs ? board.cardProps(job.id, group.status) : undefined}
                   />
                 ))}
           </TableGroup>
         )
       })}
+      {board.renderLayer(
+        lifted ? <JobDragPill job={lifted} count={movingIds(lifted.id).length} /> : null,
+      )}
     </Table>
   )
 }

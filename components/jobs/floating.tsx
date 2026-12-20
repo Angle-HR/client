@@ -1,6 +1,7 @@
 'use client'
 
 import {
+  useCallback,
   useEffect,
   useEffectEvent,
   useLayoutEffect,
@@ -176,5 +177,50 @@ function Floating({
   )
 }
 
-export { Floating, atPointer, clampLeft, toAnchor }
+interface Point {
+  x: number
+  y: number
+}
+
+/**
+ * How long a side list (the Filter's fields, a menu's Change status) stays
+ * open while the pointer, on another row, is heading into it. Without that
+ * aim the next row's list opens at once.
+ */
+const FLYOUT_AIM_MS = 300
+
+/**
+ * Whether a pointer moving `from` → `to` is heading into `list` (a side list
+ * beside the menu), as macOS and Linear menus tell: carried on in a straight
+ * line it would reach the list's near edge within its height. Moving straight
+ * up or down the menu, or away from the list, is not.
+ */
+function headingInto(from: Point, to: Point, list: AnchorRect, slack = 8): boolean {
+  const edge = list.right <= to.x ? list.right : list.left >= to.x ? list.left : null
+  // Already over it, side to side.
+  if (edge === null) return true
+  const dx = to.x - from.x
+  if (dx === 0 || Math.sign(edge - to.x) !== Math.sign(dx)) return false
+  const y = to.y + ((edge - to.x) * (to.y - from.y)) / dx
+  return y >= list.top - slack && y <= list.bottom + slack
+}
+
+/**
+ * The pointer's last few positions: the direction from the oldest smooths
+ * out a single pointermove that only went straight down.
+ */
+function usePointerTrail(): (event: { clientX: number; clientY: number }) => {
+  from: Point
+  to: Point
+} {
+  const trail = useRef<Point[]>([])
+  return useCallback((event) => {
+    const to = { x: event.clientX, y: event.clientY }
+    trail.current.push(to)
+    if (trail.current.length > 4) trail.current.shift()
+    return { from: trail.current[0] ?? to, to }
+  }, [])
+}
+
+export { FLYOUT_AIM_MS, Floating, atPointer, clampLeft, headingInto, toAnchor, usePointerTrail }
 export type { AnchorRect, FloatingProps }

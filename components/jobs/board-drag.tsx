@@ -60,7 +60,8 @@ interface Lifted {
   id: string
   /** The column it was picked up from. */
   from: string
-  width: number
+  /** The card's width, or none when the copy is its own size (a list row's pill). */
+  width?: number
   /** `drag` while held; `settle` while it glides into its slot. */
   phase: 'drag' | 'settle'
 }
@@ -174,9 +175,23 @@ interface BoardDragOptions {
    * frame later, and the row would trail the cards.
    */
   onAutoScroll?: () => void
+  /**
+   * The point in the copy kept under the pointer. Unset, it's where the card
+   * was grabbed. A list row's small pill sets one, since the row is far
+   * wider than the pill.
+   */
+  grabAt?: { x: number; y: number }
+  /** The copy takes its own width rather than the card's. */
+  fitContent?: boolean
 }
 
-function useBoardDrag({ onDrop, enabled = true, onAutoScroll }: BoardDragOptions) {
+function useBoardDrag({
+  onDrop,
+  enabled = true,
+  onAutoScroll,
+  grabAt,
+  fitContent = false,
+}: BoardDragOptions) {
   const [lifted, setLifted] = useState<Lifted | null>(null)
   const [over, setOver] = useState<string | null>(null)
   const [landed, setLanded] = useState<string | null>(null)
@@ -247,7 +262,7 @@ function useBoardDrag({ onDrop, enabled = true, onAutoScroll }: BoardDragOptions
     setLifted({
       id: p.id,
       from: p.from,
-      width: p.card.getBoundingClientRect().width,
+      width: fitContent ? undefined : p.card.getBoundingClientRect().width,
       phase: 'drag',
     })
     p.frame = requestAnimationFrame(tick)
@@ -323,7 +338,10 @@ function useBoardDrag({ onDrop, enabled = true, onAutoScroll }: BoardDragOptions
 
   function onPointerDown(event: PointerEvent<HTMLElement>, id: string, from: string): void {
     if (!enabled || event.button !== 0 || event.pointerType === 'touch' || press.current) return
-    // Links and form controls inside the card keep their own presses.
+    // Links and form controls inside the card keep their own presses, and so
+    // do popups it opened (a menu, the Managed by list): they are portalled
+    // out of the card, but React still bubbles their presses up to it.
+    if (!event.currentTarget.contains(event.target as Node)) return
     if ((event.target as Element).closest('a, input, label, textarea, select')) return
     const card = event.currentTarget
     const rect = card.getBoundingClientRect()
@@ -364,8 +382,8 @@ function useBoardDrag({ onDrop, enabled = true, onAutoScroll }: BoardDragOptions
       card,
       startX: event.clientX,
       startY: event.clientY,
-      grabX: event.clientX - rect.left,
-      grabY: event.clientY - rect.top,
+      grabX: grabAt ? grabAt.x : event.clientX - rect.left,
+      grabY: grabAt ? grabAt.y : event.clientY - rect.top,
       x: event.clientX,
       y: event.clientY,
       started: false,
@@ -440,8 +458,8 @@ function useBoardDrag({ onDrop, enabled = true, onAutoScroll }: BoardDragOptions
           ref={layer}
           aria-hidden="true"
           data-board-lifted=""
-          className="pointer-events-none fixed top-0 left-0 z-[61] will-change-transform"
-          style={{ width: lifted.width }}
+          className={`pointer-events-none fixed top-0 left-0 z-[61] will-change-transform ${lifted.width === undefined ? 'w-max' : ''}`}
+          style={lifted.width === undefined ? undefined : { width: lifted.width }}
         >
           {card}
         </div>

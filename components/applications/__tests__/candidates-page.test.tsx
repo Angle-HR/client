@@ -94,13 +94,14 @@ function listRequests(): Call[] {
   return calls.filter((call) => call.url === `/jobs/${JOB}/applications`)
 }
 
-function renderPage(): void {
+function renderPage(): QueryClient {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={client}>
       <ApplicationsView jobId={JOB} />
     </QueryClientProvider>,
   )
+  return client
 }
 
 async function openCandidate(name: string): Promise<HTMLElement> {
@@ -678,5 +679,28 @@ describe('candidate panel: laid out as Figma 10670:729527', () => {
     expect(
       await screen.findByRole('dialog', { name: /send mail to anna bell/i }),
     ).toBeInTheDocument()
+  })
+})
+
+describe('the Team picker', () => {
+  afterEach(() => {
+    ROUTES['/hiring/people'] = []
+  })
+
+  it('saves the team, and the jobs lists fetch again, since they show it as Managed by', async () => {
+    ROUTES['/hiring/people'] = [{ user_id: 'u2', name: 'Bob Okafor' }]
+    const client = renderPage()
+    // A jobs list already in the cache, as after visiting the jobs page.
+    client.setQueryData(['jobs', 'list', {}], [])
+    fireEvent.click(await screen.findByRole('button', { name: /^Team: .*Change team$/ }))
+    fireEvent.click(await screen.findByRole('option', { name: /Bob Okafor/ }))
+    await waitFor(() =>
+      expect(
+        calls.some((call) => call.method === 'put' && call.url === `/jobs/${JOB}/members`),
+      ).toBe(true),
+    )
+    await waitFor(() =>
+      expect(client.getQueryState(['jobs', 'list', {}])?.isInvalidated).toBe(true),
+    )
   })
 })

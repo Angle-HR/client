@@ -1,13 +1,28 @@
 'use client'
 
-import { type ReactNode } from 'react'
+import {
+  useEffect,
+  useRef,
+  useState,
+  type MouseEvent,
+  type PointerEvent,
+  type ReactNode,
+} from 'react'
 
 import { DashboardIcon } from '@/components/dashboard/nav-config'
-import { Floating, atPointer, clampLeft } from '@/components/jobs/floating'
+import {
+  FLYOUT_AIM_MS,
+  Floating,
+  atPointer,
+  clampLeft,
+  headingInto,
+  usePointerTrail,
+} from '@/components/jobs/floating'
 import { JOB_STATUS_META } from '@/components/jobs/job-status'
-import { ListItemDefault } from '@/components/ui'
+import { ListItemDefault, ListItemWithIcon } from '@/components/ui'
 import { FloatingInput, FloatingInputSection } from '@/components/ui/floating-input'
 import { statusTargets } from '@/lib/jobs/actions'
+import { jobMenuVariant } from '@/lib/jobs/menu-variant'
 
 import type { AnchorRect, FloatingProps } from '@/components/jobs/floating'
 import type { Job, JobStatus } from '@/lib/jobs/types'
@@ -83,7 +98,25 @@ interface JobRowMenuProps {
   atPoint?: boolean
 }
 
-function JobRowMenu({
+/** The job menu this tab shows: Figma's (A) or the Filter-style one (B). See lib/jobs/menu-variant. */
+function JobRowMenu(props: JobRowMenuProps) {
+  // Read once on open: the menu only exists in the browser.
+  const [variant] = useState(jobMenuVariant)
+  return variant === 'b' ? <JobRowMenuB {...props} /> : <JobRowMenuA {...props} />
+}
+
+/** Where a menu opened from the ··· button or a right-click goes. */
+function rowMenuPlace(anchor: AnchorRect, atPoint: boolean): FloatingProps['place'] {
+  return (size) =>
+    atPoint
+      ? atPointer({ x: anchor.left, y: anchor.top }, size)
+      : {
+          left: Math.max(8, anchor.left - size.width - 3),
+          top: Math.max(8, Math.min(anchor.top, window.innerHeight - size.height - 6)),
+        }
+}
+
+function JobRowMenuA({
   job,
   anchor,
   onAction,
@@ -103,14 +136,7 @@ function JobRowMenu({
       onClose={onClose}
       // Opens to the left of the trigger, level with it, and slides up when it
       // would run off the bottom of the window.
-      place={(size) =>
-        atPoint
-          ? atPointer({ x: anchor.left, y: anchor.top }, size)
-          : {
-              left: Math.max(8, anchor.left - size.width - 3),
-              top: Math.max(8, Math.min(anchor.top, window.innerHeight - size.height - 6)),
-            }
-      }
+      place={rowMenuPlace(anchor, atPoint)}
       width={190}
     >
       <FloatingInputSection>
@@ -147,6 +173,172 @@ function JobRowMenu({
         <MenuRow icon="trash-solid" label="Delete" danger onClick={act('delete')} />
       </FloatingInputSection>
     </FloatingMenu>
+  )
+}
+
+/** The Filter menu's width, and its fly-out's (job-filters.tsx, Figma 8440:566828 and 8440:566839). */
+const MENU_B_WIDTH = 220
+const STATUS_LIST_WIDTH = 178
+const STATUS_ROW_ID = 'job-menu-change-status'
+
+/** One row at the Filter menu's size: 32px, a 14px icon. */
+// Not in Figma, whose rows are 32 or 24px: version B tries 28px rows (the
+// user's call, 20 Dec), the status list's too. Text and icons stay as at 32.
+const MENU_B_ROW = 'h-[28px]!'
+
+function MenuRowB({ icon, label, danger = false, onClick }: MenuRowProps) {
+  return (
+    <ListItemDefault
+      icon={<DashboardIcon name={icon} size={14} />}
+      mainText={label}
+      danger={danger}
+      onClick={onClick}
+      className={MENU_B_ROW}
+    />
+  )
+}
+
+/**
+ * Version B of the job menu (not in Figma; the user's A/B test, 20 Dec): built
+ * like the Filter menu. Its rows are the Filter's (14px icons, 220px wide) at
+ * 28px tall, and the statuses sit in a list that opens beside a "Change status"
+ * row, as the Filter's do: reaching the row opens it at once, another row
+ * closes it at once unless the pointer is heading into it, and a click or
+ * Enter opens it and moves focus in.
+ */
+function JobRowMenuB({
+  job,
+  anchor,
+  onAction,
+  onChangeStatus,
+  onClose,
+  atPoint = false,
+}: JobRowMenuProps) {
+  const [statusList, setStatusList] = useState<{ side: 'left' | 'right' } | null>(null)
+  const [focusList, setFocusList] = useState(0)
+  const listRef = useRef<HTMLDivElement>(null)
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const cancelTimer = () => clearTimeout(timer.current)
+  useEffect(() => cancelTimer, [])
+  const trail = usePointerTrail()
+  const targets = statusTargets([job])
+
+  const act = (action: JobRowAction) => () => {
+    onClose()
+    onAction(action)
+  }
+
+  // Beside the menu, its foot level with the menu's foot, so it rises from
+  // the Change status row near the bottom rather than hanging below the menu
+  // (the user's call, 20 Dec). It opens on the left, the side the menu opened
+  // towards, unless the window has no room there.
+  function openStatusList(row: HTMLElement) {
+    cancelTimer()
+    if (statusList) return
+    const panel = row.closest('[data-floating-panel]')?.getBoundingClientRect()
+    setStatusList({ side: panel && panel.left - STATUS_LIST_WIDTH < 8 ? 'right' : 'left' })
+  }
+
+  function followPointer(event: PointerEvent<HTMLDivElement>) {
+    if (event.pointerType === 'touch') return
+    const { from, to } = trail(event)
+    const row = (event.target as HTMLElement).closest<HTMLElement>('[role="option"]')
+    if (!row) return
+    cancelTimer()
+    if (row.id === STATUS_ROW_ID) openStatusList(row)
+    else if (statusList) {
+      const open = listRef.current?.getBoundingClientRect()
+      // On its way into the list: close it only if the pointer stops here.
+      if (open && headingInto(from, to, open))
+        timer.current = setTimeout(() => setStatusList(null), FLYOUT_AIM_MS)
+      else setStatusList(null)
+    }
+  }
+
+  // A click or Enter moves focus into the list, so the keyboard can reach it.
+  useEffect(() => {
+    if (!focusList) return
+    listRef.current?.querySelector<HTMLElement>('[role="listbox"]')?.focus()
+  }, [focusList])
+
+  return (
+    <Floating
+      anchor={anchor}
+      place={rowMenuPlace(anchor, atPoint)}
+      onClose={() => {
+        cancelTimer()
+        onClose()
+      }}
+    >
+      <FloatingInput
+        width={MENU_B_WIDTH}
+        listProps={{ 'aria-label': `Actions for ${job.title}` }}
+        onPointerMove={followPointer}
+      >
+        {/* One run of rows, then the panel's divider above Delete. */}
+        <FloatingInputSection border>
+          <MenuRowB icon="user-circle-solid" label="View applicants" onClick={act('applicants')} />
+          <MenuRowB icon="pencil-square-solid" label="Edit Job" onClick={act('edit')} />
+          {job.status === 'open' ? (
+            <MenuRowB
+              icon="calendar-solid"
+              label="Change closing date"
+              onClick={act('closing-date')}
+            />
+          ) : null}
+          <MenuRowB icon="user-circle-solid" label="Assign to…" onClick={act('assign')} />
+          <MenuRowB icon="document-duplicate-solid" label="Duplicate" onClick={act('duplicate')} />
+          <MenuRowB icon="link-solid" label="Copy link" onClick={act('copy-link')} />
+          <MenuRowB icon="arrow-up-tray-solid" label="Export" onClick={act('export')} />
+          {targets.length > 0 ? (
+            <ListItemWithIcon
+              id={STATUS_ROW_ID}
+              // The Filter menu's Status row icon.
+              icon={<DashboardIcon name="tag-solid" size={14} />}
+              mainText="Change status"
+              trailingIcon={<DashboardIcon name="chevron-right-solid" size={14} />}
+              state={statusList ? 'hover' : undefined}
+              className={MENU_B_ROW}
+              onClick={(event: MouseEvent<HTMLLIElement>) => {
+                openStatusList(event.currentTarget)
+                setFocusList((count) => count + 1)
+              }}
+            />
+          ) : null}
+        </FloatingInputSection>
+        <FloatingInputSection>
+          <MenuRowB icon="trash-solid" label="Delete" danger onClick={act('delete')} />
+        </FloatingInputSection>
+      </FloatingInput>
+
+      {statusList ? (
+        // Boxless: it only stops a pending close once the pointer is in the list.
+        <div
+          ref={listRef}
+          onPointerEnter={cancelTimer}
+          className={`absolute bottom-0 ${statusList.side === 'left' ? 'right-full' : 'left-full'}`}
+        >
+          <FloatingInput
+            width={STATUS_LIST_WIDTH}
+            listProps={{ 'aria-label': `Change status of ${job.title}` }}
+          >
+            <FloatingInputSection>
+              {targets.map((status) => (
+                <MenuRowB
+                  key={status}
+                  icon={JOB_STATUS_META[status].icon}
+                  label={JOB_STATUS_META[status].shortLabel}
+                  onClick={() => {
+                    onClose()
+                    onChangeStatus(status)
+                  }}
+                />
+              ))}
+            </FloatingInputSection>
+          </FloatingInput>
+        </div>
+      ) : null}
+    </Floating>
   )
 }
 

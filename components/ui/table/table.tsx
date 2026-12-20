@@ -168,7 +168,10 @@ interface TableGroupHeaderProps {
   onToggle: () => void
   /** Figma's "Show-title-items": the column labels. The first group's header carries them. */
   columns?: ReactNode
-  /** Pins Figma's State for the docs grid. Leave unset in the product. */
+  /**
+   * Pins Figma's State: for the docs grid, and in the jobs list for a group
+   * that dragged rows are held over or were just dropped on.
+   */
   state?: 'rest' | 'hover'
 }
 
@@ -274,12 +277,16 @@ type TableRowLayout = 'list' | 'candidates' | 'short'
 
 // Figma: hover fades in over 20ms (ease in) and out over 50ms (ease out).
 // Selected and hovered stacks the hover fill over the blue one.
+// While a menu or list opened from the row is up (its trigger has
+// aria-expanded="true": the ··· menu, a right-click, Managed by), the row keeps
+// its hover look, so it's clear which row the menu is for. Not in Figma (the
+// user's call, 20 Dec).
 const rowMotion =
   'transition-colors duration-[50ms] ease-figma-out hover:duration-[20ms] hover:ease-figma-in'
 const rowFill = {
-  rest: 'hover:bg-bg-transparent-light',
+  rest: 'hover:bg-bg-transparent-light has-[[aria-expanded=true]]:bg-bg-transparent-light',
   selected:
-    'bg-bg-transparent-blue-accent-lighter hover:bg-[image:linear-gradient(var(--color-bg-transparent-light),var(--color-bg-transparent-light))]',
+    'bg-bg-transparent-blue-accent-lighter hover:bg-[image:linear-gradient(var(--color-bg-transparent-light),var(--color-bg-transparent-light))] has-[[aria-expanded=true]]:bg-[image:linear-gradient(var(--color-bg-transparent-light),var(--color-bg-transparent-light))]',
 }
 // The hover fill as a plain class, for the docs grid's pinned Hover.
 const rowFillHover = {
@@ -359,9 +366,10 @@ function TableLeadCell({
       role={Component === 'div' ? 'cell' : undefined}
       className="flex h-full min-w-0 flex-1 items-center gap-[4px]"
     >
-      {/* Figma: 0% opacity at rest, 100% on hover or when selected, on the row's timing. */}
+      {/* Figma: 0% opacity at rest, 100% on hover or when selected, on the row's
+        timing. It also shows while the row's menu is open, as the row's hover does. */}
       <span
-        className={`inline-flex shrink-0 transition-opacity duration-[50ms] ease-figma-out group-hover/table-row:duration-[20ms] group-hover/table-row:ease-figma-in ${selected ? 'opacity-100' : 'opacity-0 group-hover/table-row:opacity-100 group-data-[state=hover]/table-row:opacity-100 focus-within:opacity-100'}`}
+        className={`inline-flex shrink-0 transition-opacity duration-[50ms] ease-figma-out group-hover/table-row:duration-[20ms] group-hover/table-row:ease-figma-in ${selected ? 'opacity-100' : 'opacity-0 group-hover/table-row:opacity-100 group-data-[state=hover]/table-row:opacity-100 group-has-[[aria-expanded=true]]/table-row:opacity-100 focus-within:opacity-100'}`}
       >
         {control}
       </span>

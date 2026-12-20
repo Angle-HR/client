@@ -36,6 +36,12 @@ import {
   withPermissionsOverride,
 } from '@/lib/jobs/permissions'
 import {
+  applicantsFromJobs,
+  jobsViewFrom,
+  type JobsTab,
+  type JobsView,
+} from '@/lib/jobs/return-to-jobs'
+import {
   useJobCounts,
   useJobPermissions,
   useJobTemplates,
@@ -54,9 +60,6 @@ import type { JobGroup, SelectJob } from '@/components/jobs/jobs-table'
 import type { TabOption } from '@/components/ui'
 import type { JobFilter, JobSort } from '@/lib/jobs/filters'
 import type { Job, JobManager, JobStatus } from '@/lib/jobs/types'
-
-type JobsTab = 'all' | 'drafts' | 'archived' | 'templates'
-type JobsView = 'list' | 'board'
 
 /** Which statuses each tab lists; groups always follow JOB_STATUS_ORDER. */
 const TAB_STATUSES: Record<JobsTab, JobStatus[]> = {
@@ -107,7 +110,8 @@ function JobsPage() {
       : 'all'
   })
   const [starting, setStarting] = useState<'choice' | 'template' | null>(null)
-  const [view, setView] = useState<JobsView>('list')
+  // Coming back from a job's applicants (?view=board) opens the grid again.
+  const [view, setView] = useState<JobsView>(() => jobsViewFrom(searchParams))
   const [search, setSearch] = useState('')
   const [filters, setFilters] = useState<JobFilter[]>([])
   const [sort, setSort] = useState<JobSort | null>(null)
@@ -218,8 +222,7 @@ function JobsPage() {
     else if (action === 'assign') controller.openDialog({ type: 'assign', jobIds: [job.id] })
     else if (action === 'closing-date') {
       controller.openDialog({ type: 'closing-date', jobIds: [job.id] })
-    } else if (action === 'applicants')
-      router.push(`/dashboard/jobs/${toShortId(job.id)}/applications`)
+    } else if (action === 'applicants') router.push(applicantsFromJobs(job.id, tab, view))
     else if (action === 'edit') router.push(`/dashboard/jobs/new?job=${toShortId(job.id)}`)
   }
 
@@ -474,9 +477,12 @@ function JobsPage() {
             onOpenMenu={(jobId, rect, atPoint = false) =>
               setRowMenu({ jobId, anchor: toAnchor(rect), atPoint })
             }
-            onOpenJob={(jobId) => router.push(`/dashboard/jobs/${toShortId(jobId)}/applications`)}
+            onOpenJob={(jobId) => router.push(applicantsFromJobs(jobId, tab, view))}
             people={people}
             onAddManager={controller.addManager}
+            onRemoveManager={controller.removeManager}
+            // A drop is its own confirmation, and the toast offers Undo, as on the board.
+            onMoveJobs={(jobIds, status) => controller.applyStatus(jobIds, status)}
           />
         </div>
       ) : (
@@ -485,10 +491,16 @@ function JobsPage() {
           selectedIds={selectedIds}
           menuStatus={columnMenu?.status ?? null}
           onSelect={selectJob}
-          onOpen={(jobId) => router.push(`/dashboard/jobs/${toShortId(jobId)}/applications`)}
+          onOpen={(jobId) => router.push(applicantsFromJobs(jobId, tab, view))}
           // A drop is its own confirmation, and the toast offers Undo.
           onMoveJob={(jobId, status) => controller.applyStatus([jobId], status)}
           onOpenColumnMenu={(status, rect) => setColumnMenu({ status, anchor: toAnchor(rect) })}
+          // The list's job menu, opened at the pointer.
+          menuJobId={rowMenu?.jobId ?? null}
+          managing={{ people, onAdd: controller.addManager, onRemove: controller.removeManager }}
+          onOpenJobMenu={(jobId, point) =>
+            setRowMenu({ jobId, anchor: toAnchor(point), atPoint: true })
+          }
         />
       )}
 
