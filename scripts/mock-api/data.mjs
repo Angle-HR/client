@@ -78,17 +78,24 @@ export const hiringMe = {
   user_id: ME_ID,
   company_name: 'Northwind Studio',
   company_address: '1 Example Street, London, EC1A 1AA',
-  roles: ['owner'],
+  // The demo user is the Founder (Tier 1). The names are the API's, as the
+  // client reads them (job.edit.published shows Change closing date,
+  // job.manage_any lets them act on any job's candidates and tags); the rest
+  // come from the team's 7 Oct answers. Preview the other tiers in the client
+  // with ?permissions=tier2 or tier3 on the jobs page.
+  roles: ['founder'],
   permissions: [
-    'jobs.view',
-    'jobs.create',
-    'jobs.edit',
-    'jobs.publish',
-    'jobs.delete',
-    'applications.view',
-    'applications.manage',
-    'people.manage',
-    'settings.manage',
+    'job.view.all',
+    'job.create',
+    'job.edit.published',
+    'job.publish.external',
+    'job.status.change',
+    'job.archive',
+    'job.export',
+    'job.manage_any',
+    'member.invite',
+    'member.role.assign',
+    'member.remove',
   ],
 }
 
