@@ -11,7 +11,14 @@ import {
 } from 'react'
 
 import { DashboardIcon } from '@/components/dashboard/nav-config'
-import { Floating, clampLeft, toAnchor } from '@/components/jobs/floating'
+import {
+  FLYOUT_AIM_MS,
+  Floating,
+  clampLeft,
+  headingInto,
+  toAnchor,
+  usePointerTrail,
+} from '@/components/jobs/floating'
 import { JOB_STATUS_META } from '@/components/jobs/job-status'
 import { PersonAvatar } from '@/components/jobs/person-avatar'
 import {
@@ -274,13 +281,10 @@ interface FilterMenuProps {
 }
 
 // Not in Figma, where only Status and Employment type fly out and the long
-// lists replace the menu: every field opens beside the menu once the pointer
-// rests on its row (the user's call, 20 Dec), as the sidebar's menu does. The
-// short wait stops lists flashing open as the pointer passes over the rows.
-const FLYOUT_OPEN_MS = 100
-// Moving onto another row switches after this long, so the pointer can cut
-// across the rows below on its way into the open list. Entering the list cancels it.
-const FLYOUT_SWITCH_MS = 300
+// lists replace the menu: every field opens beside the menu as the pointer
+// reaches its row (the user's calls, 20 Dec: on hover, then at once, so going
+// up and down the menu feels snappy). Only a pointer heading into the open
+// list holds it, for FLYOUT_AIM_MS, so it can cut across the rows on its way.
 // Keeps a long list off the foot of the window.
 const VIEWPORT_MARGIN = 8
 
@@ -334,6 +338,7 @@ function FilterMenu({ jobs, filters, anchor, align, onChange, onClose }: FilterM
 
   const cancelTimer = () => clearTimeout(timer.current)
   useEffect(() => cancelTimer, [])
+  const trail = usePointerTrail()
 
   // Figma hangs the fly-out flush with the menu, 20px below its row's top
   // (8440:566839 by Status, 8440:567080 by Employment type).
@@ -345,23 +350,22 @@ function FilterMenu({ jobs, filters, anchor, align, onChange, onClose }: FilterM
     setFlyQuery('')
   }
 
-  // Resting on a row opens its list; a tap's click does the work instead.
+  // Reaching a row opens its list; a tap's click does the work instead.
   function followPointer(event: PointerEvent<HTMLDivElement>) {
     if (event.pointerType === 'touch') return
+    const { from, to } = trail(event)
     const row = (event.target as HTMLElement).closest<HTMLElement>('[role="option"]')
     const key = row?.id.startsWith(FIELD_ROW)
       ? (row.id.slice(FIELD_ROW.length) as FilterField)
       : null
     if (!row || !key) return
-    if (flyout?.field === key) {
-      cancelTimer()
-      return
-    }
     cancelTimer()
-    timer.current = setTimeout(
-      () => openFlyout(key, row),
-      flyout ? FLYOUT_SWITCH_MS : FLYOUT_OPEN_MS,
-    )
+    if (flyout?.field === key) return
+    const open = flyoutRef.current?.getBoundingClientRect()
+    if (flyout && open && headingInto(from, to, open)) {
+      // On its way into the open list: switch only if it stops here.
+      timer.current = setTimeout(() => openFlyout(key, row), FLYOUT_AIM_MS)
+    } else openFlyout(key, row)
   }
 
   // A long list opened by a low row would run off the window: lift it, but

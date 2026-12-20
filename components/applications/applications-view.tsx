@@ -69,6 +69,8 @@ import type { JobMemberRole } from '@/lib/requests'
 
 interface ApplicationsViewProps {
   jobId: string
+  /** The jobs page this was opened from, for the top bar's "Jobs" link. */
+  backHref?: string | null
 }
 
 /**
@@ -89,7 +91,7 @@ function targetOfRow(row: Applicant): CandidateTarget {
  * The candidates of one job, in the designer's table: the job's stage tabs,
  * the search, bulk moves, and a side panel per candidate.
  */
-function ApplicationsView({ jobId }: ApplicationsViewProps): ReactElement {
+function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElement {
   const [tab, setTab] = useState<StageTab>('all')
   const [search, setSearch] = useState('')
   const [oldestFirst, setOldestFirst] = useState(false)
@@ -191,9 +193,11 @@ function ApplicationsView({ jobId }: ApplicationsViewProps): ReactElement {
       reportError(cause)
     },
     // The job's revision moves on with every change, so fetch both again.
+    // The jobs lists show the team as Managed by, so they're fetched again too.
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.jobMembers(jobId) })
       void queryClient.invalidateQueries({ queryKey: queryKeys.job(jobId) })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.jobs })
     },
   })
 
@@ -413,7 +417,7 @@ function ApplicationsView({ jobId }: ApplicationsViewProps): ReactElement {
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
-      <CandidatesTopBar title={view?.title ?? ''} total={total} />
+      <CandidatesTopBar title={view?.title ?? ''} total={total} backHref={backHref} />
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
         {/* Figma 10670:729414: 40px top, 32px sides and bottom, 20px between rows. */}
         <section className="flex flex-col gap-[20px] px-[32px] pt-[40px] pb-[32px]">

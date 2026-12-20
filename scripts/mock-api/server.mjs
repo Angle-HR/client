@@ -146,6 +146,36 @@ const routes = [
       return ok({})
     },
   ],
+  // A copy is a new draft owned by the caller, with the same title and team,
+  // no applicants, and the job it came from recorded (hiring API answers, Q31/Q41).
+  [
+    'POST',
+    '/jobs/:id/duplicate',
+    ({ id }) => {
+      const source = db.jobs.find((j) => j.id === id)
+      if (!source) return fail(404, 'NOT_FOUND', 'job not found')
+      const copy = {
+        ...structuredClone(source),
+        id: randomUUID(),
+        job_code: `JOB-${String(db.jobs.length + 1).padStart(4, '0')}`,
+        status: 'draft',
+        revision: 1,
+        source_job_id: source.id,
+        created_by: db.me.id,
+        applicant_count: 0,
+        new_applicant_count: 0,
+        published_at: null,
+        created_at: now(),
+        updated_at: now(),
+      }
+      db.jobs.unshift(copy)
+      // The caller now owns the copy, so they leave its team list (the API refuses the creator there).
+      db.members[copy.id] = structuredClone(membersOf(source.id)).filter(
+        (m) => m.user_id !== copy.created_by,
+      )
+      return ok({ id: copy.id })
+    },
+  ],
   [
     'POST',
     '/jobs/:id/:action',

@@ -233,6 +233,39 @@ describe('Table/Jobs-Item: List and short layouts', () => {
     })
   }
 
+  for (const selected of [false, true]) {
+    it(`keeps its hover look while a menu opened from it is up (Selected = ${selected ? 'yes' : 'no'}; not in Figma)`, () => {
+      render(
+        <TableRow selected={selected}>
+          <TableLeadCell control={<input type="checkbox" />} selected={selected}>
+            <TableTitle>UX Researcher</TableTitle>
+          </TableLeadCell>
+          <TableActionCell>
+            <TableMoreButton label="More actions" open onOpen={() => {}} />
+          </TableActionCell>
+        </TableRow>,
+      )
+      const row = screen.getByRole('row')
+      // Its ··· button says the menu is open, and the row keys its fill off that.
+      expect(screen.getByRole('button', { name: 'More actions' })).toHaveAttribute(
+        'aria-expanded',
+        'true',
+      )
+      expect(row.matches(':has([aria-expanded=true])')).toBe(true)
+      const fill = `var(--color-${TABLE_ROW.fill.hover})`
+      expect(classes(row)).toContain(
+        selected
+          ? `has-[[aria-expanded=true]]:bg-[image:linear-gradient(${fill},${fill})]`
+          : `has-[[aria-expanded=true]]:bg-${TABLE_ROW.fill.hover}`,
+      )
+      // The checkbox shows too, as it does on hover.
+      if (!selected) {
+        const control = screen.getByRole('checkbox').parentElement!
+        expect(classes(control)).toContain('group-has-[[aria-expanded=true]]/table-row:opacity-100')
+      }
+    })
+  }
+
   it('short: 6px each side, 10px corners, the same fills', () => {
     render(
       <TableRow layout="short" selected>

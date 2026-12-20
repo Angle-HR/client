@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from 'react'
 
+import { FloatingInput, FloatingInputSearch, FloatingInputSection } from '../floating-input'
 import { HelperText, type HelperTextState } from '../input/helper-text'
 import { LabelWrapper } from '../input/label-wrapper'
 import { ListItemDefault } from '../list/list-item-default'
@@ -24,6 +25,10 @@ import { Tag } from '../tags/tag'
 
 import { SelectionField } from './selection-field'
 import { SELECTION_TAGS } from './selection-field.figma'
+
+// The Floating Input list's height under its 36px search: with the panel's
+// 1px top and 5px bottom inset, the whole panel is 249px, as the Slots list.
+const FLOATING_LIST_MAX_HEIGHT = 207
 
 interface SelectOption {
   value: string
@@ -74,11 +79,18 @@ interface InputSelectionProps {
   selectionStyle?: 'tag' | 'chip'
   /**
    * Puts a search box at the top of the list instead of in the field, with
-   * this placeholder. For lists whose field shows chips.
+   * this placeholder. For lists whose field shows chips. The list is then
+   * Figma's Floating Input (7964:213037): its search, its sections, and a
+   * titled section for the footer.
    */
   listSearchPlaceholder?: string
-  /** An action pinned under the options, e.g. "Create new team". */
-  footerAction?: { label: string; icon?: ReactNode; onClick: () => void }
+  /** Names that search for screen readers. Defaults to "Search" and the label. */
+  listSearchLabel?: string
+  /**
+   * An action pinned under the options, e.g. "Create new team". With a list
+   * search, `section` is the title over it (Figma's Floating Sub-Header).
+   */
+  footerAction?: { label: string; icon?: ReactNode; onClick: () => void; section?: string }
   /** Inside a group input: Figma's ⛔ Position, which sets the field's corners. */
   groupPosition?: 'left' | 'center' | 'right'
   /** Red border without an error message here (a group shows its own). */
@@ -113,6 +125,7 @@ function InputSelection({
   allowCustom = false,
   selectionStyle = 'tag',
   listSearchPlaceholder,
+  listSearchLabel,
   footerAction,
   groupPosition,
   invalid = false,
@@ -240,6 +253,14 @@ function InputSelection({
     }
   }
 
+  // In the Floating Input's search, a row the arrow keys have highlighted is
+  // picked by the panel (it clicks it), so Enter is left to it.
+  function onListSearchKeyDown(event: ReactKeyboardEvent<HTMLInputElement>) {
+    const panel = event.currentTarget.closest('[data-floating-panel]')
+    if (event.key === 'Enter' && panel?.querySelector('[role="option"][data-active]')) return
+    onSearchKeyDown(event)
+  }
+
   function renderOption(opt: SelectOption) {
     const isSelected = selectedArray.includes(opt.value)
     // With chips, a chosen row is ticked at its right rather than
@@ -252,6 +273,8 @@ function InputSelection({
           mainText={opt.label}
           icon={opt.icon}
           withIcon={Boolean(opt.icon)}
+          // A chip's visual is an avatar: Figma's slot for one is 16px.
+          imageIcon={Boolean(opt.icon)}
           selected={isSelected}
           onClick={() => selectOption(opt.value)}
         />
@@ -279,6 +302,56 @@ function InputSelection({
     )
   }
 
+  // The Floating Input's sections: one per group of options, each with a line
+  // under it when another follows, then the footer under its own title.
+  function floatingSections() {
+    const groups: { title?: string; options: SelectOption[] }[] = []
+    for (const opt of shownOptions) {
+      const last = groups[groups.length - 1]
+      if (last && last.title === opt.group) last.options.push(opt)
+      else groups.push({ title: opt.group, options: [opt] })
+    }
+    if (groups.length === 0) groups.push({ options: [] })
+    return (
+      <>
+        {groups.map((group, index) => (
+          <FloatingInputSection
+            key={group.title ?? index}
+            title={group.title}
+            border={index < groups.length - 1 || Boolean(footerAction)}
+          >
+            {group.options.map(renderOption)}
+            {index === groups.length - 1 && customValue ? (
+              <ListItemDefault
+                className="w-full!"
+                mainText={`Add “${customValue}”`}
+                withIcon={false}
+                onClick={() => selectOption(customValue)}
+              />
+            ) : null}
+            {shownOptions.length === 0 && !customValue ? (
+              <ListItemDefault withIcon={false} mainText="No matches" disabled />
+            ) : null}
+          </FloatingInputSection>
+        ))}
+        {footerAction ? (
+          <FloatingInputSection title={footerAction.section}>
+            <ListItemDefault
+              className="w-full!"
+              mainText={footerAction.label}
+              icon={footerAction.icon}
+              withIcon={!!footerAction.icon}
+              onClick={() => {
+                setOpen(false)
+                footerAction.onClick()
+              }}
+            />
+          </FloatingInputSection>
+        ) : null}
+      </>
+    )
+  }
+
   const triggerState = disabled
     ? 'disabled'
     : hasError
@@ -295,6 +368,18 @@ function InputSelection({
       className={`relative flex flex-col gap-6 ${className}`}
       onPointerDownCapture={() => (pointerDown.current = true)}
       onPointerUpCapture={() => (pointerDown.current = false)}
+      // A press in the open list (its options, footer, or the 5px rim) keeps
+      // focus where it is: the list's search, or the field. Otherwise the
+      // browser moves focus to the nearest ancestor that takes it, which in a
+      // dialog is the dialog box: that reads as focus leaving, the list closes
+      // under the press, and the click lands on what's behind (the backdrop,
+      // which closes the dialog). The field, its label and the search box
+      // still take their own presses.
+      onMouseDown={(event) => {
+        if (!open) return
+        const target = event.target as Element
+        if (!target.closest('[role="combobox"], label, input, textarea')) event.preventDefault()
+      }}
       // Tabbing on to another control closes the list, as a click outside does.
       onBlur={(event) => {
         const next = event.relatedTarget
@@ -390,7 +475,32 @@ function InputSelection({
         groupPosition={groupPosition}
       />
 
-      {mounted && (
+      {mounted && listSearchPlaceholder ? (
+        <FloatingInput
+          search={
+            <FloatingInputSearch
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              onKeyDown={onListSearchKeyDown}
+              placeholder={listSearchPlaceholder}
+              aria-label={listSearchLabel ?? (label ? `Search ${label}` : listSearchPlaceholder)}
+            />
+          }
+          // Under the 36px search, so the whole panel stays within 249px.
+          maxHeight={FLOATING_LIST_MAX_HEIGHT}
+          listProps={{
+            id: listboxId,
+            'aria-label': label ?? props['aria-label'],
+            'aria-multiselectable': multiple || undefined,
+          }}
+          // As wide as the field, as in Figma (358 × 358).
+          style={{ width: 'auto' }}
+          // Figma: 2px under the field (7964:213033 to 7964:213037).
+          className={`absolute z-10 left-0 right-0 transition-[opacity,scale] ease-out-strong motion-reduce:scale-100 ${dropUp ? 'bottom-full mb-[2px] origin-bottom' : 'top-full mt-[2px] origin-top'} ${visible ? 'opacity-100 scale-100 duration-150' : 'pointer-events-none opacity-0 scale-[0.96] duration-100'}`}
+        >
+          {floatingSections()}
+        </FloatingInput>
+      ) : mounted ? (
         <Slots
           padding="tight"
           shadow="medium"
@@ -398,20 +508,6 @@ function InputSelection({
           // Figma's floating list is inset 5px, a pixel more than a tight slot.
           className={`absolute z-10 left-0 right-0 max-h-[249px] [&>div:first-child]:p-[5px]! transition-[opacity,scale] ease-out-strong motion-reduce:scale-100 ${dropUp ? 'bottom-full mb-[4px] origin-bottom' : 'top-full mt-[4px] origin-top'} ${visible ? 'opacity-100 scale-100 duration-150' : 'pointer-events-none opacity-0 scale-[0.96] duration-100'}`}
         >
-          {listSearchPlaceholder ? (
-            // Edge to edge across the list's 5px inset, with a hairline under it.
-            <div className="-mx-[5px] -mt-[5px] mb-[4px] flex h-[36px] items-center border-b border-border-transparent-light px-[10px]">
-              <input
-                autoFocus
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder={listSearchPlaceholder}
-                aria-label={listSearchPlaceholder}
-                autoComplete="off"
-                className="w-full bg-transparent text-body-m leading-21 text-text-primary outline-none placeholder:text-text-tertiary"
-              />
-            </div>
-          ) : null}
           <ul
             id={listboxId}
             role="listbox"
@@ -461,7 +557,7 @@ function InputSelection({
             ) : null}
           </ul>
         </Slots>
-      )}
+      ) : null}
 
       {name &&
         (Array.isArray(value) ? (

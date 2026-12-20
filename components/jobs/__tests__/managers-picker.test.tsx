@@ -1,6 +1,8 @@
 // The Managed by chip on the jobs table opens Figma's people list
-// (7964:212978): whoever doesn't manage the job yet, then "Invite new team
-// members" under "Add". Picking someone adds them and keeps the list open.
+// (7964:212978), then "Invite new team members" under "Add". Everyone is
+// listed on List Item / Selected rows (7964:212981), with a check at the end
+// of each manager; picking adds or takes off (the user's call, 20 Dec), and
+// the list stays open.
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -18,10 +20,18 @@ const PEOPLE: JobManager[] = [
 ]
 const [ME, ALICE, DYLAN, LUCAS] = PEOPLE as [JobManager, JobManager, JobManager, JobManager]
 
-function open(managers: JobManager[] = [ALICE], onAdd = vi.fn()) {
-  render(<ManagersPicker managers={managers} people={PEOPLE} creatorId={ME.id} onAdd={onAdd} />)
+function open(managers: JobManager[] = [ALICE], onAdd = vi.fn(), onRemove = vi.fn()) {
+  const view = render(
+    <ManagersPicker
+      managers={managers}
+      people={PEOPLE}
+      creatorId={ME.id}
+      onAdd={onAdd}
+      onRemove={onRemove}
+    />,
+  )
   fireEvent.click(screen.getByRole('button', { name: /Managed by/ }))
-  return onAdd
+  return Object.assign(onAdd, { onRemove, view })
 }
 
 /** Each row's name, without its avatar's initial. */
@@ -39,7 +49,7 @@ describe('Managed by list', () => {
     expect(trigger.getAttribute('aria-expanded')).toBe('true')
     // The chip inside is the same chip the table showed.
     expect(within(trigger).getByText('Alice')).toBeTruthy()
-    const list = screen.getByRole('listbox', { name: 'Add a manager' })
+    const list = screen.getByRole('listbox', { name: 'Managed by' })
     const panel = list.closest('[data-floating-panel]') as HTMLElement
     expect(panel.style.width).toBe('246px')
     expect(screen.getByRole('combobox', { name: 'Search people' })).toHaveProperty(
@@ -48,12 +58,30 @@ describe('Managed by list', () => {
     )
   })
 
-  it("lists who doesn't manage the job yet, leaving out its creator", () => {
+  it('lists everyone but the creator, ticked when they manage the job', () => {
     open([ALICE])
-    expect(names()).toEqual(['Dylan', 'Lucas', 'Invite new team members'])
+    expect(names()).toEqual(['Alice', 'Dylan', 'Lucas', 'Invite new team members'])
+    expect(screen.getByRole('option', { name: /Alice/ })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('listbox', { name: 'Managed by' })).toHaveAttribute(
+      'aria-multiselectable',
+      'true',
+    )
   })
 
-  it('shows people with a 16px avatar and no tick, as in Figma', () => {
+  it("checks managers with a 14px check at the end, as Figma's Selected row, and no tick box", () => {
+    open([ALICE])
+    const alice = screen.getByRole('option', { name: /Alice/ })
+    const check = alice.querySelector('[data-list-item-trailing]') as HTMLElement
+    expect(check).toHaveClass('size-[14px]', 'text-text-secondary')
+    expect(alice.lastElementChild).toBe(check)
+    expect(alice.querySelector('input, [role="checkbox"]')).toBeNull()
+    // Figma: 0/8/0/6 padding and an 8px gap.
+    expect(alice).toHaveClass('pl-[6px]', 'pr-[8px]', 'gap-[8px]')
+    const dylan = screen.getByRole('option', { name: /Dylan/ })
+    expect(dylan.querySelector('[data-list-item-trailing]')).toBeNull()
+  })
+
+  it('shows people with a 16px avatar', () => {
     open([ALICE])
     const dylan = screen.getByRole('option', { name: /Dylan/ })
     expect(dylan.getAttribute('aria-selected')).toBe('false')
@@ -78,11 +106,23 @@ describe('Managed by list', () => {
     expect(groups[0]!.className).toContain('border-b')
   })
 
-  it('adds the person picked and stays open for the next one', () => {
+  it('picking adds, picking a checked person takes them off, and the list stays open', () => {
     const onAdd = open()
     fireEvent.click(screen.getByRole('option', { name: /Lucas/ }))
     expect(onAdd).toHaveBeenCalledWith(LUCAS)
-    expect(screen.getByRole('listbox', { name: 'Add a manager' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('option', { name: /Alice/ }))
+    expect(onAdd.onRemove).toHaveBeenCalledWith(ALICE)
+    expect(screen.getByRole('listbox', { name: 'Managed by' })).toBeTruthy()
+  })
+
+  it('stays open when the last manager is taken off, then hides once shut', () => {
+    const onAdd = open([ALICE])
+    onAdd.view.rerender(
+      <ManagersPicker managers={[]} people={PEOPLE} creatorId={ME.id} onAdd={onAdd} />,
+    )
+    expect(screen.getByRole('option', { name: /Alice/ })).toHaveAttribute('aria-selected', 'false')
+    fireEvent.keyDown(screen.getByRole('combobox', { name: 'Search people' }), { key: 'Escape' })
+    expect(screen.queryByRole('button', { name: /Managed by/ })).toBeNull()
   })
 
   it('narrows the list as you type, and says when nothing matches', () => {
@@ -94,9 +134,10 @@ describe('Managed by list', () => {
     expect(screen.getByText('No matches')).toBeTruthy()
   })
 
-  it('says so when everyone manages the job already', () => {
+  it('keeps everyone listed, all checked, when everyone manages the job', () => {
     open([ALICE, DYLAN, LUCAS])
-    expect(screen.getByText('Everyone manages this job')).toBeTruthy()
+    for (const name of [/Alice/, /Dylan/, /Lucas/])
+      expect(screen.getByRole('option', { name })).toHaveAttribute('aria-selected', 'true')
   })
 
   it('closes on Escape, giving focus back to the chip, and starts again with no search', () => {
@@ -109,6 +150,59 @@ describe('Managed by list', () => {
     expect(document.activeElement).toBe(trigger)
     fireEvent.click(trigger)
     expect(screen.getByRole('combobox', { name: 'Search people' })).toHaveProperty('value', '')
+  })
+
+  it('the chip is at rest until pointed at or open, then takes the Chip hover fill', () => {
+    render(
+      <ManagersPicker
+        managers={[ALICE, DYLAN, LUCAS]}
+        people={PEOPLE}
+        creatorId={ME.id}
+        onAdd={vi.fn()}
+      />,
+    )
+    const trigger = screen.getByRole('button', { name: /Managed by/ })
+    expect(trigger).toHaveClass('group/managers')
+    const chip = within(trigger).getByRole('img')
+    // Figma's Chip at rest (Default fill), even for three people or more.
+    expect(chip).toHaveClass('bg-bg-transparent-light')
+    expect(chip.className).not.toMatch(/(^| )bg-bg-transparent-medium/)
+    expect(chip).toHaveClass(
+      'group-hover/managers:bg-bg-transparent-medium',
+      'group-aria-expanded/managers:bg-bg-transparent-medium',
+    )
+  })
+
+  it("stacks several people in Figma's Avatar Stack, each face cut where the next overlaps", () => {
+    render(
+      <ManagersPicker
+        managers={[ALICE, DYLAN, LUCAS, ME]}
+        people={PEOPLE}
+        creatorId="someone-else"
+        onAdd={vi.fn()}
+      />,
+    )
+    const chip = within(screen.getByRole('button', { name: /Managed by/ })).getByRole('img')
+    const more = chip.querySelector('[data-avatar-stack-more]') as HTMLElement
+    // Three faces, then the blue tile on top (an ellipsis past three people).
+    expect(more).toBeTruthy()
+    const faces = Array.from(more.parentElement!.children).filter((face) => face !== more)
+    expect(faces).toHaveLength(3)
+    // The stack's own 4px overlap at 14px (jsdom drops the cut-out's mask-image).
+    expect(faces[0]!.className).not.toMatch(/-ml-/)
+    for (const face of [...faces.slice(1), more]) expect(face).toHaveClass('-ml-[4px]')
+    expect(Number(more.style.zIndex)).toBeGreaterThan(
+      Number((faces[2] as HTMLElement).style.zIndex),
+    )
+  })
+
+  it('one manager: transparent at rest, the hover fill when pointed at', () => {
+    render(<ManagersPicker managers={[ALICE]} people={PEOPLE} creatorId={ME.id} onAdd={vi.fn()} />)
+    const trigger = screen.getByRole('button', { name: /Managed by/ })
+    const chip = within(trigger)
+      .getByText('Alice')
+      .closest('.rounded-sm-7:not(button)') as HTMLElement
+    expect(chip).toHaveClass('bg-transparent', 'group-hover/managers:bg-bg-transparent-medium')
   })
 
   it('a second click on the chip closes it', () => {

@@ -359,6 +359,44 @@ describe('adding a manager from the Managed by list', () => {
     await release()
   })
 
+  it('unticking takes someone off at once and saves the team without them', async () => {
+    const id = teamJob()
+    const view = await setup()
+    server.hold.add('getJobMembers')
+    act(() => view.result.current.removeManager(id, ALICE))
+    await waitFor(() => expect(managersOf(view, id)).toEqual(['Jerry']))
+    expect(server.saves).toHaveLength(0)
+    await release()
+    await waitFor(() => expect(server.saves).toHaveLength(1))
+    expect(server.saves[0]!.members.map((row) => row.userId)).not.toContain(ALICE.id)
+  })
+
+  it('a refused removal puts the person back where they were', async () => {
+    const id = teamJob()
+    const view = await setup()
+    server.hold.add('setJobMembers')
+    server.hold.add('getJobs')
+    act(() => view.result.current.removeManager(id, ALICE))
+    await waitFor(() => expect(server.held).toHaveLength(1))
+    expect(managersOf(view, id)).toEqual(['Jerry'])
+    server.refuse.add(id)
+    await release('setJobMembers')
+    await waitFor(() => expect(view.result.current.toast?.kind).toBe('error'))
+    await waitFor(() => expect(managersOf(view, id)).toEqual(['Jerry', 'Alice']))
+    server.hold.clear()
+    await release()
+  })
+
+  it("once saved, the job's own page fetches its team again", async () => {
+    const id = teamJob()
+    const view = await setup()
+    view.client.setQueryData(queryKeys.jobMembers(id), [])
+    act(() => view.result.current.addManager(id, LUCAS))
+    await waitFor(() =>
+      expect(view.client.getQueryState(queryKeys.jobMembers(id))?.isInvalidated).toBe(true),
+    )
+  })
+
   it('asks the server for the new revision before the next change to the job', async () => {
     const id = teamJob()
     const view = await setup()

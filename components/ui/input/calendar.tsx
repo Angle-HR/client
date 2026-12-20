@@ -56,6 +56,30 @@ function toIso(date: Date): string {
  * The weeks of a month, Monday first, padded with the neighbouring months'
  * days so every row is full.
  */
+/** Figma hangs the year and month lists this far above the calendar, over its header. */
+const LIST_RISE = 46
+/** The gap a dropped list keeps from the edge that would cut it. */
+const LIST_INSET = 4
+
+/**
+ * Not in Figma: inside a panel that clips (the jobs Filter's Created on, under
+ * its "Select date" header), a list 46px up would lose its top. It drops just
+ * far enough to sit 4px inside the nearest clipping box, or the window;
+ * where there's room it stays where Figma has it.
+ */
+function dropToFit(root: HTMLElement | null): number {
+  if (!root) return 0
+  const listTop = root.getBoundingClientRect().top - LIST_RISE
+  let limit = LIST_INSET
+  for (let box = root.parentElement; box; box = box.parentElement) {
+    if (getComputedStyle(box).overflowY !== 'visible') {
+      limit = box.getBoundingClientRect().top + LIST_INSET
+      break
+    }
+  }
+  return Math.max(0, Math.ceil(limit - listTop))
+}
+
 function monthGrid(year: number, month: number): Date[][] {
   const first = new Date(year, month, 1)
   const lead = (first.getDay() + 6) % 7
@@ -117,6 +141,17 @@ function Calendar({
   const start = selected && !Number.isNaN(selected.getTime()) ? selected : today
   const [view, setView] = useState({ year: start.getFullYear(), month: start.getMonth() })
   const [picking, setPicking] = useState<'year' | 'month' | null>(null)
+  const rootRef = useRef<HTMLDivElement>(null)
+  // How far the open list drops below Figma's spot to stay inside a clipping panel.
+  const [listDrop, setListDrop] = useState(0)
+  function togglePicker(kind: 'year' | 'month') {
+    if (picking === kind) {
+      setPicking(null)
+      return
+    }
+    setListDrop(dropToFit(rootRef.current))
+    setPicking(kind)
+  }
   const activeRef = useRef<HTMLButtonElement>(null)
   const headerRef = useRef<HTMLDivElement>(null)
   const gridRef = useRef<HTMLDivElement>(null)
@@ -227,7 +262,7 @@ function Calendar({
           size="sm"
           aria-haspopup="listbox"
           aria-expanded={picking === 'year'}
-          onClick={() => setPicking(picking === 'year' ? null : 'year')}
+          onClick={() => togglePicker('year')}
           iconSuffix={chevron}
         >
           {view.year}
@@ -238,7 +273,7 @@ function Calendar({
           size="sm"
           aria-haspopup="listbox"
           aria-expanded={picking === 'month'}
-          onClick={() => setPicking(picking === 'month' ? null : 'month')}
+          onClick={() => togglePicker('month')}
           iconSuffix={chevron}
         >
           {MONTHS[view.month]}
@@ -318,6 +353,7 @@ function Calendar({
   const positioned = /\b(absolute|fixed|sticky)\b/.test(className)
   return (
     <div
+      ref={rootRef}
       role="dialog"
       aria-label="Choose a date"
       className={`${positioned ? '' : 'relative '}${width} ${className}`}
@@ -336,6 +372,7 @@ function Calendar({
           padding="tight"
           scrollable
           className={`absolute top-[-46px] z-10 h-[227px] w-[100px] ${picking === 'year' ? 'left-0' : MONTH_LIST_LEFT[spacing][wrapped ? 'wrapped' : 'bare']}`}
+          style={listDrop > 0 ? { top: listDrop - LIST_RISE } : undefined}
         >
           <ul
             role="listbox"
