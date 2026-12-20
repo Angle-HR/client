@@ -14,8 +14,6 @@ interface BulkBarProps {
   pending: boolean
   disabled: boolean
   onPick: (stage: PipelineStage) => void
-  /** Opens the add-a-stage form; omitted when the person cannot manage stages. */
-  onAddStage?: () => void
   onClear: () => void
   /** `header`: over the table's header row, the count where "Candidate" starts.
    * `toolbar`: in the grid's search row, 12px after the search box. */
@@ -38,7 +36,6 @@ function BulkBar({
   pending,
   disabled,
   onPick,
-  onAddStage,
   onClear,
   place = 'header',
 }: BulkBarProps): ReactElement {
@@ -65,7 +62,8 @@ function BulkBar({
           onOpenChange={setOpen}
           options={options}
           onPick={onPick}
-          onAddStage={onAddStage}
+          // Just the stages: no header or Add new stage (the user's call, 20 Dec).
+          stagesOnly
           disabled={disabled || pending}
           variant="text"
           align="start"

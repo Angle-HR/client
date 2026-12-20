@@ -168,6 +168,26 @@ describe('Candidates selection bar, in the header row', () => {
   })
 })
 
+describe('the selection bar’s Move to list', () => {
+  it('lists just the stages: no "Move to stage" header with Back, and no Add new stage', () => {
+    renderTable(bar())
+    fireEvent.click(screen.getByRole('button', { name: 'Move to' }))
+    const list = screen.getByRole('listbox', { name: 'Move to stage' })
+    const panel = list.closest('[data-floating-panel]') as HTMLElement
+    expect(within(panel).queryByRole('button', { name: 'Back' })).toBeNull()
+    expect(within(panel).queryByText('Move to stage')).toBeNull()
+    expect(within(list).queryByRole('option', { name: 'Add new stage' })).toBeNull()
+    expect(
+      within(list)
+        .getAllByRole('option')
+        .map((row) => row.textContent),
+    ).toEqual(['Shortlisted', 'Interview', 'Offer', 'Hired', 'Disqualified'])
+    // One section, so no line under it.
+    const [stages] = within(list).getAllByRole('group')
+    expect(classesOf(stages)).not.toContain('border-b')
+  })
+})
+
 describe('Candidates table header', () => {
   const selectAll = () =>
     within(screen.getAllByRole('columnheader')[0]!).getByRole('checkbox') as HTMLInputElement
