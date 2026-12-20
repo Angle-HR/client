@@ -18,6 +18,11 @@ interface ListItemContentProps {
   icon?: ReactNode
   /** The icon is an image, such as an avatar: Figma sizes its slot 16px. */
   imageIcon?: boolean
+  /**
+   * The slot's size in px for something other than one of Figma's icons, such
+   * as the 14px stage avatar in Move to stage: Figma's wrapper hugs it.
+   */
+  iconSize?: number
   /** Figma "🏗️ Height": the icon is 14px in a 32px row and 13px in a 24px row. */
   size?: ListItemSize
   /** Destructive styling: main text + icon render in text/Error. */
@@ -63,6 +68,7 @@ function ListItemContent({
   iconContainer = false,
   icon,
   imageIcon = false,
+  iconSize,
   size = 32,
   danger = false,
   disabled = false,
@@ -87,7 +93,8 @@ function ListItemContent({
       {withIcon && icon && (
         <span
           data-list-item-icon
-          className={`inline-flex shrink-0 items-center justify-center transition-colors duration-100 ease-figma-out ${iconColour} ${iconContainer ? ICON_CONTAINER[size] : imageIcon ? 'size-[16px]' : ICON_BOX[size]}`}
+          style={iconSize === undefined ? undefined : { width: iconSize, height: iconSize }}
+          className={`inline-flex shrink-0 items-center justify-center transition-colors duration-100 ease-figma-out ${iconColour} ${iconSize !== undefined ? '' : iconContainer ? ICON_CONTAINER[size] : imageIcon ? 'size-[16px]' : ICON_BOX[size]}`}
         >
           {icon}
         </span>

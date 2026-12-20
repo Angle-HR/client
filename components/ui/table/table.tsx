@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, type HTMLAttributes, type ReactNode } from 'react'
+import { useState, type HTMLAttributes, type MouseEvent, type ReactNode } from 'react'
 
 import { TextButton } from '../button/text-button'
 import { MaskIcon } from '../icons/mask-icon'
@@ -372,8 +372,8 @@ function TableLeadCell({
 
 interface TableTitleProps {
   children: ReactNode
-  /** Renders the title as a button, e.g. to open the row. */
-  onClick?: () => void
+  /** Renders the title as a button, e.g. to open the row. Gets the click, so Shift can be read. */
+  onClick?: (event: MouseEvent<HTMLButtonElement>) => void
   /** `fill` (the List row) takes the free width; `hug` (the short row) fits the text. */
   width?: 'fill' | 'hug'
 }

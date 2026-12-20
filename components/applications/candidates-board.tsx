@@ -1,14 +1,15 @@
 'use client'
 
-import { useId, useRef, useState, type DragEvent } from 'react'
+import { useId, useRef } from 'react'
 
 import { CandidateLinks } from '@/components/applications/candidate-links'
 import { formatDate } from '@/components/applications/candidates-table'
 import { StageAvatar } from '@/components/applications/stage-chip'
-import { DashboardIcon } from '@/components/dashboard/nav-config'
+import { BoardDropOverlay, useBoardDrag } from '@/components/jobs/board-drag'
 import { dotted } from '@/components/jobs/job-status'
 import { CARD_SURFACE, ChipGlyph } from '@/components/jobs/jobs-board'
-import { Chip } from '@/components/ui'
+import { Chip, Tag } from '@/components/ui'
+import { syncScroll, useLinkedScroll } from '@/components/ui/shared/use-linked-scroll'
 import { marketName } from '@/lib/markets'
 
 import type { Applicant } from '@/lib/applications/api'
@@ -36,6 +37,10 @@ interface CandidatesBoardProps {
   /** The candidate whose panel is open: Figma's Selected card. */
   selectedId: string | null
   onOpen: (id: string) => void
+  /** Cards picked with Shift-click, for the bulk bar. */
+  checked?: ReadonlySet<string>
+  /** Shift-click on a card: `range` picks the run from the last picked card. */
+  onCheck?: (id: string, options: { range: boolean }) => void
   /** A card dropped on another stage. */
   onMove: (row: Applicant, stage: PipelineStage) => void
   /** Whether the signed-in person may move this job's candidates. */
@@ -44,54 +49,79 @@ interface CandidatesBoardProps {
   stickyTop?: number
 }
 
-interface CandidateCardProps {
-  row: Applicant
-  selected: boolean
-  dragging: boolean
-  draggable: boolean
-  onOpen: (id: string) => void
-  onDragStart: (id: string) => void
-  onDragEnd: () => void
-}
+type BoardDrag = ReturnType<typeof useBoardDrag>
+type CardDrag = ReturnType<BoardDrag['cardProps']>
 
-function CandidateCard({
-  row,
-  selected,
-  dragging,
-  draggable,
-  onOpen,
-  onDragStart,
-  onDragEnd,
-}: CandidateCardProps) {
+type CandidateCardProps =
+  | {
+      row: Applicant
+      selected: boolean
+      /** Its slot while it is in hand: the placeholder. */
+      dragging: boolean
+      onOpen: (id: string) => void
+      /** Picked with Shift-click. */
+      checked: boolean
+      /** Whether any card is picked, so Shift-click can pick a run. */
+      anyChecked: boolean
+      onCheck?: (id: string, options: { range: boolean }) => void
+      /** Left out when the signed-in person may not move candidates. */
+      drag?: CardDrag
+      lifted?: false
+    }
+  | {
+      /** The copy that follows the pointer: no handlers, Hover state. */
+      lifted: true
+      row: Applicant
+      selected: boolean
+    }
+
+function CandidateCard(props: CandidateCardProps) {
+  const { row, selected } = props
   const name = row.name || row.email
+  const lifted = props.lifted === true
+  const dragging = !props.lifted && props.dragging
+  const drag = props.lifted ? undefined : props.drag
 
-  function handleDragStart(event: DragEvent<HTMLElement>) {
-    event.dataTransfer.setData('text/plain', row.id)
-    event.dataTransfer.effectAllowed = 'move'
-    // As on the jobs board: the browser takes the drag image first, then the
-    // card turns into its placeholder.
-    window.setTimeout(() => onDragStart(row.id), 0)
+  const checked = !props.lifted && props.checked
+  // Picked cards share the open card's Selected look, as the jobs board's do.
+  const surface = lifted
+    ? selected
+      ? CARD_SURFACE.liftedSelected
+      : CARD_SURFACE.lifted
+    : dragging
+      ? CARD_SURFACE.placeholder
+      : selected || checked
+        ? CARD_SURFACE.selected
+        : CARD_SURFACE.rest
+
+  // A click opens the candidate; Shift-click picks (the run from the last
+  // picked card, or this card alone when none is), or unpicks a picked card.
+  function activate(shift: boolean) {
+    if (props.lifted) return
+    if (shift && props.onCheck) props.onCheck(row.id, { range: props.anyChecked && !props.checked })
+    else props.onOpen(row.id)
   }
-
-  const surface = dragging
-    ? CARD_SURFACE.placeholder
-    : selected
-      ? CARD_SURFACE.selected
-      : CARD_SURFACE.rest
 
   return (
     <article
-      draggable={draggable}
-      aria-label={name}
-      aria-current={selected ? 'true' : undefined}
-      onDragStart={handleDragStart}
-      onDragEnd={onDragEnd}
-      onClick={(event) => {
-        // The link chips keep their own clicks.
-        if ((event.target as HTMLElement).closest('a')) return
-        onOpen(row.id)
+      aria-label={checked ? `${name}, selected` : name}
+      aria-current={selected && !lifted ? 'true' : undefined}
+      aria-hidden={lifted || undefined}
+      onClick={
+        props.lifted
+          ? undefined
+          : (event) => {
+              // The link chips keep their own clicks.
+              if ((event.target as HTMLElement).closest('a')) return
+              activate(event.shiftKey)
+            }
+      }
+      // Shift would also stretch the page's text selection to the click.
+      onMouseDown={(event) => {
+        if (event.shiftKey && !props.lifted && props.onCheck) event.preventDefault()
       }}
-      className={`flex w-full shrink-0 cursor-pointer rounded-lg-10 bg-bg-secondary p-[4px] shadow-slots-xsmall outline-[0.5px] -outline-offset-[0.5px] transition-colors ${draggable ? 'active:cursor-grabbing' : ''} ${surface}`}
+      {...drag}
+      className={`flex w-full shrink-0 cursor-pointer rounded-lg-10 bg-bg-secondary p-[4px] shadow-slots-xsmall outline-[0.5px] -outline-offset-[0.5px] transition-colors ${drag ? 'select-none active:cursor-grabbing' : ''} ${surface}`}
     >
       <div
         className={`flex min-w-0 flex-1 flex-col items-start gap-[4px] p-[6px] ${dragging ? 'invisible' : ''}`}
@@ -101,20 +131,23 @@ function CandidateCard({
           {/* The name is the card's button, so it opens with the keyboard too. */}
           <button
             type="button"
+            tabIndex={lifted ? -1 : undefined}
             onClick={(event) => {
               event.stopPropagation()
-              onOpen(row.id)
+              activate(event.shiftKey)
+            }}
+            // Shift+Space or Shift+Enter picks, as Shift-click does.
+            onKeyDown={(event) => {
+              if (!event.shiftKey || (event.key !== ' ' && event.key !== 'Enter')) return
+              event.preventDefault()
+              activate(true)
             }}
             className="min-w-0 truncate text-left text-body-s leading-19_5 font-medium text-text-primary outline-none focus-visible:underline"
           >
             {name}
           </button>
-          {row.isNew ? (
-            // Not in Figma's card: the table's New pill.
-            <span className="shrink-0 rounded-xs-4 bg-bg-avatar-blue px-[4px] text-caption-m leading-17_6 text-text-avatar-blue">
-              New
-            </span>
-          ) : null}
+          {/* Not in Figma's card: the table's New tag. */}
+          {row.isNew ? <Tag label="New" color="empty" size="xs" /> : null}
         </h3>
         {row.company || row.experience ? (
           <Chip
@@ -142,24 +175,18 @@ function CandidateCard({
   )
 }
 
-/** Drag-over and drop for one stage: its title and its column both take a card. */
-interface StageDrop {
-  /** Whether a card from another stage is held over this one. */
-  dropTarget: boolean
-  onDragOver: (event: DragEvent<HTMLElement>) => void
-  onDragLeave: (event: DragEvent<HTMLElement>) => void
-  onDrop: (event: DragEvent<HTMLElement>) => void
-}
+// Not in Figma: a column held over, or just dropped on until the pointer
+// leaves, darkens a step (the jobs board uses the status tint).
+const tint = (active: boolean) => (active ? 'bg-bg-transparent-light' : 'bg-bg-transparent-lighter')
 
-// Not in Figma: a column held over darkens a step (the jobs board uses the status tint).
-const tint = (dropTarget: boolean) =>
-  dropTarget ? 'bg-bg-transparent-light' : 'bg-bg-transparent-lighter'
+type ColumnDrop = ReturnType<BoardDrag['columnProps']>
 
 interface StageHeaderProps {
   id: string
   stage: PipelineStage
   count: number
-  drop: StageDrop
+  active: boolean
+  drop: ColumnDrop
 }
 
 /**
@@ -168,15 +195,12 @@ interface StageHeaderProps {
  * column, so it can stay pinned while the cards scroll (see CandidatesBoard).
  * Its 8px top, sides and the 10px under it are the column's own padding and gap.
  */
-function StageHeader({ id, stage, count, drop }: StageHeaderProps) {
+function StageHeader({ id, stage, count, active, drop }: StageHeaderProps) {
   return (
     <div
       id={id}
-      data-stage={stage.id}
-      onDragOver={drop.onDragOver}
-      onDragLeave={drop.onDragLeave}
-      onDrop={drop.onDrop}
-      className={`w-[334px] shrink-0 rounded-t-xs-4 px-[8px] pt-[8px] pb-[10px] transition-colors ${tint(drop.dropTarget)}`}
+      {...drop}
+      className={`w-[334px] shrink-0 rounded-t-xs-4 px-[8px] pt-[8px] pb-[10px] transition-colors ${tint(active)}`}
     >
       <div className="flex h-[32px] items-center gap-[4px] pr-[2px] pl-[10px]">
         <span className="inline-flex min-w-0 items-center gap-[3px]">
@@ -201,12 +225,17 @@ interface StageColumnProps {
   stage: PipelineStage
   rows: ReadonlyArray<Applicant>
   selectedId: string | null
-  draggingId: string | null
-  canDecide: boolean
-  drop: StageDrop
+  liftedId: string | null
+  dropTarget: boolean
+  active: boolean
+  drop: ColumnDrop
+  /** Left out when the signed-in person may not move candidates. */
+  cardDrag?: (id: string) => CardDrag
   onOpen: (id: string) => void
-  onDragStart: (id: string) => void
-  onDragEnd: () => void
+  checked: ReadonlySet<string>
+  onCheck?: (id: string, options: { range: boolean }) => void
+  /** Where the column shows on screen, for the drop label (see BoardDropOverlay). */
+  band: () => { top: number; bottom: number }
 }
 
 /** The rest of a column: its cards, under its title (StageHeader). */
@@ -215,22 +244,22 @@ function StageColumn({
   stage,
   rows,
   selectedId,
-  draggingId,
-  canDecide,
+  liftedId,
+  dropTarget,
+  active,
   drop,
+  cardDrag,
   onOpen,
-  onDragStart,
-  onDragEnd,
+  checked,
+  onCheck,
+  band,
 }: StageColumnProps) {
   return (
     <section
       aria-label={stage.name}
       aria-describedby={headerId}
-      data-stage={stage.id}
-      onDragOver={drop.onDragOver}
-      onDragLeave={drop.onDragLeave}
-      onDrop={drop.onDrop}
-      className={`flex w-[334px] shrink-0 flex-col rounded-b-xs-4 px-[8px] pb-[8px] transition-colors ${tint(drop.dropTarget)}`}
+      {...drop}
+      className={`flex w-[334px] shrink-0 flex-col rounded-b-xs-4 px-[8px] pb-[8px] transition-colors ${tint(active)}`}
     >
       <div className="relative flex min-h-[159px] flex-1 flex-col gap-[10px]">
         {rows.map((row) => (
@@ -238,24 +267,30 @@ function StageColumn({
             key={row.id}
             row={row}
             selected={row.id === selectedId}
-            dragging={draggingId === row.id}
-            draggable={canDecide}
+            dragging={liftedId === row.id}
             onOpen={onOpen}
-            onDragStart={onDragStart}
-            onDragEnd={onDragEnd}
+            checked={checked.has(row.id)}
+            anyChecked={checked.size > 0}
+            onCheck={onCheck}
+            drag={cardDrag?.(row.id)}
           />
         ))}
 
-        {drop.dropTarget ? (
-          <div className="pointer-events-none absolute inset-0 flex items-end justify-center rounded-lg-10 border border-dashed border-border-transparent-medium bg-bg-secondary/70 pb-[24px]">
-            <span className="sticky bottom-[24px] inline-flex items-center gap-[2px] rounded-sm-5 bg-bg-secondary p-[6px] text-body-xs leading-none font-medium-550 text-text-primary">
-              <DashboardIcon name="arrows-up-down-solid" size={12} />
-              Ordered by date applied
-            </span>
-          </div>
-        ) : null}
+        {dropTarget ? <BoardDropOverlay label="Ordered by date applied" band={band} /> : null}
       </div>
     </section>
+  )
+}
+
+const NO_CHECKS: ReadonlySet<string> = new Set()
+
+/** The cards' order on screen, column by column, for Shift-click runs. */
+function boardOrder(
+  rows: ReadonlyArray<Applicant>,
+  stages: ReadonlyArray<PipelineStage>,
+): string[] {
+  return stages.flatMap((stage) =>
+    rows.filter((row) => row.stageId === stage.id).map((row) => row.id),
   )
 }
 
@@ -264,53 +299,45 @@ function CandidatesBoard({
   stages,
   selectedId,
   onOpen,
+  checked = NO_CHECKS,
+  onCheck,
   onMove,
   canDecide,
   stickyTop = 0,
 }: CandidatesBoardProps) {
-  const [draggingId, setDraggingId] = useState<string | null>(null)
-  const [overStage, setOverStage] = useState<string | null>(null)
-  const dragged = rows.find((row) => row.id === draggingId)
+  const board = useBoardDrag({
+    enabled: canDecide,
+    onDrop: (appId, stageId) => {
+      const row = rows.find((candidate) => candidate.id === appId)
+      const stage = stages.find((candidate) => candidate.id === stageId)
+      if (row && stage && row.stageId !== stage.id) onMove(row, stage)
+    },
+    onAutoScroll: () => syncScroll(columns.current, titles.current),
+  })
+  const lifted = board.liftedId ? rows.find((row) => row.id === board.liftedId) : undefined
   const id = useId()
   const titles = useRef<HTMLDivElement>(null)
   const columns = useRef<HTMLDivElement>(null)
+  // The title row and the columns scroll sideways as one.
+  useLinkedScroll(titles, columns)
 
-  function endDrag() {
-    setDraggingId(null)
-    setOverStage(null)
-  }
-
-  // The title row and the columns scroll sideways as one: whichever moved, the other follows.
-  function follow(from: HTMLDivElement | null, to: HTMLDivElement | null) {
-    if (from && to && to.scrollLeft !== from.scrollLeft) to.scrollLeft = from.scrollLeft
-  }
-
-  function dropFor(stage: PipelineStage): StageDrop {
-    return {
-      dropTarget: draggingId !== null && overStage === stage.id && dragged?.stageId !== stage.id,
-      onDragOver: (event) => {
-        if (!draggingId) return
-        event.preventDefault()
-        event.dataTransfer.dropEffect = 'move'
-        setOverStage(stage.id)
-      },
-      onDragLeave: (event) => {
-        // Moving between a stage's title and its column stays over the stage.
-        const next = event.relatedTarget as Element | null
-        if (next?.closest?.('[data-stage]')?.getAttribute('data-stage') === stage.id) return
-        setOverStage((current) => (current === stage.id ? null : current))
-      },
-      onDrop: (event) => {
-        event.preventDefault()
-        const appId = event.dataTransfer.getData('text/plain')
-        const row = rows.find((candidate) => candidate.id === appId)
-        if (row && row.stageId !== stage.id) onMove(row, stage)
-        endDrag()
-      },
+  // The cards show between the pinned titles and the foot of the page's
+  // scroll area (or the window).
+  function band() {
+    const top = titles.current?.getBoundingClientRect().bottom ?? 0
+    let bottom = window.innerHeight
+    for (let box = columns.current?.parentElement; box; box = box.parentElement) {
+      const { overflowY } = getComputedStyle(box)
+      if ((overflowY === 'auto' || overflowY === 'scroll') && box.scrollHeight > box.clientHeight) {
+        bottom = Math.min(bottom, box.getBoundingClientRect().bottom)
+        break
+      }
     }
+    return { top, bottom }
   }
 
   const headerId = (stage: PipelineStage) => `${id}-${stage.id}`
+  const isActive = (stage: PipelineStage) => board.over === stage.id || board.landed === stage.id
 
   return (
     <div>
@@ -321,7 +348,6 @@ function CandidatesBoard({
           card's background, kept in step with the columns' sideways scroll. */}
       <div
         ref={titles}
-        onScroll={() => follow(titles.current, columns.current)}
         style={{ top: stickyTop }}
         className="sticky z-[5] overflow-x-auto overscroll-x-contain bg-bg-secondary [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
@@ -332,18 +358,15 @@ function CandidatesBoard({
               id={headerId(stage)}
               stage={stage}
               count={rows.filter((row) => row.stageId === stage.id).length}
-              drop={dropFor(stage)}
+              active={isActive(stage)}
+              drop={board.columnProps(stage.id)}
             />
           ))}
         </div>
       </div>
       {/* Columns sit side by side and the row scrolls sideways; it is as tall
           as its longest column, so every column's background reaches its last card. */}
-      <div
-        ref={columns}
-        onScroll={() => follow(columns.current, titles.current)}
-        className="overflow-x-auto overscroll-x-contain pb-[8px]"
-      >
+      <div ref={columns} className="overflow-x-auto overscroll-x-contain pb-[8px]">
         <div className="flex w-max items-stretch gap-[8px]">
           {stages.map((stage) => (
             <StageColumn
@@ -352,19 +375,25 @@ function CandidatesBoard({
               stage={stage}
               rows={rows.filter((row) => row.stageId === stage.id)}
               selectedId={selectedId}
-              draggingId={draggingId}
-              canDecide={canDecide}
-              drop={dropFor(stage)}
+              liftedId={board.liftedId}
+              dropTarget={board.over === stage.id}
+              active={isActive(stage)}
+              drop={board.columnProps(stage.id)}
+              cardDrag={canDecide ? (appId) => board.cardProps(appId, stage.id) : undefined}
               onOpen={onOpen}
-              onDragStart={setDraggingId}
-              onDragEnd={endDrag}
+              checked={checked}
+              onCheck={onCheck}
+              band={band}
             />
           ))}
         </div>
       </div>
+      {board.renderLayer(
+        lifted ? <CandidateCard lifted row={lifted} selected={lifted.id === selectedId} /> : null,
+      )}
     </div>
   )
 }
 
-export { CandidatesBoard }
+export { CandidatesBoard, boardOrder }
 export type { CandidatesBoardProps }

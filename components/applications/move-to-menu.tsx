@@ -1,12 +1,14 @@
 'use client'
 
-import { useRef, type ReactElement } from 'react'
+import { useCallback, useRef, useState, type MouseEvent, type ReactElement } from 'react'
 
 import { StageAvatar } from '@/components/applications/stage-chip'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
-import { Button } from '@/components/ui'
-import { useDismiss } from '@/components/ui/shared/use-dismiss'
+import { Floating, clampLeft, toAnchor } from '@/components/jobs/floating'
+import { Button, ListItemDefault, TextButton } from '@/components/ui'
+import { FloatingHeader, FloatingInput, FloatingInputSection } from '@/components/ui/floating-input'
 
+import type { AnchorRect } from '@/components/jobs/floating'
 import type { PipelineStage } from '@/lib/applications/pipeline'
 
 interface MoveToOption {
@@ -22,9 +24,30 @@ interface MoveToMenuProps {
   /** Opens the add-a-stage form; omitted when the person cannot manage stages. */
   onAddStage?: () => void
   disabled: boolean
+  /**
+   * The trigger. The panel's Move to is Primary blue in Figma (10670:729554);
+   * the list's selection bar uses Secondary, as the buttons in Figma's
+   * Table/SelectionToolbar (7075:115583) do. `text`: a wrapped Text button,
+   * as the bar's Filter and Sort are (the selection bar, by the user's call on 20 Dec).
+   */
+  variant?: 'primary' | 'secondary' | 'text'
+  /** The edge the list lines up with: the trigger's right (the panel's) or its left (the selection bar's). */
+  align?: 'end' | 'start'
 }
 
-/** The Move to menu: the job's stages, with the ones this application cannot reach disabled. */
+const WIDTH = 190
+// Not in Figma: how far below the trigger the list opens.
+const GAP = 4
+
+/**
+ * The Move to menu: the job's stages, with the ones this application cannot
+ * reach disabled. Figma: the "Move to stage" Inputs/Floating Input ↕️ in
+ * "Moving User forward and backward between Stages" (11747:1028505): 190px, a
+ * small header with Back, the stages in a section with a line under it, then
+ * Add new stage. Its rows are 24px List Item/Default with the 14px stage
+ * avatar. Older frames draw Interview with a phone; the newest has the
+ * calendar, as the Stage column does, so that's used here.
+ */
 function MoveToMenu({
   open,
   onOpenChange,
@@ -32,85 +55,107 @@ function MoveToMenu({
   onPick,
   onAddStage,
   disabled,
+  variant = 'primary',
+  align = 'end',
 }: MoveToMenuProps): ReactElement {
-  const wrapper = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
+  const [anchor, setAnchor] = useState<AnchorRect | null>(null)
+  const close = useCallback(() => onOpenChange(false), [onOpenChange])
 
-  // A press outside the menu or Escape closes it.
-  useDismiss(open, {
-    inside: [wrapper],
-    onDismiss: () => onOpenChange(false),
-    returnFocus: () => trigger.current,
-  })
+  const choose = (action: () => void) => {
+    close()
+    action()
+  }
+
+  const toggle = (event: MouseEvent<HTMLElement>) => {
+    if (open) {
+      close()
+      return
+    }
+    setAnchor(toAnchor(event.currentTarget.getBoundingClientRect()))
+    onOpenChange(true)
+  }
 
   return (
-    <div ref={wrapper} className="relative">
-      <Button
-        ref={trigger}
-        variant="primary"
-        accent="blue"
-        size="sm"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        disabled={disabled}
-        iconSuffix={<DashboardIcon name="chev-down-solid" size={14} />}
-        onClick={() => onOpenChange(!open)}
-      >
-        Move to
-      </Button>
-      {open ? (
-        <ul
-          role="menu"
-          className="absolute top-full right-0 z-10 mt-[4px] flex w-[190px] flex-col rounded-lg-10 bg-bg-primary px-[1px] pt-[1px] pb-[5px] shadow-md outline-[0.5px] -outline-offset-[0.5px] outline-border-transparent-medium"
+    <>
+      {variant === 'text' ? (
+        <TextButton
+          ref={trigger}
+          size="sm"
+          wrapped
+          underline="never"
+          iconRight={<DashboardIcon name="chev-down-solid" size={10} />}
+          aria-haspopup="listbox"
+          aria-expanded={open}
+          disabled={disabled}
+          onClick={toggle}
         >
-          <li role="none" className="flex h-[29px] items-center gap-[2px] px-[2px]">
-            <button
-              type="button"
-              aria-label="Back"
-              onClick={() => onOpenChange(false)}
-              className="inline-flex h-[24px] w-[24px] items-center justify-center rounded-sm-7 text-text-secondary hover:bg-bg-transparent-light"
-            >
-              <DashboardIcon name="chevron-left-solid" size={14} />
-            </button>
-            <span className="text-body-xs leading-19_2 font-medium text-text-secondary">
-              Move to stage
-            </span>
-          </li>
-          {options.map((option) => (
-            <li key={option.stage.id} role="none">
-              <button
-                type="button"
-                role="menuitem"
-                disabled={!option.enabled}
-                onClick={() => {
-                  onOpenChange(false)
-                  onPick(option.stage)
-                }}
-                className="flex h-[24px] w-full items-center gap-[6px] rounded-sm-7 px-[6px] text-left text-body-s leading-19_5 text-text-secondary transition-colors hover:bg-bg-transparent-light disabled:cursor-not-allowed disabled:text-text-tertiary disabled:hover:bg-transparent"
-              >
-                <StageAvatar kind={option.stage.kind} menu />
-                <span className="truncate">{option.stage.name}</span>
-              </button>
-            </li>
-          ))}
-          <li role="none">
-            <button
-              type="button"
-              role="menuitem"
-              disabled={!onAddStage}
-              onClick={() => {
-                onOpenChange(false)
-                onAddStage?.()
-              }}
-              className="flex h-[24px] w-full items-center gap-[6px] rounded-sm-7 px-[6px] text-left text-body-s leading-19_5 text-text-secondary transition-colors hover:bg-bg-transparent-light disabled:cursor-not-allowed disabled:text-text-tertiary disabled:hover:bg-transparent"
-            >
-              <DashboardIcon name="plus-solid" size={13} />
-              Add new stage
-            </button>
-          </li>
-        </ul>
+          Move to
+        </TextButton>
+      ) : (
+        <Button
+          ref={trigger}
+          variant={variant}
+          accent={variant === 'primary' ? 'blue' : 'default'}
+          size="sm"
+          aria-haspopup="listbox"
+          aria-expanded={open}
+          disabled={disabled}
+          iconSuffix={<DashboardIcon name="chev-down-solid" size={14} />}
+          onClick={toggle}
+        >
+          Move to
+        </Button>
+      )}
+      {open && anchor ? (
+        <Floating
+          anchor={anchor}
+          place={(size) => ({
+            top: anchor.bottom + GAP,
+            left: clampLeft(align === 'end' ? anchor.right - size.width : anchor.left, size.width),
+          })}
+          inside={[trigger]}
+          returnFocus={() => trigger.current}
+          onClose={close}
+        >
+          <FloatingInput
+            width={WIDTH}
+            header={
+              <FloatingHeader
+                size="small"
+                navigation="back"
+                title="Move to stage"
+                onNavigate={close}
+              />
+            }
+            listProps={{ 'aria-label': 'Move to stage' }}
+          >
+            <FloatingInputSection border>
+              {options.map((option) => (
+                <ListItemDefault
+                  key={option.stage.id}
+                  size={24}
+                  icon={<StageAvatar kind={option.stage.kind} />}
+                  iconSize={14}
+                  mainText={option.stage.name}
+                  disabled={!option.enabled}
+                  onClick={() => choose(() => onPick(option.stage))}
+                />
+              ))}
+            </FloatingInputSection>
+            <FloatingInputSection>
+              <ListItemDefault
+                size={24}
+                icon={<DashboardIcon name="plus-solid" size={13} />}
+                mainText="Add new stage"
+                disabled={!onAddStage}
+                onClick={() => choose(() => onAddStage?.())}
+              />
+            </FloatingInputSection>
+          </FloatingInput>
+        </Floating>
       ) : null}
-    </div>
+    </>
   )
 }
 

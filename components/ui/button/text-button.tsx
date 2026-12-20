@@ -33,6 +33,11 @@ type TextButtonOwnProps = {
   iconLeftSize?: number
   /** Icon after the label: 10px (`xs`, `sm`, `md`) or 12px (`lg`). Use the external-link icon for links that leave the app. */
   iconRight?: ReactNode
+  /**
+   * Overrides the right icon's box, in px. A swapped icon keeps its own size:
+   * the candidate panel's Download and "Add more info" use 11px icons at `md`.
+   */
+  iconRightSize?: number
   /** Avatar between the left icon and the label, 12px. Ignored at `xs` and `sm`. */
   avatar?: ReactNode
   /** Renders an `<a>` instead of a `<button>`. */
@@ -78,6 +83,7 @@ const TextButton = forwardRef<HTMLElement, TextButtonProps>(function TextButton(
     wrapped = false,
     iconLeft,
     iconLeftSize,
+    iconRightSize,
     iconRight,
     avatar,
     href,
@@ -112,6 +118,9 @@ const TextButton = forwardRef<HTMLElement, TextButtonProps>(function TextButton(
     'focus-visible:outline-none',
     // Figma: 6px padding; a faint 4px-round fill on hover only.
     wrapped && 'p-[6px] rounded-xs-4 hover:bg-bg-transparent-light active:bg-transparent',
+    // Figma's jobs Sort flow (8440:567170) keeps a menu's trigger in its Hover
+    // look while the menu is open.
+    wrapped && 'aria-expanded:bg-bg-transparent-light aria-expanded:text-text-primary',
     'disabled:text-text-light disabled:cursor-not-allowed disabled:bg-transparent',
     sizeClasses[size],
     bold ? 'font-medium' : 'font-regular',
@@ -171,7 +180,10 @@ const TextButton = forwardRef<HTMLElement, TextButtonProps>(function TextButton(
         </span>
       )}
       {iconRight && (
-        <span className={`inline-flex ${rightIconSize[size]} items-center justify-center shrink-0`}>
+        <span
+          className={`inline-flex ${rightIconSize[size]} items-center justify-center shrink-0`}
+          style={iconRightSize ? { width: iconRightSize, height: iconRightSize } : undefined}
+        >
           {iconRight}
         </span>
       )}

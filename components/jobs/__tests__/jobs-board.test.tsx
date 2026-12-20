@@ -1,0 +1,394 @@
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import { CARD_SURFACE, JobsBoard, type JobsBoardProps } from '../jobs-board'
+
+import type { Job, JobStatus } from '@/lib/jobs/types'
+
+const ME = { id: 'u-me', name: 'Alice Morgan', colour: 'blue' as const }
+
+function job(id: string, title: string, status: JobStatus): Job {
+  return {
+    id,
+    title,
+    department: 'Design',
+    employmentType: 'Full-time',
+    location: 'UK',
+    workplace: 'Hybrid',
+    status,
+    managers: [ME],
+    createdBy: ME,
+    totalApplicants: 30,
+    newApplicants: 7,
+    postedAt: '2026-10-15',
+    createdAt: '2026-10-15',
+    lastModifiedAt: '2026-10-15',
+    lastViewedAt: '2026-10-15',
+  }
+}
+
+const GROUPS: JobsBoardProps['groups'] = [
+  {
+    status: 'open',
+    jobs: [job('j1', 'Visual Designer', 'open'), job('j2', 'Product Manager', 'open')],
+  },
+  { status: 'paused', jobs: [job('j3', 'UX Researcher', 'paused')] },
+]
+
+function renderBoard(props: Partial<JobsBoardProps> = {}) {
+  const onSelect = vi.fn()
+  const onOpen = vi.fn()
+  const onMoveJob = vi.fn()
+  render(
+    <JobsBoard
+      groups={GROUPS}
+      selectedIds={new Set()}
+      menuStatus={null}
+      onSelect={onSelect}
+      onOpen={onOpen}
+      onMoveJob={onMoveJob}
+      onOpenColumnMenu={vi.fn()}
+      {...props}
+    />,
+  )
+  return { onSelect, onOpen, onMoveJob }
+}
+
+const column = (label: string) => screen.getByRole('region', { name: label })
+const card = (title: string) =>
+  screen.getAllByRole('button', { name: new RegExp(title) }).find((el) => el.tagName === 'ARTICLE')!
+const lifted = () => document.querySelector<HTMLElement>('[data-board-lifted]')
+const shield = () => document.querySelector<HTMLElement>('[data-board-shield]')
+
+// jsdom does no layout, so the hit test is told what is under the pointer.
+let under: Element | null = null
+Object.defineProperty(document, 'elementsFromPoint', {
+  configurable: true,
+  value: () => (under ? [under] : []),
+})
+afterEach(() => {
+  under = null
+})
+
+function press(el: HTMLElement, init: Partial<PointerEventInit> = {}) {
+  fireEvent.pointerDown(el, {
+    button: 0,
+    pointerId: 1,
+    pointerType: 'mouse',
+    clientX: 100,
+    clientY: 100,
+    ...init,
+  })
+}
+function moveTo(target: Element | null, x = 140, y = 130) {
+  under = target
+  fireEvent.pointerMove(window, { pointerId: 1, clientX: x, clientY: y })
+}
+function release() {
+  fireEvent.pointerUp(window, { pointerId: 1 })
+}
+
+describe('Jobs board: clicks and Shift', () => {
+  it('a press that hardly moves is a click: it opens the job and picks nothing', () => {
+    const { onSelect, onOpen } = renderBoard()
+    press(card('Visual Designer'))
+    moveTo(column('Open jobs'), 102, 101)
+    release()
+    fireEvent.click(card('Visual Designer'))
+    expect(lifted()).toBeNull()
+    expect(onOpen).toHaveBeenCalledWith('j1')
+    expect(onSelect).not.toHaveBeenCalled()
+  })
+
+  it('Shift-click picks: the card alone when none is picked, then a run', () => {
+    const { onSelect, onOpen } = renderBoard()
+    fireEvent.click(card('Visual Designer'), { shiftKey: true })
+    expect(onSelect).toHaveBeenLastCalledWith('j1', { range: false })
+    expect(onOpen).not.toHaveBeenCalled()
+  })
+
+  it('Shift-click with cards picked runs from the last one, and unpicks a picked card', () => {
+    const { onSelect } = renderBoard({ selectedIds: new Set(['j1']) })
+    fireEvent.click(card('UX Researcher'), { shiftKey: true })
+    expect(onSelect).toHaveBeenLastCalledWith('j3', { range: true })
+    fireEvent.click(card('Visual Designer'), { shiftKey: true })
+    expect(onSelect).toHaveBeenLastCalledWith('j1', { range: false })
+  })
+
+  it('Enter opens the job, Space picks it', () => {
+    const { onSelect, onOpen } = renderBoard()
+    fireEvent.keyDown(card('Visual Designer'), { key: 'Enter' })
+    expect(onOpen).toHaveBeenCalledWith('j1')
+    fireEvent.keyDown(card('Product Manager'), { key: ' ' })
+    expect(onSelect).toHaveBeenLastCalledWith('j2', { range: false })
+  })
+
+  it('Shift on a press does not stretch the page’s text selection', () => {
+    renderBoard()
+    const event = fireEvent.mouseDown(card('Product Manager'), { shiftKey: true })
+    expect(event).toBe(false)
+    expect(fireEvent.mouseDown(card('Product Manager'))).toBe(true)
+  })
+})
+
+describe('Jobs board: dragging between columns, as Figma 7964:212736', () => {
+  it('lifts a solid copy in its Hover state that follows the pointer 1:1', () => {
+    renderBoard()
+    press(card('Visual Designer'))
+    moveTo(column('Open jobs'), 140, 130)
+    const copy = lifted()!
+    expect(copy).not.toBeNull()
+    // Grabbed at (100, 100) on a card at (0, 0): the card keeps that point under the pointer.
+    expect(copy.style.transform).toBe('translate3d(40px, 30px, 0)')
+    moveTo(column('Open jobs'), 175, 90)
+    expect(copy.style.transform).toBe('translate3d(75px, -10px, 0)')
+    expect(copy.getAttribute('aria-hidden')).toBe('true')
+    expect(copy.className).toContain('pointer-events-none')
+    expect(copy.className).not.toContain('opacity')
+    const surface = copy.firstElementChild as HTMLElement
+    for (const token of CARD_SURFACE.lifted.split(' ')) expect(surface).toHaveClass(token)
+    expect(within(copy).queryByRole('button')).toBeNull()
+    release()
+  })
+
+  it('leaves the placeholder behind: Figma State=empty, its rows hidden', () => {
+    renderBoard()
+    press(card('Visual Designer'))
+    moveTo(column('Open jobs'))
+    const slot = card('Visual Designer')
+    for (const token of CARD_SURFACE.placeholder.split(' ')) expect(slot).toHaveClass(token)
+    expect(slot.firstElementChild).toHaveClass('invisible')
+    release()
+  })
+
+  it('shows the grabbing hand everywhere while a card is held', () => {
+    renderBoard()
+    press(card('Visual Designer'))
+    expect(shield()).toBeNull()
+    moveTo(column('Open jobs'))
+    expect(shield()).toHaveClass('fixed', 'inset-0', 'cursor-grabbing')
+    release()
+    expect(shield()).toBeNull()
+  })
+
+  it('veils the other column under the pointer, not its own', () => {
+    renderBoard()
+    press(card('Visual Designer'))
+    moveTo(column('Open jobs'))
+    expect(within(column('Open jobs')).queryByText('Board ordered by date created')).toBeNull()
+    moveTo(column('Paused jobs'))
+    const label = within(column('Paused jobs')).getByText('Board ordered by date created')
+    const veil = label.parentElement!
+    // bg/Transparent/inverted-strong, 10px corners, the label centred.
+    expect(veil).toHaveClass(
+      'absolute',
+      'inset-0',
+      'rounded-lg-10',
+      'bg-bg-transparent-inverted-strong',
+      'items-center',
+      'justify-center',
+    )
+    // A 1px inside stroke dashed 4/4: a 2px line on the edge, its outer half clipped.
+    const rect = veil.querySelector('rect')!
+    expect(rect.getAttribute('stroke-dasharray')).toBe('4 4')
+    expect(rect.getAttribute('stroke-width')).toBe('2')
+    expect(rect.getAttribute('rx')).toBe('10')
+    expect(rect).toHaveClass('stroke-border-transparent-medium')
+    expect(veil.querySelector('svg')).toHaveClass('overflow-hidden')
+    // The label: bg/secondary, 5px corners, 6px in, a 12px icon 2px from the text.
+    expect(label).toHaveClass('bg-bg-secondary', 'rounded-sm-5', 'p-[6px]', 'gap-[2px]')
+    release()
+  })
+
+  it('lights the column held over in Figma’s Active tint, its header in the Hover tint', () => {
+    renderBoard()
+    press(card('Visual Designer'))
+    moveTo(column('Paused jobs'))
+    expect(column('Paused jobs')).toHaveClass('bg-bg-table-paused')
+    const header = column('Paused jobs').querySelector('header')!.firstElementChild!
+    expect(header).toHaveClass('bg-bg-table-paused')
+    expect(column('Open jobs')).toHaveClass('bg-bg-transparent-lighter')
+    release()
+  })
+
+  it('moves the job when it is let go over another column', () => {
+    const { onMoveJob } = renderBoard()
+    press(card('Visual Designer'))
+    moveTo(column('Paused jobs'))
+    release()
+    expect(onMoveJob).toHaveBeenCalledWith('j1', 'paused')
+  })
+
+  it('does nothing when let go over its own column, outside any column, or after Escape', () => {
+    const { onMoveJob } = renderBoard()
+    press(card('Visual Designer'))
+    moveTo(column('Paused jobs'))
+    moveTo(column('Open jobs'))
+    release()
+    press(card('Visual Designer'))
+    moveTo(null)
+    release()
+    press(card('Visual Designer'))
+    moveTo(column('Paused jobs'))
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(within(column('Paused jobs')).queryByText('Board ordered by date created')).toBeNull()
+    release()
+    expect(onMoveJob).not.toHaveBeenCalled()
+  })
+
+  it('does not count the click that ends a drag as a click on the card', () => {
+    const { onSelect, onOpen } = renderBoard()
+    press(card('Visual Designer'))
+    moveTo(column('Paused jobs'))
+    release()
+    fireEvent.click(card('Visual Designer'))
+    expect(onSelect).not.toHaveBeenCalled()
+    expect(onOpen).not.toHaveBeenCalled()
+  })
+
+  it('keeps the column it landed in Active until the pointer leaves it', () => {
+    renderBoard()
+    press(card('Visual Designer'))
+    moveTo(column('Paused jobs'))
+    release()
+    expect(column('Paused jobs')).toHaveClass('bg-bg-table-paused')
+    expect(within(column('Paused jobs')).queryByText('Board ordered by date created')).toBeNull()
+    fireEvent.pointerLeave(column('Paused jobs'), { relatedTarget: column('Open jobs') })
+    expect(column('Paused jobs')).toHaveClass('bg-bg-transparent-lighter')
+  })
+
+  it('takes the copy away once it has settled', async () => {
+    renderBoard()
+    press(card('Visual Designer'))
+    moveTo(column('Paused jobs'))
+    release()
+    await waitFor(() => expect(lifted()).toBeNull())
+    expect(card('Visual Designer').className).not.toContain('bg-transparent-medium')
+  })
+
+  it('leaves touch alone, so a finger still scrolls the board', () => {
+    renderBoard()
+    press(card('Visual Designer'), { pointerType: 'touch' })
+    moveTo(column('Paused jobs'))
+    expect(lifted()).toBeNull()
+    release()
+  })
+
+  it('never uses the browser’s own drag and drop', () => {
+    renderBoard()
+    expect(card('Visual Designer')).not.toHaveAttribute('draggable')
+    const event = fireEvent.dragStart(card('Visual Designer'))
+    expect(event).toBe(false)
+  })
+})
+
+describe('Jobs board column header', () => {
+  it('sticks to the top of the board on an opaque bg/secondary, Figma’s fills over it', () => {
+    renderBoard()
+    const header = column('Paused jobs').querySelector('header')!
+    expect(header).toHaveClass('sticky', 'top-0', 'bg-bg-secondary')
+    expect(header.firstElementChild).toHaveClass(
+      'h-[32px]',
+      'bg-bg-transparent-lighter',
+      'hover:bg-bg-table-paused',
+    )
+  })
+})
+
+// act() keeps React quiet about the settle's state change landing after a test.
+afterEach(async () => {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  })
+})
+
+describe('Jobs board: scrolls by itself near its edges while a card is held', () => {
+  // jsdom does no layout: the board is told it is 1000px wide with 4000px more to the right.
+  let frames: FrameRequestCallback[] = []
+  let scrollLeft = 0
+  afterEach(() => {
+    fireEvent.pointerUp(window, { pointerId: 1 })
+    vi.unstubAllGlobals()
+  })
+
+  function setUp(): void {
+    frames = []
+    scrollLeft = 0
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => frames.push(cb))
+    vi.stubGlobal('cancelAnimationFrame', () => {})
+    renderBoard()
+    const scroller = document.querySelector<HTMLElement>('.overflow-auto')!
+    scroller.setAttribute('style', 'overflow-x: auto; overflow-y: auto')
+    Object.defineProperties(scroller, {
+      scrollWidth: { configurable: true, get: () => 5000 },
+      clientWidth: { configurable: true, get: () => 1000 },
+      scrollLeft: {
+        configurable: true,
+        get: () => scrollLeft,
+        set: (value: number) => {
+          scrollLeft = Math.max(0, Math.min(4000, Math.round(value)))
+        },
+      },
+    })
+    scroller.getBoundingClientRect = () =>
+      ({ left: 0, right: 1000, top: 0, bottom: 600, width: 1000, height: 600 }) as DOMRect
+  }
+
+  /** Holds a card with the pointer at `x`, then runs frames `every` ms apart for `ms`. */
+  function holdAt(x: number, ms: number, every = 16): number {
+    fireEvent.pointerDown(card('Visual Designer'), {
+      button: 0,
+      pointerId: 1,
+      pointerType: 'mouse',
+      clientX: 500,
+      clientY: 300,
+    })
+    fireEvent.pointerMove(window, { pointerId: 1, clientX: x, clientY: 300 })
+    for (let time = 1000; time <= 1000 + ms; time += every) {
+      const due = frames
+      frames = []
+      act(() => {
+        for (const frame of due) frame(time)
+      })
+    }
+    return scrollLeft
+  }
+
+  it('scrolls fast with the pointer near the edge, after a short build-up', () => {
+    setUp()
+    // 10px from the edge: 1307px/s once built up, after 300ms.
+    expect(holdAt(990, 1000)).toBeGreaterThan(1000)
+    expect(scrollLeft).toBeLessThan(1300)
+  })
+
+  it('barely nudges the board in the first moment, so passing through the zone is safe', () => {
+    setUp()
+    expect(holdAt(990, 96)).toBeLessThan(40)
+  })
+
+  it('starts well before the last 48px, slowly, and not at all outside the zone', () => {
+    setUp()
+    // 100px from the edge, a third into the 150px zone: about 167px/s.
+    const at100 = holdAt(900, 1000)
+    expect(at100).toBeGreaterThan(60)
+    expect(at100).toBeLessThan(250)
+    fireEvent.pointerUp(window, { pointerId: 1 })
+    scrollLeft = 0
+    expect(holdAt(800, 1000)).toBe(0)
+  })
+
+  it('goes the same distance at any frame rate', () => {
+    setUp()
+    const fast = holdAt(990, 1000, 8)
+    fireEvent.pointerUp(window, { pointerId: 1 })
+    scrollLeft = 0
+    const slow = holdAt(990, 1000, 33)
+    expect(Math.abs(fast - slow) / fast).toBeLessThan(0.06)
+  })
+
+  it('scrolls back towards the left edge the same way', () => {
+    setUp()
+    scrollLeft = 2000
+    expect(2000 - holdAt(10, 1000)).toBeGreaterThan(1000)
+  })
+})

@@ -1,6 +1,6 @@
 'use client'
 
-import { forwardRef, type ReactNode, type MouseEventHandler } from 'react'
+import { forwardRef, type ReactNode, type MouseEventHandler, type Ref } from 'react'
 
 import { Tag, type TagColor } from '../tags/tag'
 
@@ -37,13 +37,22 @@ interface ListItemButtonProps {
   state?: ListItemButtonState
   /** Not in Figma. */
   disabled?: boolean
-  onClick?: MouseEventHandler<HTMLLIElement>
+  onClick?: MouseEventHandler<HTMLElement>
+  /**
+   * Not in Figma, where it is only drawn: what the row is in the page. `option`
+   * (default) is a row of a listbox; `link` opens `href`; `button` runs
+   * `onClick`; `static` shows a value and does nothing, so it has no hover.
+   */
+  as?: 'option' | 'link' | 'button' | 'static'
+  href?: string
+  /** For `as="link"`: `_blank` opens a new tab, safely. */
+  target?: '_blank'
   className?: string
 }
 
 const PADDING: Record<ListItemSize, string> = { 32: 'pl-[6px] pr-[4px]', 24: 'pl-[6px] pr-[1px]' }
 
-const ListItemButton = forwardRef<HTMLLIElement, ListItemButtonProps>(function ListItemButton(
+const ListItemButton = forwardRef<HTMLElement, ListItemButtonProps>(function ListItemButton(
   {
     type = 'list-item',
     button = 'one',
@@ -64,6 +73,9 @@ const ListItemButton = forwardRef<HTMLLIElement, ListItemButtonProps>(function L
     state,
     disabled = false,
     onClick,
+    as = 'option',
+    href,
+    target,
     className = '',
   },
   ref,
@@ -79,7 +91,13 @@ const ListItemButton = forwardRef<HTMLLIElement, ListItemButtonProps>(function L
     resolvedState === 'disabled' ? 'opacity-40 pointer-events-none' : '',
     resolvedState === 'hover'
       ? 'bg-bg-transparent-light'
-      : 'hover:bg-bg-transparent-light data-active:bg-bg-transparent-light',
+      : as === 'static'
+        ? 'cursor-default'
+        : 'hover:bg-bg-transparent-light data-active:bg-bg-transparent-light',
+    // Not in Figma: keyboard focus on a link or button row shows the hover fill.
+    as === 'link' || as === 'button'
+      ? 'text-left outline-none focus-visible:bg-bg-transparent-light'
+      : '',
     className,
   ].join(' ')
 
@@ -96,15 +114,8 @@ const ListItemButton = forwardRef<HTMLLIElement, ListItemButtonProps>(function L
     button === 'three' ? trailingButton3 : null,
   ].filter(Boolean)
 
-  return (
-    <li
-      ref={ref}
-      role="option"
-      aria-selected={false}
-      aria-disabled={disabled}
-      onClick={disabled ? undefined : onClick}
-      className={classes}
-    >
+  const content = (
+    <>
       {type === 'tag' && tagLabel ? (
         <span className="flex min-w-0 flex-1 items-center">
           <Tag
@@ -139,7 +150,50 @@ const ListItemButton = forwardRef<HTMLLIElement, ListItemButtonProps>(function L
           ))}
         </span>
       )}
-    </li>
+    </>
+  )
+
+  return (
+    <>
+      {as === 'link' ? (
+        <a
+          ref={ref as Ref<HTMLAnchorElement>}
+          href={href}
+          target={target}
+          rel={target === '_blank' ? 'noopener noreferrer' : undefined}
+          aria-disabled={disabled || undefined}
+          onClick={disabled ? undefined : onClick}
+          className={classes}
+        >
+          {content}
+        </a>
+      ) : as === 'button' ? (
+        <button
+          ref={ref as Ref<HTMLButtonElement>}
+          type="button"
+          disabled={disabled}
+          onClick={onClick}
+          className={classes}
+        >
+          {content}
+        </button>
+      ) : as === 'static' ? (
+        <div ref={ref as Ref<HTMLDivElement>} className={classes}>
+          {content}
+        </div>
+      ) : (
+        <li
+          ref={ref as Ref<HTMLLIElement>}
+          role="option"
+          aria-selected={false}
+          aria-disabled={disabled}
+          onClick={disabled ? undefined : onClick}
+          className={classes}
+        >
+          {content}
+        </li>
+      )}
+    </>
   )
 })
 

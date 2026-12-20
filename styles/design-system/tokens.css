@@ -26,6 +26,7 @@
   --bg-transparent-lighter: var(--color-black-15);
   --bg-transparent-medium: var(--color-black-12);
   --bg-transparent-strong: var(--color-black-9);
+  --bg-transparent-inverted-strong: var(--color-white-3);
   --bg-transparent-blue-accent-lighter: var(--color-blue-alpha-5);
   --bg-transparent-blue-accent-light: var(--color-blue-alpha-5);
   --bg-transparent-blue-accent-medium: var(--color-blue-alpha-4);
@@ -412,6 +413,7 @@
     --bg-transparent-lighter: var(--color-white-15);
     --bg-transparent-medium: var(--color-white-11);
     --bg-transparent-strong: var(--color-white-9);
+    --bg-transparent-inverted-strong: var(--color-black-3);
     --bg-transparent-blue-accent-lighter: var(--color-blue-alpha-5);
     --bg-transparent-blue-accent-light: var(--color-blue-alpha-4);
     --bg-transparent-blue-accent-medium: var(--color-blue-alpha-3);
@@ -797,6 +799,7 @@
     --bg-transparent-lighter: var(--color-white-15);
     --bg-transparent-medium: var(--color-white-11);
     --bg-transparent-strong: var(--color-white-9);
+    --bg-transparent-inverted-strong: var(--color-black-3);
     --bg-transparent-blue-accent-lighter: var(--color-blue-alpha-5);
     --bg-transparent-blue-accent-light: var(--color-blue-alpha-4);
     --bg-transparent-blue-accent-medium: var(--color-blue-alpha-3);

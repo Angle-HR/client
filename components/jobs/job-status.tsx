@@ -7,10 +7,9 @@ import type { JobStatus } from '@/lib/jobs/types'
  * How each job status reads across the list and the board. Figma:
  * Table/Job-Title (6970:149719).
  *
- * Statuses have no semantic tokens in the file — the design binds them to the
- * teal/yellow/green/aqua primitives directly, so they are used directly here.
- * `tintClass` is the wash a collapsed group, a hovered header or an active
- * board column takes.
+ * `tintClass` is the wash a hovered board header or an Active board column
+ * takes: Figma's bg/table/* tokens (Table/Grid-coloums, Table/Job-Title Grid
+ * Hover), which are a step stronger than the bare primitives in dark mode.
  */
 interface JobStatusMeta {
   label: string
@@ -28,40 +27,40 @@ const JOB_STATUS_META: Record<JobStatus, JobStatusMeta> = {
     shortLabel: 'Open',
     icon: 'play-circle-solid',
     iconClass: 'text-teal-4',
-    tintClass: 'bg-[var(--color-teal-alpha-1)]',
-    hoverTintClass: 'hover:bg-[var(--color-teal-alpha-1)]',
+    tintClass: 'bg-bg-table-open',
+    hoverTintClass: 'hover:bg-bg-table-open',
   },
   paused: {
     label: 'Paused jobs',
     shortLabel: 'Paused',
     icon: 'pause-circle-solid',
     iconClass: 'text-yellow-4',
-    tintClass: 'bg-[var(--color-yellow-alpha-1)]',
-    hoverTintClass: 'hover:bg-[var(--color-yellow-alpha-1)]',
+    tintClass: 'bg-bg-table-paused',
+    hoverTintClass: 'hover:bg-bg-table-paused',
   },
   draft: {
     label: 'Draft',
     shortLabel: 'Draft',
     icon: 'minus-circle-solid',
     iconClass: 'text-aqua-4',
-    tintClass: 'bg-[var(--color-aqua-alpha-1)]',
-    hoverTintClass: 'hover:bg-[var(--color-aqua-alpha-1)]',
+    tintClass: 'bg-bg-table-draft',
+    hoverTintClass: 'hover:bg-bg-table-draft',
   },
   closed: {
     label: 'Closed',
     shortLabel: 'Closed',
     icon: 'check-circle-solid',
     iconClass: 'text-green-4',
-    tintClass: 'bg-[var(--color-green-alpha-2)]',
-    hoverTintClass: 'hover:bg-[var(--color-green-alpha-2)]',
+    tintClass: 'bg-bg-table-closed',
+    hoverTintClass: 'hover:bg-bg-table-closed',
   },
   archived: {
     label: 'Archived',
     shortLabel: 'Archived',
     icon: 'stop-solid',
     iconClass: 'text-text-secondary',
-    tintClass: 'bg-bg-transparent-lighter',
-    hoverTintClass: 'hover:bg-bg-transparent-lighter',
+    tintClass: 'bg-bg-table-archived',
+    hoverTintClass: 'hover:bg-bg-table-archived',
   },
 }
 

@@ -209,6 +209,16 @@ const ascii = (text) =>
     .replace(/[^a-zA-Z]/g, '')
     .toLowerCase()
 
+/** A current job title near the one applied for: "Senior Product Designer" → "Product Designer". */
+function roleFor(title, years) {
+  const base = title
+    .replace(/^(Senior|Junior|Lead|Principal)\s+/i, '')
+    .replace(/\s+Intern$/i, ' Assistant')
+  if (years >= 9) return `Lead ${base}`
+  if (years >= 5) return `Senior ${base}`
+  return base
+}
+
 /** Status that goes with a stage, as the server would set it. */
 function statusFor(stageKey, opened, flagged) {
   if (stageKey === 'hired') return 'hired'
@@ -251,6 +261,7 @@ function makeApplications(jobs, stages, tags) {
             : []
       const years = 1 + Math.floor(rng() * 14)
       const company = pick(rng, COMPANIES)
+      const role = roleFor(job.title, years)
       // Made-up addresses on example.test, so no link reaches a real profile.
       const linkRoll = rng()
       const kinds =
@@ -283,6 +294,7 @@ function makeApplications(jobs, stages, tags) {
         detail: {
           years,
           company,
+          role,
           notice: pick(rng, NOTICE),
           // Ofcom keeps 07700 900000 to 900999 for fiction: never a real phone.
           phone: `+44 7700 900${String(Math.floor(rng() * 1000)).padStart(3, '0')}`,
@@ -294,4 +306,4 @@ function makeApplications(jobs, stages, tags) {
   return byJob
 }
 
-export { makeApplications }
+export { hash, makeApplications, seeded }

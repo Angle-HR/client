@@ -84,11 +84,11 @@ describe('Candidates toolbar matches Figma', () => {
     )
   })
 
-  it('sets the search 12px under the bar and 32px in, on the header line, still 240px wide', () => {
+  it('sets the 240px search 12px under the bar and 20px in, as in Figma', () => {
     renderToolbar()
-    const wrapper = screen.getByPlaceholderText('Search').closest('div.w-\\[272px\\]')
+    const wrapper = screen.getByPlaceholderText('Search').closest('div.w-\\[260px\\]')
     expect(wrapper).not.toBeNull()
-    expect(classes(wrapper!)).toEqual(expect.arrayContaining(['pt-[12px]', 'pl-[32px]']))
+    expect(classes(wrapper!)).toEqual(expect.arrayContaining(['pt-[12px]', 'pl-[20px]']))
   })
 
   it('leaves out "+" for someone who cannot manage stages, and Stages for everyone', () => {

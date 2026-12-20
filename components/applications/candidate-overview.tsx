@@ -1,7 +1,8 @@
 'use client'
 
-import { type ReactElement, type ReactNode } from 'react'
+import { useState, type ReactElement, type ReactNode } from 'react'
 
+import { AssignedPeople } from '@/components/applications/assigned-people'
 import {
   Attachments,
   Resume,
@@ -9,13 +10,16 @@ import {
   findResume,
   openApplicationFile,
 } from '@/components/applications/candidate-files'
+import { LINK_META } from '@/components/applications/candidate-links'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
-import { TextButton } from '@/components/ui'
+import { Divider, IconButton, ListItemButton, ListItemDefault, TextButton } from '@/components/ui'
 import { Status } from '@/components/ui/status'
 import { contactFromAnswers, type CandidateLink } from '@/lib/applications/contact'
 import { marketName } from '@/lib/markets'
+import { useApplicationInterviews, usePeople } from '@/lib/queries'
 
-import type { ApplicantDetail } from '@/lib/applications/api'
+import type { ApplicantDetail, ApplicantLink } from '@/lib/applications/api'
+import type { Interview } from '@/lib/applications/communications'
 
 const DATE_PART = new Intl.DateTimeFormat('en-US', {
   month: 'short',
@@ -30,30 +34,100 @@ function formatDateTime(value: string): string {
   return Number.isNaN(date.getTime()) ? '' : `${DATE_PART.format(date)} ${TIME_PART.format(date)}`
 }
 
-/** The glyph of each link kind. The design has no X glyph for a website, so the globe stands for it. */
-const LINK_ICON: Record<CandidateLink['kind'], string> = {
-  website: 'globe-alt-solid',
-  linkedin: 'linkedln',
-  github: 'github',
+const SHORT_DATE = new Intl.DateTimeFormat('en-US', {
+  month: '2-digit',
+  day: '2-digit',
+  year: '2-digit',
+})
+const CLOCK = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' })
+const NEXT_UP_KIND: Record<Interview['kind'], string> = {
+  phone: 'Call',
+  // Not in Figma, which only draws a call.
+  video: 'Video call',
+  onsite: 'Interview',
 }
 
-/** A labelled group in the right-hand column, titled as the design's 11px captions. */
+/**
+ * Figma's Next up line: "Call on 12/12/25 at 11:00 - 11:30 AM." The start
+ * drops its AM or PM when the end has the same one. (Figma has two spaces
+ * after "on"; this has one.)
+ */
+function nextUpText(interview: Interview): string {
+  const start = new Date(interview.startsAt)
+  if (Number.isNaN(start.getTime())) return ''
+  const end = new Date(
+    interview.endsAt || start.getTime() + (interview.durationMinutes || 30) * 60_000,
+  )
+  const from = CLOCK.format(start)
+  const to = CLOCK.format(end)
+  const samePeriod = from.slice(-2) === to.slice(-2)
+  const time = `${samePeriod ? from.slice(0, -3) : from} - ${to}`
+  return `${NEXT_UP_KIND[interview.kind] ?? 'Interview'} on ${SHORT_DATE.format(start)} at ${time}.`
+}
+
+/** The soonest interview still to come, or none. */
+function nextInterview(items: ReadonlyArray<Interview>, now: number): Interview | undefined {
+  return items
+    .filter((item) => item.status === 'scheduled' && Date.parse(item.endsAt || item.startsAt) > now)
+    .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt))[0]
+}
+
+/** The API's links and any the candidate typed into an answer, each once. */
+function candidateLinks(
+  fromApi: ReadonlyArray<ApplicantLink>,
+  fromAnswers: ReadonlyArray<CandidateLink>,
+): ApplicantLink[] {
+  const seen = new Set<string>()
+  const links: ApplicantLink[] = []
+  for (const link of [...fromApi, ...fromAnswers]) {
+    const key = link.url
+      .replace(/^https?:\/\/(www\.)?/i, '')
+      .replace(/\/$/, '')
+      .toLowerCase()
+    if (seen.has(key)) continue
+    seen.add(key)
+    links.push(link)
+  }
+  return links
+}
+
+/** Figma's order for the profile buttons: LinkedIn, Twitter (X), GitHub. */
+const PROFILE_ORDER: ReadonlyArray<ApplicantLink['kind']> = ['linkedin', 'x', 'github']
+
+function toUrl(url: string): string {
+  return /^https?:\/\//i.test(url) ? url : `https://${url}`
+}
+
+/**
+ * A block of the right-hand column (Figma 10670:729730): 12px in, 10px down,
+ * its 11px title 6px further in, and 12px to what's under it.
+ */
 function Block({ title, children }: { title: string; children?: ReactNode }): ReactElement {
   return (
-    <section className="flex flex-col gap-[8px]">
-      <h3 className="text-caption-m leading-17_6 text-text-secondary">{title}</h3>
+    <section className="flex flex-col gap-[12px] px-[12px] py-[10px]">
+      <h3 className="px-[6px] text-caption-m text-text-secondary">
+        <span className="block text-trim-cap">{title}</span>
+      </h3>
       {children}
     </section>
   )
 }
 
-function ContactRow({ icon, children }: { icon: string; children: ReactNode }): ReactElement {
+/** Figma's line between the blocks: a 1px Divider, 18px in and 10px clear. */
+function BlockDivider(): ReactElement {
   return (
-    <p className="flex min-w-0 items-center gap-[8px] text-body-s leading-19_5 text-text-secondary">
-      <span className="inline-flex shrink-0">
-        <DashboardIcon name={icon} size={14} />
-      </span>
-      <span className="min-w-0 truncate">{children}</span>
+    <div className="px-[18px] py-[10px]">
+      <Divider />
+    </div>
+  )
+}
+
+/** "Submitted Oct 16, 2026 9:34 AM": 11px text/Tetiary after a 10px clock, 4px apart. */
+function Submitted({ at }: { at: string }): ReactElement {
+  return (
+    <p className="flex items-center gap-[4px] text-caption-m text-text-tertiary">
+      <DashboardIcon name="clock-outline" size={10} />
+      <span className="text-trim-cap">Submitted {formatDateTime(at)}</span>
     </p>
   )
 }
@@ -62,114 +136,210 @@ interface CandidateOverviewProps {
   jobId: string
   detail: ApplicantDetail
   onError: (cause: unknown) => void
+  /** Opens the Communications tab, where the interviews are. */
+  onOpenEvents?: () => void
+  /** Opens the email composer. Without it the email row only shows the address. */
+  onCompose?: () => void
+  /** Whether the plus under Assigned shows, to add or remove people. */
+  canAssign?: boolean
 }
 
 /**
  * The Overview tab: the screening answers and the resume on the left, and the
- * contact details, location and work authorisation on the right. Next up,
- * Assigned and "Add more info" are drawn with no data behind them yet.
+ * contact details, location and work authorisation on the right. Next up is
+ * the soonest interview still to come. "Add more info" is drawn with nothing
+ * behind it yet; Assigned keeps its people in this browser, as the API has no assignees.
  */
-function CandidateOverview({ jobId, detail, onError }: CandidateOverviewProps): ReactElement {
+function CandidateOverview({
+  jobId,
+  detail,
+  onError,
+  onOpenEvents,
+  onCompose,
+  canAssign = false,
+}: CandidateOverviewProps): ReactElement {
+  const interviews = useApplicationInterviews(jobId, detail.id)
+  const people = usePeople()
+  // When the panel opened: what counts as still to come.
+  const [openedAt] = useState(() => Date.now())
+  const next = nextInterview(interviews.data ?? [], openedAt)
   const screening = detail.answers.filter((answer) => answer.section === 'screening')
   const resume = findResume(detail.files)
   const attachments = detail.files.filter((file) => file !== resume)
   const contact = contactFromAnswers(detail.answers)
 
+  const links = candidateLinks(detail.links, contact.links)
+  const websites = links.filter((link) => link.kind === 'website')
+  const profiles = PROFILE_ORDER.flatMap((kind) => links.filter((link) => link.kind === kind))
+
   return (
-    <div className="flex gap-[72px]">
-      <div className="flex min-w-0 flex-1 flex-col gap-[24px]">
+    // Figma 10670:729571: the answers and resume fill the width left of a
+    // 301px column, 44px apart.
+    <div className="flex gap-[44px]">
+      <div className="flex min-w-0 flex-1 flex-col gap-[44px] pb-[40px]">
         {screening.length > 0 ? (
-          <section className="flex flex-col gap-[28px]">
-            <SectionTitle icon="question-mark-circle-solid">Screening questions</SectionTitle>
-            {screening.map((answer) => (
-              <div key={answer.questionId} className="flex flex-col gap-[24px]">
-                <p className="text-body-xs leading-19_2 font-medium text-text-secondary">
-                  {answer.label}
-                </p>
-                {answer.fileId ? (
-                  <TextButton
-                    size="sm"
-                    onClick={() =>
-                      void openApplicationFile(jobId, detail.id, answer.fileId ?? '').catch(
-                        (cause: unknown) => onError(cause),
-                      )
-                    }
-                  >
-                    Download
-                  </TextButton>
-                ) : (
-                  <p className="text-body-l leading-21 font-medium whitespace-pre-line text-text-primary">
-                    {answer.text || '—'}
+          // Figma 10670:729573: 12px in; title, answers and Submitted 28px
+          // apart; each question 24px above its answer, the pairs 32px apart.
+          <section className="flex flex-col gap-[28px] p-[12px]">
+            {/* Figma has two spaces in "SCREENING  QUESTIONS"; this has one. */}
+            <SectionTitle icon="question-mark-circle-solid" weight="semibold" className="h-[14px]">
+              Screening questions
+            </SectionTitle>
+            <div className="flex max-w-[700px] flex-col gap-[32px]">
+              {screening.map((answer) => (
+                <div key={answer.questionId} className="flex flex-col gap-[24px]">
+                  <p className="text-body-xs leading-19_2 font-medium text-trim-cap-lines text-text-secondary">
+                    {answer.label}
                   </p>
-                )}
-              </div>
-            ))}
-            {detail.submittedAt ? (
-              <p className="flex items-center gap-[4px] text-caption-m leading-17_6 text-text-tertiary">
-                <DashboardIcon name="clock-outline" size={10} />
-                Submitted {formatDateTime(detail.submittedAt)}
-              </p>
-            ) : null}
+                  {answer.fileId ? (
+                    // Not in Figma, where every answer is text.
+                    <TextButton
+                      size="sm"
+                      className="self-start"
+                      onClick={() =>
+                        void openApplicationFile(jobId, detail.id, answer.fileId ?? '').catch(
+                          (cause: unknown) => onError(cause),
+                        )
+                      }
+                    >
+                      Download
+                    </TextButton>
+                  ) : (
+                    <p className="text-body-l leading-21 font-medium whitespace-pre-line text-trim-cap-lines text-text-primary">
+                      {answer.text || '—'}
+                    </p>
+                  )}
+                </div>
+              ))}
+            </div>
+            {detail.submittedAt ? <Submitted at={detail.submittedAt} /> : null}
           </section>
         ) : null}
-        {resume ? <Resume jobId={jobId} appId={detail.id} file={resume} onError={onError} /> : null}
+        {resume ? (
+          <Resume
+            jobId={jobId}
+            appId={detail.id}
+            file={resume}
+            onError={onError}
+            footer={detail.submittedAt ? <Submitted at={detail.submittedAt} /> : null}
+          />
+        ) : null}
         <Attachments jobId={jobId} appId={detail.id} files={attachments} onError={onError} />
       </div>
 
-      <aside className="flex w-[265px] shrink-0 flex-col gap-[24px]">
-        <Block title="Next up" />
+      <aside className="flex w-[301px] shrink-0 flex-col py-[5px]">
+        <Block title="Next up">
+          {next ? (
+            <ListItemDefault
+              as="button"
+              onClick={onOpenEvents}
+              mainText={nextUpText(next)}
+              icon={<DashboardIcon name="calendar-solid" size={14} />}
+            />
+          ) : null}
+        </Block>
+        <BlockDivider />
         <Block title="Contact details">
-          <div className="flex flex-col gap-[8px]">
-            {detail.email ? <ContactRow icon="envelope-solid">{detail.email}</ContactRow> : null}
-            {contact.phone ? <ContactRow icon="phone-solid">{contact.phone}</ContactRow> : null}
-            {contact.links
-              .filter((link) => link.kind === 'website')
-              .map((link) => (
-                <ContactRow key={link.url} icon={LINK_ICON[link.kind]}>
-                  <a
-                    href={/^https?:\/\//i.test(link.url) ? link.url : `https://${link.url}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="underline"
-                  >
-                    {link.url}
-                  </a>
-                </ContactRow>
-              ))}
-            {contact.links.some((link) => link.kind !== 'website') ? (
+          {/* Figma: List Item/Button rows 2px apart (phone, email, website),
+              then the profiles as 32px light-w-hover IconButtons, 2px apart. */}
+          <div className="flex flex-col gap-[2px]">
+            {contact.phone ? (
+              <ListItemButton
+                as="link"
+                href={`tel:${contact.phone.replace(/[^\d+]/g, '')}`}
+                mainText={contact.phone}
+                icon={<DashboardIcon name="phone-solid" size={14} />}
+              />
+            ) : null}
+            {detail.email ? (
+              <ListItemButton
+                as={onCompose ? 'button' : 'static'}
+                onClick={onCompose}
+                mainText={detail.email}
+                icon={<DashboardIcon name="envelope-solid" size={14} />}
+              />
+            ) : null}
+            {websites.map((link) => (
+              <ListItemButton
+                key={link.url}
+                as="link"
+                href={toUrl(link.url)}
+                target="_blank"
+                mainText={link.url}
+                icon={<DashboardIcon name={LINK_META[link.kind].icon} size={14} />}
+              />
+            ))}
+            {profiles.length > 0 ? (
               <div className="flex items-center gap-[2px]">
-                {contact.links
-                  .filter((link) => link.kind !== 'website')
-                  .map((link) => (
-                    <a
-                      key={link.url}
-                      href={/^https?:\/\//i.test(link.url) ? link.url : `https://${link.url}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-label={link.kind}
-                      className="inline-flex h-[32px] w-[32px] items-center justify-center rounded-sm-7 text-text-tertiary transition-colors hover:bg-bg-transparent-light hover:text-text-primary"
-                    >
-                      <DashboardIcon name={LINK_ICON[link.kind]} size={14} />
-                    </a>
-                  ))}
+                {profiles.map((link) => (
+                  <IconButton
+                    key={link.url}
+                    href={toUrl(link.url)}
+                    target="_blank"
+                    variant="light-w-hover"
+                    size="md"
+                    aria-label={LINK_META[link.kind].label}
+                    icon={<DashboardIcon name={LINK_META[link.kind].icon} size={14} />}
+                  />
+                ))}
               </div>
             ) : null}
-            <button
-              type="button"
-              className="flex w-fit items-center gap-[2px] px-[6px] py-[6px] text-body-s leading-19_5 text-text-secondary"
-            >
-              Add more info
-              <DashboardIcon name="plus-solid" size={11} />
-            </button>
           </div>
+          {/* Drawn with no flow behind it yet. */}
+          <TextButton
+            size="md"
+            wrapped
+            underline="never"
+            className="self-start"
+            iconRight={<DashboardIcon name="plus-solid" size={11} />}
+            iconRightSize={11}
+          >
+            Add more info
+          </TextButton>
         </Block>
-        {detail.country ? (
-          <Block title="Location">
-            <ContactRow icon="location-pin-solid">{marketName(detail.country)}</ContactRow>
-          </Block>
+        {detail.country || contact.authorizedToWork ? (
+          <>
+            <BlockDivider />
+            <Block title="Location">
+              {detail.country ? (
+                // Figma draws a List Item/Button; there's nothing to do with a
+                // place yet, so it has no hover.
+                <ListItemButton
+                  as="static"
+                  mainText={marketName(detail.country)}
+                  icon={<DashboardIcon name="location-pin-solid" size={14} />}
+                />
+              ) : null}
+              {contact.authorizedToWork ? (
+                <div className="px-[5.5px]">
+                  <Status status="success">Authorized to work</Status>
+                </div>
+              ) : null}
+            </Block>
+          </>
         ) : null}
-        {contact.authorizedToWork ? <Status status="success">Authorized to work</Status> : null}
-        <Block title="Assigned" />
+        <BlockDivider />
+        {/* Figma 10670:729759: 18px in, 10px above and below, the 20px
+            avatar stack 12px under the title. */}
+        <section className="flex flex-col gap-[12px] px-[18px] py-[10px]">
+          <h3 className="text-caption-m text-trim-cap text-text-secondary">Assigned</h3>
+          <AssignedPeople
+            appId={detail.id}
+            canAssign={canAssign}
+            people={(people.data ?? []).flatMap((person) =>
+              person.id
+                ? [
+                    {
+                      id: person.id,
+                      name: person.name,
+                      colour: person.colour,
+                      avatarUrl: person.avatarUrl,
+                    },
+                  ]
+                : [],
+            )}
+          />
+        </section>
       </aside>
     </div>
   )

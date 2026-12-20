@@ -133,16 +133,6 @@ const STATUS_LABELS: Record<JobStatus, string> = {
 
 const STATUS_OPTION_ORDER: JobStatus[] = ['open', 'paused', 'draft', 'closed', 'archived']
 
-const DAY_MS = 24 * 60 * 60 * 1000
-
-/** Created-on ranges, newest first. Each job falls in exactly one. */
-const DATE_RANGES: { value: string; label: string; maxAgeDays: number }[] = [
-  { value: '7d', label: 'Last 7 days', maxAgeDays: 7 },
-  { value: '30d', label: 'Last 30 days', maxAgeDays: 30 },
-  { value: '12m', label: 'Last 12 months', maxAgeDays: 365 },
-  { value: 'older', label: 'Older than 12 months', maxAgeDays: Infinity },
-]
-
 /** Applicant-count ranges. Each job falls in exactly one. */
 const APPLICANT_RANGES: { value: string; label: string; max: number }[] = [
   { value: '0', label: 'No applicants', max: 0 },
@@ -151,11 +141,17 @@ const APPLICANT_RANGES: { value: string; label: string; max: number }[] = [
   { value: '26+', label: '26 or more', max: Infinity },
 ]
 
-function dateRange(isoDate: string, today: Date): string {
-  // Jobs dated in the future (scheduled postings) count as the newest range.
-  const ageDays = (today.getTime() - new Date(`${isoDate}T00:00:00Z`).getTime()) / DAY_MS
-  return (DATE_RANGES.find((range) => ageDays <= range.maxAgeDays) ?? DATE_RANGES[0]!).value
+/** "17 Jun 2026" for a yyyy-mm-dd date: how a Created on filter reads on its chip. */
+function dateLabel(isoDate: string): string {
+  const [year, month, day] = isoDate.split('-').map(Number)
+  return new Date(year!, month! - 1, day!).toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  })
 }
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
 
 function applicantRange(count: number): string {
   return (APPLICANT_RANGES.find((range) => count <= range.max) ?? APPLICANT_RANGES[0]!).value
@@ -165,7 +161,7 @@ function applicantRange(count: number): string {
  * The values a job has for a field, as the strings a filter compares against.
  * Most fields have exactly one; a job with several managers has one per manager.
  */
-function fieldValues(job: Job, field: FilterField, today: Date): string[] {
+function fieldValues(job: Job, field: FilterField): string[] {
   switch (field) {
     case 'status':
       return [job.status]
@@ -181,7 +177,8 @@ function fieldValues(job: Job, field: FilterField, today: Date): string[] {
     case 'employmentType':
       return [job.employmentType]
     case 'createdOn':
-      return [dateRange(job.createdAt, today)]
+      // Figma's Created on page is a calendar (8440:567016): one picked day.
+      return [job.createdAt]
     case 'applicants':
       return [applicantRange(job.totalApplicants)]
   }
@@ -196,7 +193,8 @@ function filterOptions(jobs: Job[], field: FilterField): FilterOption[] {
       status,
     }))
   }
-  if (field === 'createdOn') return DATE_RANGES.map(({ value, label }) => ({ value, label }))
+  // Created on is picked from a calendar, not a list.
+  if (field === 'createdOn') return []
   if (field === 'applicants') return APPLICANT_RANGES.map(({ value, label }) => ({ value, label }))
 
   const seen = new Map<string, FilterOption>()
@@ -220,7 +218,7 @@ function filterOptions(jobs: Job[], field: FilterField): FilterOption[] {
       }
       continue
     }
-    for (const value of fieldValues(job, field, new Date())) {
+    for (const value of fieldValues(job, field)) {
       if (!seen.has(value)) seen.set(value, { value, label: value })
     }
   }
@@ -228,12 +226,12 @@ function filterOptions(jobs: Job[], field: FilterField): FilterOption[] {
 }
 
 /** Jobs that pass every filter. A filter with no values chosen lets everything through. */
-function applyFilters(jobs: Job[], filters: JobFilter[], today: Date = new Date()): Job[] {
+function applyFilters(jobs: Job[], filters: JobFilter[]): Job[] {
   const active = filters.filter((filter) => filter.values.length > 0)
   if (active.length === 0) return jobs
   return jobs.filter((job) =>
     active.every((filter) => {
-      const jobValues = fieldValues(job, filter.field, today)
+      const jobValues = fieldValues(job, filter.field)
       // "And" only differs from "is" for fields a job can have several of.
       if (filter.operator === 'and')
         return filter.values.every((value) => jobValues.includes(value))
@@ -246,7 +244,9 @@ function applyFilters(jobs: Job[], filters: JobFilter[], today: Date = new Date(
 /** Chip text for a filter's values: "Alice", or "Alice and 2 others". */
 function summariseValues(options: FilterOption[], values: string[]): string {
   const labels = values.map(
-    (value) => options.find((option) => option.value === value)?.label ?? value,
+    (value) =>
+      options.find((option) => option.value === value)?.label ??
+      (ISO_DATE.test(value) ? dateLabel(value) : value),
   )
   const [first, ...rest] = labels
   if (!first) return 'Select…'

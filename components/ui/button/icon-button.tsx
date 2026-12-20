@@ -33,6 +33,10 @@ interface IconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   tooltip?: ReactNode
   /** Names the action, verb first, e.g. "Close dialog". Required: there's no visible label. */
   'aria-label': string
+  /** Renders a link (`<a>`) to this address instead of a button, e.g. a candidate's LinkedIn. */
+  href?: string
+  /** With `href`: `_blank` opens a new tab, safely. */
+  target?: '_blank'
 }
 
 const sizeClasses: Record<IconButtonSize, string> = {
@@ -80,6 +84,8 @@ const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconB
     disabled,
     className = '',
     type = 'button',
+    href,
+    target,
     ...props
   },
   ref,
@@ -102,8 +108,8 @@ const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconB
     className,
   ].join(' ')
 
-  return (
-    <button ref={ref} type={type} disabled={disabled} className={classes} {...props}>
+  const content = (
+    <>
       <span
         className="inline-flex items-center justify-center"
         style={{ height: iconBox, width: iconBox }}
@@ -131,6 +137,26 @@ const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconB
           {displayCounter}
         </span>
       )}
+    </>
+  )
+
+  if (href !== undefined)
+    return (
+      <a
+        href={href}
+        target={target}
+        rel={target === '_blank' ? 'noopener noreferrer' : undefined}
+        aria-label={props['aria-label']}
+        title={props.title}
+        className={classes}
+      >
+        {content}
+      </a>
+    )
+
+  return (
+    <button ref={ref} type={type} disabled={disabled} className={classes} {...props}>
+      {content}
     </button>
   )
 })

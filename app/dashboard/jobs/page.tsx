@@ -43,6 +43,7 @@ import {
   useMe,
   usePeople,
 } from '@/lib/queries'
+import { nextSelection } from '@/lib/selection'
 import { toShortId } from '@/lib/short-id'
 import { useSettledValue } from '@/lib/use-settled-value'
 
@@ -112,7 +113,11 @@ function JobsPage() {
   const [sort, setSort] = useState<JobSort | null>(null)
   const [filterPopover, setFilterPopover] = useState<FilterPopover | null>(null)
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set())
-  const [rowMenu, setRowMenu] = useState<{ jobId: string; anchor: AnchorRect } | null>(null)
+  const [rowMenu, setRowMenu] = useState<{
+    jobId: string
+    anchor: AnchorRect
+    atPoint: boolean
+  } | null>(null)
   const [columnMenu, setColumnMenu] = useState<{ status: JobStatus; anchor: AnchorRect } | null>(
     null,
   )
@@ -179,19 +184,8 @@ function JobsPage() {
 
   const selectJob = useCallback<SelectJob>(
     (jobId, { range }) => {
-      setSelectedIds((previous) => {
-        const next = new Set(previous)
-        const anchor = lastSelectedId.current
-        const from = anchor ? visibleIds.indexOf(anchor) : -1
-        const to = visibleIds.indexOf(jobId)
-        if (range && from !== -1 && to !== -1) {
-          for (const id of visibleIds.slice(Math.min(from, to), Math.max(from, to) + 1)) {
-            next.add(id)
-          }
-        } else if (next.has(jobId)) next.delete(jobId)
-        else next.add(jobId)
-        return next
-      })
+      const anchor = lastSelectedId.current
+      setSelectedIds((previous) => nextSelection(visibleIds, previous, anchor, jobId, range))
       lastSelectedId.current = jobId
     },
     [visibleIds],
@@ -345,6 +339,9 @@ function JobsPage() {
               iconLeft={<DashboardIcon name="funnel-outline" size={11} />}
               iconLeftSize={11}
               aria-haspopup="menu"
+              aria-expanded={
+                filterPopover?.type === 'filter-menu' && filterPopover.align === 'right'
+              }
               // Job filters and sorts do not apply to templates.
               disabled={tab === 'templates'}
               onClick={(event) =>
@@ -363,6 +360,7 @@ function JobsPage() {
               underline="never"
               iconLeft={<DashboardIcon name="bars-arrow-up-solid" size={10} />}
               aria-haspopup="menu"
+              aria-expanded={filterPopover?.type === 'sort-menu'}
               // Job filters and sorts do not apply to templates.
               disabled={tab === 'templates'}
               onClick={(event) =>
@@ -473,7 +471,9 @@ function JobsPage() {
             selectedIds={selectedIds}
             menuJobId={rowMenu?.jobId ?? null}
             onSelect={selectJob}
-            onOpenMenu={(jobId, rect) => setRowMenu({ jobId, anchor: toAnchor(rect) })}
+            onOpenMenu={(jobId, rect, atPoint = false) =>
+              setRowMenu({ jobId, anchor: toAnchor(rect), atPoint })
+            }
             onOpenJob={(jobId) => router.push(`/dashboard/jobs/${toShortId(jobId)}/applications`)}
             people={people}
             onAddManager={controller.addManager}
@@ -485,6 +485,7 @@ function JobsPage() {
           selectedIds={selectedIds}
           menuStatus={columnMenu?.status ?? null}
           onSelect={selectJob}
+          onOpen={(jobId) => router.push(`/dashboard/jobs/${toShortId(jobId)}/applications`)}
           // A drop is its own confirmation, and the toast offers Undo.
           onMoveJob={(jobId, status) => controller.applyStatus([jobId], status)}
           onOpenColumnMenu={(status, rect) => setColumnMenu({ status, anchor: toAnchor(rect) })}
@@ -529,6 +530,7 @@ function JobsPage() {
         <JobRowMenu
           job={menuJob}
           anchor={rowMenu.anchor}
+          atPoint={rowMenu.atPoint}
           onAction={(action) => handleRowAction(menuJob, action)}
           onChangeStatus={(status) => controller.requestStatus([menuJob.id], status)}
           onClose={() => setRowMenu(null)}

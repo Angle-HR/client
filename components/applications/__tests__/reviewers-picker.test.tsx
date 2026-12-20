@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { ReviewersPicker } from '@/components/applications/reviewers-picker'
@@ -63,5 +63,54 @@ describe('ReviewersPicker', () => {
     ])
     fireEvent.change(search, { target: { value: 'zzz' } })
     expect(screen.getByText('No matches')).toBeTruthy()
+  })
+
+  describe('closes 500ms after the mouse leaves', () => {
+    const chip = () => screen.getByRole('button', { name: /Change team/ })
+    const list = () => screen.queryByRole('listbox', { name: 'Team' })
+    const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms))
+    afterEach(() => vi.useRealTimers())
+
+    it('from the chip, at 500ms and not before', () => {
+      vi.useFakeTimers()
+      open([])
+      fireEvent.pointerLeave(chip(), { pointerType: 'mouse' })
+      wait(499)
+      expect(list()).not.toBeNull()
+      wait(1)
+      expect(list()).toBeNull()
+      expect(chip().getAttribute('aria-expanded')).toBe('false')
+    })
+
+    it('stays open while the mouse crosses from the chip into the list, then closes after it leaves the list', () => {
+      vi.useFakeTimers()
+      open([])
+      const option = screen.getAllByRole('option')[0]!
+      fireEvent.pointerOut(chip(), { pointerType: 'mouse', relatedTarget: option })
+      fireEvent.pointerOver(option, { pointerType: 'mouse', relatedTarget: chip() })
+      wait(2000)
+      expect(list()).not.toBeNull()
+      fireEvent.pointerLeave(option, { pointerType: 'mouse' })
+      wait(500)
+      expect(list()).toBeNull()
+    })
+
+    it('stays open when the mouse comes back in time', () => {
+      vi.useFakeTimers()
+      open([])
+      fireEvent.pointerLeave(chip(), { pointerType: 'mouse' })
+      wait(300)
+      fireEvent.pointerEnter(chip(), { pointerType: 'mouse' })
+      wait(1000)
+      expect(list()).not.toBeNull()
+    })
+
+    it('leaves touch alone', () => {
+      vi.useFakeTimers()
+      open([])
+      fireEvent.pointerLeave(chip(), { pointerType: 'touch' })
+      wait(1000)
+      expect(list()).not.toBeNull()
+    })
   })
 })

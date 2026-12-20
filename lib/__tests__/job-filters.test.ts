@@ -29,8 +29,6 @@ function job(overrides: Partial<Job>): Job {
   }
 }
 
-const today = new Date('2026-10-07T12:00:00Z')
-
 const jobs = [
   job({
     id: 'a',
@@ -71,51 +69,45 @@ const ids = (list: Job[]) => list.map((j) => j.id)
 
 describe('applyFilters', () => {
   it('lets everything through when no values are chosen', () => {
-    expect(
-      ids(applyFilters(jobs, [{ field: 'status', operator: 'is', values: [] }], today)),
-    ).toEqual(['a', 'b', 'c'])
+    expect(ids(applyFilters(jobs, [{ field: 'status', operator: 'is', values: [] }]))).toEqual([
+      'a',
+      'b',
+      'c',
+    ])
   })
 
   it('matches any of the chosen values', () => {
     expect(
-      ids(
-        applyFilters(jobs, [{ field: 'status', operator: 'is', values: ['open', 'draft'] }], today),
-      ),
+      ids(applyFilters(jobs, [{ field: 'status', operator: 'is', values: ['open', 'draft'] }])),
     ).toEqual(['a', 'c'])
   })
 
   it('inverts with "is not"', () => {
     expect(
-      ids(applyFilters(jobs, [{ field: 'team', operator: 'isNot', values: ['Design'] }], today)),
+      ids(applyFilters(jobs, [{ field: 'team', operator: 'isNot', values: ['Design'] }])),
     ).toEqual(['b'])
   })
 
   it('requires every filter to pass', () => {
     expect(
       ids(
-        applyFilters(
-          jobs,
-          [
-            { field: 'team', operator: 'is', values: ['Design'] },
-            { field: 'managedBy', operator: 'is', values: ['Bob'] },
-          ],
-          today,
-        ),
+        applyFilters(jobs, [
+          { field: 'team', operator: 'is', values: ['Design'] },
+          { field: 'managedBy', operator: 'is', values: ['Bob'] },
+        ]),
       ),
     ).toEqual(['c'])
   })
 
-  it('buckets dates and applicant counts into ranges', () => {
+  it('matches Created on to the picked day, and buckets applicant counts into ranges', () => {
     expect(
-      ids(applyFilters(jobs, [{ field: 'createdOn', operator: 'is', values: ['7d'] }], today)),
+      ids(applyFilters(jobs, [{ field: 'createdOn', operator: 'is', values: ['2026-10-05'] }])),
     ).toEqual(['a'])
     expect(
-      ids(applyFilters(jobs, [{ field: 'createdOn', operator: 'is', values: ['older'] }], today)),
-    ).toEqual(['c'])
+      ids(applyFilters(jobs, [{ field: 'createdOn', operator: 'isNot', values: ['2026-10-05'] }])),
+    ).toEqual(['b', 'c'])
     expect(
-      ids(
-        applyFilters(jobs, [{ field: 'applicants', operator: 'is', values: ['0', '1-10'] }], today),
-      ),
+      ids(applyFilters(jobs, [{ field: 'applicants', operator: 'is', values: ['0', '1-10'] }])),
     ).toEqual(['b', 'c'])
   })
 })
@@ -147,6 +139,10 @@ describe('summariseValues', () => {
     expect(summariseValues(options, ['Alice'])).toBe('Alice')
     expect(summariseValues(options, ['Alice', 'Bob'])).toBe('Alice and 1 other')
     expect(summariseValues(options, ['Alice', 'Bob', 'Cara'])).toBe('Alice and 2 others')
+  })
+
+  it('reads a picked Created on day as a date', () => {
+    expect(summariseValues([], ['2026-06-17'])).toBe('17 Jun 2026')
   })
 })
 

@@ -288,7 +288,7 @@ function CompanySelector({
               </>
             )}
             {menuItems.map((item) => {
-              const handleClick = (event: { currentTarget: HTMLLIElement }) => {
+              const handleClick = (event: { currentTarget: HTMLElement }) => {
                 if (item.submenu) {
                   // A click opens the flyout and leaves it open: hovering has
                   // usually opened it already, so a toggle would shut it again.
