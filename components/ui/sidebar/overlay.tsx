@@ -11,7 +11,8 @@ function Overlay({ onClick, className = '' }: OverlayProps) {
     <div
       aria-hidden="true"
       onClick={onClick}
-      className={`fixed inset-0 z-40 bg-[rgba(0,0,0,0.25)] transition-opacity ${className}`}
+      // Figma's black at 25%; dark mode at 50% (not in Figma, see MODAL_SCRIM).
+      className={`fixed inset-0 z-40 bg-[rgba(0,0,0,0.25)] dark:bg-[rgba(0,0,0,0.5)] transition-opacity ${className}`}
     />
   )
 }

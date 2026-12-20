@@ -152,7 +152,7 @@ describe('Managed by list', () => {
     expect(screen.getByRole('combobox', { name: 'Search people' })).toHaveProperty('value', '')
   })
 
-  it('the chip is at rest until pointed at or open, then takes the Chip hover fill', () => {
+  it('the chip is transparent until pointed at or open, then takes the Chip hover fill', () => {
     render(
       <ManagersPicker
         managers={[ALICE, DYLAN, LUCAS]}
@@ -164,8 +164,9 @@ describe('Managed by list', () => {
     const trigger = screen.getByRole('button', { name: /Managed by/ })
     expect(trigger).toHaveClass('group/managers')
     const chip = within(trigger).getByRole('img')
-    // Figma's Chip at rest (Default fill), even for three people or more.
-    expect(chip).toHaveClass('bg-bg-transparent-light')
+    // Transparent at rest (the user's call; Figma has the Default fill).
+    expect(chip).toHaveClass('bg-transparent')
+    expect(chip.className).not.toMatch(/(^| )bg-bg-transparent-light/)
     expect(chip.className).not.toMatch(/(^| )bg-bg-transparent-medium/)
     expect(chip).toHaveClass(
       'group-hover/managers:bg-bg-transparent-medium',
