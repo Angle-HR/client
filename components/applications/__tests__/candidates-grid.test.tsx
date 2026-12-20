@@ -249,13 +249,15 @@ describe('Candidates table lead cells, as in Figma', () => {
     within(row).getByRole('checkbox').closest('span.inline-flex') as HTMLElement
 
   // Figma Table/Candidates-Title 9616:457301: its checkbox is at 0% opacity.
-  it('has no checkbox in the header: a 17px blank, 2px, then "Candidate", 2px in (33px in all)', () => {
+  it('has no checkbox in the header without select-all: a 17px blank flush, then "Candidate" 4px on (33px in all), as a row', () => {
     render(<CandidatesTable {...tableProps} rows={ROWS} />)
     const header = screen.getAllByRole('row')[0]!
     expect(within(header).queryByRole('checkbox')).toBeNull()
     const first = within(header).getAllByRole('columnheader')[0]!
     expect(first).toHaveTextContent('Candidate')
-    expect(first).toHaveClass('gap-[2px]', 'px-[2px]')
+    // Figma's title has the box 2px in; flush lines it up with the rows' boxes.
+    expect(first).toHaveClass('gap-[4px]', 'pr-[2px]')
+    expect(first.className).not.toContain('px-[2px]')
     const blank = first.firstElementChild as HTMLElement
     expect(blank).toHaveClass('size-[17px]')
     expect(blank.getAttribute('aria-hidden')).toBe('true')

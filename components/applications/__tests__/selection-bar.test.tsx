@@ -90,10 +90,10 @@ describe('Candidates selection bar, in the header row', () => {
     renderTable(bar(), { stickyTop: 120 })
     const region = screen.getByRole('region', { name: 'Selected candidates' })
     const slot = region.parentElement!
-    // Its own 32px slot pulls the table back up by 32px, onto the header row,
-    // 33px in so the header's checkbox stays clickable.
+    // Its own slot pulls the table back up by as much, onto the header row's
+    // 31px above its line, 33px in so the header's checkbox stays clickable.
     expect(classesOf(slot)).toEqual(
-      expect.arrayContaining(['sticky', 'h-[32px]', '-mb-[32px]', 'ml-[33px]', 'z-[3]', 'w-fit']),
+      expect.arrayContaining(['sticky', 'h-[31px]', '-mb-[31px]', 'ml-[33px]', 'z-[3]', 'w-fit']),
     )
     expect(slot.style.top).toBe('120px')
     expect(slot.nextElementSibling).toBe(screen.getByRole('table', { name: 'Candidates' }))
@@ -136,7 +136,7 @@ describe('Candidates selection bar, in the header row', () => {
     renderTable(bar({ count: 3 }))
     const region = screen.getByRole('region', { name: 'Selected candidates' })
     // The table places the bar 33px in; the count is its first thing.
-    expect(classesOf(region)).toEqual(expect.arrayContaining(['h-[32px]', 'pr-[12px]']))
+    expect(classesOf(region)).toEqual(expect.arrayContaining(['h-[31px]', 'pr-[12px]']))
     expect(classesOf(region)).not.toContain('pl-[33px]')
     const count = screen.getByText('3 selected')
     expect(region.firstElementChild).toBe(count)
@@ -207,6 +207,16 @@ describe('Candidates table header', () => {
   it('keeps the 17px space when there is no select-all', () => {
     renderTable()
     expect(within(screen.getAllByRole('columnheader')[0]!).queryByRole('checkbox')).toBeNull()
+  })
+
+  it('puts its box flush, in line with the rows’ boxes, and "Candidate" 4px on', () => {
+    renderTable(undefined, { onCheckAll: () => {} })
+    const cell = screen.getAllByRole('columnheader')[0]!
+    expect(classesOf(cell)).toEqual(expect.arrayContaining(['gap-[4px]', 'pr-[2px]']))
+    expect(classesOf(cell)).not.toContain('px-[2px]')
+    // The row's lead cell: its box flush, the name 4px on.
+    const lead = within(screen.getAllByRole('row')[1]!).getAllByRole('cell')[0]!
+    expect(classesOf(lead)).toContain('gap-[4px]')
   })
 
   it('pins the header row under the toolbar, in its own sideways scroller kept in step', () => {
