@@ -1,14 +1,23 @@
 /**
  * What the signed-in person may do with jobs.
  *
- * Figma: "Bulk actions and Multi-selection" (7964:212811), whose note says a
- * user with limited permission gets the selection toolbar without "Change
- * closing date" — and that this will grow once role-based access is flexible.
- * That is the only difference the design draws, so it is the only flag here.
+ * People who work on jobs come in three tiers (Roles and permissions; the
+ * team's answers of 7 Oct, Q8, map them onto the seven roles):
  *
- * The API lists what a person may do (`GET /hiring/me`). It has no permission
- * for the closing date alone; changing it edits a live job, so that is the
- * permission read here.
+ * - Tier 1, Founder and HR 1: act on every job, published ones included
+ *   (`job.view.all` + `job.edit.published`).
+ * - Tier 2, HR 2: create jobs and edit their own drafts. Can't publish, edit
+ *   a published job, archive or export.
+ * - Tier 3, Line manager ("limited permission"): view the jobs they're on and
+ *   review their candidates. Can't create, publish or export.
+ *
+ * Figma: "Bulk actions and Multi-selection" (7964:212811) draws one
+ * difference: "Change closing date" only for a person who may change it, and
+ * only when the selection holds an open job (its dev note). Changing it edits
+ * a published job, so it is Tier 1's alone. The API lists what a person may do
+ * (`GET /hiring/me`) and has no permission for the closing date by itself, so
+ * `job.edit.published` is the one read here. The row menus and the selection
+ * toolbar both ask `canChangeClosingDate`.
  */
 interface JobPermissions {
   /** Whether the selection toolbar offers "Change closing date". */
@@ -22,14 +31,24 @@ const LIMITED_PERMISSIONS: JobPermissions = { canChangeClosingDate: false }
 /** The API's permission for changing a job that is already published. */
 const EDIT_PUBLISHED = 'job.edit.published'
 
+/** The tiers above, for previewing each one (`?permissions=tier2`). */
+type JobTier = 'tier1' | 'tier2' | 'tier3'
+
+const TIER_PERMISSIONS: Record<JobTier, JobPermissions> = {
+  tier1: FULL_PERMISSIONS,
+  tier2: LIMITED_PERMISSIONS,
+  tier3: LIMITED_PERMISSIONS,
+}
+
 /** The page's flags from the permissions the API lists for this person. */
 function toJobPermissions(granted: string[] | undefined): JobPermissions {
   return { canChangeClosingDate: granted?.includes(EDIT_PUBLISHED) ?? false }
 }
 
 /**
- * Lets either state be reached whatever the API says: `?permissions=limited`
- * on the jobs page. Anything else leaves what the server (or fixture) said.
+ * Lets any tier be previewed whatever the API says: `?permissions=tier1`,
+ * `tier2` or `tier3` on the jobs page (`full` and `limited` too, as Tier 1
+ * and Tier 3). Anything else leaves what the server (or fixture) said.
  */
 function withPermissionsOverride(
   permissions: JobPermissions,
@@ -37,10 +56,13 @@ function withPermissionsOverride(
 ): JobPermissions {
   if (override === 'limited') return LIMITED_PERMISSIONS
   if (override === 'full') return FULL_PERMISSIONS
+  if (override && Object.hasOwn(TIER_PERMISSIONS, override)) {
+    return TIER_PERMISSIONS[override as JobTier]
+  }
   return permissions
 }
 
-/** Whether the toolbar shows "Change closing date" for this selection. */
+/** Whether "Change closing date" shows for these jobs (the toolbar's selection, or a row's job). */
 function canChangeClosingDate(
   permissions: JobPermissions,
   selection: { status: string }[],
@@ -56,4 +78,4 @@ export {
   toJobPermissions,
   withPermissionsOverride,
 }
-export type { JobPermissions }
+export type { JobPermissions, JobTier }

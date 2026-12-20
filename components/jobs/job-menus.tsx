@@ -96,6 +96,11 @@ interface JobRowMenuProps {
   onClose: () => void
   /** Opened by a right-click: the anchor is the pointer, and the menu starts there. */
   atPoint?: boolean
+  /**
+   * Whether this person may change the job's closing date: Tier 1 only, and
+   * only on an open job (lib/jobs/permissions, `canChangeClosingDate`).
+   */
+  canChangeClosingDate: boolean
 }
 
 /** The job menu this tab shows: Figma's (A) or the Filter-style one (B). See lib/jobs/menu-variant. */
@@ -123,6 +128,7 @@ function JobRowMenuA({
   onChangeStatus,
   onClose,
   atPoint = false,
+  canChangeClosingDate,
 }: JobRowMenuProps) {
   const act = (action: JobRowAction) => () => {
     onClose()
@@ -142,8 +148,8 @@ function JobRowMenuA({
       <FloatingInputSection>
         <MenuRow icon="user-circle-solid" label="View applicants" onClick={act('applicants')} />
         <MenuRow icon="pencil-square-solid" label="Edit Job" onClick={act('edit')} />
-        {/* Only a published listing has a closing date to change. */}
-        {job.status === 'open' ? (
+        {/* Only a published listing has a closing date to change, and only Tier 1 may. */}
+        {canChangeClosingDate ? (
           <MenuRow
             icon="calendar-solid"
             label="Change closing date"
@@ -213,6 +219,7 @@ function JobRowMenuB({
   onChangeStatus,
   onClose,
   atPoint = false,
+  canChangeClosingDate,
 }: JobRowMenuProps) {
   const [statusList, setStatusList] = useState<{ side: 'left' | 'right' } | null>(null)
   const [focusList, setFocusList] = useState(0)
@@ -279,7 +286,7 @@ function JobRowMenuB({
         <FloatingInputSection border>
           <MenuRowB icon="user-circle-solid" label="View applicants" onClick={act('applicants')} />
           <MenuRowB icon="pencil-square-solid" label="Edit Job" onClick={act('edit')} />
-          {job.status === 'open' ? (
+          {canChangeClosingDate ? (
             <MenuRowB
               icon="calendar-solid"
               label="Change closing date"

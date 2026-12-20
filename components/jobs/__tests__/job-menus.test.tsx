@@ -36,6 +36,7 @@ describe('job menus on the design system panel', () => {
         onAction={() => {}}
         onChangeStatus={() => {}}
         onClose={() => {}}
+        canChangeClosingDate
       />,
     )
     const panel = document.querySelector('[data-floating-panel]')
@@ -62,6 +63,7 @@ describe('job menus on the design system panel', () => {
         onAction={onAction}
         onChangeStatus={() => {}}
         onClose={onClose}
+        canChangeClosingDate
       />,
     )
     const list = screen.getByRole('listbox', { name: 'Actions for Product Designer' })
@@ -93,6 +95,30 @@ describe('job menus on the design system panel', () => {
   })
 })
 
+describe('Change closing date in the row menus', () => {
+  const names = () => screen.getAllByRole('option').map((row) => row.textContent)
+  for (const variant of ['a', 'b'] as const) {
+    it(`menu ${variant.toUpperCase()} offers it only to someone who may change it`, () => {
+      window.history.replaceState(null, '', `/dashboard/jobs?jobMenu=${variant}`)
+      const props = {
+        job,
+        anchor,
+        onAction: () => {},
+        onChangeStatus: () => {},
+        onClose: () => {},
+      }
+      const { unmount } = render(<JobRowMenu {...props} canChangeClosingDate />)
+      expect(names()).toContain('Change closing date')
+      unmount()
+      // Tier 2 (HR 2) and Tier 3 (Line manager) can't edit a published job.
+      render(<JobRowMenu {...props} canChangeClosingDate={false} />)
+      expect(names()).not.toContain('Change closing date')
+      expect(names()).toContain('Edit Job')
+      window.history.replaceState(null, '', '/')
+    })
+  }
+})
+
 describe('job menu B, built like the Filter menu (the A/B test; not in Figma)', () => {
   const renderMenu = (props: Partial<Parameters<typeof JobRowMenu>[0]> = {}) =>
     render(
@@ -102,6 +128,7 @@ describe('job menu B, built like the Filter menu (the A/B test; not in Figma)', 
         onAction={() => {}}
         onChangeStatus={() => {}}
         onClose={() => {}}
+        canChangeClosingDate
         {...props}
       />,
     )

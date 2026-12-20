@@ -93,7 +93,7 @@ function JobsPage() {
   const templates = templatesQuery.data ?? []
   const peopleQuery = usePeople()
   const people = useMemo(() => peopleQuery.data ?? [], [peopleQuery.data])
-  // `?permissions=limited` (or `full`) shows either toolbar whatever the API says.
+  // `?permissions=tier1|tier2|tier3` previews each tier whatever the API says.
   const permissions = withPermissionsOverride(
     useJobPermissions().data ?? FULL_PERMISSIONS,
     searchParams.get('permissions'),
@@ -543,6 +543,7 @@ function JobsPage() {
           job={menuJob}
           anchor={rowMenu.anchor}
           atPoint={rowMenu.atPoint}
+          canChangeClosingDate={canChangeClosingDate(permissions, [menuJob])}
           onAction={(action) => handleRowAction(menuJob, action)}
           onChangeStatus={(status) => controller.requestStatus([menuJob.id], status)}
           onClose={() => setRowMenu(null)}

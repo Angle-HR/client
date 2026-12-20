@@ -107,11 +107,14 @@ function SelectionToolbar({
   }
 
   return (
+    // w-max: placed at left 50%, the bar would otherwise only get the right
+    // half of the page's width and squeeze its buttons into each other once
+    // Change closing date shows.
     <div
       ref={rootRef}
       role="toolbar"
       aria-label="Selected jobs"
-      className={`absolute bottom-[24px] left-1/2 z-20 flex h-[35px] -translate-x-1/2 items-center gap-[6px] px-[7px] ${surface}`}
+      className={`absolute bottom-[24px] left-1/2 z-20 flex h-[35px] w-max -translate-x-1/2 items-center gap-[6px] px-[7px] ${surface}`}
     >
       <span
         aria-live="polite"
