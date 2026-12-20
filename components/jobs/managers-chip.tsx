@@ -13,12 +13,11 @@ import type { JobManager } from '@/lib/jobs/types'
  * One manager shows an avatar and a name. Several show a stack of up to three
  * avatars and a trailing tile — a plus up to three people, an ellipsis beyond.
  *
- * At rest the chip is Figma's Chip at rest: transparent for one person, the
- * Default fill for several. Figma's frame draws the three-person chips in the
- * Chip's hover state; that darker fill is used for hover only (the user's call,
- * 20 Dec). In a picker (`hoverable`) the chip takes the hover fill while the
- * pointer is on it or its list is open; for one person that is not in Figma,
- * whose transparent Chip has no hover.
+ * At rest the chip is transparent, for one person or several (the user's
+ * call, 20 Dec: Figma's frame draws two people on the Chip's Default fill and
+ * three in its hover state). In a picker (`hoverable`) it takes the hover
+ * fill while the pointer is on it or its list is open; for one person that is
+ * not in Figma, whose transparent Chip has no hover.
  */
 function ManagersChip({
   managers,
@@ -52,14 +51,16 @@ function ManagersChip({
       role="img"
       aria-label={`Managed by ${listNames(managers.map((manager) => manager.name))}`}
       title={listNames(managers.map((manager) => manager.name))}
-      className={`inline-flex h-[20px] shrink-0 items-center rounded-sm-7 bg-bg-transparent-light px-[3px] transition-colors duration-[50ms] ease-figma-out group-hover/managers:ease-figma-in ${hover}`}
+      className={`inline-flex h-[20px] shrink-0 items-center rounded-sm-7 bg-transparent px-[3px] transition-colors duration-[50ms] ease-figma-out group-hover/managers:ease-figma-in ${hover}`}
     >
       {/* Figma: avatar/avatar-stack (709:48349), 14px, "with more": each
-          face is cut where the next one overlaps it, and the blue tile (a
-          plus up to three people, an ellipsis beyond) sits on top. */}
+          face is cut where the next one overlaps it (in its rounded-square
+          shape: the faces are square here), and the blue tile (a plus up to
+          three people, an ellipsis beyond) sits on top. */}
       <AvatarStack
         size={14}
         maxVisible={3}
+        circular={false}
         more={
           <Avatar
             size={14}

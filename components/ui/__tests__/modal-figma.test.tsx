@@ -200,11 +200,12 @@ describe('Modal matches Figma (7964:213223 and the other modal frames)', () => {
     )
   })
 
-  it(`scrim: ${MODAL_SCRIM.colour}, no blur`, () => {
+  it(`scrim: ${MODAL_SCRIM.colour}, ${MODAL_SCRIM.darkColour} in dark mode (not in Figma), no blur`, () => {
     renderModal()
     const scrim = document.querySelector('[aria-hidden="true"].fixed.inset-0')!
     const c = classes(scrim)
     expect(c).toContain(`bg-[${MODAL_SCRIM.colour}]`)
+    expect(c).toContain(`dark:bg-[${MODAL_SCRIM.darkColour}]`)
     expect(c.some((x) => x.startsWith('backdrop-blur'))).toBe(false)
   })
 

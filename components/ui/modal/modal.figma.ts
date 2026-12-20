@@ -3,8 +3,13 @@
 // are what the ~200 modal frames share, read 28 Nov 2026 through the overlay's
 // instances. Typical frame: "Move to draft", 7964:213223.
 
-/** The scrim: the overlay component's rectangle, black at 25% (a plain value, so the same in dark mode). No blur. */
-const MODAL_SCRIM = { colour: 'rgba(0,0,0,0.25)' } as const
+/**
+ * The scrim: the overlay component's rectangle, black at 25% (a plain value,
+ * so Figma has it the same in dark mode). No blur. Not in Figma: dark mode
+ * uses black at 50%, since 25% barely darkens a dark page (the user's call,
+ * 20 Dec).
+ */
+const MODAL_SCRIM = { colour: 'rgba(0,0,0,0.25)', darkColour: 'rgba(0,0,0,0.5)' } as const
 
 /**
  * The shell: bg/primary (#f7f7f7, #1d1d1d dark), 12px corners, no stroke and

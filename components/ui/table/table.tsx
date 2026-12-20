@@ -294,11 +294,13 @@ const rowFillHover = {
   selected:
     'bg-bg-transparent-blue-accent-lighter bg-[image:linear-gradient(var(--color-bg-transparent-light),var(--color-bg-transparent-light))]',
 }
+// `--table-row-pad` is the row's side padding, so the lead cell's tick box
+// can reach back to the row's edge (see TableLeadCell).
 const rowLayout: Record<TableRowLayout, string> = {
-  list: 'h-[40px] gap-[2px] px-[16px]',
+  list: 'h-[40px] gap-[2px] px-[16px] [--table-row-pad:16px]',
   // Table/Candidates-Item, List (9598:455262): the same row, 12px in each side.
-  candidates: 'h-[40px] gap-[2px] px-[12px]',
-  short: 'h-[40px] gap-[2px] px-[6px] rounded-lg-10',
+  candidates: 'h-[40px] gap-[2px] px-[12px] [--table-row-pad:12px]',
+  short: 'h-[40px] gap-[2px] px-[6px] rounded-lg-10 [--table-row-pad:6px]',
 }
 
 interface TableRowProps extends HTMLAttributes<HTMLElement> {
@@ -355,6 +357,9 @@ interface TableLeadCellProps {
 }
 
 /** The first cell: it fills, with the control 4px before the title. */
+const HIT_AREA =
+  "[&_label]:before:absolute [&_label]:before:content-[''] [&_label]:before:top-[calc(50%-20px)] [&_label]:before:h-[40px] [&_label]:before:left-[calc(var(--table-row-pad,0px)*-1)] [&_label]:before:-right-[4px]"
+
 function TableLeadCell({
   control,
   selected = false,
@@ -367,9 +372,12 @@ function TableLeadCell({
       className="flex h-full min-w-0 flex-1 items-center gap-[4px]"
     >
       {/* Figma: 0% opacity at rest, 100% on hover or when selected, on the row's
-        timing. It also shows while the row's menu is open, as the row's hover does. */}
+        timing. It also shows while the row's menu is open, as the row's hover does.
+        Not in Figma: the tick box (a <label>) takes clicks from the row's edge to
+        the title, the row's full 40px, through an invisible ::before (the
+        user's call, 20 Dec). Pointing anywhere in it shows the box's hover. */}
       <span
-        className={`inline-flex shrink-0 transition-opacity duration-[50ms] ease-figma-out group-hover/table-row:duration-[20ms] group-hover/table-row:ease-figma-in ${selected ? 'opacity-100' : 'opacity-0 group-hover/table-row:opacity-100 group-data-[state=hover]/table-row:opacity-100 group-has-[[aria-expanded=true]]/table-row:opacity-100 focus-within:opacity-100'}`}
+        className={`inline-flex shrink-0 ${HIT_AREA} transition-opacity duration-[50ms] ease-figma-out group-hover/table-row:duration-[20ms] group-hover/table-row:ease-figma-in ${selected ? 'opacity-100' : 'opacity-0 group-hover/table-row:opacity-100 group-data-[state=hover]/table-row:opacity-100 group-has-[[aria-expanded=true]]/table-row:opacity-100 focus-within:opacity-100'}`}
       >
         {control}
       </span>
