@@ -106,4 +106,10 @@ describe('Button matches Figma', () => {
     expect(sm).toHaveClass('h-[24px]')
     expect(md).toHaveClass('h-[32px]')
   })
+
+  it('not in Figma: never wider than its container; a longer label ends in "…"', () => {
+    render(<Button>Save changes</Button>)
+    expect(screen.getByRole('button')).toHaveClass('max-w-full', 'whitespace-nowrap')
+    expect(screen.getByText('Save changes')).toHaveClass('truncate-cap')
+  })
 })

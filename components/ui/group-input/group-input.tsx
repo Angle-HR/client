@@ -83,7 +83,7 @@ const GroupInput = forwardRef<HTMLDivElement, GroupInputProps>(function GroupInp
   )
 
   return (
-    <div ref={ref} className={`flex flex-col gap-[6px] ${className}`}>
+    <div ref={ref} className={`flex flex-col gap-6 ${className}`}>
       {hasLabel ? (
         <LabelWrapper label={label} required={required} htmlFor={fieldId} id={labelId} />
       ) : null}

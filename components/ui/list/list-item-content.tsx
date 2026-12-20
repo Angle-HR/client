@@ -16,6 +16,13 @@ interface ListItemContentProps {
   withIcon?: boolean
   iconContainer?: boolean
   icon?: ReactNode
+  /** The icon is an image, such as an avatar: Figma sizes its slot 16px. */
+  imageIcon?: boolean
+  /**
+   * The slot's size in px for something other than one of Figma's icons, such
+   * as the 14px stage avatar in Move to stage: Figma's wrapper hugs it.
+   */
+  iconSize?: number
   /** Figma "🏗️ Height": the icon is 14px in a 32px row and 13px in a 24px row. */
   size?: ListItemSize
   /** Destructive styling: main text + icon render in text/Error. */
@@ -24,7 +31,19 @@ interface ListItemContentProps {
   disabled?: boolean
   /** Pins the hover look (the row's state="hover"): icon text/Secondary. */
   hover?: boolean
+  /**
+   * The main text's style. Figma's component uses Body/S (13px); an instance
+   * can override it to Body/xS (12px), as the person hover card does.
+   */
+  mainTextStyle?: MainTextStyle
   className?: string
+}
+
+type MainTextStyle = 'body-s' | 'body-xs'
+
+const MAIN_TEXT: Record<MainTextStyle, string> = {
+  'body-s': 'text-body-s',
+  'body-xs': 'text-body-xs',
 }
 
 // Values from list-item.figma.ts (LIST_ITEM_SIZES, LIST_ITEM_CONTENT).
@@ -48,10 +67,13 @@ function ListItemContent({
   withIcon = true,
   iconContainer = false,
   icon,
+  imageIcon = false,
+  iconSize,
   size = 32,
   danger = false,
   disabled = false,
   hover = false,
+  mainTextStyle = 'body-s',
   className = '',
 }: ListItemContentProps) {
   const toned = tone(danger, disabled)
@@ -59,7 +81,7 @@ function ListItemContent({
   const iconColour =
     toned ||
     (hover && 'text-text-secondary') ||
-    'text-text-tertiary group-hover/list-item:text-text-secondary group-hover/list-item:ease-figma-in'
+    'text-text-tertiary group-hover/list-item:text-text-secondary group-hover/list-item:ease-figma-in group-data-active/list-item:text-text-secondary in-data-keyboard:duration-0'
   const mainColour = toned || 'text-text-secondary group-aria-selected/list-item:text-text-primary'
   const sub = 'text-body-xs text-text-light truncate'
   // Each sub-text truncates on its own, so the tooltip checks them too.
@@ -71,7 +93,8 @@ function ListItemContent({
       {withIcon && icon && (
         <span
           data-list-item-icon
-          className={`inline-flex shrink-0 items-center justify-center transition-colors duration-100 ease-figma-out ${iconColour} ${iconContainer ? ICON_CONTAINER[size] : ICON_BOX[size]}`}
+          style={iconSize === undefined ? undefined : { width: iconSize, height: iconSize }}
+          className={`inline-flex shrink-0 items-center justify-center transition-colors duration-100 ease-figma-out ${iconColour} ${iconSize !== undefined ? '' : iconContainer ? ICON_CONTAINER[size] : imageIcon ? 'size-[16px]' : ICON_BOX[size]}`}
         >
           {icon}
         </span>
@@ -83,7 +106,7 @@ function ListItemContent({
       >
         <span
           data-truncates
-          className={`text-body-s truncate ${mainColour} ${subTextAlignment === 'right' ? 'min-w-0 flex-1' : ''}`}
+          className={`${MAIN_TEXT[mainTextStyle]} truncate ${mainColour} ${subTextAlignment === 'right' ? 'min-w-0 flex-1' : ''}`}
         >
           {mainText}
         </span>
@@ -111,4 +134,4 @@ function ListItemContent({
 }
 
 export { ListItemContent }
-export type { ListItemContentProps, SubTextAlignment }
+export type { ListItemContentProps, MainTextStyle, SubTextAlignment }

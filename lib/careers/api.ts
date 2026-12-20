@@ -1,6 +1,8 @@
 import { formFromApi, isChoiceType } from '../jobs/application-form'
 import { toCountryCode } from '../markets'
 
+import { toE164 } from './phone'
+
 import type {
   ApiApplicationBody,
   ApiPublicJob,
@@ -113,12 +115,14 @@ function toCareersJobPage(data: ApiPublicJobData, jobId: string): CareersJobPage
 }
 
 /** A question's answer as the API takes it. Files are replaced by upload tokens before this runs. */
-function answerToApi(question: FormQuestion, value: string | string[] | number): unknown {
+function answerToApi(
+  question: FormQuestion,
+  value: string | string[] | number,
+  country?: string,
+): unknown {
   if (typeof value === 'number') return value
-  // The server wants E.164 ("+447700900123"); people type spaces, dashes and brackets.
-  if (question.type === 'phone_number' && typeof value === 'string') {
-    return value.replace(/[\s().-]/g, '')
-  }
+  // The server wants E.164 ("+447700900123"); people type national numbers, spaces, dashes and brackets.
+  if (question.type === 'phone_number' && typeof value === 'string') return toE164(value, country)
   if (!isChoiceType(question.type)) return value
   // The form holds the option labels the candidate saw; the API wants the option ids.
   const idOf = (label: string): string =>
@@ -152,6 +156,7 @@ function candidateCountry(input: ApplicationBodyInput): string | undefined {
 /** The body of an application: answered questions only, keyed by question id. */
 function toApplicationBody(input: ApplicationBodyInput): ApiApplicationBody {
   const answers: Record<string, unknown> = {}
+  const country = candidateCountry(input)
   for (const question of input.questions) {
     const id = question.id ?? question.key
     const value = input.answers[question.key]
@@ -162,12 +167,12 @@ function toApplicationBody(input: ApplicationBodyInput): ApiApplicationBody {
       continue
     }
     if (value === '' || (Array.isArray(value) && value.length === 0)) continue
-    answers[id] = answerToApi(question, value as string | string[] | number)
+    answers[id] = answerToApi(question, value as string | string[] | number, country)
   }
   return {
     answers,
     // The API wants the candidate's country as an ISO code, one of the job's markets. A job with one market has no choice.
-    candidate_country: candidateCountry(input),
+    candidate_country: country,
     // The form's legal line is shown above the button, so submitting acknowledges it.
     privacy_notice_acknowledged: input.privacyAcknowledged ?? true,
     consent: input.consent ?? (input.consentRequired ? true : undefined),

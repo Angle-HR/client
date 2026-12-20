@@ -15,12 +15,14 @@ const ROWS = [
   { state: 'Unread', props: { unread: true } },
   { state: 'With a tag', props: { tag: <Tag label="New" color="blue" size="xs" /> } },
   { state: 'Loading', props: { loading: true } },
+  // Not in Figma: a page that isn't ready yet.
+  { state: 'Disabled (not in Figma)', props: { disabled: true } },
 ]
 
 export default function SidebarStates() {
   return (
     <div className="flex flex-wrap items-start gap-[40px]">
-      <div className="grid grid-cols-[auto_204px_29px] items-center gap-x-[24px] gap-y-[8px]">
+      <div className="grid grid-cols-[auto_204px_33px] items-center gap-x-[24px] gap-y-[8px]">
         {ROWS.map(({ state, props }) => (
           <div key={state} className="contents">
             <span className="text-caption-m text-text-tertiary">{state}</span>

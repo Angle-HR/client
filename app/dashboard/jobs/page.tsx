@@ -20,11 +20,13 @@ import {
 import { JOB_STATUS_META, JOB_STATUS_ORDER } from '@/components/jobs/job-status'
 import { JobToast } from '@/components/jobs/job-toast'
 import { JobsBoard } from '@/components/jobs/jobs-board'
+import { JobsLoading } from '@/components/jobs/jobs-loading'
 import { JobsTable } from '@/components/jobs/jobs-table'
 import { SelectionToolbar } from '@/components/jobs/selection-toolbar'
 import { TemplatesPanel } from '@/components/jobs/templates/templates-panel'
 import { useJobsController } from '@/components/jobs/use-jobs-controller'
 import { Button, Tabs, TextButton, TextInput } from '@/components/ui'
+import { isUnauthorized } from '@/lib/api-error'
 import { needsRetentionNotice, searchJobs, statusTargets } from '@/lib/jobs/actions'
 import { serverJobQuery } from '@/lib/jobs/api'
 import { applyFilters, applySort } from '@/lib/jobs/filters'
@@ -41,7 +43,9 @@ import {
   useMe,
   usePeople,
 } from '@/lib/queries'
+import { nextSelection } from '@/lib/selection'
 import { toShortId } from '@/lib/short-id'
+import { useSettledValue } from '@/lib/use-settled-value'
 
 import type { AnchorRect } from '@/components/jobs/floating'
 import type { FilterPopover } from '@/components/jobs/job-filters'
@@ -82,7 +86,8 @@ function JobsPage() {
   const searchParams = useSearchParams()
   const controller = useJobsController()
   const { jobs, jobsQuery, dialog } = controller
-  const templates = useJobTemplates().data ?? []
+  const templatesQuery = useJobTemplates()
+  const templates = templatesQuery.data ?? []
   const peopleQuery = usePeople()
   const people = useMemo(() => peopleQuery.data ?? [], [peopleQuery.data])
   // `?permissions=limited` (or `full`) shows either toolbar whatever the API says.
@@ -108,24 +113,36 @@ function JobsPage() {
   const [sort, setSort] = useState<JobSort | null>(null)
   const [filterPopover, setFilterPopover] = useState<FilterPopover | null>(null)
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set())
-  const [rowMenu, setRowMenu] = useState<{ jobId: string; anchor: AnchorRect } | null>(null)
+  const [rowMenu, setRowMenu] = useState<{
+    jobId: string
+    anchor: AnchorRect
+    atPoint: boolean
+  } | null>(null)
   const [columnMenu, setColumnMenu] = useState<{ status: JobStatus; anchor: AnchorRect } | null>(
     null,
   )
 
+  const jobsLoading = jobsQuery.isPending
   const tabs = useMemo<TabOption<JobsTab>[]>(() => {
-    // The API's counts; until they arrive, what the loaded list holds.
+    // The API's counts; until they arrive, what the loaded list holds. With
+    // neither loaded yet, no number rather than a wrong 0.
     const count = (key: JobsTab) =>
       counts
         ? TAB_STATUSES[key].reduce((total, status) => total + counts[status], 0)
-        : jobs.filter((job) => TAB_STATUSES[key].includes(job.status)).length
+        : jobsLoading
+          ? undefined
+          : jobs.filter((job) => TAB_STATUSES[key].includes(job.status)).length
     return [
       { key: 'all', label: 'All Job Listing', count: count('all') },
       { key: 'drafts', label: 'Drafts', count: count('drafts') },
       { key: 'archived', label: 'Archived', count: count('archived') },
-      { key: 'templates', label: 'Templates', count: templateCount },
+      {
+        key: 'templates',
+        label: 'Templates',
+        count: templatesQuery.isPending ? undefined : templateCount,
+      },
     ]
-  }, [counts, jobs, templateCount])
+  }, [counts, jobs, jobsLoading, templateCount, templatesQuery.isPending])
 
   // Search, then filters, then sort; grouping keeps the sorted order within
   // each status. The board has its own fixed order unless a sort is chosen.
@@ -137,11 +154,7 @@ function JobsPage() {
   // What the API can narrow by itself goes to it; the page then applies the
   // whole search, filter and sort to what comes back, so anything the API
   // cannot express still works. Typing waits a moment before it asks.
-  const [settledSearch, setSettledSearch] = useState('')
-  useEffect(() => {
-    const timer = window.setTimeout(() => setSettledSearch(search), 300)
-    return () => window.clearTimeout(timer)
-  }, [search])
+  const settledSearch = useSettledValue(search)
   const serverQuery = useMemo(
     () => serverJobQuery({ search: settledSearch, filters, sort, people }),
     [settledSearch, filters, sort, people],
@@ -171,19 +184,8 @@ function JobsPage() {
 
   const selectJob = useCallback<SelectJob>(
     (jobId, { range }) => {
-      setSelectedIds((previous) => {
-        const next = new Set(previous)
-        const anchor = lastSelectedId.current
-        const from = anchor ? visibleIds.indexOf(anchor) : -1
-        const to = visibleIds.indexOf(jobId)
-        if (range && from !== -1 && to !== -1) {
-          for (const id of visibleIds.slice(Math.min(from, to), Math.max(from, to) + 1)) {
-            next.add(id)
-          }
-        } else if (next.has(jobId)) next.delete(jobId)
-        else next.add(jobId)
-        return next
-      })
+      const anchor = lastSelectedId.current
+      setSelectedIds((previous) => nextSelection(visibleIds, previous, anchor, jobId, range))
       lastSelectedId.current = jobId
     },
     [visibleIds],
@@ -234,13 +236,15 @@ function JobsPage() {
     router.replace(tab === 'templates' ? '/dashboard/jobs?tab=templates' : '/dashboard/jobs')
   }, [searchParams, notify, router, tab])
 
-  if (jobsQuery.isError)
+  // A 401 means the session has ended: the layout is already on its way to
+  // sign-in, so the placeholder stays rather than an error flashing first.
+  if (jobsQuery.isError && !isUnauthorized(jobsQuery.error))
     return <DashboardErrorState kind="unknown" onRetry={() => void jobsQuery.refetch()} />
-  if (jobsQuery.isPending) return null
 
   // Nothing created yet: the first-job invitation replaces the whole list.
-  // Figma: 8973:608566.
-  if (jobs.length === 0) {
+  // Figma: 8973:608566. Until the list has loaded, the page shows its frame
+  // with placeholders instead (Not in Figma).
+  if (!jobsLoading && !jobsQuery.isError && jobs.length === 0) {
     return (
       <div className="relative flex min-h-0 flex-1 flex-col">
         <header className="flex h-[44px] shrink-0 items-center border-b-[0.5px] border-border-transparent-medium">
@@ -335,6 +339,9 @@ function JobsPage() {
               iconLeft={<DashboardIcon name="funnel-outline" size={11} />}
               iconLeftSize={11}
               aria-haspopup="menu"
+              aria-expanded={
+                filterPopover?.type === 'filter-menu' && filterPopover.align === 'right'
+              }
               // Job filters and sorts do not apply to templates.
               disabled={tab === 'templates'}
               onClick={(event) =>
@@ -353,6 +360,7 @@ function JobsPage() {
               underline="never"
               iconLeft={<DashboardIcon name="bars-arrow-up-solid" size={10} />}
               aria-haspopup="menu"
+              aria-expanded={filterPopover?.type === 'sort-menu'}
               // Job filters and sorts do not apply to templates.
               disabled={tab === 'templates'}
               onClick={(event) =>
@@ -411,12 +419,15 @@ function JobsPage() {
             onFiltersChange={setFilters}
             onSortChange={setSort}
             onOpen={setFilterPopover}
+            popover={filterPopover}
           />
         )}
       </div>
 
       {tab === 'templates' ? (
         <TemplatesPanel view={view} search={search} />
+      ) : jobsLoading || jobsQuery.isError ? (
+        <JobsLoading view={view} label="Loading jobs" />
       ) : groups.length === 0 ? (
         narrowed ? (
           // The design sets the block 14px above the centre of the list area, and
@@ -440,7 +451,7 @@ function JobsPage() {
                 setSearch('')
                 setFilters([])
               }}
-              className="flex h-[24px] cursor-pointer items-center gap-[4px] rounded-sm-7 px-[8px] text-body-s leading-19_5 font-medium text-text-tertiary transition-colors hover:bg-bg-transparent-light hover:text-text-primary"
+              className="flex h-[24px] items-center gap-[4px] rounded-sm-7 px-[8px] text-body-s leading-19_5 font-medium text-text-tertiary transition-colors hover:bg-bg-transparent-light hover:text-text-primary"
             >
               <DashboardIcon name="x-mark-solid" size={14} />
               Clear Filters
@@ -460,8 +471,12 @@ function JobsPage() {
             selectedIds={selectedIds}
             menuJobId={rowMenu?.jobId ?? null}
             onSelect={selectJob}
-            onOpenMenu={(jobId, rect) => setRowMenu({ jobId, anchor: toAnchor(rect) })}
+            onOpenMenu={(jobId, rect, atPoint = false) =>
+              setRowMenu({ jobId, anchor: toAnchor(rect), atPoint })
+            }
             onOpenJob={(jobId) => router.push(`/dashboard/jobs/${toShortId(jobId)}/applications`)}
+            people={people}
+            onAddManager={controller.addManager}
           />
         </div>
       ) : (
@@ -470,6 +485,7 @@ function JobsPage() {
           selectedIds={selectedIds}
           menuStatus={columnMenu?.status ?? null}
           onSelect={selectJob}
+          onOpen={(jobId) => router.push(`/dashboard/jobs/${toShortId(jobId)}/applications`)}
           // A drop is its own confirmation, and the toast offers Undo.
           onMoveJob={(jobId, status) => controller.applyStatus([jobId], status)}
           onOpenColumnMenu={(status, rect) => setColumnMenu({ status, anchor: toAnchor(rect) })}
@@ -514,6 +530,7 @@ function JobsPage() {
         <JobRowMenu
           job={menuJob}
           anchor={rowMenu.anchor}
+          atPoint={rowMenu.atPoint}
           onAction={(action) => handleRowAction(menuJob, action)}
           onChangeStatus={(status) => controller.requestStatus([menuJob.id], status)}
           onClose={() => setRowMenu(null)}

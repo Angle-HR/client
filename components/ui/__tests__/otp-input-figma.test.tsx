@@ -113,7 +113,7 @@ describe('OTPInput matches Figma (2765:34486)', () => {
       <OTPInput label="Verification Code" helperText="Check your email" />,
     )
     expect(cells()).toHaveLength(OTP_INPUT_FIGMA.length)
-    expect(classes(container.firstElementChild!)).toContain(`gap-[${OTP_INPUT_FIGMA.gap}px]`)
+    expect(classes(container.firstElementChild!)).toContain(`gap-${OTP_INPUT_FIGMA.gap}`)
     const row = screen.getByRole('group')
     expect(classes(row)).toContain(`gap-[${OTP_INPUT_FIGMA.cellGap}px]`)
     expect(classes(row)).toContain('group/otp')

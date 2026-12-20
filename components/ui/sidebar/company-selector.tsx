@@ -6,7 +6,7 @@ import {
   useId,
   useRef,
   useState,
-  type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react'
 
@@ -17,6 +17,9 @@ import { ListItemDefault } from '../list/list-item-default'
 import { ListItemSelected } from '../list/list-item-selected'
 import { ListItemWithIcon } from '../list/list-item-with-icon'
 import { Divider } from '../notification/divider'
+import { useDismiss } from '../shared/use-dismiss'
+import { usePresence } from '../shared/use-presence'
+import { Skeleton } from '../skeleton/skeleton'
 import { Slots } from '../slots/slots'
 
 import { CompanySelectorItem } from './company-selector-item'
@@ -68,6 +71,11 @@ interface CompanySelectorProps {
   iconButtonLabel?: string
   onIconButtonIcon?: ReactNode
   onIconButtonClick?: () => void
+  /**
+   * Not in Figma: while the workspace is still loading, a Skeleton bar stands
+   * in for the avatar and name, and the row can't be opened. The toggle works.
+   */
+  loading?: boolean
   className?: string
 }
 
@@ -75,17 +83,14 @@ interface CompanySelectorProps {
 // (ease in): sidebar.figma.ts, SIDEBAR_COMPANY_SELECTOR.
 const MENU_MS = 50
 
-/** Keeps something mounted for `ms` after it hides, so it can fade out. */
-function usePresence(shown: boolean, ms: number) {
-  const [mounted, setMounted] = useState(shown)
-  if (shown && !mounted) setMounted(true)
-  useEffect(() => {
-    if (shown || !mounted) return
-    const timer = window.setTimeout(() => setMounted(false), ms)
-    return () => window.clearTimeout(timer)
-  }, [shown, mounted, ms])
-  return mounted
-}
+// Not in Figma, which only shows the flyout opened by a click: resting the
+// pointer on a row that has a flyout opens it too. A short wait stops it
+// flashing open as the pointer passes over the row.
+const SUBMENU_OPEN_MS = 100
+// Moving onto another row closes the flyout after this long, so the pointer
+// can cut across the row below on its way into the flyout. Entering the
+// flyout cancels it.
+const SUBMENU_CLOSE_MS = 300
 
 function CompanySelector({
   currentCompany,
@@ -98,37 +103,72 @@ function CompanySelector({
   iconButtonLabel = 'Open sidebar settings',
   onIconButtonIcon,
   onIconButtonClick,
+  loading = false,
   className = '',
 }: CompanySelectorProps) {
   const wrapperRef = useRef<HTMLDivElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
   const [internalOpen, setInternalOpen] = useState(false)
   const open = controlledOpen ?? internalOpen
   const [submenuKey, setSubmenuKey] = useState<string | null>(null)
   const [submenuTop, setSubmenuTop] = useState(32)
+  const submenuTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const listId = useId()
+
+  function cancelSubmenuTimer() {
+    clearTimeout(submenuTimer.current)
+  }
+  useEffect(() => cancelSubmenuTimer, [])
 
   function setOpen(next: boolean) {
     if (controlledOpen === undefined) setInternalOpen(next)
     onToggle?.(next)
-    if (!next) setSubmenuKey(null)
+    if (!next) {
+      cancelSubmenuTimer()
+      setSubmenuKey(null)
+    }
   }
 
-  useEffect(() => {
-    if (!open) return
-    function onDocClick(e: MouseEvent) {
-      if (wrapperRef.current && !wrapperRef.current.contains(e.target as Node)) setOpen(false)
-    }
-    function onKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') setOpen(false)
-    }
-    document.addEventListener('mousedown', onDocClick)
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('mousedown', onDocClick)
-      document.removeEventListener('keydown', onKey)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open])
+  // The flyout hangs off the row that opened it, 3px above the row's top so
+  // its first item lines up with the row. Measured against the menu (the row's
+  // offsetParent) and added to the menu's layout top, so the menu's slide-in
+  // can't shift it.
+  function openSubmenu(key: string, row: HTMLElement) {
+    cancelSubmenuTimer()
+    const menu = row.offsetParent as HTMLElement | null
+    const rowTop = row.getBoundingClientRect().top
+    setSubmenuTop(
+      menu
+        ? menu.offsetTop + rowTop - menu.getBoundingClientRect().top - 3
+        : rowTop - (wrapperRef.current?.getBoundingClientRect().top ?? 0) - 3,
+    )
+    setSubmenuKey(key)
+  }
+
+  // Hover only: a tap fires pointerenter just before its click, and the click
+  // does the work.
+  const isTouch = (event: ReactPointerEvent) => event.pointerType === 'touch'
+
+  function hoverSubmenuRow(key: string, event: ReactPointerEvent<HTMLLIElement>) {
+    if (isTouch(event)) return
+    cancelSubmenuTimer()
+    if (submenuKey === key) return
+    const row = event.currentTarget
+    submenuTimer.current = setTimeout(() => openSubmenu(key, row), SUBMENU_OPEN_MS)
+  }
+
+  function hoverPlainRow(event: ReactPointerEvent<HTMLLIElement>) {
+    if (isTouch(event)) return
+    cancelSubmenuTimer()
+    if (submenuKey === null) return
+    submenuTimer.current = setTimeout(() => setSubmenuKey(null), SUBMENU_CLOSE_MS)
+  }
+
+  useDismiss(open, {
+    inside: [wrapperRef],
+    onDismiss: () => setOpen(false),
+    returnFocus: () => triggerRef.current,
+  })
 
   const menuMounted = usePresence(open, MENU_MS)
   // The flyout keeps the last submenu it showed while it fades out.
@@ -141,40 +181,61 @@ function CompanySelector({
   return (
     <div
       ref={wrapperRef}
-      className={`relative flex gap-[12px] ${
-        collapsed ? 'flex-col items-start justify-center' : 'w-full items-center'
+      // Figma: open, one 28px row, the toggle 12px after the items; closed, the
+      // toggle sits 12px under the avatar (28 + 12 + 28). Not in Figma: the
+      // row grows to that height and the toggle glides between the two spots
+      // with the sidebar (200ms, strong ease-out), instead of jumping.
+      className={`relative w-full transition-[height] duration-200 ease-out-strong motion-reduce:transition-none ${
+        collapsed ? 'h-[68px]' : 'h-[28px]'
       } ${className}`}
+      aria-busy={loading || undefined}
     >
-      <button
-        type="button"
-        onClick={() => setOpen(!open)}
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        aria-controls={listId}
-        aria-label={collapsed ? currentCompany.name : undefined}
-        // Figma's items row hugs its content (the toggle's frame takes the
-        // rest): hover is bg/Transparent/lighter, 50ms ease in, out ease out.
-        className={`flex h-[28px] cursor-pointer items-center rounded-sm-8 px-[8px] text-left transition-colors duration-50 ease-figma-out hover:bg-bg-transparent-lighter hover:ease-figma-in ${
-          collapsed ? 'shrink-0' : 'min-w-0'
-        }`}
-      >
-        <CompanySelectorItem
-          name={currentCompany.name}
-          avatarUrl={currentCompany.avatarUrl}
-          hideName={collapsed}
-        />
-      </button>
+      {loading ? (
+        // The trigger's 28px row and 8px sides; the bar is the loading row's 17px.
+        <span className="flex h-[28px] w-fit items-center px-[8px]">
+          <Skeleton className={collapsed ? 'size-[14px]' : 'h-[17px] w-[108px]'} />
+        </span>
+      ) : (
+        <button
+          ref={triggerRef}
+          type="button"
+          onClick={() => setOpen(!open)}
+          aria-haspopup="listbox"
+          aria-expanded={open}
+          aria-controls={listId}
+          aria-label={collapsed ? currentCompany.name : undefined}
+          // Figma's items row hugs its content (the toggle's frame takes the
+          // rest): hover is bg/Transparent/lighter, 50ms ease in, out ease out.
+          // Open, it leaves the toggle its 30px and the 12px gap before it.
+          className={`flex h-[28px] min-w-0 items-center rounded-sm-8 px-[8px] text-left transition-colors duration-50 ease-figma-out hover:bg-bg-transparent-lighter hover:ease-figma-in ${
+            collapsed ? '' : 'max-w-[calc(100%-42px)]'
+          }`}
+        >
+          <CompanySelectorItem
+            name={currentCompany.name}
+            avatarUrl={currentCompany.avatarUrl}
+            hideName={collapsed}
+          />
+        </button>
+      )}
 
-      {/* The toggle sits in its own 28px-tall box, inset 3px from the edge:
-          filling the rest of the row and right-aligned when open, under the
-          avatar when collapsed. Figma uses the "light" Icon Button open and
-          the Tetiary one collapsed. */}
+      {/* The toggle sits in its own box and fills it. Open, Figma's 30 × 28
+          box at the row's end (2px top and bottom, 3px each side, so the
+          24px "light" Icon Button). Collapsed, the Tetiary one under the
+          avatar. Not in Figma, whose rail toggle is 24px: there it is the
+          items' 33 × 27 at their left edge (sidebar.figma.ts). The box eases
+          between the two with the sidebar, and the button follows it. */}
       <span
-        className={`flex h-[28px] items-center px-[3px] ${collapsed ? 'shrink-0' : 'flex-1 justify-end'}`}
+        className={`absolute flex transition-[top,left,width,height,padding] duration-200 ease-out-strong motion-reduce:transition-none ${
+          collapsed
+            ? 'top-[40px] left-0 h-[27px] w-[33px] p-0'
+            : 'top-0 left-[calc(100%-30px)] h-[28px] w-[30px] px-[3px] py-[2px]'
+        }`}
       >
         <IconButton
           variant={collapsed ? 'tertiary' : 'light'}
           size="sm"
+          className="size-full!"
           icon={
             onIconButtonIcon ?? <MaskIcon src="/dashboard/icons/sidebar-outline.svg" size={14} />
           }
@@ -205,8 +266,11 @@ function CompanySelector({
                     mainText={company.name}
                     withIcon={false}
                     leadingVisual={
+                      // Not in Figma, which has no workspace list: square
+                      // like the selector's own avatar.
                       <Avatar
                         size={14}
+                        circular={false}
                         type={company.avatarUrl ? 'image-border' : 'initials'}
                         src={company.avatarUrl}
                         text={company.name[0]}
@@ -214,6 +278,7 @@ function CompanySelector({
                       />
                     }
                     onClick={() => onSwitchCompany?.(company.id)}
+                    onPointerEnter={hoverPlainRow}
                   />
                 ))}
                 <li role="presentation" className="flex h-[4px] items-center">
@@ -223,21 +288,11 @@ function CompanySelector({
               </>
             )}
             {menuItems.map((item) => {
-              const handleClick = (event: ReactMouseEvent<HTMLLIElement>) => {
+              const handleClick = (event: { currentTarget: HTMLElement }) => {
                 if (item.submenu) {
-                  // The flyout hangs off the row that opened it, 3px above the
-                  // row's top so its first item lines up with the row. Measured
-                  // against the menu (the row's offsetParent) and added to the
-                  // menu's layout top, so the menu's slide-in can't shift it.
-                  const row = event.currentTarget
-                  const menu = row.offsetParent as HTMLElement | null
-                  const rowTop = row.getBoundingClientRect().top
-                  setSubmenuTop(
-                    menu
-                      ? menu.offsetTop + rowTop - menu.getBoundingClientRect().top - 3
-                      : rowTop - (wrapperRef.current?.getBoundingClientRect().top ?? 0) - 3,
-                  )
-                  setSubmenuKey((k) => (k === item.key ? null : item.key))
+                  // A click opens the flyout and leaves it open: hovering has
+                  // usually opened it already, so a toggle would shut it again.
+                  openSubmenu(item.key, event.currentTarget)
                   return
                 }
                 item.onClick?.()
@@ -267,6 +322,7 @@ function CompanySelector({
                         </span>
                       }
                       onClick={handleClick}
+                      onPointerEnter={(event) => hoverSubmenuRow(item.key, event)}
                     />
                   ) : (
                     <ListItemDefault
@@ -274,6 +330,7 @@ function CompanySelector({
                       icon={item.icon}
                       withIcon={!!item.icon}
                       onClick={handleClick}
+                      onPointerEnter={hoverPlainRow}
                       className="w-full!"
                     />
                   )}
@@ -302,7 +359,7 @@ function CompanySelector({
           }`}
           style={{ top: submenuTop }}
         >
-          <ul role="listbox" className="flex w-full flex-col">
+          <ul role="listbox" className="flex w-full flex-col" onPointerEnter={cancelSubmenuTimer}>
             {activeSubmenu.map((sub) => (
               <ListItemSelected
                 key={sub.key}

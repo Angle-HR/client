@@ -20,6 +20,7 @@ import { IconButton } from '../button/icon-button'
 import { MaskIcon } from '../icons/mask-icon'
 import { HIDE_NATIVE, Scrollbar } from '../list/scrollbar'
 
+import { pasteHtml, pasteText } from './paste-html'
 import { TEXTAREA_LAYOUT, TEXTAREA_TOOLBAR, type TextareaState } from './textarea.figma'
 
 type TextareaFieldState = TextareaState
@@ -37,6 +38,12 @@ interface TextareaFieldProps extends Omit<TextareaHTMLAttributes<HTMLTextAreaEle
   onValueChange?: (value: string) => void
   /** Figma's ✨ show-sec_actions: a button pinned to the top right (Tertiary, Blue, 24px). */
   action?: ReactNode
+  /**
+   * The text's own height in px, inside the toolbar and padding: it starts at
+   * `min` and scrolls past `max`. Not in Figma, whose field grows from 80px;
+   * for long text such as a job description. Rich text only.
+   */
+  editorHeight?: { min?: number; max?: number }
   /**
    * Figma's Input/Rich-text: pasted formatting is kept, the text is laid out
    * in blocks (headings, paragraphs, lists) that can be dragged into a new
@@ -129,35 +136,24 @@ const isBlank = (html: string) =>
 // Headings are Body xL Medium (15.9/24): Figma centres the cap in a 20px box
 // 8px down (16px after another block); Inter's cap sits 5.9px into the line,
 // so 6.3px (14.3px) above and 5.7px below. The empty text box is Figma's 25px.
+// An editor with no block yet (empty, or just a <br>) puts the cursor on the
+// first paragraph's line: 8px in and 2.5px lower, 2.5px less below.
 const BLOCKS =
   'min-h-[25px] pt-[4px] pb-[12px] text-[1rem] leading-21 md:text-body-m ' +
+  '[&:not(:has(>:not(br)))]:px-[8px] [&:not(:has(>:not(br)))]:pt-[6.5px] [&:not(:has(>:not(br)))]:pb-[9.5px] ' +
   '[&>*]:px-[8px] [&>*]:pt-[2.5px] [&>*]:pb-[10.5px] ' +
   '[&>:is(h1,h2,h3,h4,h5,h6)]:pt-[14.3px] [&>:is(h1,h2,h3,h4,h5,h6)]:pb-[5.7px] [&>:is(h1,h2,h3,h4,h5,h6):first-child]:pt-[6.3px] ' +
   '[&>:is(h1,h2,h3,h4,h5,h6)]:text-body-xl [&>:is(h1,h2,h3,h4,h5,h6)]:leading-24 [&>:is(h1,h2,h3,h4,h5,h6)]:font-medium ' +
-  '[&>:is(ol,ul)]:pl-[28px]'
+  '[&>:is(ol,ul)]:pl-[28px] ' +
+  // Not in Figma: pasted links, underlined in text/blue-accent.
+  '[&_a]:text-text-blue-accent [&_a]:underline'
 
-const KEEP = new Set(['P', 'H1', 'H2', 'H3', 'UL', 'OL', 'LI', 'B', 'STRONG', 'I', 'EM', 'U', 'BR'])
-const RENAME: Record<string, string> = { DIV: 'P', H4: 'H3', H5: 'H3', H6: 'H3' }
-
-/** Pasted HTML, cut down to headings, paragraphs, lists, bold, italic and underline. */
-function cleanHtml(html: string): string {
-  const doc = new DOMParser().parseFromString(html, 'text/html')
-  function walk(node: Node): string {
-    if (node.nodeType === Node.TEXT_NODE)
-      return (node.textContent ?? '').replace(
-        /[&<>]/g,
-        (c) => `&${{ '&': 'amp', '<': 'lt', '>': 'gt' }[c]};`,
-      )
-    if (!(node instanceof Element) || /^(SCRIPT|STYLE|META|TITLE|HEAD)$/.test(node.tagName))
-      return ''
-    const inner = [...node.childNodes].map(walk).join('')
-    const tag = RENAME[node.tagName] ?? node.tagName
-    if (!KEEP.has(tag)) return inner
-    const name = tag.toLowerCase()
-    return name === 'br' ? '<br>' : `<${name}>${inner}</${name}>`
-  }
-  return walk(doc.body)
-}
+// Not in Figma: its empty rich text puts the placeholder flush in the text
+// box, 8px up and left of where typing starts, so the cursor sat away from it.
+// Here the placeholder sits on the first paragraph's line, where the cursor
+// is: 8px in, still Body/S (13/19.5), on the Body M (13.8/21) baseline.
+const RICH_PLACEHOLDER =
+  'px-[8px] pt-[7px] text-[1rem] leading-[19.5px] md:pt-[7.54px] md:text-body-s md:leading-[19.5px]'
 
 /** The top-level block (a child of the editor) that holds this node. */
 function blockOf(editor: HTMLElement, node: Node | null): HTMLElement | null {
@@ -180,6 +176,7 @@ const TextareaField = forwardRef<HTMLTextAreaElement, TextareaFieldProps>(functi
     onValueChange,
     action,
     richText = false,
+    editorHeight,
     disabled,
     readOnly,
     rows = 2,
@@ -338,12 +335,16 @@ const TextareaField = forwardRef<HTMLTextAreaElement, TextareaFieldProps>(functi
   }
 
   // Pasted text comes in plain, so styles and markup from elsewhere don't.
-  // Rich text keeps its headings, lists and bold, italic and underline.
+  // Rich text keeps the formatting it was copied with (paste-html.ts): its
+  // paragraphs and lines, headings, lists, bold, italic, underline,
+  // strikethrough and links, but not its fonts, sizes or colours.
   function onPaste(event: ClipboardEvent<HTMLDivElement>) {
     event.preventDefault()
     const html = richText ? event.clipboardData.getData('text/html') : ''
-    if (html) document.execCommand('insertHTML', false, cleanHtml(html))
-    else document.execCommand('insertText', false, event.clipboardData.getData('text/plain'))
+    const text = event.clipboardData.getData('text/plain')
+    if (html) document.execCommand('insertHTML', false, pasteHtml(html, text))
+    else if (richText && /\n/.test(text)) document.execCommand('insertHTML', false, pasteText(text))
+    else document.execCommand('insertText', false, text)
     if (richText) changed(editorRef.current?.innerHTML ?? '')
   }
 
@@ -436,7 +437,7 @@ const TextareaField = forwardRef<HTMLTextAreaElement, TextareaFieldProps>(functi
                   // Keeps the cursor and selection in the text.
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => format(name)}
-                  className={`inline-flex size-[20px] cursor-pointer items-center justify-center p-[4px] ${pressed ? 'text-text-input-icon-hover' : 'text-text-input-icon-rest hover:text-text-input-icon-hover'} ${TOOLBAR_FOCUS}`}
+                  className={`inline-flex size-[20px] items-center justify-center p-[4px] ${pressed ? 'text-text-input-icon-hover' : 'text-text-input-icon-rest hover:text-text-input-icon-hover'} ${TOOLBAR_FOCUS}`}
                 >
                   <MaskIcon src={`/dashboard/icons/${icon}.svg`} size={12} />
                 </button>
@@ -463,7 +464,7 @@ const TextareaField = forwardRef<HTMLTextAreaElement, TextareaFieldProps>(functi
           {empty && placeholder ? (
             <span
               aria-hidden="true"
-              className={`pointer-events-none absolute inset-x-0 top-0 ${TEXT_BOX} ${PLACEHOLDER_STATES[look]}`}
+              className={`pointer-events-none absolute inset-x-0 top-0 ${richText ? RICH_PLACEHOLDER : TEXT_BOX} ${PLACEHOLDER_STATES[look]}`}
             >
               {placeholder}
             </span>
@@ -491,6 +492,11 @@ const TextareaField = forwardRef<HTMLTextAreaElement, TextareaFieldProps>(functi
             onPointerMove={onEditorPointerMove}
             onKeyDown={onEditorKeyDown}
             dangerouslySetInnerHTML={initialHtml}
+            style={
+              editorHeight
+                ? { minHeight: editorHeight.min, maxHeight: editorHeight.max }
+                : undefined
+            }
             // Preflight strips list markers, so the editor puts them back.
             className={`min-h-0 w-full flex-1 overflow-y-auto break-words whitespace-pre-wrap outline-none [&_ol]:list-decimal [&_ol]:pl-[20px] [&_ul]:list-disc [&_ul]:pl-[20px] ${HIDE_NATIVE} ${textBox}`}
           />

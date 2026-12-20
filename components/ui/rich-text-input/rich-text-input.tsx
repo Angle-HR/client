@@ -36,6 +36,12 @@ interface RichTextInputProps {
   showSecondaryActions?: boolean
   /** A control of the caller's own at the top right, e.g. "Generate". */
   toolbarAction?: ReactNode
+  /**
+   * The text's own height in px, inside the toolbar and padding: it starts at
+   * `min` and scrolls past `max`. Not in Figma, whose field grows from 80px;
+   * for long text such as a job description. Rich text only.
+   */
+  editorHeight?: { min?: number; max?: number }
   disabled?: boolean
   required?: boolean
   id?: string
@@ -92,7 +98,7 @@ function RichTextInput({
     ) : undefined)
 
   return (
-    <div className={`flex flex-col gap-[6px] ${className}`}>
+    <div className={`flex flex-col gap-6 ${className}`}>
       {showLabel && label ? (
         <LabelWrapper label={label} required={required} id={`${fieldId}-label`} />
       ) : null}

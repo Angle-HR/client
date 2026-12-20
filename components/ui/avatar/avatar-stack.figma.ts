@@ -9,7 +9,8 @@ type StackDensity = 'standard' | 'tight'
 /**
  * Overlap between neighbours: the auto-layout's negative gap, in px. Every
  * avatar is a full-size circular Avatar; nothing is drawn between them (no
- * ring or cut-out).
+ * ring or cut-out). The code adds a thin cut-out where discs overlap (the
+ * designer's call, 2026-12-19; see avatar-stack.tsx).
  */
 const AVATAR_STACK_OVERLAP: Record<StackDensity, Record<AvatarSize, number>> = {
   standard: { 12: 4, 14: 4, 16: 4, 18: 4, 20: 6, 24: 8, 32: 14, 44: 16 },
@@ -17,10 +18,12 @@ const AVATAR_STACK_OVERLAP: Record<StackDensity, Record<AvatarSize, number>> = {
 }
 
 /**
- * The "more" tile: a circular Icon Avatar, Blue, the stack's size, with its
- * default ellipsis glyph (the same glyph box as AVATAR_ICON).
+ * The "more" tile: a circular Icon Avatar, the stack's size, with its
+ * default ellipsis glyph (the same glyph box as AVATAR_ICON). Grey, not
+ * Figma's Blue (the designer's call, 2026-12-19): a blue tile read as one
+ * more person. Grey is never a person's tint, so the tile stands apart.
  */
-const AVATAR_STACK_MORE = { type: 'icon', colour: 'blue', circular: true } as const
+const AVATAR_STACK_MORE = { type: 'icon', colour: 'grey', circular: true } as const
 
 /**
  * Stacking order. With the "more" tile, each later avatar sits on top of the

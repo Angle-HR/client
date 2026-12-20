@@ -32,6 +32,29 @@ function applyThemePreference(preference: ThemePreference): void {
   else root.setAttribute('data-theme', preference)
 }
 
+/** Turns every CSS transition off while the palette changes. */
+const NO_TRANSITIONS_CSS = '*,*::before,*::after{transition:none!important}'
+
+/**
+ * Changes the palette with all transitions stopped, so every colour flips in
+ * the same frame instead of fading at its own speed. Transitions that are
+ * already running jump to their end. They come back after the next frame,
+ * once the new palette has been painted.
+ */
+function withoutTransitions(change: () => void): void {
+  const style = document.createElement('style')
+  style.textContent = NO_TRANSITIONS_CSS
+  document.head.appendChild(style)
+  change()
+  // getAnimations() styles the page now, with transitions off. When the OS
+  // changes the palette, the browser restyles before telling us, so some
+  // transitions have already started: finish them.
+  for (const animation of document.getAnimations?.() ?? []) {
+    if ('transitionProperty' in animation) animation.finish()
+  }
+  requestAnimationFrame(() => requestAnimationFrame(() => style.remove()))
+}
+
 /**
  * Runs inline in <head> before first paint so a saved choice does not flash the
  * wrong palette. Keep it self-contained and in step with the helpers above.
@@ -39,11 +62,13 @@ function applyThemePreference(preference: ThemePreference): void {
 const THEME_INIT_SCRIPT = `try{var t=localStorage.getItem('${THEME_STORAGE_KEY}');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}`
 
 export {
+  NO_TRANSITIONS_CSS,
   THEME_INIT_SCRIPT,
   THEME_STORAGE_KEY,
   applyThemePreference,
   isThemePreference,
   readThemePreference,
+  withoutTransitions,
   writeThemePreference,
 }
 export type { ThemePreference }

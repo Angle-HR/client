@@ -3,7 +3,6 @@
 import type { AccountType } from '@/components/auth/onboarding-options'
 import type { BusinessValues, IndividualValues } from '@/components/auth/steps/step-account-type'
 import type { ComplianceValues } from '@/components/auth/steps/step-compliance'
-import type { WorkspaceValues } from '@/components/auth/steps/step-workspace'
 
 const KEYS = {
   signupEmail: 'openhr.signup.email',
@@ -19,6 +18,18 @@ export interface InviteContext {
   token: string
   /** Show Germany/GDPR controller disclaimer on accept screen. */
   showGdprDisclaimer?: boolean
+}
+
+/** The registered address, as the workspace step saves it. */
+export interface WorkspaceValues {
+  countryId: string
+  addressMode: 'search' | 'manual'
+  address: string
+  addressLine1?: string
+  addressLine2?: string
+  city?: string
+  postcode?: string
+  selectedSuggestion?: 'entered' | 'suggested'
 }
 
 export interface OnboardingDraft {
@@ -61,10 +72,6 @@ export function getSignupEmail(): string {
 export function setSignupEmail(email: string) {
   if (!canUseStorage()) return
   window.sessionStorage.setItem(KEYS.signupEmail, email)
-}
-
-export function clearSignupEmail() {
-  removeKey(KEYS.signupEmail)
 }
 
 export function getInviteContext(): InviteContext | undefined {

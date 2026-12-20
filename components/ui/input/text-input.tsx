@@ -80,7 +80,9 @@ const TextInput = forwardRef<HTMLInputElement, TextInputProps>(function TextInpu
   const displayHelperText = hasError ? errorText : helperText
 
   return (
-    <div className={`flex flex-col gap-[6px] ${className}`}>
+    // Label, field and helper 6px apart: the gap-6 token, in rem, so from
+    // 1600px wide it grows with the text (globals.css, "Wide screens").
+    <div className={`flex flex-col gap-6 ${className}`}>
       {showLabel && label && <LabelWrapper label={label} required={required} htmlFor={inputId} />}
       <Input
         ref={ref}

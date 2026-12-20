@@ -158,6 +158,23 @@ function OnboardingWorkspacePage() {
     return null
   }
 
+  // Back from the compliance step: show what was saved here last time.
+  const savedAddress = status.data?.address
+  const savedValues: Partial<IdentificationAddressValues> | undefined = savedAddress
+    ? {
+        identification: savedAddress.identification,
+        entryMode: savedAddress.entry_mode,
+        address: {
+          line_1: savedAddress.line_1,
+          line_2: savedAddress.line_2,
+          city: savedAddress.city,
+          state_or_county: savedAddress.state_or_county,
+          post_code: savedAddress.post_code,
+          formatted_address: savedAddress.formatted_address,
+        },
+      }
+    : undefined
+
   // Whatever they called the workspace on the profile step.
   const profile = draft.profile
   const previewName =
@@ -166,6 +183,9 @@ function OnboardingWorkspacePage() {
   return (
     <AuthShell previewName={previewName}>
       <StepIdentificationAddress
+        // The step reads `initialValues` once; remount if the saved address
+        // arrives after it first drew.
+        key={savedAddress ? 'saved' : 'new'}
         fields={requirements.data?.fields ?? []}
         fieldsLoading={requirements.isPending && Boolean(countryId)}
         submitting={upsertAddress.isPending}
@@ -180,6 +200,7 @@ function OnboardingWorkspacePage() {
         onVerifyAddress={handleVerifyAddress}
         onContinue={handleContinue}
         onBack={() => router.push('/onboarding')}
+        initialValues={savedValues}
       />
     </AuthShell>
   )

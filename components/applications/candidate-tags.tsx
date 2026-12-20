@@ -1,10 +1,11 @@
 'use client'
 
-import { useEffect, useRef, useState, type ReactElement } from 'react'
+import { useRef, useState, type ReactElement } from 'react'
 
 import { TagPill } from '@/components/applications/tag-pill'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 import { Checkbox, TextButton, TextInput } from '@/components/ui'
+import { useDismiss } from '@/components/ui/shared/use-dismiss'
 import { TAG_COLORS, type Tag } from '@/lib/applications/pipeline'
 import { useCreateTag, useSetApplicationTags } from '@/lib/mutations'
 import { useTags } from '@/lib/queries'
@@ -33,20 +34,19 @@ function CandidateTags({
   const [open, setOpen] = useState(false)
   const [name, setName] = useState('')
   const wrapper = useRef<HTMLDivElement>(null)
+  const toggleButton = useRef<HTMLButtonElement>(null)
   const tags = useTags()
   const setTags = useSetApplicationTags(jobId)
   const createTag = useCreateTag()
   const appliedIds = applied.map((tag) => tag.id)
 
-  // A press outside the menu closes it.
-  useEffect(() => {
-    if (!open) return
-    function handlePress(event: MouseEvent): void {
-      if (!wrapper.current?.contains(event.target as Node)) setOpen(false)
-    }
-    document.addEventListener('mousedown', handlePress)
-    return () => document.removeEventListener('mousedown', handlePress)
-  }, [open])
+  // A press outside the menu closes it. So does Escape, before the panel
+  // behind: the panel closes on the next one.
+  useDismiss(open, {
+    inside: [wrapper],
+    onDismiss: () => setOpen(false),
+    returnFocus: () => toggleButton.current,
+  })
 
   function toggle(tagId: string, on: boolean): void {
     const next = on ? [...appliedIds, tagId] : appliedIds.filter((id) => id !== tagId)
@@ -82,6 +82,7 @@ function CandidateTags({
       ))}
       {canEdit ? (
         <button
+          ref={toggleButton}
           type="button"
           aria-haspopup="menu"
           aria-expanded={open}
@@ -101,7 +102,6 @@ function CandidateTags({
                   size="sm"
                   aria-label={tag.name}
                   checked={appliedIds.includes(tag.id)}
-                  disabled={setTags.isPending}
                   onChange={(event) => toggle(tag.id, event.target.checked)}
                 />
                 <TagPill tag={tag} size="sm" />

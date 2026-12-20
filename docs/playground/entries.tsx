@@ -8,6 +8,11 @@ import { Avatar, AvatarStack } from '@/components/ui/avatar'
 import { BannerLarge, BannerSmall } from '@/components/ui/banner'
 import { Button, FlowButton, IconButton, LabelButton, TextButton } from '@/components/ui/button'
 import { FileUpload, ImageUpload, type UploadedFile } from '@/components/ui/file-upload'
+import {
+  FloatingInput,
+  FloatingInputSearch,
+  FloatingInputSection,
+} from '@/components/ui/floating-input'
 import { MaskIcon } from '@/components/ui/icons'
 import { DateInput, EMPTY_DATE, TextInput } from '@/components/ui/input'
 import { InputCode } from '@/components/ui/input-code'
@@ -25,6 +30,7 @@ import { Modal, ModalActions, type ModalProps } from '@/components/ui/modal'
 import { Divider, Notification } from '@/components/ui/notification'
 import { OTPInput } from '@/components/ui/otp-input'
 import { RichTextInput } from '@/components/ui/rich-text-input'
+import { SegmentedControl } from '@/components/ui/segmented-control'
 import { Checkbox, RadioButton, Toggle } from '@/components/ui/selection-controls'
 import { SidebarItem, SidebarTitle } from '@/components/ui/sidebar'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -87,6 +93,25 @@ function FileUploadDemo({ showFiles, ...props }: Props) {
         const file = files.find((f) => f.id === id)
         if (file) downloadSample(file.name)
       }}
+    />
+  )
+}
+
+const RANGES = [
+  { key: 'day', label: 'Day' },
+  { key: 'week', label: 'Week' },
+  { key: 'month', label: 'Month' },
+]
+
+function SegmentedControlDemo(props: Props) {
+  const [value, setValue] = useState('week')
+  return (
+    <SegmentedControl
+      {...props}
+      aria-label="Calendar range"
+      options={RANGES}
+      value={value}
+      onValueChange={setValue}
     />
   )
 }
@@ -269,6 +294,13 @@ const ENTRIES: PlaygroundEntry[] = [
     width: 320,
   },
   {
+    name: 'SegmentedControl',
+    group: 'Inputs',
+    importFrom: '@/components/ui/segmented-control',
+    hide: ['options', 'value'],
+    render: (p) => <SegmentedControlDemo {...p} />,
+  },
+  {
     name: 'DateInput',
     group: 'Inputs',
     importFrom: '@/components/ui/input',
@@ -310,6 +342,37 @@ const ENTRIES: PlaygroundEntry[] = [
           ))}
         </ul>
       </Slots>
+    ),
+  },
+  {
+    name: 'FloatingInput',
+    group: 'Surfaces',
+    importFrom: '@/components/ui/floating-input',
+    hide: ['header', 'subHeader', 'search', 'listProps'],
+    render: (p) => (
+      <FloatingInput
+        {...p}
+        search={<FloatingInputSearch aria-label="Search actions" />}
+        listProps={{ 'aria-label': 'Actions' }}
+      >
+        <FloatingInputSection title="Menu section Title">
+          {['Edit role', 'Duplicate', 'Archive', 'Share', 'Move', 'Rename', 'Delete'].map((t) => (
+            <ListItemDefault key={t} mainText={t} withIcon={false} />
+          ))}
+        </FloatingInputSection>
+      </FloatingInput>
+    ),
+  },
+  {
+    name: 'FloatingInputSearch',
+    group: 'Inputs',
+    importFrom: '@/components/ui/floating-input',
+    defaults: { 'aria-label': 'Search' },
+    hide: ['state', 'button', 'chips'],
+    render: (p) => (
+      <div className="w-[246px] bg-bg-light">
+        <FloatingInputSearch {...(p as { 'aria-label': string })} />
+      </div>
     ),
   },
   {

@@ -7,8 +7,10 @@ import {
   PoweredBy,
 } from '@/components/careers/candidate-application-form'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
-import { Avatar, Button, Tabs, getInitials } from '@/components/ui'
+import { Avatar, Button, Tabs, Tag, getInitials } from '@/components/ui'
 import { usePublicJob } from '@/lib/queries'
+
+import type { CareersCompany, CareersJob } from '@/lib/careers/types'
 
 type JobTab = 'description' | 'application'
 
@@ -30,11 +32,24 @@ interface PublicJobPageProps {
  */
 function PublicJobPage({ slug, jobId }: PublicJobPageProps): ReactElement | null {
   const { data } = usePublicJob(slug, jobId)
-  const [tab, setTab] = useState<JobTab>('description')
-
   if (!data) return null
+  return <JobPageView slug={slug} company={data.company} job={data.job} />
+}
 
-  const { company, job } = data
+interface JobPageViewProps {
+  slug: string
+  company: CareersCompany
+  job: CareersJob
+  /**
+   * The job creation flow's Preview (Figma 11913:426209): a yellow "Preview"
+   * tag takes the back link's place, and the application form can't be sent.
+   */
+  preview?: boolean
+}
+
+/** The public job page itself, drawn from data already loaded. */
+function JobPageView({ slug, company, job, preview = false }: JobPageViewProps): ReactElement {
+  const [tab, setTab] = useState<JobTab>('description')
   // The Location row is left out when the job has none, as the design has no value for it.
   const meta = [
     { label: 'Location', value: job.location },
@@ -65,7 +80,9 @@ function PublicJobPage({ slug, jobId }: PublicJobPageProps): ReactElement | null
 
       <div className="flex flex-col gap-[44px]">
         <div className="flex flex-col gap-[28px]">
-          {slug ? (
+          {preview ? (
+            <Tag label="Preview" color="yellow" size="lg" className="w-fit" />
+          ) : slug ? (
             <a
               href={`/company/${slug}`}
               className="inline-flex w-fit items-center gap-[2px] px-[6px] py-[6px] text-[12px] leading-[19.2px] text-text-secondary"
@@ -118,12 +135,12 @@ function PublicJobPage({ slug, jobId }: PublicJobPageProps): ReactElement | null
             {/* The description is kept mounted so a half-filled application survives a tab switch. */}
             <div hidden={tab !== 'description'}>
               <div
-                className="flex flex-col gap-[44px] text-[14px] leading-[26.5px] tracking-[0.2px] text-text-primary [&_section]:flex [&_section]:flex-col [&_section]:gap-[24px] [&_strong]:font-semibold"
+                className="flex flex-col gap-[44px] text-[14px] leading-[26.5px] tracking-[0.2px] text-text-primary [&_section]:flex [&_section]:flex-col [&_section]:gap-[24px] [&_strong]:font-semibold [&_ol]:list-decimal [&_ol]:ps-[21px] [&_ul]:list-disc [&_ul]:ps-[21px]"
                 dangerouslySetInnerHTML={{ __html: job.descriptionHtml }}
               />
             </div>
             <div hidden={tab !== 'application'}>
-              <CandidateApplicationForm slug={slug} job={job} />
+              <CandidateApplicationForm slug={slug} job={job} preview={preview} />
             </div>
           </div>
         </div>
@@ -137,5 +154,5 @@ function PublicJobPage({ slug, jobId }: PublicJobPageProps): ReactElement | null
   )
 }
 
-export { PublicJobPage }
-export type { PublicJobPageProps }
+export { JobPageView, PublicJobPage }
+export type { JobPageViewProps, PublicJobPageProps }

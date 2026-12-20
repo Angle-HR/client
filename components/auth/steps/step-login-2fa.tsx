@@ -3,7 +3,7 @@
 import { useState } from 'react'
 
 import { ArrowRightIcon, CheckCircleFillIcon } from '@/components/auth/icons'
-import { FlowButton, OTPInput, TextButton, type OTPInputState } from '@/components/ui'
+import { FlowButton, OTPInput, TextArrow, TextButton, type OTPInputState } from '@/components/ui'
 
 const OTP_LENGTH = 6
 
@@ -93,7 +93,7 @@ function StepLogin2fa({ onVerify, onBack }: StepLogin2faProps) {
         <p className="flex flex-wrap items-center gap-[2px] text-body-s font-medium leading-19_5 text-text-secondary">
           <span>No access to one of these?</span>
           <TextButton href="/login/help" size="md" bold>
-            Get help →
+            Get help <TextArrow />
           </TextButton>
         </p>
 

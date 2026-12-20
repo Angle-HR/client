@@ -81,12 +81,18 @@ describe('Modal matches Figma (7964:213223 and the other modal frames)', () => {
   it(`title bar: ${MODAL_SHELL.titleBar}px, title in Body/S Medium trimmed to cap height, ${MODAL_TITLE.gap}px after the icon`, () => {
     const { titleBar, heading } = renderModal({ icon: <i data-testid="icon" /> })
     expect(classes(titleBar)).toEqual(
-      expect.arrayContaining([`h-[${MODAL_SHELL.titleBar}px]`, 'items-center', 'justify-between']),
+      // At least 42px: a title too long for one line wraps and the bar grows (not in Figma).
+      expect.arrayContaining([
+        `min-h-[${MODAL_SHELL.titleBar}px]`,
+        'items-center',
+        'justify-between',
+      ]),
     )
     expect(classes(heading)).toEqual(
       expect.arrayContaining([
         'flex',
-        'items-center',
+        'items-start',
+        'py-[12px]',
         `gap-[${MODAL_TITLE.gap}px]`,
         'text-body-s',
         'font-medium',
@@ -96,8 +102,15 @@ describe('Modal matches Figma (7964:213223 and the other modal frames)', () => {
     expect(heading.firstElementChild).toBe(screen.getByTestId('icon'))
     const text = heading.lastElementChild!
     expect(text.textContent).toBe('Move to draft')
-    expect(classes(text)).toContain('text-trim-cap')
-    expect(globals).toContain('text-trim-cap')
+    expect(classes(text)).toEqual(
+      expect.arrayContaining([
+        'text-trim-cap-lines',
+        '[overflow-wrap:anywhere]',
+        // Beside the 14px icon, the capitals centre on it.
+        'pt-[calc((14px-0.727em)/2)]',
+      ]),
+    )
+    expect(globals).toContain('text-trim-cap-lines')
   })
 
   for (const [accent, { colour, paddingX }] of Object.entries(MODAL_TITLE.accents)) {

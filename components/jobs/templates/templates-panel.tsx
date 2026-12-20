@@ -2,15 +2,15 @@
 
 import { useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 
 import { DashboardIcon } from '@/components/dashboard/nav-config'
-import { Floating, clampLeft, toAnchor } from '@/components/jobs/floating'
-import { MenuRow } from '@/components/jobs/job-menus'
+import { clampLeft, toAnchor } from '@/components/jobs/floating'
+import { FloatingMenu, MenuRow } from '@/components/jobs/job-menus'
 import { GroupLabel, formatPostedDate, dotted } from '@/components/jobs/job-status'
 import { JobToast } from '@/components/jobs/job-toast'
 import { CARD_SURFACE, ChipGlyph } from '@/components/jobs/jobs-board'
-import { GroupHeader, cellText, rowRest, rowSelected } from '@/components/jobs/jobs-table'
+import { JobsLoading } from '@/components/jobs/jobs-loading'
 import { PersonAvatar } from '@/components/jobs/person-avatar'
 import { toolbarControl, toolbarSurface } from '@/components/jobs/selection-toolbar'
 import {
@@ -20,8 +20,21 @@ import {
   Modal,
   ModalActions,
   RadioButton,
+  TABLE_COLUMNS,
+  Table,
+  TableActionCell,
+  TableCell,
+  TableColumnLabels,
+  TableGroup,
+  TableGroupHeader,
+  TableLeadCell,
+  TableMoreButton,
+  TableRow,
+  TableTitle,
   TextInput,
 } from '@/components/ui'
+import { FloatingInputSection } from '@/components/ui/floating-input'
+import { useDismiss } from '@/components/ui/shared/use-dismiss'
 import { apiMessage } from '@/lib/jobs/api'
 import { exportTemplates, groupTemplates, searchTemplates } from '@/lib/jobs/templates'
 import { useJobTemplates } from '@/lib/queries'
@@ -87,26 +100,6 @@ function CreatorChip({ template }: { template: JobTemplate }) {
       icon={<PersonAvatar person={template.createdBy} />}
       className="max-w-full min-w-0"
     />
-  )
-}
-
-function ColumnLabels() {
-  return (
-    <div className="flex h-full shrink-0 items-center gap-[2px]">
-      <span role="columnheader" className={`w-[130px] px-[12px] ${cellText}`}>
-        Created by
-      </span>
-      <span role="columnheader" className={`w-[130px] px-[12px] ${cellText}`}>
-        Visibility
-      </span>
-      <span role="columnheader" className={`w-[91px] px-[12px] ${cellText}`}>
-        Times used
-      </span>
-      <span role="columnheader" className={`w-[100px] px-[12px] ${cellText}`}>
-        Last used
-      </span>
-      <span className="w-[32px]" />
-    </div>
   )
 }
 
@@ -289,14 +282,7 @@ function TemplatesPanel({ view, search }: TemplatesPanelProps) {
   }, [])
 
   // Escape drops the selection, as it does for jobs.
-  useEffect(() => {
-    if (selectedIds.size === 0) return
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') clearSelection()
-    }
-    document.addEventListener('keydown', handleKeyDown)
-    return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [selectedIds.size, clearSelection])
+  useDismiss(selectedIds.size > 0, { outsidePress: false, onDismiss: clearSelection })
 
   function select(id: string, range: boolean) {
     setSelectedIds((previous) => {
@@ -353,7 +339,9 @@ function TemplatesPanel({ view, search }: TemplatesPanelProps) {
     })
   }
 
-  if (templatesQuery.isPending) return null
+  if (templatesQuery.isPending) {
+    return <JobsLoading view={view} label="Loading templates" columns={2} />
+  }
 
   if (groups.length === 0) {
     return (
@@ -371,35 +359,30 @@ function TemplatesPanel({ view, search }: TemplatesPanelProps) {
   const allSelectedPinned = selected.length > 0 && selected.every((t) => t.pinned)
 
   const moreButton = (template: JobTemplate) => (
-    <button
-      type="button"
-      aria-label={`More actions for ${template.title}`}
-      aria-haspopup="menu"
-      aria-expanded={menu?.id === template.id}
-      onClick={(event) => {
-        event.stopPropagation()
-        setMenu({ id: template.id, anchor: toAnchor(event.currentTarget.getBoundingClientRect()) })
-      }}
-      className={`inline-flex cursor-pointer items-center justify-center rounded-xs-4 p-[6px] transition-colors hover:bg-bg-transparent-light hover:text-text-primary ${menu?.id === template.id ? 'bg-bg-transparent-light text-text-primary' : 'text-text-secondary'}`}
-    >
-      <DashboardIcon name="ellipsis-horizontal-solid" size={11} />
-    </button>
+    <TableMoreButton
+      label={`More actions for ${template.title}`}
+      open={menu?.id === template.id}
+      onOpen={(anchor) => setMenu({ id: template.id, anchor: toAnchor(anchor) })}
+    />
   )
 
   return (
     <>
       {view === 'list' ? (
         <div className="min-h-0 flex-1 overflow-auto">
-          <div role="table" aria-label="Job templates" className="flex min-w-[900px] flex-col">
+          <Table aria-label="Job templates" className="min-w-[900px]">
             {groups.map((group, index) => {
               const isCollapsed = collapsed.has(group.key)
               return (
-                <div key={group.key} role="rowgroup" className="flex flex-col">
-                  <GroupHeader
-                    meta={TEMPLATE_GROUP_META[group.key]}
+                <TableGroup key={group.key}>
+                  <TableGroupHeader
+                    type={group.key === 'pinned' ? 'template-pinned' : 'template-others'}
+                    label={TEMPLATE_GROUP_META[group.key].label}
                     count={group.templates.length}
                     collapsed={isCollapsed}
-                    columnLabels={index === 0 ? <ColumnLabels /> : null}
+                    columns={
+                      index === 0 ? <TableColumnLabels columns={TABLE_COLUMNS.templates} /> : null
+                    }
                     onToggle={() =>
                       setCollapsed((previous) => {
                         const next = new Set(previous)
@@ -414,76 +397,53 @@ function TemplatesPanel({ view, search }: TemplatesPanelProps) {
                     : group.templates.map((template) => {
                         const isSelected = selectedIds.has(template.id)
                         return (
-                          <div
-                            key={template.id}
-                            role="row"
-                            aria-selected={isSelected}
-                            className={`group flex h-[40px] shrink-0 items-center gap-[2px] px-[16px] transition-colors ${isSelected ? rowSelected : rowRest}`}
-                          >
-                            <div
-                              role="cell"
-                              className="flex h-full min-w-0 flex-1 items-center gap-[4px]"
+                          <TableRow key={template.id} selected={isSelected}>
+                            <TableLeadCell
+                              selected={isSelected}
+                              control={
+                                <Checkbox
+                                  size={11}
+                                  checked={isSelected}
+                                  onChange={() => select(template.id, false)}
+                                  aria-label={`Select ${template.title}`}
+                                />
+                              }
                             >
-                              <Checkbox
-                                size="sm"
-                                checked={isSelected}
-                                onChange={() => select(template.id, false)}
-                                aria-label={`Select ${template.title}`}
-                                className={
-                                  isSelected
-                                    ? ''
-                                    : 'opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100'
-                                }
-                              />
-                              <span className="min-w-0 flex-1 truncate py-[4px] text-body-s leading-19_5 font-medium text-text-primary">
-                                {template.title}
-                              </span>
-                            </div>
-                            <div
-                              role="cell"
-                              className="flex h-full shrink-0 items-center px-[12px]"
-                            >
+                              <TableTitle>{template.title}</TableTitle>
+                            </TableLeadCell>
+                            <TableCell>
                               <Chip
                                 tone="secondary"
                                 label={dotted(template.department, template.employmentType)}
                                 icon={<ChipGlyph name="user-group-solid" />}
                               />
-                            </div>
-                            <div
-                              role="cell"
-                              className="flex h-full w-[130px] shrink-0 items-center px-[12px]"
-                            >
+                            </TableCell>
+                            <TableCell width={TABLE_COLUMNS.templates[0].width}>
                               <CreatorChip template={template} />
-                            </div>
-                            <div
-                              role="cell"
-                              className="flex h-full w-[130px] shrink-0 items-center px-[12px]"
-                            >
+                            </TableCell>
+                            <TableCell width={TABLE_COLUMNS.templates[1].width}>
                               <Chip
                                 fill="transparent"
                                 label={template.visibility}
                                 icon={<ChipGlyph name="globe-alt-solid" />}
                               />
-                            </div>
-                            <div role="cell" className={`w-[91px] shrink-0 px-[12px] ${cellText}`}>
-                              {template.timesUsed}
-                            </div>
-                            <div role="cell" className={`w-[100px] shrink-0 px-[12px] ${cellText}`}>
-                              {formatPostedDate(template.lastUsedAt)}
-                            </div>
-                            <div
-                              role="cell"
-                              className="flex h-full w-[32px] shrink-0 items-center justify-center"
-                            >
-                              {moreButton(template)}
-                            </div>
-                          </div>
+                            </TableCell>
+                            <TableCell
+                              width={TABLE_COLUMNS.templates[2].width}
+                              text={template.timesUsed}
+                            />
+                            <TableCell
+                              width={TABLE_COLUMNS.templates[3].width}
+                              text={formatPostedDate(template.lastUsedAt)}
+                            />
+                            <TableActionCell>{moreButton(template)}</TableActionCell>
+                          </TableRow>
                         )
                       })}
-                </div>
+                </TableGroup>
               )
             })}
-          </div>
+          </Table>
         </div>
       ) : (
         // Scroller and row of columns are separate, as on the jobs board, so a
@@ -521,7 +481,7 @@ function TemplatesPanel({ view, search }: TemplatesPanelProps) {
                             select(template.id, event.shiftKey)
                           }
                         }}
-                        className={`flex w-full shrink-0 cursor-pointer rounded-lg-10 bg-bg-secondary p-[4px] shadow-slots-xsmall outline-[0.5px] -outline-offset-[0.5px] transition-colors ${isSelected ? CARD_SURFACE.selected : CARD_SURFACE.rest}`}
+                        className={`flex w-full shrink-0 rounded-lg-10 bg-bg-secondary p-[4px] shadow-slots-xsmall outline-[0.5px] -outline-offset-[0.5px] transition-colors ${isSelected ? CARD_SURFACE.selected : CARD_SURFACE.rest}`}
                       >
                         <div className="flex min-w-0 flex-1 flex-col items-start gap-[4px] p-[6px]">
                           <div className="flex h-[19px] w-full items-center justify-between px-[2px] pb-[2px]">
@@ -608,20 +568,17 @@ function TemplatesPanel({ view, search }: TemplatesPanelProps) {
       ) : null}
 
       {menu && menuTemplate ? (
-        <Floating
+        <FloatingMenu
+          label={`Actions for ${menuTemplate.title}`}
           anchor={menu.anchor}
           onClose={() => setMenu(null)}
           place={({ width, height }) => ({
             left: clampLeft(menu.anchor.left - width - 3, width),
             top: Math.max(8, Math.min(menu.anchor.top, window.innerHeight - height - 6)),
           })}
-          className="w-[190px] rounded-t-lg-10 rounded-b-lg-12 p-[5px] shadow-md"
+          width={190}
         >
-          <ul
-            role="menu"
-            aria-label={`Actions for ${menuTemplate.title}`}
-            className="flex flex-col gap-[2px]"
-          >
+          <FloatingInputSection>
             <MenuRow
               icon="rectangle-group-solid"
               label="Use"
@@ -673,10 +630,10 @@ function TemplatesPanel({ view, search }: TemplatesPanelProps) {
                 setDialog({ type: 'export', ids: [menuTemplate.id] })
               }}
             />
-            <li role="presentation" className="h-px" />
+          </FloatingInputSection>
+          <FloatingInputSection>
             <MenuRow
               icon="trash-solid"
-              iconSize={14}
               label="Delete"
               danger
               onClick={() => {
@@ -684,8 +641,8 @@ function TemplatesPanel({ view, search }: TemplatesPanelProps) {
                 setDialog({ type: 'delete', ids: [menuTemplate.id] })
               }}
             />
-          </ul>
-        </Floating>
+          </FloatingInputSection>
+        </FloatingMenu>
       ) : null}
 
       {dialog?.type === 'delete' ? (

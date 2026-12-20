@@ -1,9 +1,10 @@
 'use client'
 
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 import { JOB_STATUS_META } from '@/components/jobs/job-status'
+import { useDismiss } from '@/components/ui/shared/use-dismiss'
 
 import type { JobStatus } from '@/lib/jobs/types'
 
@@ -37,7 +38,7 @@ type OpenMenu = 'status' | 'more' | null
 const surface =
   'rounded-xl-14 bg-dark-grey-3 outline-[0.5px] -outline-offset-[0.5px] outline-white/10 shadow-[0_8px_16px_#00000014,0_0_4px_#0000000a]'
 const control =
-  'inline-flex h-[24px] shrink-0 cursor-pointer items-center justify-center rounded-sm-7 text-light-grey-7 transition-colors hover:bg-white/8 hover:text-white focus-visible:outline-2 focus-visible:outline-white/40'
+  'inline-flex h-[24px] shrink-0 items-center justify-center rounded-sm-7 text-light-grey-7 transition-colors hover:bg-white/8 hover:text-white focus-visible:outline-2 focus-visible:outline-white/40'
 
 function MenuItem({ icon, label, onClick }: { icon: string; label: string; onClick?: () => void }) {
   return (
@@ -46,7 +47,7 @@ function MenuItem({ icon, label, onClick }: { icon: string; label: string; onCli
         type="button"
         role="menuitem"
         onClick={onClick}
-        className="flex h-[24px] w-full cursor-pointer items-center gap-[6px] rounded-sm-8 pr-[8px] pl-[6px] text-left text-light-grey-7 transition-colors hover:bg-white/8 hover:text-white focus-visible:bg-white/8 focus-visible:outline-none"
+        className="flex h-[24px] w-full items-center gap-[6px] rounded-sm-8 pr-[8px] pl-[6px] text-left text-light-grey-7 transition-colors hover:bg-white/8 hover:text-white focus-visible:bg-white/8 focus-visible:outline-none"
       >
         <DashboardIcon name={icon} size={13} />
         <span className="truncate text-body-s leading-19_5">{label}</span>
@@ -92,22 +93,13 @@ function SelectionToolbar({
   const rootRef = useRef<HTMLDivElement>(null)
 
   // Escape closes an open menu first, and only then drops the selection.
-  useEffect(() => {
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key !== 'Escape') return
-      if (menu) setMenu(null)
-      else onClear()
-    }
-    function handlePointerDown(event: PointerEvent) {
-      if (menu && !rootRef.current?.contains(event.target as Node)) setMenu(null)
-    }
-    document.addEventListener('keydown', handleKeyDown)
-    document.addEventListener('pointerdown', handlePointerDown)
-    return () => {
-      document.removeEventListener('keydown', handleKeyDown)
-      document.removeEventListener('pointerdown', handlePointerDown)
-    }
-  }, [menu, onClear])
+  // (Inner layer first: two opened together stack in reverse.)
+  useDismiss(menu !== null, {
+    inside: [rootRef],
+    onDismiss: () => setMenu(null),
+    returnFocus: () => rootRef.current?.querySelector<HTMLElement>('[aria-expanded="true"]'),
+  })
+  useDismiss(true, { outsidePress: false, onDismiss: onClear })
 
   const run = (action?: () => void) => () => {
     setMenu(null)

@@ -71,6 +71,16 @@ const DOCS_NAV: DocsNavGroup[] = [
       { label: 'Checkbox', href: '/docs/components/checkbox' },
       { label: 'Radio Button', href: '/docs/components/radio-button' },
       { label: 'Toggle', href: '/docs/components/toggle', keywords: ['switch'] },
+      {
+        label: 'Editable item',
+        href: '/docs/components/editable-item',
+        keywords: ['option', 'rename', 'drag', 'reorder', 'dropdown item', 'add option'],
+      },
+      {
+        label: 'Linear scale',
+        href: '/docs/components/linear-scale',
+        keywords: ['linear selection item', 'rating', 'score', 'nps', '1 to 10'],
+      },
     ],
   },
   {
@@ -93,6 +103,16 @@ const DOCS_NAV: DocsNavGroup[] = [
         keywords: ['profile picture', 'initials'],
       },
       { label: 'Avatar stack', href: '/docs/components/avatar-stack' },
+      {
+        label: 'Icon container',
+        href: '/docs/components/icon-container',
+        keywords: ['avatar container', 'icon or avatar', 'wrapped icon', 'AvatarIcon'],
+      },
+      {
+        label: 'User chip',
+        href: '/docs/components/user-chip',
+        keywords: ['person', 'name and team', 'UserChip'],
+      },
     ],
   },
   {
@@ -132,8 +152,23 @@ const DOCS_NAV: DocsNavGroup[] = [
         href: '/docs/components/selection',
         keywords: ['dropdown', 'select', 'combobox'],
       },
+      {
+        label: 'Segmented control',
+        href: '/docs/components/segmented-control',
+        keywords: ['toggle group', 'button group', 'switcher', 'view switcher'],
+      },
+      {
+        label: 'Filter and sort',
+        href: '/docs/components/filter',
+        keywords: ['filter', 'sort', 'chip', 'condition', 'filter bar'],
+      },
       { label: 'Date input', href: '/docs/components/date-input', keywords: ['date picker'] },
       { label: 'Calendar', href: '/docs/components/calendar', keywords: ['date picker'] },
+      {
+        label: 'Time input',
+        href: '/docs/components/time-input',
+        keywords: ['time picker', 'clock', 'hour'],
+      },
     ],
   },
   {
@@ -151,7 +186,32 @@ const DOCS_NAV: DocsNavGroup[] = [
         href: '/docs/components/list-item',
         keywords: ['row', 'menu item', 'option'],
       },
+      {
+        label: 'Table',
+        href: '/docs/components/table',
+        keywords: ['jobs', 'list', 'rows', 'columns', 'group', 'templates', 'grid'],
+      },
+      {
+        label: 'Permission row',
+        href: '/docs/components/list-item-permission',
+        keywords: ['access', 'invite', 'share', 'ListItemPermission'],
+      },
+      {
+        label: 'Event row',
+        href: '/docs/components/event-row',
+        keywords: ['interview', 'meeting', 'calendar', 'schedule', 'EventRow'],
+      },
       { label: 'Modal', href: '/docs/components/modal', keywords: ['dialog', 'popup'] },
+      {
+        label: 'Floating input',
+        href: '/docs/components/floating-input',
+        keywords: ['menu', 'popover', 'dropdown', 'filter', 'search', 'picker'],
+      },
+      {
+        label: 'Tooltip',
+        href: '/docs/components/tooltip',
+        keywords: ['tool tip', 'hint', 'label', 'hover'],
+      },
     ],
   },
   {
@@ -163,7 +223,19 @@ const DOCS_NAV: DocsNavGroup[] = [
       {
         label: 'Sidebar',
         href: '/docs/components/sidebar',
-        keywords: ['navigation', 'nav', 'company selector', 'tooltip'],
+        keywords: ['navigation', 'nav', 'company selector'],
+      },
+    ],
+  },
+  {
+    key: 'document-items',
+    title: 'Document items',
+    icon: 'document-text',
+    items: [
+      {
+        label: 'Page title',
+        href: '/docs/components/page-title',
+        keywords: ['page titles', 'heading', 'label', 'flow'],
       },
     ],
   },
@@ -186,6 +258,11 @@ const DOCS_NAV: DocsNavGroup[] = [
         label: 'Skeleton',
         href: '/docs/components/skeleton',
         keywords: ['loading', 'placeholder', 'shimmer'],
+      },
+      {
+        label: 'Status',
+        href: '/docs/components/status',
+        keywords: ['state', 'compliance', 'success', 'warning', 'error', 'badge'],
       },
     ],
   },

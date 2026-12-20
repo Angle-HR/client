@@ -20,8 +20,12 @@ function GroupInputRightText({ text, size: sizeProp, className = '' }: GroupInpu
   const group = useGroupInput()
   const size = sizeProp ?? group?.size ?? 'md'
   return (
-    <div className={`${PANEL_BASE} ${RIGHT_PANEL[size]} ${HELPER_TEXT[size]} ${className}`}>
-      {text}
+    // Not in Figma: at most half the group, so the field keeps room to type;
+    // longer text ends in "…".
+    <div
+      className={`${PANEL_BASE} max-w-[50%] ${RIGHT_PANEL[size]} ${HELPER_TEXT[size]} ${className}`}
+    >
+      <span className="truncate-cap">{text}</span>
     </div>
   )
 }

@@ -24,4 +24,7 @@ export {
   PlusCircle,
   Sidebar as SidebarIcon,
 } from './icons'
+export { DualSpinner } from './dual-spinner'
+export { RingSpinner } from './ring-spinner'
 export { MaskIcon } from './mask-icon'
+export { TextArrow } from './text-arrow'

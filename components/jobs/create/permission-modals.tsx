@@ -5,12 +5,13 @@ import { useState } from 'react'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 import { EmailTagsInput } from '@/components/jobs/create/email-tags-input'
 import { PersonAvatar } from '@/components/jobs/person-avatar'
-import { Button, Modal, ModalActions, RadioButton } from '@/components/ui'
+import { Button, Modal, ModalActions, RadioButton, TextInput } from '@/components/ui'
 import {
   ACCESS_LEVELS,
   LEVEL_CONFIRM,
   LEVEL_LABEL,
   addEmailTags,
+  isValidEmail,
   sendableEmails,
 } from '@/lib/jobs/permissions-step'
 
@@ -186,4 +187,74 @@ function RevokeAccessModal({ member, busy, onConfirm, onClose }: RevokeAccessMod
   )
 }
 
-export { ChangeAccessModal, InviteModal, RevokeAccessModal }
+interface ChangeEmailModalProps {
+  /** The address the invite went to; shown as the field's placeholder, as drawn. */
+  email: string
+  busy: boolean
+  onSave: (email: string) => void
+  onClose: () => void
+}
+
+/** Figma: "Change email" in 9270:378362. Save stays off until a new, valid address is typed. */
+function ChangeEmailModal({ email, busy, onSave, onClose }: ChangeEmailModalProps) {
+  const [next, setNext] = useState('')
+  const typed = next.trim()
+  const invalid = typed !== '' && !isValidEmail(typed)
+  return (
+    <Modal open title="Change email" onClose={onClose}>
+      <p className={bodyText}>
+        We&apos;ll send a confirmation to the new address, once it&apos;s confirmed the email will
+        change
+      </p>
+      <TextInput
+        label="New email address"
+        type="email"
+        placeholder={email}
+        value={next}
+        onChange={(event) => setNext(event.target.value)}
+        errorText={invalid ? 'Enter a valid email address' : undefined}
+      />
+      <ModalActions>
+        <Button variant="primary" accent="default" size="md" onClick={onClose}>
+          Cancel
+        </Button>
+        <Button
+          variant="primary"
+          accent="blue"
+          size="md"
+          disabled={busy || typed === '' || invalid || typed === email}
+          onClick={() => onSave(typed)}
+        >
+          Save
+        </Button>
+      </ModalActions>
+    </Modal>
+  )
+}
+
+interface RevokeInviteModalProps {
+  /** The invited person's name or email. */
+  who: string
+  busy: boolean
+  onConfirm: () => void
+  onClose: () => void
+}
+
+/** Figma: "Revoke invite?" in 9270:378362. */
+function RevokeInviteModal({ who: person, busy, onConfirm, onClose }: RevokeInviteModalProps) {
+  return (
+    <Modal open title="Revoke invite?" onClose={onClose}>
+      <p className={bodyText}>{`${person} won't be able to join with this invite.`}</p>
+      <ModalActions>
+        <Button variant="primary" accent="default" size="md" onClick={onClose}>
+          Cancel
+        </Button>
+        <Button variant="primary" accent="red" size="md" disabled={busy} onClick={onConfirm}>
+          Remove
+        </Button>
+      </ModalActions>
+    </Modal>
+  )
+}
+
+export { ChangeAccessModal, ChangeEmailModal, InviteModal, RevokeAccessModal, RevokeInviteModal }

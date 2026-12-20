@@ -1,20 +1,21 @@
 'use client'
 
-import Link from 'next/link'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 
 import { ArrowRightIcon, PencilIcon } from '@/components/auth/icons'
+import { LegalLink } from '@/components/auth/legal-link'
 import {
   BannerSmall,
   FlowButton,
   IconButton,
   OTPInput,
+  TextArrow,
   TextButton,
   type OTPInputState,
 } from '@/components/ui'
 import {
-  formatWait,
   applyApiError,
+  codeWaitMessage,
   getRetryAfterSeconds,
   verificationCodeError,
 } from '@/lib/api-error'
@@ -25,7 +26,9 @@ import {
   getVerificationSessionId,
   setVerificationSession,
 } from '@/lib/auth-session'
+import { PRIVACY_POLICY_URL } from '@/lib/legal'
 import { useResendVerification, useVerifyEmail } from '@/lib/mutations'
+import { useCountdown } from '@/lib/use-countdown'
 
 import type { AuthSessionData } from '@/lib/types'
 
@@ -48,41 +51,28 @@ function StepVerify({ email, onEditEmail, onVerified }: StepVerifyProps) {
   const resendVerification = useResendVerification()
 
   const [code, setCode] = useState('')
-  // Seeded with fixed values and synced from storage after mount: the stored
-  // deadlines depend on the clock, so reading them during render would differ
-  // between the server HTML and the first client render (a hydration mismatch).
-  const [secondsLeft, setSecondsLeft] = useState(DEFAULT_TTL_SECONDS)
-  const [resendCooldown, setResendCooldown] = useState(0)
+  // The stored deadlines depend on the clock, so they are read after mount:
+  // reading them during render would differ between the server HTML and the
+  // first client render (a hydration mismatch).
+  const [secondsLeft, setSecondsLeft] = useCountdown(DEFAULT_TTL_SECONDS, () =>
+    secondsUntil(getCodeExpiresAt(), DEFAULT_TTL_SECONDS),
+  )
+  const [resendCooldown, setResendCooldown] = useCountdown(0, () =>
+    secondsUntil(getResendAvailableAt(), 0),
+  )
   const [otpState, setOtpState] = useState<OTPInputState>('rest')
   const [errorText, setErrorText] = useState<string>()
   const [fallbackError, setFallbackError] = useState<string>()
+  // A resend was refused for now. The banner follows the resend countdown, so
+  // its number drops each second, and goes when that reaches 0 (Not in Figma).
+  const [waitNotice, setWaitNotice] = useState(false)
   const [resendBanner, setResendBanner] = useState(false)
 
   const expired = secondsLeft <= 0
   const canResend = resendCooldown <= 0 && !resendVerification.isPending
-
-  useEffect(() => {
-    /* eslint-disable react-hooks/set-state-in-effect -- one-time sync from storage after hydration */
-    setSecondsLeft(secondsUntil(getCodeExpiresAt(), DEFAULT_TTL_SECONDS))
-    setResendCooldown(secondsUntil(getResendAvailableAt(), 0))
-    /* eslint-enable react-hooks/set-state-in-effect */
-  }, [])
-
-  useEffect(() => {
-    if (secondsLeft <= 0) return
-    const id = window.setTimeout(() => {
-      setSecondsLeft((prev) => Math.max(0, prev - 1))
-    }, 1000)
-    return () => window.clearTimeout(id)
-  }, [secondsLeft])
-
-  useEffect(() => {
-    if (resendCooldown <= 0) return
-    const id = window.setTimeout(() => {
-      setResendCooldown((prev) => Math.max(0, prev - 1))
-    }, 1000)
-    return () => window.clearTimeout(id)
-  }, [resendCooldown])
+  const bannerError =
+    fallbackError ??
+    (waitNotice && resendCooldown > 0 ? codeWaitMessage(resendCooldown) : undefined)
 
   const sessionId = useMemo(() => getVerificationSessionId(), [])
 
@@ -95,6 +85,7 @@ function StepVerify({ email, onEditEmail, onVerified }: StepVerifyProps) {
   async function handleResend() {
     if (!sessionId || !canResend) return
     setFallbackError(undefined)
+    setWaitNotice(false)
     try {
       const result = await resendVerification.mutateAsync({
         verification_session_id: sessionId,
@@ -109,7 +100,7 @@ function StepVerify({ email, onEditEmail, onVerified }: StepVerifyProps) {
       const retryAfter = getRetryAfterSeconds(err)
       if (retryAfter) {
         setResendCooldown(retryAfter)
-        setFallbackError(`Please wait ${formatWait(retryAfter)} before requesting another code.`)
+        setWaitNotice(true)
         return
       }
       setFallbackError(applyApiError(err))
@@ -118,6 +109,7 @@ function StepVerify({ email, onEditEmail, onVerified }: StepVerifyProps) {
 
   async function verify(value: string) {
     setFallbackError(undefined)
+    setWaitNotice(false)
 
     if (!sessionId) {
       setOtpState('error')
@@ -158,7 +150,7 @@ function StepVerify({ email, onEditEmail, onVerified }: StepVerifyProps) {
 
   const helperState = expired ? 'info' : 'neutral'
   const resendLabel =
-    expired || secondsLeft < DEFAULT_TTL_SECONDS * 0.6 ? 'Request a new code →' : 'Resend email →'
+    expired || secondsLeft < DEFAULT_TTL_SECONDS * 0.6 ? 'Request a new code' : 'Resend email'
 
   return (
     <div className="flex w-full flex-col gap-[32px]">
@@ -182,14 +174,17 @@ function StepVerify({ email, onEditEmail, onVerified }: StepVerifyProps) {
         </div>
       </header>
 
-      {fallbackError ? (
+      {bannerError ? (
         <BannerSmall
           state="error"
           outline={false}
           showCloseButton
-          onClose={() => setFallbackError(undefined)}
+          onClose={() => {
+            setFallbackError(undefined)
+            setWaitNotice(false)
+          }}
         >
-          {fallbackError}
+          {bannerError}
         </BannerSmall>
       ) : null}
 
@@ -239,7 +234,13 @@ function StepVerify({ email, onEditEmail, onVerified }: StepVerifyProps) {
               disabled={!canResend}
               onClick={() => void handleResend()}
             >
-              {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : resendLabel}
+              {resendCooldown > 0 ? (
+                `Resend in ${resendCooldown}s`
+              ) : (
+                <>
+                  {resendLabel} <TextArrow />
+                </>
+              )}
             </TextButton>
           </p>
         </div>
@@ -266,9 +267,7 @@ function VerifyFooter() {
       By verifying your email you agree to receive communications from Open HR about our products
       and services. You can unsubscribe at any time using the link in our emails. Learn more about
       how we handle your data in our{' '}
-      <Link href="/privacy-policy" className="text-text-primary hover:underline">
-        privacy policy.
-      </Link>
+      <LegalLink href={PRIVACY_POLICY_URL}>privacy policy.</LegalLink>
     </p>
   )
 }

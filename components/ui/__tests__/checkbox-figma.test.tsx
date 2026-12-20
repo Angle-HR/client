@@ -138,4 +138,21 @@ describe('Checkbox matches Figma', () => {
     render(<Checkbox size="sm" />)
     expect(screen.getByRole('checkbox')).toBeInTheDocument()
   })
+
+  it('not in Figma: a long label wraps, its first line centred on the box or hover area', () => {
+    const area = { 18: [18, 28], 15: [15, 21], 14: [14, 20], 11: [11, 17] } as const
+    const leading = { 18: 'leading-21', 15: 'leading-21', 14: 'leading-21', 11: 'leading-19_2' }
+    for (const size of [18, 15, 14, 11] as const) {
+      for (const hoverable of [false, true]) {
+        const p = parts({ size, label: 'Remote', hoverable })
+        expect(p.root).toContain('items-start')
+        expect(p.root).toContain('max-w-full')
+        expect(p.label).toContain('text-trim-cap-lines')
+        expect(p.label).toContain('[overflow-wrap:anywhere]')
+        expect(p.label).toContain('min-w-0')
+        expect(p.label).toContain(leading[size])
+        expect(p.label).toContain(`pt-[calc((${area[size][hoverable ? 1 : 0]}px-0.727em)/2)]`)
+      }
+    }
+  })
 })

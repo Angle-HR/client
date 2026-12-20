@@ -1,10 +1,11 @@
 'use client'
 
-import { useEffect, useState, type ReactElement } from 'react'
+import { useEffect, useState, type ReactElement, type ReactNode } from 'react'
 
 import { PdfPages } from '@/components/applications/pdf-pages'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 import { TextButton } from '@/components/ui'
+import { SegmentedControl } from '@/components/ui/segmented-control'
 import { useApplicationFileLink } from '@/lib/queries'
 import { requests } from '@/lib/requests'
 
@@ -45,11 +46,28 @@ function findResume(files: ApplicantFile[]): ApplicantFile | undefined {
   )
 }
 
-function SectionTitle({ children, icon }: { children: string; icon?: string }): ReactElement {
+/**
+ * A section's 13px capitals with a 12px icon 3px before them, trimmed to the
+ * capitals as Figma draws them. Figma oddity, kept: Screening questions is
+ * Semi Bold and Applicant resume Medium.
+ */
+function SectionTitle({
+  children,
+  icon,
+  weight = 'medium',
+  className = '',
+}: {
+  children: string
+  icon?: string
+  weight?: 'medium' | 'semibold'
+  className?: string
+}): ReactElement {
   return (
-    <h3 className="flex items-center gap-[6px] text-body-s leading-19_5 font-medium text-text-secondary uppercase">
+    <h3
+      className={`flex items-center gap-[3px] text-body-s text-text-secondary uppercase ${weight === 'semibold' ? 'font-semibold' : 'font-medium'} ${className}`}
+    >
       {icon ? <DashboardIcon name={icon} size={12} /> : null}
-      {children}
+      <span className="text-trim-cap truncate-cap">{children}</span>
     </h3>
   )
 }
@@ -59,39 +77,64 @@ interface ResumeProps {
   appId: string
   file: ApplicantFile
   onError: (cause: unknown) => void
+  /** Under the resume: Figma's "Submitted …" line. */
+  footer?: ReactNode
 }
 
+type ResumeView = 'original' | 'parsed'
+
+const RESUME_VIEWS: ReadonlyArray<{ key: ResumeView; label: string }> = [
+  { key: 'original', label: 'Original' },
+  { key: 'parsed', label: 'Parsed' },
+]
+
 /**
- * The resume as the candidate uploaded it, drawn in a frame. Parsed is drawn
- * but has no data behind it yet, so it is disabled.
+ * Figma 10670:729591: the title, Original or Parsed, and Download in a 26px
+ * row 6px apart; the resume as the candidate uploaded it 28px under it, at
+ * most 700px wide; then the footer. 12px in and 28px apart throughout.
  */
-function Resume({ jobId, appId, file, onError }: ResumeProps): ReactElement {
+function Resume({ jobId, appId, file, onError, footer }: ResumeProps): ReactElement {
   const link = useApplicationFileLink(jobId, appId, file.id)
   const bytes = useFileBytes(link.data?.url)
+  const [view, setView] = useState<ResumeView>('original')
   return (
-    <section className="flex flex-col gap-[12px]">
-      <div className="flex items-center justify-between gap-[12px]">
-        <SectionTitle icon="document-text-solid">Applicant resume</SectionTitle>
-        <div className="flex items-center gap-[8px]">
-          <div className="flex rounded-sm-7 bg-bg-transparent-light p-[2px] text-caption-m">
-            <span className="rounded-xs-5 bg-bg-primary px-[8px] py-[2px] text-text-primary">
-              Original
-            </span>
-            <span className="px-[8px] py-[2px] text-text-tertiary">Parsed</span>
-          </div>
-          <TextButton
-            size="sm"
-            onClick={() =>
-              void openApplicationFile(jobId, appId, file.id).catch((cause: unknown) =>
-                onError(cause),
-              )
-            }
-          >
-            Download
-          </TextButton>
-        </div>
+    <section className="flex flex-col gap-[28px] p-[12px]">
+      <div className="flex h-[26px] items-center gap-[6px]">
+        <SectionTitle icon="document-text-solid" className="min-w-0 flex-1">
+          Applicant resume
+        </SectionTitle>
+        <SegmentedControl
+          options={RESUME_VIEWS}
+          value={view}
+          onValueChange={setView}
+          aria-label="Resume view"
+        />
+        <TextButton
+          size="md"
+          wrapped
+          underline="never"
+          iconRight={<DashboardIcon name="arrow-down-tray-solid" size={11} />}
+          iconRightSize={11}
+          onClick={() =>
+            void openApplicationFile(jobId, appId, file.id).catch((cause: unknown) =>
+              onError(cause),
+            )
+          }
+        >
+          Download
+        </TextButton>
       </div>
-      {bytes ? <PdfPages data={bytes} title={file.filename} /> : null}
+      {view === 'parsed' ? (
+        // Not in Figma, which only draws the original: there's no parsed resume yet.
+        <p className="max-w-[700px] text-body-s text-text-tertiary">
+          There&apos;s no parsed version of this resume yet.
+        </p>
+      ) : bytes ? (
+        <div className="max-w-[700px]">
+          <PdfPages data={bytes} title={file.filename} />
+        </div>
+      ) : null}
+      {footer}
     </section>
   )
 }
@@ -107,7 +150,8 @@ interface AttachmentsProps {
 function Attachments({ jobId, appId, files, onError }: AttachmentsProps): ReactElement | null {
   if (files.length === 0) return null
   return (
-    <section className="flex flex-col gap-[12px]">
+    // Not in Figma, which has no other files: laid out as the sections above.
+    <section className="flex flex-col gap-[28px] p-[12px]">
       <SectionTitle>Other attachments</SectionTitle>
       <ul className="flex flex-col gap-[8px]">
         {files.map((file) => (

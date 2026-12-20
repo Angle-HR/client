@@ -15,8 +15,8 @@ export const metadata: Metadata = {
     'Hire, manage, and grow your team without expensive contracts or lock-in. Built for startups and small businesses.',
 }
 
-// Static marketing page. The landing build serves it at `/`. It has no forms and calls no API: every button is a
-// link into the app.
+// The waitlist page. The landing build serves it at `/`. The hero form joins the waitlist through the waitlist
+// Worker (lib/waitlist/api.ts) and goes on to /success and /survey.
 export default function OpenHrLandingPage() {
   return (
     <>

@@ -1,22 +1,28 @@
 'use client'
 
+import Image from 'next/image'
 import { useEffect, useState } from 'react'
 
 import { Button } from '@/components/ui/button/button'
-import { appUrl } from '@/lib/app-url'
 
+import { GetEarlyAccessButton } from './get-early-access-button'
 import { Logo } from './logo'
+import { NavLinks } from './nav-links'
+import { useGoToHeroForm } from './scroll-to-hero-form'
 
 interface StickyNavProps {
   // The element whose scroll position triggers reveal — defaults to the
   // landing page's own product screenshot section. Pages without that
   // section (Privacy Policy, Terms & Conditions) pass their own sentinel.
   sentinelId?: string
+  // Forwarded to NavLinks — see its own doc comment. Unset on the landing
+  // page itself, "/" everywhere else.
+  basePath?: string
 }
 
-function StickyNav({ sentinelId = 'legal-nav-sentinel' }: StickyNavProps) {
+function StickyNav({ sentinelId = 'product-preview', basePath }: StickyNavProps) {
   const [visible, setVisible] = useState(false)
-  const goSignup = () => window.location.assign(appUrl('/signup'))
+  const goToHeroForm = useGoToHeroForm()
 
   useEffect(() => {
     const sentinel = document.getElementById(sentinelId)
@@ -61,15 +67,7 @@ function StickyNav({ sentinelId = 'legal-nav-sentinel' }: StickyNavProps) {
             <Logo tabIndex={tabIndex} />
           </div>
           <div className="absolute top-1/2 right-0 -translate-y-1/2">
-            <Button
-              variant="primary"
-              accent="default"
-              size="sm"
-              tabIndex={tabIndex}
-              onClick={goSignup}
-            >
-              Sign up
-            </Button>
+            <GetEarlyAccessButton size="sm" tabIndex={tabIndex} />
           </div>
         </div>
 
@@ -80,16 +78,24 @@ function StickyNav({ sentinelId = 'legal-nav-sentinel' }: StickyNavProps) {
           <div className="flex flex-1 items-center justify-start">
             <Logo tabIndex={tabIndex} />
           </div>
-          <div className="flex-1" />
+          <nav aria-label="Sticky" className="flex flex-1 items-center justify-center gap-[10px]">
+            <NavLinks tabIndex={tabIndex} basePath={basePath} />
+          </nav>
           <div className="flex flex-1 items-center justify-end">
+            {/* Unlike the mobile CTA (and the hero/footer CTAs), Figma's
+                desktop sticky nav uses the plain default Button, not the
+                blue Flow Button — confirmed against node 6554-104894. */}
             <Button
               variant="primary"
               accent="default"
               size="md"
               tabIndex={tabIndex}
-              onClick={goSignup}
+              onClick={goToHeroForm}
+              iconSuffix={
+                <Image src="/open-hr/icon-arrow-right.svg" alt="" width={11} height={9} />
+              }
             >
-              Sign up
+              Get early access
             </Button>
           </div>
         </div>

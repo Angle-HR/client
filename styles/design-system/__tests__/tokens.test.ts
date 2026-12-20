@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { readFileSync } from 'fs'
 import { resolve } from 'path'
 
@@ -272,8 +273,9 @@ describe('Typography', () => {
     expect(vars).toContain('--font-mono')
   })
 
-  it('declares font weights (including 550 and bold)', () => {
+  it('declares font weights (including 450, 550 and bold)', () => {
     expect(vars).toContain('--font-weight-regular')
+    expect(vars).toContain('--font-weight-regular-450')
     expect(vars).toContain('--font-weight-medium')
     expect(vars).toContain('--font-weight-medium-550')
     expect(vars).toContain('--font-weight-semibold')

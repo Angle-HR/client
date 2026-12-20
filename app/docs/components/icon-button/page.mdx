@@ -55,7 +55,11 @@ A small blue badge over the top-left corner, for a count tied to the action. It 
 
 ## Tooltip
 
-Figma's Icon Button has a tooltip option: a small dark label above the button. It isn't built in code yet, so there's no `tooltip` prop. Until it is, use `title` for a plain browser tooltip.
+Figma's "Show Tooltip": a small dark label centred above the button, its box 7px above it, on hover. Pass `tooltip` with the same words as `aria-label`. It fades in with the hover (100ms) and goes when you press. It's hidden from screen readers, which read the `aria-label`.
+
+<Example name="tooltip/icon-buttons" />
+
+Figma has it on Hover only. Here keyboard focus shows it too: not in Figma. It's [Tooltip](/docs/components/tooltip), Small, Down.
 
 ## States
 

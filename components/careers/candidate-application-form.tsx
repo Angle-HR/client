@@ -21,6 +21,8 @@ import type { FormQuestion } from '@/lib/jobs/application-form'
 interface CandidateApplicationFormProps {
   slug: string
   job: CareersJob
+  /** The job creation flow's preview: the form can be tried, but not sent. Not in Figma. */
+  preview?: boolean
 }
 
 /** The legal line under the submit button, as drawn in 9346:561694. */
@@ -31,7 +33,10 @@ const LEGAL_TEXT =
  * The application form a candidate fills in. Figma: 9346:561694 (the form),
  * 9346:561739 (the received state).
  */
-function CandidateApplicationForm({ job }: CandidateApplicationFormProps): ReactElement {
+function CandidateApplicationForm({
+  job,
+  preview = false,
+}: CandidateApplicationFormProps): ReactElement {
   const idPrefix = useId()
   const [answers, setAnswers] = useState<ApplicationAnswers>({})
   const [errors, setErrors] = useState<ApplicationErrors>({})
@@ -168,11 +173,16 @@ function CandidateApplicationForm({ job }: CandidateApplicationFormProps): React
           variant="primary"
           accent="blue"
           size="md"
-          disabled={submit.isPending}
+          disabled={preview || submit.isPending}
           className="h-[40px]! w-full rounded-[10px]!"
         >
           SUBMIT APPLICATION
         </Button>
+        {preview ? (
+          <p className="text-body-xs text-text-tertiary">
+            This is a preview, so applications can&apos;t be sent.
+          </p>
+        ) : null}
         <p className="text-[9.6px] leading-[15.36px] text-text-tertiary">{LEGAL_TEXT}</p>
       </div>
     </form>

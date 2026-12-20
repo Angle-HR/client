@@ -5,6 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import {
   applyThemePreference,
   readThemePreference,
+  withoutTransitions,
   writeThemePreference,
   type ThemePreference,
 } from '@/lib/theme'
@@ -26,9 +27,19 @@ function ThemeProvider({ children }: { children: React.ReactNode }): React.React
     setThemeState(readThemePreference())
   }, [])
 
+  // On "system" the OS switches the palette through the media query; stop
+  // transitions for that switch too.
+  useEffect(() => {
+    if (theme !== 'system' || typeof window.matchMedia !== 'function') return
+    const query = window.matchMedia('(prefers-color-scheme: dark)')
+    const onChange = (): void => withoutTransitions(() => {})
+    query.addEventListener('change', onChange)
+    return () => query.removeEventListener('change', onChange)
+  }, [theme])
+
   const setTheme = useCallback((next: ThemePreference) => {
     setThemeState(next)
-    applyThemePreference(next)
+    withoutTransitions(() => applyThemePreference(next))
     writeThemePreference(next)
   }, [])
 

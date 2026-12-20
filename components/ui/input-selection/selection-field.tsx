@@ -219,7 +219,7 @@ const SelectionField = forwardRef<HTMLButtonElement, SelectionFieldProps>(functi
       disabled={disabled}
       autoComplete="off"
       // 16px below md so iOS Safari doesn't zoom on focus, as in Input.
-      className={`min-w-[40px] flex-1 bg-transparent text-[1rem] ${config.search} ${VALUE_TEXT[resolved]} outline-none ${groupTagsPlaceholder && withSelection ? 'placeholder:text-text-input-with-tags-placeholder' : 'placeholder:text-text-input-placeholder'} disabled:placeholder:text-text-input-disabled`}
+      className={`min-w-[40px] flex-1 text-ellipsis bg-transparent text-[1rem] ${config.search} ${VALUE_TEXT[resolved]} outline-none ${groupTagsPlaceholder && withSelection ? 'placeholder:text-text-input-with-tags-placeholder' : 'placeholder:text-text-input-placeholder'} disabled:placeholder:text-text-input-disabled`}
     />
   ) : null
 

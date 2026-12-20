@@ -57,6 +57,11 @@ interface StepIdentificationAddressProps {
   ) => Promise<{ status: 'verified'; suggested?: string } | { status: 'not_verifiable' }>
   onContinue: (values: IdentificationAddressValues) => void | Promise<void>
   onBack: () => void
+  /**
+   * What was saved last time, shown again when someone comes back to this step
+   * (Back from the next one). Read once, when the step mounts.
+   */
+  initialValues?: Partial<IdentificationAddressValues>
 }
 
 /** "Registration Number" -> "registration number"; acronyms such as "TIN" are kept. */
@@ -90,16 +95,28 @@ function StepIdentificationAddress({
   onVerifyAddress,
   onContinue,
   onBack,
+  initialValues,
 }: StepIdentificationAddressProps) {
-  const [identification, setIdentification] = useState<ProductIdentification>({})
+  const savedAddress = initialValues?.address
+  const savedManual = initialValues?.entryMode === 'manual'
+  const [identification, setIdentification] = useState<ProductIdentification>(
+    () => initialValues?.identification ?? {},
+  )
   const [identificationErrors, setIdentificationErrors] = useState<Record<string, string>>({})
 
-  const [manual, setManual] = useState(false)
-  const [query, setQuery] = useState('')
-  const [picked, setPicked] = useState<AddressParts | null>(null)
+  const [manual, setManual] = useState(savedManual)
+  const [query, setQuery] = useState(() =>
+    !savedManual && savedAddress ? joinAddress(savedAddress) : '',
+  )
+  // A saved search address counts as picked, so Continue sends the same parts.
+  const [picked, setPicked] = useState<AddressParts | null>(() =>
+    !savedManual && savedAddress ? savedAddress : null,
+  )
   const [addressError, setAddressError] = useState<string>()
 
-  const [manualParts, setManualParts] = useState<AddressParts>({})
+  const [manualParts, setManualParts] = useState<AddressParts>(() =>
+    savedManual && savedAddress ? savedAddress : {},
+  )
   const [verifying, setVerifying] = useState(false)
 
   /** Set once verification returns something different from what was entered. */

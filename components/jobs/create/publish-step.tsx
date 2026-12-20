@@ -45,7 +45,7 @@ function PublishStep({
   onPublish,
 }: PublishStepProps): ReactNode {
   return (
-    <div className="flex flex-col gap-[40px]">
+    <div className="flex flex-col gap-40">
       <div className="flex h-[24px] items-center">
         <TextButton
           size="md"
@@ -57,7 +57,7 @@ function PublishStep({
       </div>
 
       <div className="flex flex-col gap-[16px]">
-        <h1 className="-my-[9px] text-[21.1px] leading-[33.1px] font-semibold text-text-primary">
+        <h1 className="-my-[9px] text-subtitle-l leading-[33.1px] font-semibold text-text-primary">
           Publish Job
         </h1>
         <p className="-my-[5px] text-body-xs leading-19_2 font-medium text-text-secondary">
@@ -69,7 +69,7 @@ function PublishStep({
         <Divider />
       </div>
 
-      <section className="flex flex-col gap-[24px]">
+      <section className="flex flex-col gap-24">
         <div className="flex flex-col gap-[10px]">
           <h2 className={sectionLabel}>COMPLIANCE CHECK</h2>
           <p className={sectionText}>
@@ -92,7 +92,7 @@ function PublishStep({
         <Divider />
       </div>
 
-      <section className="flex flex-col gap-[24px]">
+      <section className="flex flex-col gap-24">
         <div className="flex flex-col gap-[10px]">
           <h2 className={sectionLabel}>PUBLISHING SETTINGS</h2>
           <p className={sectionText}>Choose where applicants can find this job.</p>
@@ -135,14 +135,13 @@ function PublishStep({
         <Divider />
       </div>
 
-      <div className="flex items-center gap-[12px]">
+      {/* Wraps on a narrow screen (not in Figma). */}
+      <div className="flex flex-wrap items-center gap-[12px]">
         <Button
           variant="secondary"
           accent="blue"
           size="md"
           disabled={publishDisabled}
-          // 9270:377457 draws both disabled buttons at 24% opacity.
-          className="disabled:opacity-[0.24]!"
           onClick={onPublish}
         >
           Publish (Careers page only)
@@ -152,8 +151,6 @@ function PublishStep({
           accent="blue"
           size="md"
           disabled={publishDisabled}
-          // 9270:377457 draws both disabled buttons at 24% opacity.
-          className="disabled:opacity-[0.24]!"
           onClick={onPublish}
         >
           Publish job

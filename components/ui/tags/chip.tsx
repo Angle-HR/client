@@ -1,6 +1,6 @@
 'use client'
 
-import { type MouseEventHandler, type ReactNode } from 'react'
+import { type MouseEventHandler, type PointerEventHandler, type ReactNode } from 'react'
 
 import { showFullTextIfTruncated } from '../shared/overflow-title'
 import { Skeleton } from '../skeleton/skeleton'
@@ -29,12 +29,21 @@ interface ChipProps {
   withIcon?: boolean
   /** Figma's "With Text". When false only the icon shows; the label is kept for screen readers. */
   withText?: boolean
-  /** A 14px avatar or glyph. */
+  /**
+   * A 14px avatar or glyph, or a 14px <AvatarStack>: the slot is 14px tall and
+   * as wide as what it holds, as Figma's wrapper hugs its avatar stack.
+   */
   icon?: ReactNode
   onRemove?: () => void
   onClick?: MouseEventHandler<HTMLButtonElement>
   disabled?: boolean
   'aria-label'?: string
+  /** For a chip that opens a list or menu. */
+  'aria-haspopup'?: 'listbox' | 'menu' | 'dialog'
+  'aria-expanded'?: boolean
+  /** The mouse coming and going, e.g. for a list that closes once it has gone. */
+  onPointerEnter?: PointerEventHandler<HTMLElement>
+  onPointerLeave?: PointerEventHandler<HTMLElement>
   className?: string
 }
 
@@ -139,7 +148,6 @@ function Chip({
       'gap-[3px]',
     clickable && 'outline-none',
     clickable && (removable ? 'rounded-l-sm-7' : 'rounded-sm-7'),
-    clickable && resolved !== 'disabled' && 'cursor-pointer',
     clickable && resolved === 'disabled' && 'cursor-not-allowed',
   ]
     .filter(Boolean)
@@ -160,7 +168,7 @@ function Chip({
     <>
       {showIcon && (
         <span className="inline-flex shrink-0 pr-[3px]">
-          <span className="inline-flex size-[14px] items-center justify-center overflow-hidden rounded-xs-4">
+          <span className="inline-flex h-[14px] min-w-[14px] items-center justify-center overflow-hidden rounded-xs-4">
             {!hideIconGlyph && icon}
           </span>
         </span>

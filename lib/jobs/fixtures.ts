@@ -23,7 +23,7 @@ const MANAGERS = {
     colour: 'teal',
     avatarUrl: '/dashboard/avatars/oluwasegun.png',
   },
-  owen: { name: 'Owen', colour: 'grey', avatarUrl: '/dashboard/avatars/owen.png' },
+  owen: { name: 'Owen', colour: 'blue', avatarUrl: '/dashboard/avatars/owen.png' },
 } satisfies Record<string, JobManager>
 
 // Creator is not part of the design's table, so each fixture is created by its

@@ -1,10 +1,21 @@
 'use client'
 
-import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
+import {
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactElement,
+  type ReactNode,
+  type Ref,
+} from 'react'
 import { createPortal } from 'react-dom'
 
 import { StageAvatar } from '@/components/applications/stage-chip'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
+import { atPointer } from '@/components/jobs/floating'
+import { useDismiss } from '@/components/ui/shared/use-dismiss'
 import { moveOptionsFor } from '@/lib/applications/stages'
 
 import type { Applicant } from '@/lib/applications/api'
@@ -63,6 +74,12 @@ interface CandidateRowMenuProps {
   onDownloadCv: () => void
   /** Whether the signed-in person may move or disqualify this job's applications. */
   canDecide: boolean
+  /** For the row: `openAt` opens the menu at the pointer on a right-click. */
+  ref?: Ref<RowMenuHandle>
+}
+
+interface RowMenuHandle {
+  openAt: (x: number, y: number) => void
 }
 
 /**
@@ -81,43 +98,58 @@ function CandidateRowMenu({
   onToggleFollow,
   onDownloadCv,
   canDecide,
+  ref,
 }: CandidateRowMenuProps): ReactElement {
   const [open, setOpen] = useState(false)
   const [submenu, setSubmenu] = useState(false)
-  const [position, setPosition] = useState({ top: 0, right: 0 })
+  // Under the ··· button, right-aligned to it; or, from a right-click, at the pointer.
+  const [position, setPosition] = useState<
+    { top: number; right: number } | { top: number; left: number; point?: { x: number; y: number } }
+  >({ top: 0, right: 0 })
   const buttonRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLUListElement>(null)
   const name = row.name || row.email
 
-  // A press outside, Escape or a scroll closes the menu.
+  function close(): void {
+    setOpen(false)
+    setSubmenu(false)
+  }
+
+  // A press outside or Escape closes the menu.
+  useDismiss(open, {
+    inside: [buttonRef, menuRef],
+    onDismiss: close,
+    returnFocus: () => buttonRef.current,
+  })
+  // So does a scroll: the menu is fixed, so it would be left behind.
   useEffect(() => {
     if (!open) return
-    function close(): void {
+    function onScroll(): void {
       setOpen(false)
       setSubmenu(false)
     }
-    function handlePress(event: MouseEvent): void {
-      const target = event.target as Node
-      if (buttonRef.current?.contains(target) || menuRef.current?.contains(target)) return
-      close()
-    }
-    function handleKey(event: KeyboardEvent): void {
-      if (event.key === 'Escape') close()
-    }
-    document.addEventListener('mousedown', handlePress)
-    document.addEventListener('keydown', handleKey)
-    window.addEventListener('scroll', close, true)
-    return () => {
-      document.removeEventListener('mousedown', handlePress)
-      document.removeEventListener('keydown', handleKey)
-      window.removeEventListener('scroll', close, true)
-    }
+    window.addEventListener('scroll', onScroll, true)
+    return () => window.removeEventListener('scroll', onScroll, true)
   }, [open])
+
+  // A right-click on the row: the menu's corner at the pointer, flipped
+  // left or up before paint when it would run off the window.
+  useImperativeHandle(ref, () => ({
+    openAt(x, y) {
+      setSubmenu(false)
+      setPosition({ top: y, left: x, point: { x, y } })
+      setOpen(true)
+    },
+  }))
+  useLayoutEffect(() => {
+    const menu = menuRef.current
+    if (!open || !menu || !('point' in position) || !position.point) return
+    setPosition(atPointer(position.point, { width: menu.offsetWidth, height: menu.offsetHeight }))
+  }, [open, position])
 
   function toggle(): void {
     if (open) {
-      setOpen(false)
-      setSubmenu(false)
+      close()
       return
     }
     const rect = buttonRef.current?.getBoundingClientRect()
@@ -126,8 +158,7 @@ function CandidateRowMenu({
   }
 
   function choose(action: () => void): void {
-    setOpen(false)
-    setSubmenu(false)
+    close()
     action()
   }
 
@@ -157,7 +188,11 @@ function CandidateRowMenu({
               role="menu"
               // The menu sits in the body, but a click on it must not open the row.
               onClick={(event) => event.stopPropagation()}
-              style={{ top: position.top, right: position.right }}
+              style={
+                'left' in position
+                  ? { top: position.top, left: position.left }
+                  : { top: position.top, right: position.right }
+              }
               className="fixed z-50 flex w-[190px] flex-col rounded-lg-10 bg-bg-primary px-[1px] pt-[1px] pb-[5px] shadow-md outline-[0.5px] -outline-offset-[0.5px] outline-border-transparent-medium"
             >
               {submenu ? (
@@ -259,4 +294,4 @@ function CandidateRowMenu({
 }
 
 export { CandidateRowMenu }
-export type { CandidateRowMenuProps }
+export type { CandidateRowMenuProps, RowMenuHandle }

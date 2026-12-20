@@ -17,7 +17,7 @@ interface SlotsProps {
   padding?: SlotsPadding
   /** Space between the children. Figma pairs 4px with `default` padding and 0 with `tight`. */
   gap?: 0 | 4
-  /** Scrolls its content, with Figma's scrollbar on the right edge and top/bottom fade hints. */
+  /** Scrolls its content, with Figma's scrollbar on the right edge and a fade hint at the bottom. */
   scrollable?: boolean
   className?: string
   style?: CSSProperties
@@ -58,7 +58,6 @@ function Slots({
   style,
 }: SlotsProps) {
   const contentRef = useRef<HTMLDivElement>(null)
-  const [atTop, setAtTop] = useState(true)
   const [atBottom, setAtBottom] = useState(true)
   const [overflowing, setOverflowing] = useState(false)
 
@@ -70,7 +69,6 @@ function Slots({
     function update() {
       if (!el) return
       setOverflowing(el.scrollHeight > el.clientHeight + 1)
-      setAtTop(el.scrollTop <= 0)
       setAtBottom(el.scrollTop + el.clientHeight >= el.scrollHeight - 1)
     }
 
@@ -112,11 +110,13 @@ function Slots({
     >
       <div
         ref={contentRef}
-        className={`flex min-w-0 flex-1 flex-col ${gap ? 'gap-[4px]' : ''} ${pad} ${scrollable ? `overflow-y-auto ${HIDE_NATIVE}` : ''}`}
+        // overscroll-contain: scrolling past the end of the list doesn't carry
+        // on into the page behind it (not in Figma).
+        className={`flex min-w-0 flex-1 flex-col ${gap ? 'gap-[4px]' : ''} ${pad} ${scrollable ? `overflow-y-auto overscroll-contain ${HIDE_NATIVE}` : ''}`}
       >
         {children}
       </div>
-      {scrollable && overflowing && <Fade edge="top" hidden={atTop} />}
+      {/* Left out on request (1 Dec 2026): Figma's top fade and chevron. */}
       {scrollable && overflowing && <Fade edge="bottom" hidden={atBottom} />}
       {scrollable && <Scrollbar target={contentRef} />}
     </div>
@@ -140,5 +140,5 @@ function Fade({ edge, hidden }: { edge: 'top' | 'bottom'; hidden: boolean }) {
   )
 }
 
-export { Slots }
+export { Slots, Fade as ScrollFade }
 export type { SlotsProps, SlotsBackground, SlotsShadow, SlotsPadding }

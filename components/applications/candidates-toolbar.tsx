@@ -1,18 +1,14 @@
 'use client'
 
-import { type ReactElement } from 'react'
+import { type ReactElement, type ReactNode, type Ref } from 'react'
 
 import { FilterMenu, type CandidateFilters } from '@/components/applications/filter-menu'
+import { SortMenu } from '@/components/applications/sort-menu'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
-import { Tabs, TextButton, TextInput } from '@/components/ui'
-
+import { IconButton, Tabs, TextButton, TextInput } from '@/components/ui'
 
 import type { Tag } from '@/lib/applications/pipeline'
 import type { StageTab, StageTabItem } from '@/lib/applications/stages'
-
-// The bar actions from the jobs page: grey until hovered, and never bold.
-const barAction =
-  'rounded-sm-6 p-[6px] text-text-secondary! hover:bg-bg-transparent-light hover:text-text-primary! disabled:hover:bg-transparent'
 
 interface CandidatesToolbarProps {
   tab: StageTab
@@ -20,86 +16,126 @@ interface CandidatesToolbarProps {
   tabs: StageTabItem[]
   /** Opens the add-a-stage form; omitted when the person cannot manage stages. */
   onAddStage?: () => void
-  /** Opens the stage manager; omitted when the person cannot manage stages. */
-  onManageStages?: () => void
   tags: ReadonlyArray<Tag>
   filters: CandidateFilters
   onFiltersChange: (value: CandidateFilters) => void
   search: string
   onSearchChange: (value: string) => void
-  onToggleSort: () => void
+  /** Oldest first instead of newest first. */
+  oldestFirst: boolean
+  onSortChange: (oldestFirst: boolean) => void
+  view: CandidatesView
+  onViewChange: (view: CandidatesView) => void
+  /** The grid's bulk bar while cards are picked, beside the search box. */
+  selection?: ReactNode
+  /** The pinned block, for anything that pins under it (the grid's column titles). */
+  ref?: Ref<HTMLDivElement>
 }
 
+/** The table, or one column per stage. */
+type CandidatesView = 'list' | 'grid'
+
 /**
- * The stage tabs with their counts, Stages, Filter and Sort, and the search box.
+ * The stage tabs with their counts, the add-stage button, Filter and Sort,
+ * then the search box. Figma Candidate-table-title (12542:399454): the
+ * bar spans the whole card under the job header, 12px each side, the tabs
+ * 8px further in, "+" straight after the last tab, Filter and Sort 2px in
+ * from the right. The search sits 12px under the bar's line.
  */
 function CandidatesToolbar({
   tab,
   onTabChange,
   tabs,
   onAddStage,
-  onManageStages,
   tags,
   filters,
   onFiltersChange,
   search,
   onSearchChange,
-  onToggleSort,
+  oldestFirst,
+  onSortChange,
+  view,
+  onViewChange,
+  selection,
+  ref,
 }: CandidatesToolbarProps): ReactElement {
+  // Not in Figma (the user's call, 19 Dec): once scrolled up to the top bar,
+  // the stage bar and the search stay there, on the card's own background,
+  // and the page scrolls under them. The block must be a direct child of the
+  // page's scroll area: a sticky element only sticks inside its own parent.
+  // It ends with the 20px under the search, so the page looks the same at
+  // rest, and pinned rows pass under white space, not against the search box.
   return (
-    <div className="flex flex-col gap-[12px]">
+    <div ref={ref} className="sticky top-0 z-10 flex flex-col bg-bg-secondary pb-[20px]">
       <Tabs
         tabs={tabs}
         value={tab}
         onValueChange={onTabChange}
         aria-label="Candidate stage"
+        // Figma's bar is the 37px row alone (no 4px above it, unlike Tab/Tab),
+        // and its 0.5px hairline belongs to the frame around it, so the line
+        // runs under the row: the selected tab's underline sits on top of it
+        // instead of covering it. Hence 37.5px with the row at the top.
+        // Outer 12px + the Tabs' own 7px start and 10px end = 20px before the
+        // first tab and 14px after Sort, as in Figma.
+        className="h-[37.5px]! items-start! pr-[4px] pl-[13px]"
+        // Figma: the tabs touch, no gap between them.
+        tabGap={0}
+        afterTabs={
+          onAddStage ? (
+            // Figma: IconButton, Tetiary, 24px, plus 14px.
+            <IconButton
+              variant="tertiary"
+              size="sm"
+              icon={<DashboardIcon name="plus-solid" size={14} />}
+              aria-label="Add new stage"
+              onClick={onAddStage}
+            />
+          ) : null
+        }
         trailing={
           <div className="flex items-center gap-[2px]">
-            {onAddStage ? (
-              <button
-                type="button"
-                aria-label="Add new stage"
-                onClick={onAddStage}
-                className="inline-flex h-[24px] w-[24px] items-center justify-center rounded-sm-6 text-text-secondary hover:bg-bg-transparent-light hover:text-text-primary"
-              >
-                <DashboardIcon name="plus-solid" size={14} />
-              </button>
-            ) : null}
-            {onManageStages ? (
-              <TextButton size="sm" className={barAction} onClick={onManageStages}>
-                <span className="flex items-center gap-[2px] leading-none">
-                  <DashboardIcon name="adjustments-horizontal-solid" size={11} />
-                  Stages
-                </span>
-              </TextButton>
-            ) : null}
-            <FilterMenu
-              tags={tags}
-              value={filters}
-              onChange={onFiltersChange}
-              className={barAction}
-            />
-            <TextButton size="sm" className={barAction} onClick={onToggleSort}>
-              <span className="flex items-center gap-[2px] leading-none">
-                <DashboardIcon name="bars-arrow-up-solid" size={10} />
-                Sort
-              </span>
+            <FilterMenu tags={tags} value={filters} onChange={onFiltersChange} />
+            <SortMenu oldestFirst={oldestFirst} onChange={onSortChange} />
+            {/* Not in Figma's Candidate-table-title (the user's call, 19 Dec): the
+                jobs bar's view switch. The label names the view you would switch to. */}
+            <TextButton
+              size="sm"
+              wrapped
+              underline="never"
+              iconLeft={
+                <DashboardIcon
+                  name={view === 'list' ? 'view-columns-outline' : 'list-bullet-outline'}
+                  size={11}
+                />
+              }
+              iconLeftSize={11}
+              className="max-sm:gap-0"
+              onClick={() => onViewChange(view === 'list' ? 'grid' : 'list')}
+            >
+              {/* Icon only on phones, like Filter and Sort. */}
+              <span className="max-sm:sr-only">{view === 'list' ? 'Grid view' : 'List view'}</span>
             </TextButton>
           </div>
         }
       />
-      <div className="w-[240px]">
-        <TextInput
-          placeholder="Search"
-          showPrefixIcon
-          prefixIcon={<DashboardIcon name="magnifying-glass-outline" size={14} />}
-          value={search}
-          onChange={(event) => onSearchChange(event.target.value)}
-        />
+      {/* Figma: the 240px search starts 20px in, so its icon sits just left of
+          the title's line, as the tabs' boxes do. */}
+      <div className="flex items-center">
+        <div className="w-[260px] shrink-0 pt-[12px] pl-[20px]">
+          <TextInput
+            placeholder="Search"
+            showPrefixIcon
+            prefixIcon={<DashboardIcon name="magnifying-glass-outline" size={14} />}
+            value={search}
+            onChange={(event) => onSearchChange(event.target.value)}
+          />
+        </div>
+        {selection ? <div className="pt-[12px]">{selection}</div> : null}
       </div>
     </div>
   )
 }
 
 export { CandidatesToolbar }
-export type { CandidatesToolbarProps }
+export type { CandidatesToolbarProps, CandidatesView }

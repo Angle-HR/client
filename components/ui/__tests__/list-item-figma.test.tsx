@@ -297,20 +297,32 @@ describe('List item Button matches Figma (2336:64697)', () => {
 describe('List item Toggle matches Figma (4393:25519)', () => {
   for (const size of SIZES)
     for (const padded of [true, false])
-      it(`${size}px, ${padded ? 'padded' : 'flush'}: gap 10, no radius, no hover`, () => {
-        const { container } = render(
-          <ListItemToggle mainText="Item" subText="Sub" size={size} padded={padded} />,
-        )
-        const row = container.firstElementChild!
-        expect(classes(row)).toEqual(
-          expect.arrayContaining([`h-[${size}px]`, `gap-[${LIST_ITEM_TOGGLE.gap}px]`]),
-        )
-        expect(classes(row).includes('px-[6px]')).toBe(padded)
-        expect(classes(row).some((c) => c.startsWith('hover:') || c.startsWith('rounded'))).toBe(
-          false,
-        )
-        expect(container.textContent).toContain('·') // left-aligned sub-text
-      })
+      for (const position of ['right', 'left'] as const)
+        it(`${size}px, ${padded ? 'padded' : 'flush'}, toggle ${position}: gap ${LIST_ITEM_TOGGLE.gap[position]}, no radius, no hover`, () => {
+          const { container } = render(
+            <ListItemToggle
+              mainText="Item"
+              subText="Sub"
+              size={size}
+              padded={padded}
+              togglePosition={position}
+            />,
+          )
+          const row = container.firstElementChild!
+          expect(classes(row)).toEqual(
+            expect.arrayContaining([`h-[${size}px]`, `gap-[${LIST_ITEM_TOGGLE.gap[position]}px]`]),
+          )
+          // The toggle comes first on the left, last on the right.
+          const toggleAt = [...row.children].findIndex(
+            (el) => el.querySelector('[role="switch"]') || el.getAttribute('role') === 'switch',
+          )
+          expect(toggleAt).toBe(position === 'left' ? 0 : row.children.length - 1)
+          expect(classes(row).includes('px-[6px]')).toBe(padded)
+          expect(classes(row).some((c) => c.startsWith('hover:') || c.startsWith('rounded'))).toBe(
+            false,
+          )
+          expect(container.textContent).toContain('·') // left-aligned sub-text
+        })
 })
 
 describe('List item Radio selection matches Figma (2906:32286)', () => {

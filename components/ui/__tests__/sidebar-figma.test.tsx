@@ -19,7 +19,6 @@ import {
   SIDEBAR_ITEM,
   SIDEBAR_TITLE,
   SIDEBAR_TOOLTIP,
-  sidebarTooltipOutline,
 } from '../sidebar/sidebar.figma'
 import { SidebarTitle } from '../sidebar/title'
 
@@ -73,11 +72,76 @@ describe('Side-bar matches Figma (7747:274577)', () => {
       expect.arrayContaining([`w-[${SIDEBAR.width.closed}px]`, `gap-[${SIDEBAR.gap.closed}px]`]),
     )
   })
+
+  it('closed: 8px either side of the items, as the open sidebar has (Not in Figma)', () => {
+    // The designer's rail (16 Dec 2026): 8px, the 33px item, 8px to the edge,
+    // where the page card starts.
+    expect(SIDEBAR.width.closed - SIDEBAR.paddingX - SIDEBAR_ITEM.collapsedWidth).toBe(
+      SIDEBAR.paddingX,
+    )
+  })
+
+  it('opens and closes over 200ms on the strong ease-out (Not in Figma), none with reduced motion', () => {
+    render(
+      <Sidebar>
+        <div />
+      </Sidebar>,
+    )
+    expect(classes(screen.getByRole('navigation'))).toEqual(
+      expect.arrayContaining([
+        'transition-[width,gap]',
+        'duration-200',
+        'ease-out-strong',
+        'motion-reduce:transition-none',
+      ]),
+    )
+    // The list clips the labels fading out rather than scrolling sideways.
+    expect(classes(screen.getByRole('navigation').querySelector('.overflow-y-auto'))).toContain(
+      'overflow-x-hidden',
+    )
+  })
+
+  it('closed, the CTA fades out over 100ms and leaves the layout, hidden from AT (Not in Figma)', () => {
+    const { rerender } = render(
+      <Sidebar cta={<button type="button">Send us feedback</button>}>
+        <div />
+      </Sidebar>,
+    )
+    const wrapper = screen.getByRole('button', { name: 'Send us feedback' }).parentElement!
+    expect(classes(wrapper)).toEqual(
+      expect.arrayContaining([
+        'overflow-hidden',
+        'opacity-100',
+        'transition-discrete',
+        'duration-100',
+      ]),
+    )
+    rerender(
+      <Sidebar collapsed cta={<button type="button">Send us feedback</button>}>
+        <div />
+      </Sidebar>,
+    )
+    expect(classes(wrapper)).toEqual(expect.arrayContaining(['hidden', 'opacity-0']))
+    expect(wrapper).toHaveAttribute('aria-hidden', 'true')
+    expect(wrapper).toHaveAttribute('inert')
+    expect(screen.queryByRole('button', { name: 'Send us feedback' })).toBeNull()
+  })
 })
 
 describe('Side-bar/Item matches Figma (3913:14767)', () => {
-  const { height, radius, paddingX, paddingY, gap, tagGap, icon, collapsedWidth, states, motion } =
-    SIDEBAR_ITEM
+  const {
+    height,
+    radius,
+    paddingX,
+    paddingY,
+    gap,
+    tagGap,
+    icon,
+    collapsedWidth,
+    collapsedInset,
+    states,
+    motion,
+  } = SIDEBAR_ITEM
 
   it(`${height}px tall, ${radius}px corners, padding ${paddingY}/${paddingX}, ${gap}px gap, a ${icon}px icon`, () => {
     render(<SidebarItem label="Inbox" icon={<i />} />)
@@ -95,7 +159,8 @@ describe('Side-bar/Item matches Figma (3913:14767)', () => {
     expect(classes(item.firstElementChild)).toContain(`size-[${icon}px]`)
     const label = screen.getByText('Inbox')
     expect(classes(label)).toEqual(
-      expect.arrayContaining(['text-[13px]', 'leading-[19.5px]', 'font-medium', 'truncate']),
+      // Body/S (13px) as its token, so it grows with the rest on wide screens.
+      expect.arrayContaining(['text-body-s', 'leading-[19.5px]', 'font-medium', 'truncate']),
     )
   })
 
@@ -164,82 +229,65 @@ describe('Side-bar/Item matches Figma (3913:14767)', () => {
   it(`closed: ${collapsedWidth}px wide, the count becomes the 4px red dot at the top-right corner`, () => {
     render(<SidebarItem label="Inbox" icon={<i />} notificationCount={12} collapsed />)
     const item = screen.getByRole('button', { name: 'Inbox' })
-    expect(classes(item)).toContain(`w-[${collapsedWidth}px]`)
-    expect(screen.queryByText('12')).toBeNull()
+    // The width sits on the item's frame, which clips the fading label.
+    expect(classes(item.parentElement)).toEqual(
+      expect.arrayContaining([`w-[${collapsedWidth}px]`, 'overflow-hidden']),
+    )
+    expect(classes(item)).toContain('w-full')
+    // 10px each side of the icon: the item's 8px padding, plus the icon's 2px
+    // inset, which eases with the sidebar (200ms) rather than jumping.
+    const iconBox = item.firstElementChild!
+    expect(classes(iconBox)).toEqual(
+      expect.arrayContaining([`ml-[${collapsedInset}px]`, 'transition-[margin]', 'duration-200']),
+    )
+    expect(paddingX + collapsedInset + icon + collapsedInset + paddingX).toBe(collapsedWidth)
+    // The label and count stay while they fade out, hidden from AT.
+    const label = screen.getByText('Inbox').parentElement!.parentElement!
+    expect(label).toHaveAttribute('aria-hidden', 'true')
+    expect(classes(label)).toEqual(expect.arrayContaining(['opacity-0', 'duration-100']))
+    expect(label).toContainElement(screen.getByText('12'))
     const dot = item.querySelector('.absolute.top-0.right-0')!
+    // Not in Figma: it fades in once the item has narrowed.
+    expect(classes(dot)).toEqual(
+      expect.arrayContaining(['delay-100', 'duration-100', 'starting:opacity-0']),
+    )
     expect(classes(dot.firstElementChild!.firstElementChild)).toEqual(
       expect.arrayContaining(['size-[4px]', 'bg-bg-notification']),
     )
   })
 
-  it(`closed hover: the tooltip, ${SIDEBAR_TOOLTIP.offset.left}px right and ${SIDEBAR_TOOLTIP.offset.top}px down, drawn as Figma's one-piece Union`, () => {
+  it(`closed hover: Tool tip, Small, Left, ${SIDEBAR_TOOLTIP.offset.left}px right and ${SIDEBAR_TOOLTIP.offset.top}px down, fading ${SIDEBAR_TOOLTIP.fade}ms`, () => {
     render(<SidebarItem label="Inbox" icon={<i />} collapsed />)
     const item = screen.getByRole('button', { name: 'Inbox' })
     item.getBoundingClientRect = () => ({ top: 100, left: 10 }) as DOMRect
     fireEvent.mouseEnter(item)
-    const tip = screen.getByText('Inbox').parentElement!
-    expect(tip.style.top).toBe(`${100 + SIDEBAR_TOOLTIP.offset.top}px`)
-    expect(tip.style.left).toBe(`${10 + SIDEBAR_TOOLTIP.offset.left}px`)
-    expect(classes(tip)).toEqual(
+    // Drawn by Tooltip (tooltip-figma.test.tsx checks it against Figma). The
+    // other "Inbox" is the label, faded out on the rail.
+    const tip = screen
+      .getAllByText('Inbox')
+      .map((el) => el.closest('[data-size]'))
+      .find(Boolean)!
+    expect(tip.getAttribute('data-size')).toBe(SIDEBAR_TOOLTIP.size)
+    expect(tip.getAttribute('data-direction')).toBe(SIDEBAR_TOOLTIP.direction)
+    expect(tip.querySelector('svg')).not.toBeNull()
+    // Placed and faded by the item, hidden from AT: the item is named by its label.
+    const place = tip.parentElement as HTMLElement
+    expect(place.getAttribute('aria-hidden')).toBe('true')
+    expect(place.style.top).toBe(`${100 + SIDEBAR_TOOLTIP.offset.top}px`)
+    expect(place.style.left).toBe(`${10 + SIDEBAR_TOOLTIP.offset.left}px`)
+    expect(classes(place)).toEqual(
       expect.arrayContaining([
-        `text-${SIDEBAR_TOOLTIP.text}`,
-        `h-[${SIDEBAR_TOOLTIP.height}px]`,
-        `px-[${SIDEBAR_TOOLTIP.paddingX}px]`,
+        'fixed',
+        'pointer-events-none',
         'opacity-100',
-        'duration-50',
+        `duration-${SIDEBAR_TOOLTIP.fade}`,
         'ease-figma-in',
+        'starting:opacity-0',
       ]),
     )
-    // The box draws nothing itself: the fill, stroke and shadow are the shape's.
-    expect(classes(tip).some((x) => /^(bg-|rounded|shadow|border)/.test(x))).toBe(false)
-
-    const shape = tip.querySelector('svg')!
-    const { arrowWidth } = SIDEBAR_TOOLTIP.outline
-    expect(shape.getAttribute('height')).toBe(`${SIDEBAR_TOOLTIP.height}`)
-    expect(classes(shape)).toEqual(
-      expect.arrayContaining([
-        `-left-[${arrowWidth}px]`,
-        `[filter:${SIDEBAR_TOOLTIP.shadow.map((s) => `drop-shadow(${s})`).join('_')}]`,
-      ]),
-    )
-    // jsdom measures the label as 0 wide, so the box is its two corners.
-    const outline = sidebarTooltipOutline(0)
-    const clip = shape.querySelector('clipPath')!
-    expect(clip.querySelector('path')!.getAttribute('d')).toBe(outline)
-    const [fill, stroke] = shape.querySelectorAll(':scope > path')
-    expect(fill!.getAttribute('d')).toBe(outline)
-    expect(classes(fill!)).toContain(`fill-${SIDEBAR_TOOLTIP.bg}`)
-    // Figma's 0.5px inside stroke: 1px on the path, clipped to the inside.
-    expect(stroke!.getAttribute('d')).toBe(outline)
-    expect(stroke!.getAttribute('clip-path')).toBe(`url(#${clip.id})`)
-    expect(stroke!.getAttribute('stroke-width')).toBe(`${SIDEBAR_TOOLTIP.stroke.weight * 2}`)
-    expect(stroke!.getAttribute('stroke-linejoin')).toBe(SIDEBAR_TOOLTIP.stroke.join)
-    expect(classes(stroke!)).toEqual(
-      expect.arrayContaining(['fill-none', `stroke-${SIDEBAR_TOOLTIP.stroke.token}`]),
-    )
-    expectToken(SIDEBAR_TOOLTIP.stroke.token)
     // Fades out in place on leave.
     fireEvent.mouseLeave(item)
-    expect(classes(screen.getByText('Inbox').parentElement)).toEqual(
-      expect.arrayContaining(['opacity-0', 'ease-figma-out']),
-    )
-  })
-
-  it("the tooltip's outline is the Union's left end, then the box's 6px right corners placed by width", () => {
-    const { arrowWidth, left } = SIDEBAR_TOOLTIP.outline
-    const { height: h, radius: r } = SIDEBAR_TOOLTIP
-    const right = 50 + arrowWidth
-    expect(sidebarTooltipOutline(50)).toBe(
-      `M11.693 0H${right - r}A${r} ${r} 0 0 1 ${right} ${r}V${h - r}A${r} ${r} 0 0 1 ${right - r} ${h}${left}Z`,
-    )
-    // The arrow's tip, from Figma 11659:473530, sits halfway down at x 0.
-    expect(left).toContain(`L0 ${h / 2}`)
-  })
-
-  it('bg/black is #171717 light and #222 dark, as in Figma', () => {
-    expectToken(SIDEBAR_TOOLTIP.bg)
-    const decls = [...tokens.matchAll(/--bg-black: var\(--color-([\w-]+)\)/g)].map((m) => m[1])
-    expect(decls).toEqual(['dark-grey-1', 'dark-grey-3', 'dark-grey-3'])
+    expect(classes(place)).toEqual(expect.arrayContaining(['opacity-0', 'ease-figma-out']))
   })
 })
 
@@ -256,7 +304,7 @@ describe('Side-bar/Title matches Figma (3935:37282)', () => {
         `py-[${paddingY}px]`,
         `gap-[${gap}px]`,
         `rounded-sm-${radius}`,
-        'text-[12px]',
+        'text-body-xs',
         'leading-[19.2px]',
         'font-medium',
         `text-${states.rest.text}`,
@@ -317,6 +365,26 @@ describe('Side-bar/Group Item matches Figma (3941:38297)', () => {
     expect(screen.queryByRole('button', { name: 'Hiring' })).toBeNull()
     expect(screen.getByRole('link', { name: 'Jobs' })).toBeInTheDocument()
   })
+
+  it('closing, the title folds away over 200ms and fades over 100ms (Not in Figma)', () => {
+    const { rerender, container } = render(<SidebarGroupItem title="Hiring" items={items} />)
+    const fold = container.querySelector('section')!.firstElementChild!
+    expect(classes(fold)).toEqual(
+      expect.arrayContaining([
+        'grid-rows-[1fr]',
+        'transition-[grid-template-rows]',
+        'duration-200',
+        'ease-out-strong',
+      ]),
+    )
+    rerender(<SidebarGroupItem title="Hiring" items={items} collapsed />)
+    expect(classes(fold)).toContain('grid-rows-[0fr]')
+    expect(fold).toHaveAttribute('aria-hidden', 'true')
+    expect(fold).toHaveAttribute('inert')
+    expect(classes(fold.firstElementChild)).toEqual(
+      expect.arrayContaining(['min-h-0', 'overflow-hidden', 'opacity-0', 'duration-100']),
+    )
+  })
 })
 
 describe('Side-bar/Company Selector matches Figma (4048:67662, items 4048:67434)', () => {
@@ -355,6 +423,35 @@ describe('Side-bar/Company Selector matches Figma (4048:67662, items 4048:67434)
     expect(c).not.toContain('hover:bg-bg-transparent-light')
   })
 
+  it(`items: a square ${SIDEBAR_COMPANY_ITEM.avatar.size}px avatar with ${SIDEBAR_COMPANY_ITEM.avatar.radius}px corners, open, closed and in the workspace list`, () => {
+    const { avatar } = SIDEBAR_COMPANY_ITEM
+    const square = (el: Element) => {
+      expect(classes(el)).toEqual(
+        expect.arrayContaining([`size-[${avatar.size}px]`, `rounded-[${avatar.radius}px]`]),
+      )
+      expect(el.outerHTML).not.toContain('rounded-full')
+    }
+    const { rerender } = render(
+      <CompanySelector
+        currentCompany={company}
+        companies={[company, { name: 'Monzo' }].map((c, i) => ({ ...c, id: String(i) }))}
+      />,
+    )
+    const button = screen.getByRole('button', { expanded: false, name: /Revolut/ })
+    square(button.querySelector('[aria-hidden="true"]')!)
+    fireEvent.click(button)
+    const list = screen.getByRole('listbox')
+    const listAvatars = list.querySelectorAll(`span.size-\\[${avatar.size}px\\]`)
+    expect(listAvatars.length).toBeGreaterThan(0)
+    listAvatars.forEach(square)
+    rerender(<CompanySelector currentCompany={company} collapsed />)
+    square(
+      screen
+        .getByRole('button', { name: 'Revolut International' })
+        .querySelector('[aria-hidden="true"]')!,
+    )
+  })
+
   it(`items: the name in Semibold text/primary, then the ${SIDEBAR_COMPANY_ITEM.chevron.size}px chevron in ${SIDEBAR_COMPANY_ITEM.chevron.colour}, ${SIDEBAR_COMPANY_ITEM.nameGap}px after`, () => {
     render(<CompanySelector currentCompany={company} />)
     const name = screen.getByText('Revolut International')
@@ -370,35 +467,91 @@ describe('Side-bar/Company Selector matches Figma (4048:67662, items 4048:67434)
     const chevron = name.nextElementSibling as HTMLElement
     expect(classes(chevron)).toContain(`text-${SIDEBAR_COMPANY_ITEM.chevron.colour}`)
     expect(chevron.style.width).toBe(`${SIDEBAR_COMPANY_ITEM.chevron.size}px`)
+    // Figma's gap, as a margin so it folds away with the name on the rail.
     expect(classes(name.parentElement!.parentElement)).toContain(
-      `gap-[${SIDEBAR_COMPANY_ITEM.gap}px]`,
+      `ml-[${SIDEBAR_COMPANY_ITEM.gap}px]`,
     )
   })
 
   it(`the toggle: ${SIDEBAR_COMPANY_SELECTOR.gap}px after the items, the light Icon Button open and Tetiary closed`, () => {
+    const { gap } = SIDEBAR_COMPANY_SELECTOR
+    const box = SIDEBAR_COMPANY_SELECTOR.toggle.paddingX * 2 + 24
     const { rerender, container } = render(<CompanySelector currentCompany={company} />)
-    expect(classes(container.firstElementChild)).toContain(
-      `gap-[${SIDEBAR_COMPANY_SELECTOR.gap}px]`,
+    // Open: one 28px row, the toggle's box at its end and the items leaving
+    // room for it and the gap.
+    expect(classes(container.firstElementChild)).toContain('h-[28px]')
+    expect(classes(screen.getByRole('button', { name: /Revolut/ }))).toContain(
+      `max-w-[calc(100%-${box + gap}px)]`,
     )
     let toggle = screen.getByRole('button', { name: 'Open sidebar settings' })
     expect(classes(toggle.parentElement)).toEqual(
       expect.arrayContaining([
-        'flex-1',
-        'justify-end',
-        `px-[${SIDEBAR_COMPANY_SELECTOR.toggle.paddingX}px]`,
+        'absolute',
+        'top-0',
+        `left-[calc(100%-${box}px)]`,
+        `w-[${box}px]`,
         'h-[28px]',
+        `px-[${SIDEBAR_COMPANY_SELECTOR.toggle.paddingX}px]`,
+        `py-[${SIDEBAR_COMPANY_SELECTOR.toggle.paddingY}px]`,
       ]),
     )
+    // The button fills its box: 24px once the padding is taken off.
+    expect(classes(toggle)).toContain('size-full!')
+    expect(28 - 2 * SIDEBAR_COMPANY_SELECTOR.toggle.paddingY).toBe(24)
     // light: text/Tetiary, no fill on hover.
     expect(classes(toggle)).toEqual(
       expect.arrayContaining(['text-text-tertiary', 'hover:bg-transparent']),
     )
     rerender(<CompanySelector currentCompany={company} collapsed />)
+    // Closed: the toggle under the avatar, the gap between them.
+    expect(classes(container.firstElementChild)).toContain(`h-[${28 + gap + 28}px]`)
     toggle = screen.getByRole('button', { name: 'Open sidebar settings' })
     expect(classes(toggle)).toEqual(
       expect.arrayContaining(['text-text-secondary', 'hover:bg-bg-btn-default-tet-hover']),
     )
-    expect(classes(toggle.parentElement)).not.toContain('flex-1')
+    // Not in Figma: the same size as the rail's items, at their left edge.
+    const { closed } = SIDEBAR_COMPANY_SELECTOR.toggle
+    expect(closed).toEqual({
+      width: SIDEBAR_ITEM.collapsedWidth,
+      height: SIDEBAR_ITEM.height,
+    })
+    expect(classes(toggle.parentElement)).toEqual(
+      expect.arrayContaining([
+        `top-[${28 + gap}px]`,
+        'left-0',
+        `w-[${closed.width}px]`,
+        `h-[${closed.height}px]`,
+        'p-0',
+      ]),
+    )
+  })
+
+  it('moves between open and closed with the sidebar, 200ms on the strong ease-out (Not in Figma)', () => {
+    const { rerender, container } = render(<CompanySelector currentCompany={company} />)
+    const motion = ['duration-200', 'ease-out-strong']
+    expect(classes(container.firstElementChild)).toEqual(
+      expect.arrayContaining(['transition-[height]', ...motion]),
+    )
+    const toggle = screen.getByRole('button', { name: 'Open sidebar settings' })
+    expect(classes(toggle.parentElement)).toEqual(
+      expect.arrayContaining(['transition-[top,left,width,height,padding]', ...motion]),
+    )
+    // The name folds away and fades, hidden from AT; the button keeps it as its name.
+    rerender(<CompanySelector currentCompany={company} collapsed />)
+    const fold = screen.getByText('Revolut International').parentElement!.parentElement!
+    expect(classes(fold)).toEqual(
+      expect.arrayContaining([
+        'max-w-0',
+        'ml-0',
+        'overflow-hidden',
+        'transition-[max-width,margin-left]',
+      ]),
+    )
+    expect(fold).toHaveAttribute('aria-hidden', 'true')
+    expect(classes(fold.firstElementChild)).toEqual(
+      expect.arrayContaining(['opacity-0', 'duration-100']),
+    )
+    expect(screen.getByRole('button', { name: 'Revolut International' })).toBeInTheDocument()
   })
 
   it(`the menu: ${SIDEBAR_COMPANY_SELECTOR.menu.width}px Slots with the small shadow, full-width dividers, fading in from 5px higher over 50ms`, () => {
@@ -462,5 +615,22 @@ describe('Side-bar/Company Selector matches Figma (4048:67662, items 4048:67434)
     const themeRow = screen.getAllByText('Light mode')[0]!.closest('li')!
     expect(classes(themeRow)).toContain('hover:bg-bg-transparent-light')
     expect(classes(themeRow)).not.toContain('bg-bg-transparent-light')
+  })
+})
+
+describe('SidebarItem disabled (not in Figma)', () => {
+  it('renders plain text that cannot be clicked or focused, with no hover', () => {
+    const onClick = vi.fn()
+    render(
+      <SidebarItem label="Candidates" href="/dashboard/candidates" disabled onClick={onClick} />,
+    )
+    const item = screen.getByText('Candidates').closest('[aria-disabled="true"]')
+    expect(item).not.toBeNull()
+    expect(item?.tagName).toBe('SPAN')
+    expect(screen.queryByRole('link')).toBeNull()
+    expect(classes(item)).toContain('text-text-tertiary')
+    expect(classes(item).some((c) => c.startsWith('hover:'))).toBe(false)
+    fireEvent.click(item!)
+    expect(onClick).not.toHaveBeenCalled()
   })
 })

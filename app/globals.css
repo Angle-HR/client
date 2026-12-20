@@ -1,6 +1,21 @@
 @import "tailwindcss";
 @import "../styles/design-system/index.css";
 
+/* `dark:` follows the app's theme choice: Dark mode, or System theme on a
+   device set to dark. Tailwind's own `dark:` reads only the device, so it would
+   ignore a chosen Light mode. Same rule as the dark tokens in
+   styles/design-system/tokens.css. */
+@custom-variant dark {
+  &:where([data-theme="dark"], [data-theme="dark"] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme="light"]), :root:not([data-theme="light"]) *) {
+      @slot;
+    }
+  }
+}
+
 * {
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizelegibility;
@@ -59,31 +74,40 @@ input:-webkit-autofill:active {
   /* Not in Figma: a highlight sweeping across a loading Skeleton (and Chip). */
   --animate-shimmer: shimmer 1.4s ease-in-out infinite;
 
+  /* Not in Figma: the "in progress" spinners (RingSpinner, DualSpinner), once
+     every 1.5s at an even speed. Tailwind's spin keyframes; its own
+     animate-spin is 1s. */
+  --animate-spin-slow: spin 1.5s linear infinite;
+
   /* ══════════════════════════════════════════════════════════════════════════
      SPACING — unified scale for p-*, m-*, gap-*, w-*, h-*, inset-*, etc.
+     In rem, so each is its px name at the normal 16px root and grows with the
+     text from 1600px wide (see "Wide screens" below). Use them for the space
+     between sections and fields; px values (gap-[8px]) stay put, for the
+     inside of components, whose boxes Figma fixes in px.
      ══════════════════════════════════════════════════════════════════════════ */
-  --spacing-0: 0px;
-  --spacing-1: 1px;
-  --spacing-2: 2px;
-  --spacing-3: 3px;
-  --spacing-4: 4px;
-  --spacing-5: 5px;
-  --spacing-5_5: 5.5px;
-  --spacing-6: 6px;
-  --spacing-7: 7px;
-  --spacing-8: 8px;
-  --spacing-10: 10px;
-  --spacing-12: 12px;
-  --spacing-14: 14px;
-  --spacing-16: 16px;
-  --spacing-18: 18px;
-  --spacing-20: 20px;
-  --spacing-24: 24px;
-  --spacing-28: 28px;
-  --spacing-32: 32px;
-  --spacing-40: 40px;
-  --spacing-44: 44px;
-  --spacing-78: 78px;
+  --spacing-0: 0rem;
+  --spacing-1: 0.0625rem; /* 1px */
+  --spacing-2: 0.125rem; /* 2px */
+  --spacing-3: 0.1875rem; /* 3px */
+  --spacing-4: 0.25rem; /* 4px */
+  --spacing-5: 0.3125rem; /* 5px */
+  --spacing-5_5: 0.34375rem; /* 5.5px */
+  --spacing-6: 0.375rem; /* 6px */
+  --spacing-7: 0.4375rem; /* 7px */
+  --spacing-8: 0.5rem; /* 8px */
+  --spacing-10: 0.625rem; /* 10px */
+  --spacing-12: 0.75rem; /* 12px */
+  --spacing-14: 0.875rem; /* 14px */
+  --spacing-16: 1rem; /* 16px */
+  --spacing-18: 1.125rem; /* 18px */
+  --spacing-20: 1.25rem; /* 20px */
+  --spacing-24: 1.5rem; /* 24px */
+  --spacing-28: 1.75rem; /* 28px */
+  --spacing-32: 2rem; /* 32px */
+  --spacing-40: 2.5rem; /* 40px */
+  --spacing-44: 2.75rem; /* 44px */
+  --spacing-78: 4.875rem; /* 78px */
 
   /* ══════════════════════════════════════════════════════════════════════════
      BORDER RADIUS — rounded-*
@@ -159,6 +183,8 @@ input:-webkit-autofill:active {
      FONT WEIGHT — font-*
      ══════════════════════════════════════════════════════════════════════════ */
   --font-weight-regular: 400;
+  /* Figma's Typography/font weight/Regular-450 (Inter/Body/S/Regular-450). */
+  --font-weight-regular-450: 450;
   --font-weight-medium: 500;
   --font-weight-medium-550: 550;
   --font-weight-semibold: 600;
@@ -364,6 +390,7 @@ input:-webkit-autofill:active {
   --color-bg-transparent-medium: var(--bg-transparent-medium);
   --color-bg-inverted: var(--bg-inverted);
   --color-bg-transparent-strong: var(--bg-transparent-strong);
+  --color-bg-transparent-inverted-strong: var(--bg-transparent-inverted-strong);
   --color-bg-transparent-blue-accent-lighter: var(--bg-transparent-blue-accent-lighter);
   --color-bg-transparent-blue-accent-light: var(--bg-transparent-blue-accent-light);
   --color-bg-transparent-blue-accent-medium: var(--bg-transparent-blue-accent-medium);
@@ -462,6 +489,7 @@ input:-webkit-autofill:active {
   --color-bg-avatar-grey: var(--bg-avatar-grey);
   --color-bg-avatar-teal: var(--bg-avatar-teal);
 
+
   /* ── Background / Tags ── */
   --color-bg-tags-green: var(--bg-tags-green);
   --color-bg-tags-purple: var(--bg-tags-purple);
@@ -502,6 +530,16 @@ input:-webkit-autofill:active {
   --color-bg-progress-bar-error: var(--bg-progress-bar-error);
   --color-bg-progress-bar-neutral: var(--bg-progress-bar-neutral);
 
+  /* ── Status (the Status component) ── */
+  --color-bg-status-icon-success: var(--bg-status-icon-success);
+  --color-bg-status-icon-warning: var(--bg-status-icon-warning);
+  --color-bg-status-icon-error: var(--bg-status-icon-error);
+  --color-bg-status-icon-info: var(--bg-status-icon-info);
+  --color-text-status-success: var(--text-status-success);
+  --color-text-status-warning: var(--text-status-warning);
+  --color-text-status-error: var(--text-status-error);
+  --color-text-status-info: var(--text-status-info);
+
   /* ── Background / Table Status ── */
   --color-bg-table-icon-open: var(--bg-table-icon-open);
   --color-bg-table-icon-paused: var(--bg-table-icon-paused);
@@ -509,12 +547,16 @@ input:-webkit-autofill:active {
   --color-bg-table-icon-draft: var(--bg-table-icon-draft);
   --color-bg-table-icon-archived: var(--bg-table-icon-archived);
   --color-bg-table-icon-expired: var(--bg-table-icon-expired);
+  --color-bg-table-icon-template-pin: var(--bg-table-icon-template-pin);
+  --color-bg-table-icon-template-others: var(--bg-table-icon-template-others);
   --color-bg-table-open: var(--bg-table-open);
   --color-bg-table-paused: var(--bg-table-paused);
   --color-bg-table-closed: var(--bg-table-closed);
   --color-bg-table-draft: var(--bg-table-draft);
   --color-bg-table-archived: var(--bg-table-archived);
   --color-bg-table-expired: var(--bg-table-expired);
+  --color-bg-table-template-pin: var(--bg-table-template-pin);
+  --color-bg-table-template-others: var(--bg-table-template-others);
 
   /* ── Text / Generic ── */
   --color-text-primary: var(--text-primary);
@@ -745,6 +787,121 @@ body {
   [role='tab'] {
     -webkit-user-select: none;
     user-select: none;
+  }
+  /* Not in Figma: the hand on every button. Tailwind resets it to the arrow.
+     In the base layer, so a button's own cursor class (not-allowed, wait, grab,
+     default) still wins. */
+  button:not(:disabled, [aria-disabled='true']),
+  [role='button']:not([aria-disabled='true']) {
+    cursor: pointer;
+  }
+}
+
+/* Wide screens. Not in Figma (drawn at 1280px): on screens 1600px and wider
+   the dashboard's text and page spacing are a step bigger, 12px becoming 13px
+   and a 40px gap 43px. Every text size and spacing token is in rem, so a
+   bigger root grows them all together, portals included; component boxes,
+   their insides and icons stay in px as Figma draws them. A percentage keeps
+   a reader's own browser font size. Only pages inside the dashboard shell, so
+   the docs still show components at Figma's size. Outside any @layer: nested
+   in @layer base, the dev server's CSS build dropped it. */
+@media (min-width: 1600px) {
+  html:has([data-dashboard-shell]) {
+    font-size: 108.333%;
+  }
+}
+
+/* Keeps a component at Figma's size on wide screens, where the rule above
+   grows every rem. Used by the Sidebar (data-fixed-type): its boxes are fixed
+   px, so text that grew would no longer fit them as audited. The type and
+   spacing primitives go back to px here, and the tokens built on them are
+   declared again so they pick the px values up (a var() is resolved where it
+   is declared, so :root's copies keep the grown ones). Generated from
+   typography.css and the @theme above; add any new rem token here too. */
+@media (min-width: 1600px) {
+  html:has([data-dashboard-shell]) [data-fixed-type] {
+    --text-size-9: 9px;
+    --text-size-10: 10px;
+    --text-size-11: 11px;
+    --text-size-12: 12px;
+    --text-size-13: 13px;
+    --text-size-13-8: 13.8px;
+    --text-size-14: 14px;
+    --text-size-15-9: 15.9px;
+    --text-size-18-6: 18.6px;
+    --text-size-20-9: 20.9px;
+    --text-size-21-1: 21.1px;
+    --text-size-21-2: 21.2px;
+    --text-size-21-4: 21.4px;
+    --text-size-25-3: 25.3px;
+    --text-size-34-9: 34.9px;
+    --text-size-41-2: 41.2px;
+    --text-size-41-7: 41.7px;
+    --leading-14-4: 14.4px;
+    --leading-16: 16px;
+    --leading-17-6: 17.6px;
+    --leading-19-2: 19.2px;
+    --leading-19-5: 19.5px;
+    --leading-21: 21px;
+    --leading-23: 23px;
+    --leading-24: 24px;
+    --leading-26-5: 26.5px;
+    --leading-33-1: 33.1px;
+    --leading-39-7: 39.7px;
+    --leading-49-7: 49.7px;
+    --leading-57-6: 57.6px;
+    --spacing-0: 0px;
+    --spacing-1: 1px;
+    --spacing-2: 2px;
+    --spacing-3: 3px;
+    --spacing-4: 4px;
+    --spacing-5: 5px;
+    --spacing-5_5: 5.5px;
+    --spacing-6: 6px;
+    --spacing-7: 7px;
+    --spacing-8: 8px;
+    --spacing-10: 10px;
+    --spacing-12: 12px;
+    --spacing-14: 14px;
+    --spacing-16: 16px;
+    --spacing-18: 18px;
+    --spacing-20: 20px;
+    --spacing-24: 24px;
+    --spacing-28: 28px;
+    --spacing-32: 32px;
+    --spacing-40: 40px;
+    --spacing-44: 44px;
+    --spacing-78: 78px;
+    --text-label: var(--text-size-9);
+    --text-caption-s: var(--text-size-10);
+    --text-caption-m: var(--text-size-11);
+    --text-body-xs: var(--text-size-12);
+    --text-body-s: var(--text-size-13);
+    --text-body-m: var(--text-size-13-8);
+    --text-body-l: var(--text-size-14);
+    --text-body-xl: var(--text-size-15-9);
+    --text-subtitle-s: var(--text-size-18-6);
+    --text-subtitle-m: var(--text-size-20-9);
+    --text-subtitle-l: var(--text-size-21-1);
+    --text-subtitle-xl: var(--text-size-21-2);
+    --text-heading-5: var(--text-size-21-4);
+    --text-heading-4: var(--text-size-25-3);
+    --text-heading-3: var(--text-size-34-9);
+    --text-heading-2: var(--text-size-41-2);
+    --text-heading-1: var(--text-size-41-7);
+    --leading-14_4: var(--leading-14-4);
+    --leading-16: var(--leading-16);
+    --leading-17_6: var(--leading-17-6);
+    --leading-19_2: var(--leading-19-2);
+    --leading-19_5: var(--leading-19-5);
+    --leading-21: var(--leading-21);
+    --leading-23: var(--leading-23);
+    --leading-24: var(--leading-24);
+    --leading-26_5: var(--leading-26-5);
+    --leading-33_1: var(--leading-33-1);
+    --leading-39_7: var(--leading-39-7);
+    --leading-49_7: var(--leading-49-7);
+    --leading-57_6: var(--leading-57-6);
   }
 }
 

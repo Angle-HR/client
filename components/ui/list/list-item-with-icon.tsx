@@ -1,6 +1,6 @@
 'use client'
 
-import { forwardRef, type ReactNode, type MouseEventHandler } from 'react'
+import { forwardRef, type ReactNode, type MouseEventHandler, type PointerEventHandler } from 'react'
 
 import { MaskIcon } from '../icons/mask-icon'
 
@@ -19,11 +19,16 @@ interface ListItemWithIconProps {
   icon?: ReactNode
   /** Replaces Figma's trailing icon (no-symbol, 14px, text/light). */
   trailingIcon?: ReactNode
+  /** Figma's "With Avatar 🅰️": a 14px avatar between the text and the trailing icon. */
+  avatar?: ReactNode
   /** Figma "🏗️ Height": 32 (default) or 24. */
   size?: ListItemSize
   state?: ListItemWithIconState
   disabled?: boolean
   onClick?: MouseEventHandler<HTMLLIElement>
+  onPointerEnter?: PointerEventHandler<HTMLLIElement>
+  /** The row's id, e.g. so a menu can tell which row the pointer is on. */
+  id?: string
   className?: string
 }
 
@@ -38,10 +43,13 @@ const ListItemWithIcon = forwardRef<HTMLLIElement, ListItemWithIconProps>(functi
     iconContainer = false,
     icon,
     trailingIcon,
+    avatar,
     size = 32,
     state,
     disabled = false,
     onClick,
+    onPointerEnter,
+    id,
     className = '',
   },
   ref,
@@ -54,13 +62,13 @@ const ListItemWithIcon = forwardRef<HTMLLIElement, ListItemWithIconProps>(functi
     ROW_SIZE[size],
     PADDING[size],
     // Figma oddity: this row's hover leaves with "Ease in" too.
-    'transition-colors duration-100 ease-figma-in',
+    'transition-colors duration-100 ease-figma-in in-data-keyboard:duration-0',
     isDisabled ? 'pointer-events-none' : 'cursor-pointer',
     isDisabled
       ? ''
       : resolvedState === 'hover'
         ? 'bg-bg-transparent-light'
-        : 'hover:bg-bg-transparent-light',
+        : 'hover:bg-bg-transparent-light data-active:bg-bg-transparent-light',
     className,
   ].join(' ')
 
@@ -69,10 +77,12 @@ const ListItemWithIcon = forwardRef<HTMLLIElement, ListItemWithIconProps>(functi
   return (
     <li
       ref={ref}
+      id={id}
       role="option"
       aria-selected={false}
       aria-disabled={disabled}
       onClick={disabled ? undefined : onClick}
+      onPointerEnter={disabled ? undefined : onPointerEnter}
       className={classes}
     >
       <ListItemContent
@@ -86,6 +96,14 @@ const ListItemWithIcon = forwardRef<HTMLLIElement, ListItemWithIconProps>(functi
         hover={resolvedState === 'hover'}
         disabled={isDisabled}
       />
+      {avatar ? (
+        <span
+          data-list-item-avatar
+          className="inline-flex size-[14px] shrink-0 items-center justify-center"
+        >
+          {avatar}
+        </span>
+      ) : null}
       <span
         data-list-item-trailing
         className="inline-flex size-[14px] shrink-0 items-center justify-center text-text-light"

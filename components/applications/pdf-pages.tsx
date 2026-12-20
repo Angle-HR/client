@@ -9,6 +9,15 @@ interface PdfPagesProps {
 }
 
 /**
+ * Each page as Figma draws the resume (10670:729599): square corners, a
+ * 0.73px border/Transparent/light line inside and a 0 0.5 1 shadow at 8%
+ * black (not a token in Figma). The line is an inset shadow over the canvas,
+ * as browsers round thin borders to whole pixels.
+ */
+const PAGE_CLASS =
+  'relative shadow-[0_0.5px_1px_0_rgb(0_0_0/0.08)] after:pointer-events-none after:absolute after:inset-0 after:shadow-[inset_0_0_0_0.73px_var(--color-border-transparent-light)]'
+
+/**
  * Draws every page of a PDF onto canvases, the full width of the box. The
  * browser's own PDF viewer is not used, so no toolbar or thumbnails show in
  * any browser, as the design draws the resume.
@@ -42,8 +51,12 @@ function PdfPages({ data, title }: PdfPagesProps): ReactElement {
         canvas.width = viewport.width
         canvas.height = viewport.height
         canvas.style.width = '100%'
+        canvas.className = 'block'
         canvas.setAttribute('aria-label', `${title}, page ${number}`)
-        target.appendChild(canvas)
+        const sheet = window.document.createElement('div')
+        sheet.className = PAGE_CLASS
+        sheet.appendChild(canvas)
+        target.appendChild(sheet)
         const context = canvas.getContext('2d')
         if (context) await page.render({ canvasContext: context, viewport }).promise
       }
@@ -60,7 +73,9 @@ function PdfPages({ data, title }: PdfPagesProps): ReactElement {
       ref={containerRef}
       role="document"
       aria-label={title}
-      className="flex max-h-[640px] w-full flex-col gap-[8px] overflow-y-auto rounded-lg-10 bg-bg-secondary"
+      // Not in Figma, which draws one page: pages are 8px apart. The panel
+      // scrolls, so the resume has no scroll of its own.
+      className="flex w-full flex-col gap-[8px]"
     />
   )
 }

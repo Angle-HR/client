@@ -98,7 +98,7 @@ function BannerLarge({
       aria-atomic="true"
       // The 0.5px stroke is an inset shadow (a 0.5px border would round to a
       // whole pixel). Figma counts it in the layout, so the padding is 8.5px.
-      className={`flex w-[300px] flex-col items-end rounded-lg-10 bg-bg-light p-[8.5px] shadow-[inset_0_0_0_0.5px_var(--color-border-transparent-medium),var(--shadow-md)] ${className}`}
+      className={`flex w-[300px] max-w-full flex-col items-end rounded-lg-10 bg-bg-light p-[8.5px] shadow-[inset_0_0_0_0.5px_var(--color-border-transparent-medium),var(--shadow-md)] ${className}`}
     >
       <div className="flex w-full items-start">
         <div className="flex min-w-0 flex-1 items-start gap-[7px] pt-[5px] pr-[5px] pb-[5px] pl-[3px]">
@@ -112,13 +112,13 @@ function BannerLarge({
             </span>
           ) : null}
           <div className="flex min-w-0 flex-1 flex-col gap-[14px] py-[3px] pl-[3px]">
-            <p className="text-trim-cap-lines text-body-s leading-19_5 font-semibold text-text-primary">
+            <p className="text-trim-cap-lines [overflow-wrap:anywhere] text-body-s leading-19_5 font-semibold text-text-primary">
               {title}
             </p>
             {subText ? (
               // Figma: 240px wide, so under the top row's buttons it runs on past
               // its column; 6px under it.
-              <p className="w-[240px] shrink-0 pb-[6px] text-trim-cap-lines text-body-s leading-19_5 text-text-secondary">
+              <p className="w-[240px] shrink-0 pb-[6px] text-trim-cap-lines [overflow-wrap:anywhere] text-body-s leading-19_5 text-text-secondary">
                 {subText}
               </p>
             ) : null}
@@ -141,8 +141,11 @@ function BannerLarge({
         ) : null}
       </div>
       {secondaryAction || primaryAction ? (
-        // Figma uses the 25px Flow Buttons, drawn 24px tall.
-        <div className="flex gap-[6px] pr-[8px] pb-[8px]">
+        // Figma uses the 25px Flow Buttons, drawn 24px tall. Not in Figma:
+        // buttons too wide for one row wrap onto a second, still on the right,
+        // rather than running out of the banner. (Likewise a word too long for
+        // the title or sub-text breaks instead of running under the buttons.)
+        <div className="flex max-w-full flex-wrap justify-end gap-[6px] pr-[8px] pb-[8px]">
           {secondaryAction ? (
             <FlowButton
               variant="secondary"

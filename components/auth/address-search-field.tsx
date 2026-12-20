@@ -3,12 +3,18 @@
 import { useEffect, useRef, useState } from 'react'
 
 import { ListItemLocation, TextInput } from '@/components/ui'
+import { useDismiss } from '@/components/ui/shared/use-dismiss'
 
 import type { ProductAddressSuggestion } from '@/lib/types'
 
 /** Long enough that a first keystroke doesn't fire a lookup on its own. */
 const MIN_QUERY_LENGTH = 2
 const DEBOUNCE_MS = 300
+/**
+ * The lookup failed (Google refused it, or the network did), as opposed to
+ * finding nothing. Not in Figma.
+ */
+const LOOKUP_FAILED_HINT = "Couldn't load suggestions. Try again, or enter the address manually."
 
 interface AddressSearchFieldProps {
   label: string
@@ -40,6 +46,7 @@ function AddressSearchField({
   const [suggestions, setSuggestions] = useState<ProductAddressSuggestion[]>([])
   const [open, setOpen] = useState(false)
   const [searching, setSearching] = useState(false)
+  const [failed, setFailed] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
   // Only the newest query may write results; a slow earlier one must not win.
   const queryIdRef = useRef(0)
@@ -54,15 +61,22 @@ function AddressSearchField({
       if (query.length < MIN_QUERY_LENGTH) {
         setSuggestions([])
         setSearching(false)
+        setFailed(false)
         return
       }
 
       setSearching(true)
       try {
         const results = await onSearch(query)
-        if (queryIdRef.current === id) setSuggestions(results)
+        if (queryIdRef.current === id) {
+          setSuggestions(results)
+          setFailed(false)
+        }
       } catch {
-        if (queryIdRef.current === id) setSuggestions([])
+        if (queryIdRef.current === id) {
+          setSuggestions([])
+          setFailed(true)
+        }
       } finally {
         if (queryIdRef.current === id) setSearching(false)
       }
@@ -71,22 +85,17 @@ function AddressSearchField({
     return () => window.clearTimeout(timer)
   }, [value, onSearch])
 
-  // A click outside dismisses the list without clearing what they typed.
-  useEffect(() => {
-    if (!open) return
-    const onPointerDown = (event: MouseEvent) => {
-      if (!containerRef.current?.contains(event.target as Node)) setOpen(false)
-    }
-    window.addEventListener('mousedown', onPointerDown)
-    return () => window.removeEventListener('mousedown', onPointerDown)
-  }, [open])
+  // A click outside or Escape dismisses the list without clearing what they typed.
+  useDismiss(open, { inside: [containerRef], onDismiss: () => setOpen(false) })
 
   const hint =
     value.trim().length < MIN_QUERY_LENGTH
       ? 'Type to start searching...'
       : searching
         ? 'Searching...'
-        : 'No matches found'
+        : failed
+          ? LOOKUP_FAILED_HINT
+          : 'No matches found'
 
   return (
     <div ref={containerRef} className="relative flex w-full flex-col">

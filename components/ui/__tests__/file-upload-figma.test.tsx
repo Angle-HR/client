@@ -277,7 +277,7 @@ describe('FileUpload matches Figma (4944:11786)', () => {
     const button = screen.getByRole('button', { name: FILE_UPLOAD.button.label })
     expect(classes(button)).toEqual(expect.arrayContaining(['w-[186px]', 'h-[32px]']))
     expect(button.innerHTML).toContain('arrow-up-tray-solid')
-    expect(classes(container.firstElementChild!)).toContain('gap-[8px]')
+    expect(classes(container.firstElementChild!)).toContain(`gap-${FILE_UPLOAD.button.gap}`)
     expect(button).toHaveAccessibleDescription('PDF only')
   })
 
@@ -411,7 +411,7 @@ describe('ImageUpload matches Figma (4939:50113)', () => {
   it(`Button "${IMAGE_UPLOAD.button.label}" ${IMAGE_UPLOAD.button.gap}px from its label; Small and Medium use photo-upload`, () => {
     const { container, rerender } = render(<ImageUpload size="button" label="Logo" />)
     expect(screen.getByRole('button', { name: IMAGE_UPLOAD.button.label })).toBeInTheDocument()
-    expect(classes(container.firstElementChild!)).toContain('gap-[6px]')
+    expect(classes(container.firstElementChild!)).toContain(`gap-${IMAGE_UPLOAD.button.gap}`)
     rerender(<ImageUpload size="small" label="Logo" />)
     expect(screen.getByRole('button', { name: 'Upload Logo' }).innerHTML).toContain(
       IMAGE_UPLOAD.icon.small,

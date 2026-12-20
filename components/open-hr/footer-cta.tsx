@@ -1,6 +1,6 @@
 import Image from 'next/image'
 
-import { GetStartedButton } from './get-started-button'
+import { GetEarlyAccessButton } from './get-early-access-button'
 
 function FooterCta() {
   return (
@@ -27,7 +27,7 @@ function FooterCta() {
           <h2 className="text-center text-[1.625rem] font-medium tracking-[-0.4px] text-[color:var(--oh-text-primary)] md:text-[2rem] md:tracking-[-0.55px]">
             Built for Founders, Startups &amp; Small Businesses
           </h2>
-          <GetStartedButton size="md" />
+          <GetEarlyAccessButton size="md" />
         </div>
       </div>
     </section>

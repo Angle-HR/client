@@ -2,6 +2,7 @@
 // docs/examples; the source shown in the Code tab is read from the same file.
 import AvatarFallback from './avatar/fallback'
 import AvatarOverview from './avatar/overview'
+import AvatarPairExample from './avatar/pair'
 import AvatarSizes from './avatar/sizes'
 import AvatarStackDensity from './avatar-stack/density'
 import AvatarStackOverview from './avatar-stack/overview'
@@ -32,11 +33,23 @@ import CodeInputValidation from './code-input/validation'
 import DateInputLabels from './date-input/labels'
 import DateInputOverview from './date-input/overview'
 import DateInputSizes from './date-input/sizes'
+import EditableItemAnyControl from './editable-item/any-control'
+import EditableItemControls from './editable-item/controls'
+import EditableItemOverview from './editable-item/overview'
+import EventRowOverview from './event-row/overview'
 import FileUploadImage from './file-upload/image'
 import FileUploadLayouts from './file-upload/layouts'
 import FileUploadOverview from './file-upload/overview'
 import FileUploadProgress from './file-upload/progress'
 import FileUploadSizes from './file-upload/sizes'
+import FilterOverview from './filter/overview'
+import FilterSort from './filter/sort'
+import FilterStatus from './filter/status'
+import FloatingInputFilter from './floating-input/filter'
+import FloatingInputOpening from './floating-input/opening'
+import FloatingInputOverview from './floating-input/overview'
+import FloatingInputScrolling from './floating-input/scrolling'
+import FloatingInputSearchExample from './floating-input/search'
 import FlowButtonAttached from './flow-button/attached'
 import FlowButtonLoading from './flow-button/loading'
 import FlowButtonOverview from './flow-button/overview'
@@ -50,14 +63,17 @@ import IconButtonCounter from './icon-button/counter'
 import IconButtonOverview from './icon-button/overview'
 import IconButtonSizes from './icon-button/sizes'
 import IconButtonVariants from './icon-button/variants'
+import IconContainerOverview from './icon-container/overview'
 import LabelButtonOverview from './label-button/overview'
 import LabelButtonWithIcons from './label-button/with-icons'
+import LinearScaleOverview from './linear-scale/overview'
 import ListItemCustomIllustration from './list-item/custom-illustration'
 import ListItemOverview from './list-item/overview'
 import ListItemProd from './list-item/prod'
 import ListItemRadio from './list-item/radio'
 import ListItemSizes from './list-item/sizes'
 import ListItemTypes from './list-item/types'
+import ListItemPermissionOverview from './list-item-permission/overview'
 import ModalDestructive from './modal/destructive'
 import ModalOverview from './modal/overview'
 import ModalPicker from './modal/picker'
@@ -66,11 +82,17 @@ import NotificationDivider from './notification/divider'
 import NotificationOverview from './notification/overview'
 import OTPInputOverview from './otp-input/overview'
 import OTPInputValidation from './otp-input/validation'
+import PageTitleOverview from './page-title/overview'
 import RadioButtonLabelPosition from './radio-button/label-position'
 import RadioButtonOverview from './radio-button/overview'
 import RadioButtonSizes from './radio-button/sizes'
 import RichTextAction from './rich-text/action'
 import RichTextOverview from './rich-text/overview'
+import SegmentedControlCounters from './segmented-control/counters'
+import SegmentedControlDividers from './segmented-control/dividers'
+import SegmentedControlNotAToggle from './segmented-control/not-a-toggle'
+import SegmentedControlOverview from './segmented-control/overview'
+import SegmentedControlTwoOptions from './segmented-control/two-options'
 import SelectionLabels from './selection/labels'
 import SelectionMultiple from './selection/multiple'
 import SelectionOverview from './selection/overview'
@@ -81,6 +103,12 @@ import SkeletonOverview from './skeleton/overview'
 import SkeletonSizes from './skeleton/sizes'
 import SlotsOverview from './slots/overview'
 import SlotsScrollable from './slots/scrollable'
+import StatusOverview from './status/overview'
+import StatusSmall from './status/small'
+import StatusSubtext from './status/subtext'
+import TableCompose from './table/compose'
+import TableOverview from './table/overview'
+import TablePicker from './table/picker'
 import TabsJobsBar from './tabs/jobs-bar'
 import TabsOverview from './tabs/overview'
 import TabsWithoutCounters from './tabs/without-counters'
@@ -91,6 +119,7 @@ import TextAreaAction from './text-area/action'
 import TextAreaOverview from './text-area/overview'
 import TextAreaToolbar from './text-area/toolbar'
 import TextAreaValidation from './text-area/validation'
+import TextButtonBlue from './text-button/blue'
 import TextButtonIconsAvatar from './text-button/icons-avatar'
 import TextButtonOverview from './text-button/overview'
 import TextButtonSizes from './text-button/sizes'
@@ -101,8 +130,14 @@ import TextInputOverview from './text-input/overview'
 import TextInputPassword from './text-input/password'
 import TextInputSizes from './text-input/sizes'
 import TextInputValidation from './text-input/validation'
+import TimeInputOverview from './time-input/overview'
+import TimeInputStep from './time-input/step'
+import TimeInputWithoutButton from './time-input/without-button'
 import ToggleOverview from './toggle/overview'
 import ToggleSizes from './toggle/sizes'
+import TooltipIconButtons from './tooltip/icon-buttons'
+import TooltipLarge from './tooltip/large'
+import UserChipOverview from './user-chip/overview'
 
 import type { ComponentType } from 'react'
 
@@ -137,6 +172,7 @@ const EXAMPLES: Record<string, ComponentType> = {
   'radio-button/sizes': RadioButtonSizes,
   'avatar/fallback': AvatarFallback,
   'avatar/overview': AvatarOverview,
+  'avatar/pair': AvatarPairExample,
   'avatar/sizes': AvatarSizes,
   'avatar-stack/density': AvatarStackDensity,
   'avatar-stack/overview': AvatarStackOverview,
@@ -151,12 +187,39 @@ const EXAMPLES: Record<string, ComponentType> = {
   'toggle/sizes': ToggleSizes,
   'label-button/overview': LabelButtonOverview,
   'label-button/with-icons': LabelButtonWithIcons,
+  'text-button/blue': TextButtonBlue,
   'text-button/icons-avatar': TextButtonIconsAvatar,
   'calendar/min': CalendarMin,
   'calendar/overview': CalendarOverview,
   'date-input/labels': DateInputLabels,
   'date-input/overview': DateInputOverview,
   'date-input/sizes': DateInputSizes,
+  'time-input/overview': TimeInputOverview,
+  'user-chip/overview': UserChipOverview,
+  'list-item-permission/overview': ListItemPermissionOverview,
+  'time-input/step': TimeInputStep,
+  'time-input/without-button': TimeInputWithoutButton,
+  'editable-item/any-control': EditableItemAnyControl,
+  'editable-item/controls': EditableItemControls,
+  'editable-item/overview': EditableItemOverview,
+  'icon-container/overview': IconContainerOverview,
+  'linear-scale/overview': LinearScaleOverview,
+  'page-title/overview': PageTitleOverview,
+  'tooltip/icon-buttons': TooltipIconButtons,
+  'tooltip/large': TooltipLarge,
+  'filter/overview': FilterOverview,
+  'filter/sort': FilterSort,
+  'filter/status': FilterStatus,
+  'floating-input/filter': FloatingInputFilter,
+  'floating-input/opening': FloatingInputOpening,
+  'floating-input/overview': FloatingInputOverview,
+  'floating-input/scrolling': FloatingInputScrolling,
+  'floating-input/search': FloatingInputSearchExample,
+  'segmented-control/counters': SegmentedControlCounters,
+  'segmented-control/dividers': SegmentedControlDividers,
+  'segmented-control/not-a-toggle': SegmentedControlNotAToggle,
+  'segmented-control/overview': SegmentedControlOverview,
+  'segmented-control/two-options': SegmentedControlTwoOptions,
   'selection/labels': SelectionLabels,
   'selection/multiple': SelectionMultiple,
   'selection/overview': SelectionOverview,
@@ -186,11 +249,18 @@ const EXAMPLES: Record<string, ComponentType> = {
   'sidebar/states': SidebarStates,
   'skeleton/overview': SkeletonOverview,
   'skeleton/sizes': SkeletonSizes,
+  'status/overview': StatusOverview,
+  'status/small': StatusSmall,
+  'status/subtext': StatusSubtext,
+  'table/compose': TableCompose,
+  'table/overview': TableOverview,
+  'table/picker': TablePicker,
   'slots/overview': SlotsOverview,
   'slots/scrollable': SlotsScrollable,
   'tabs/jobs-bar': TabsJobsBar,
   'tabs/overview': TabsOverview,
   'tabs/without-counters': TabsWithoutCounters,
+  'event-row/overview': EventRowOverview,
   'file-upload/overview': FileUploadOverview,
   'file-upload/sizes': FileUploadSizes,
   'file-upload/layouts': FileUploadLayouts,

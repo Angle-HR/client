@@ -46,5 +46,5 @@ function locationLabel(
   return timezone
 }
 
-export { previewJobFrom }
+export { locationLabel, previewJobFrom }
 export type { PreviewJob }

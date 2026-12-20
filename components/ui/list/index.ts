@@ -58,3 +58,6 @@ export type {
 
 export { ScrollContainer } from './scrollbar'
 export type { ScrollContainerProps } from './scrollbar'
+
+export { ListItemPermission } from './list-item-permission'
+export type { ListItemPermissionProps, PermissionStatus } from './list-item-permission'

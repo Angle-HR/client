@@ -1,3 +1,15 @@
+/**
+ * One path segment. Ids and tokens arrive in links people can edit (an invite,
+ * an offer, a careers page), and a "/", "?" or "#" in one would point the
+ * request, with the session's cookies, at another endpoint. Encoded, a value
+ * stays one segment. "." and ".." are refused: URLs resolve them even when
+ * percent-encoded. Real ids (UUIDs, url-safe tokens) come out unchanged.
+ */
+function seg(value: string): string {
+  if (value === '.' || value === '..') throw new Error('Not a valid id')
+  return encodeURIComponent(value)
+}
+
 const ENDPOINTS = {
   countries: () => '/countries',
   auth: {
@@ -12,7 +24,7 @@ const ENDPOINTS = {
     forgotPassword: () => '/auth/forgot-password',
     resetPassword: () => '/auth/reset-password',
     me: () => '/auth/me',
-    invite: (token: string) => `/auth/invite/${token}`,
+    invite: (token: string) => `/auth/invite/${seg(token)}`,
     acceptInvite: () => '/auth/accept-invite',
     totpEnroll: () => '/auth/totp/enroll',
     totpConfirm: () => '/auth/totp/confirm',
@@ -24,70 +36,78 @@ const ENDPOINTS = {
   jobs: {
     list: () => '/jobs',
     counts: () => '/jobs/counts',
-    one: (id: string) => `/jobs/${id}`,
+    one: (id: string) => `/jobs/${seg(id)}`,
     /** pause, resume, close, reopen, archive, to-draft, withdraw or publish. */
-    transition: (id: string, action: string) => `/jobs/${id}/${action}`,
+    transition: (id: string, action: string) => `/jobs/${seg(id)}/${seg(action)}`,
     bulk: () => '/jobs/bulk',
     export: () => '/jobs/export',
-    duplicate: (id: string) => `/jobs/${id}/duplicate`,
-    details: (id: string) => `/jobs/${id}/details`,
-    members: (id: string) => `/jobs/${id}/members`,
-    preview: (id: string) => `/jobs/${id}/preview`,
+    duplicate: (id: string) => `/jobs/${seg(id)}/duplicate`,
+    details: (id: string) => `/jobs/${seg(id)}/details`,
+    members: (id: string) => `/jobs/${seg(id)}/members`,
+    preview: (id: string) => `/jobs/${seg(id)}/preview`,
     /** The compliance check: a dry run of publishing, nothing is written. */
-    publishCheck: (id: string) => `/jobs/${id}/publish-check`,
+    publishCheck: (id: string) => `/jobs/${seg(id)}/publish-check`,
     /** Publishes the job. Also reachable as the `publish` transition. */
-    publish: (id: string) => `/jobs/${id}/publish`,
-    applicationForm: (id: string) => `/jobs/${id}/application-form`,
-    compliance: (id: string) => `/jobs/${id}/compliance`,
-    complianceGate: (id: string, gateId: string) => `/jobs/${id}/compliance/${gateId}`,
-    disqualificationRules: (id: string) => `/jobs/${id}/disqualification-rules`,
-    markets: (id: string) => `/jobs/${id}/markets`,
-    shareKit: (id: string) => `/jobs/${id}/share-kit`,
-    dismissDuplicates: (id: string) => `/jobs/${id}/duplicates/dismiss`,
-    applications: (id: string) => `/jobs/${id}/applications`,
-    application: (id: string, appId: string) => `/jobs/${id}/applications/${appId}`,
+    publish: (id: string) => `/jobs/${seg(id)}/publish`,
+    applicationForm: (id: string) => `/jobs/${seg(id)}/application-form`,
+    compliance: (id: string) => `/jobs/${seg(id)}/compliance`,
+    complianceGate: (id: string, gateId: string) => `/jobs/${seg(id)}/compliance/${seg(gateId)}`,
+    disqualificationRules: (id: string) => `/jobs/${seg(id)}/disqualification-rules`,
+    markets: (id: string) => `/jobs/${seg(id)}/markets`,
+    shareKit: (id: string) => `/jobs/${seg(id)}/share-kit`,
+    dismissDuplicates: (id: string) => `/jobs/${seg(id)}/duplicates/dismiss`,
+    applications: (id: string) => `/jobs/${seg(id)}/applications`,
+    application: (id: string, appId: string) => `/jobs/${seg(id)}/applications/${seg(appId)}`,
     applicationFile: (id: string, appId: string, fileId: string) =>
-      `/jobs/${id}/applications/${appId}/files/${fileId}`,
-    applicationReview: (id: string, appId: string) => `/jobs/${id}/applications/${appId}/review`,
-    applicationStatus: (id: string, appId: string) => `/jobs/${id}/applications/${appId}/status`,
-    stages: (id: string) => `/jobs/${id}/stages`,
-    stagesOrder: (id: string) => `/jobs/${id}/stages/order`,
-    stage: (id: string, stageId: string) => `/jobs/${id}/stages/${stageId}`,
-    applicationStage: (id: string, appId: string) => `/jobs/${id}/applications/${appId}/stage`,
-    bulkStage: (id: string) => `/jobs/${id}/applications/bulk/stage`,
-    applicationNotes: (id: string, appId: string) => `/jobs/${id}/applications/${appId}/notes`,
+      `/jobs/${seg(id)}/applications/${seg(appId)}/files/${seg(fileId)}`,
+    applicationReview: (id: string, appId: string) =>
+      `/jobs/${seg(id)}/applications/${seg(appId)}/review`,
+    applicationStatus: (id: string, appId: string) =>
+      `/jobs/${seg(id)}/applications/${seg(appId)}/status`,
+    stages: (id: string) => `/jobs/${seg(id)}/stages`,
+    stagesOrder: (id: string) => `/jobs/${seg(id)}/stages/order`,
+    stage: (id: string, stageId: string) => `/jobs/${seg(id)}/stages/${seg(stageId)}`,
+    applicationStage: (id: string, appId: string) =>
+      `/jobs/${seg(id)}/applications/${seg(appId)}/stage`,
+    bulkStage: (id: string) => `/jobs/${seg(id)}/applications/bulk/stage`,
+    applicationNotes: (id: string, appId: string) =>
+      `/jobs/${seg(id)}/applications/${seg(appId)}/notes`,
     applicationNote: (id: string, appId: string, noteId: string) =>
-      `/jobs/${id}/applications/${appId}/notes/${noteId}`,
-    applicationTags: (id: string, appId: string) => `/jobs/${id}/applications/${appId}/tags`,
-    applicationFollow: (id: string, appId: string) => `/jobs/${id}/applications/${appId}/follow`,
+      `/jobs/${seg(id)}/applications/${seg(appId)}/notes/${seg(noteId)}`,
+    applicationTags: (id: string, appId: string) =>
+      `/jobs/${seg(id)}/applications/${seg(appId)}/tags`,
+    applicationFollow: (id: string, appId: string) =>
+      `/jobs/${seg(id)}/applications/${seg(appId)}/follow`,
     applicationActivity: (id: string, appId: string) =>
-      `/jobs/${id}/applications/${appId}/activity`,
-    applicationEmails: (id: string, appId: string) => `/jobs/${id}/applications/${appId}/emails`,
+      `/jobs/${seg(id)}/applications/${seg(appId)}/activity`,
+    applicationEmails: (id: string, appId: string) =>
+      `/jobs/${seg(id)}/applications/${seg(appId)}/emails`,
     applicationEmail: (id: string, appId: string, messageId: string) =>
-      `/jobs/${id}/applications/${appId}/emails/${messageId}`,
+      `/jobs/${seg(id)}/applications/${seg(appId)}/emails/${seg(messageId)}`,
     applicationEmailPreview: (id: string, appId: string) =>
-      `/jobs/${id}/applications/${appId}/emails/preview`,
+      `/jobs/${seg(id)}/applications/${seg(appId)}/emails/preview`,
     applicationAttachments: (id: string, appId: string) =>
-      `/jobs/${id}/applications/${appId}/email-attachments`,
+      `/jobs/${seg(id)}/applications/${seg(appId)}/email-attachments`,
     applicationAttachment: (id: string, appId: string, attachmentId: string) =>
-      `/jobs/${id}/applications/${appId}/email-attachments/${attachmentId}`,
+      `/jobs/${seg(id)}/applications/${seg(appId)}/email-attachments/${seg(attachmentId)}`,
     applicationInterviews: (id: string, appId: string) =>
-      `/jobs/${id}/applications/${appId}/interviews`,
+      `/jobs/${seg(id)}/applications/${seg(appId)}/interviews`,
     applicationInterview: (id: string, appId: string, interviewId: string) =>
-      `/jobs/${id}/applications/${appId}/interviews/${interviewId}`,
-    applicationOffers: (id: string, appId: string) => `/jobs/${id}/applications/${appId}/offers`,
+      `/jobs/${seg(id)}/applications/${seg(appId)}/interviews/${seg(interviewId)}`,
+    applicationOffers: (id: string, appId: string) =>
+      `/jobs/${seg(id)}/applications/${seg(appId)}/offers`,
     applicationOffer: (id: string, appId: string, offerId: string) =>
-      `/jobs/${id}/applications/${appId}/offers/${offerId}`,
+      `/jobs/${seg(id)}/applications/${seg(appId)}/offers/${seg(offerId)}`,
   },
   /** No sign-in. The id is the job's `public_id`. */
   public: {
-    job: (publicId: string) => `/public/jobs/${publicId}`,
-    applications: (publicId: string) => `/public/jobs/${publicId}/applications`,
-    uploads: (publicId: string) => `/public/jobs/${publicId}/uploads`,
-    offer: (token: string) => `/public/offers/${token}`,
-    offerSign: (token: string) => `/public/offers/${token}/sign`,
-    offerDecline: (token: string) => `/public/offers/${token}/decline`,
-    offerDocument: (token: string) => `/public/offers/${token}/document`,
+    job: (publicId: string) => `/public/jobs/${seg(publicId)}`,
+    applications: (publicId: string) => `/public/jobs/${seg(publicId)}/applications`,
+    uploads: (publicId: string) => `/public/jobs/${seg(publicId)}/uploads`,
+    offer: (token: string) => `/public/offers/${seg(token)}`,
+    offerSign: (token: string) => `/public/offers/${seg(token)}/sign`,
+    offerDecline: (token: string) => `/public/offers/${seg(token)}/decline`,
+    offerDocument: (token: string) => `/public/offers/${seg(token)}/document`,
   },
   organization: {
     agreements: () => '/organization/agreements',
@@ -104,13 +124,13 @@ const ENDPOINTS = {
     settings: () => '/hiring/settings',
     applicantSettings: () => '/hiring/applicant-settings',
     tags: () => '/hiring/tags',
-    tag: (id: string) => `/hiring/tags/${id}`,
+    tag: (id: string) => `/hiring/tags/${seg(id)}`,
     disqualificationReasons: () => '/hiring/disqualification-reasons',
     emailTemplates: () => '/hiring/email-templates',
-    emailTemplate: (id: string) => `/hiring/email-templates/${id}`,
+    emailTemplate: (id: string) => `/hiring/email-templates/${seg(id)}`,
     emailSettings: () => '/hiring/email-settings',
     offerTemplates: () => '/hiring/offer-templates',
-    offerTemplate: (id: string) => `/hiring/offer-templates/${id}`,
+    offerTemplate: (id: string) => `/hiring/offer-templates/${seg(id)}`,
     myInterviews: () => '/hiring/interviews/mine',
     people: () => '/hiring/people',
     catalog: () => '/hiring/catalog',
@@ -118,9 +138,9 @@ const ENDPOINTS = {
     timezones: () => '/hiring/timezones',
     skills: () => '/hiring/skills',
     templates: () => '/hiring/templates',
-    template: (id: string) => `/hiring/templates/${id}`,
-    templateDuplicate: (id: string) => `/hiring/templates/${id}/duplicate`,
-    templateExport: (id: string) => `/hiring/templates/${id}/export`,
+    template: (id: string) => `/hiring/templates/${seg(id)}`,
+    templateDuplicate: (id: string) => `/hiring/templates/${seg(id)}/duplicate`,
+    templateExport: (id: string) => `/hiring/templates/${seg(id)}/export`,
   },
   onboarding: {
     profile: () => '/onboarding/profile',

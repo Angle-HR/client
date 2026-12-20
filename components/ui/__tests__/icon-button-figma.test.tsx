@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 import { IconButton, type IconButtonVariant } from '../button'
 import { ICON_BUTTON_FIGMA, type IconStateSpec } from '../button/icon-button.figma'
+import { ICON_BUTTON_TOOLTIP } from '../tooltip/tooltip.figma'
 
 import { expectedClasses, missingTokens, type States } from './figma-spec'
 
@@ -82,6 +83,49 @@ describe('Icon Button matches Figma', () => {
       'font-semibold',
       'bg-bg-btn-blue-pri-focus',
       'text-text-inverted',
+    )
+  })
+})
+
+describe("Icon Button's Show Tooltip matches Figma", () => {
+  const cls = (el: Element | null) => (el?.getAttribute('class') ?? '').split(/\s+/)
+
+  it('has no tooltip unless asked', () => {
+    render(<IconButton icon={icon} aria-label="Close" />)
+    expect(screen.getByRole('button').querySelector('[data-size]')).toBeNull()
+  })
+
+  it(`Tool tip, ${ICON_BUTTON_TOOLTIP.size}, ${ICON_BUTTON_TOOLTIP.direction}: centred, its box ${ICON_BUTTON_TOOLTIP.gap}px above the button, on hover only`, () => {
+    render(<IconButton icon={icon} aria-label="Close dialog" tooltip="Close" />)
+    // The tooltip is hidden from AT, so the name is still the aria-label.
+    const button = screen.getByRole('button', { name: 'Close dialog' })
+    expect(cls(button)).toContain('group/icon-button')
+    const tip = button.querySelector('[data-size]')!
+    expect(tip.getAttribute('data-size')).toBe(ICON_BUTTON_TOOLTIP.size)
+    expect(tip.getAttribute('data-direction')).toBe(ICON_BUTTON_TOOLTIP.direction)
+    expect(tip.textContent).toBe('Close')
+    const place = tip.parentElement!
+    expect(place.getAttribute('aria-hidden')).toBe('true')
+    expect(cls(place)).toEqual(
+      expect.arrayContaining([
+        'pointer-events-none',
+        'absolute',
+        // 100% is inside the 1px border, so the gap is measured from the border.
+        `bottom-[calc(100%+1px+${ICON_BUTTON_TOOLTIP.gap}px)]`,
+        'left-1/2',
+        '-translate-x-1/2',
+        // Figma's Hover: 100ms, ease in on the way in, ease out on the way out.
+        'opacity-0',
+        'transition-opacity',
+        'duration-100',
+        'ease-figma-out',
+        'group-hover/icon-button:opacity-100',
+        'group-hover/icon-button:ease-figma-in',
+        // Figma's Pressed and Disabled have no tooltip; press takes 50ms.
+        'group-active/icon-button:opacity-0',
+        'group-active/icon-button:duration-[50ms]',
+        'group-disabled/icon-button:hidden',
+      ]),
     )
   })
 })

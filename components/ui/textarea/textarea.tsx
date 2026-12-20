@@ -80,7 +80,7 @@ const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(function Textare
   const helper = hasError ? errorText : showHelper ? helperText : undefined
 
   return (
-    <div className={`flex flex-col gap-[6px] ${className}`}>
+    <div className={`flex flex-col gap-6 ${className}`}>
       {showLabel && label ? (
         <LabelWrapper label={label} required={required} htmlFor={fieldId} id={labelId} />
       ) : null}

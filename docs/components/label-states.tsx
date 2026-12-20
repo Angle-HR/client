@@ -1,8 +1,12 @@
 // The field label's variants, drawn from label-wrapper.figma.ts. Each cell is
 // the real LabelWrapper.
+import { MaskIcon } from '@/components/ui/icons'
 import { LabelWrapper } from '@/components/ui/input/label-wrapper'
+import { LABEL_FIGMA } from '@/components/ui/input/label-wrapper.figma'
 
 import { StateTable } from './state-table'
+
+const chevron = <MaskIcon src={LABEL_FIGMA.icon.defaultSrc} size={LABEL_FIGMA.icon.size} />
 
 function LabelStates() {
   const rows = [
@@ -11,6 +15,13 @@ function LabelStates() {
       cells: [
         <LabelWrapper key="a" label="Full name" />,
         <LabelWrapper key="b" label="Full name" required />,
+      ],
+    },
+    {
+      label: 'with icon',
+      cells: [
+        <LabelWrapper key="a" label="Past (1)" icon={chevron} />,
+        <LabelWrapper key="b" label="Past (1)" icon={chevron} required />,
       ],
     },
     {
@@ -37,7 +48,7 @@ function LabelStates() {
     <StateTable
       columns={['Optional', 'Required']}
       rows={rows}
-      caption="Figma's label-wrapper: the field label (tertiary) and Prod (primary, for questions in forms candidates fill in), each with and without Required."
+      caption="Figma's label-wrapper: the field label (tertiary), with Figma's default icon, and Prod (primary, for questions in forms candidates fill in), each with and without Required."
     />
   )
 }

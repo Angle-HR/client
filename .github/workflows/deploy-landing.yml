@@ -1,6 +1,7 @@
-# Publishes the marketing page at `/` and the legal pages (/terms, /privacy-policy, /privacy; the `(open-hr)` routes,
+# Publishes the waitlist page at `/`, /success, /survey and the legal pages (/terms, /privacy-policy, /privacy; the `(open-hr)` routes,
 # built by scripts/build-landing.mjs as a static export) to the landing bucket in the production AWS account, which
-# serves tryopenhr.com. The page makes no API calls; its buttons link to the app at APP_URL. Independent of deploy-staging.yml,
+# serves tryopenhr.com. The waitlist form and survey post to the waitlist Worker (lib/waitlist/api.ts; the optional
+# WAITLIST_API_URL variable overrides its address). Independent of deploy-staging.yml,
 # which ships the app image to ECS.
 #
 # Infra: Angle-HR/infra envs/landing. The role below trusts this repo's `staging` branch only (no GitHub environment,
@@ -38,11 +39,11 @@ jobs:
 
       - run: npm ci
 
-      - name: Build landing page and legal pages
+      - name: Build waitlist and legal pages
         run: npm run build:landing
         env:
           NEXT_PUBLIC_GA_ID: ${{ secrets.NEXT_PUBLIC_GA_ID }}
-          APP_URL: ${{ vars.APP_URL || 'https://staging.tryopenhr.com' }}
+          NEXT_PUBLIC_WAITLIST_API_URL: ${{ vars.WAITLIST_API_URL }}
 
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4

@@ -3,10 +3,10 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useEffect } from 'react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
-import { z } from 'zod'
 
 import { AccountTypePicker } from '@/components/auth/account-type-picker'
 import { ArrowRightIcon } from '@/components/auth/icons'
+import { businessAccountSchema, individualAccountSchema } from '@/components/auth/schemas'
 import {
   CountryFlag,
   FlowButton,
@@ -18,28 +18,14 @@ import { useCountries, useCompanyRoles } from '@/lib/queries'
 
 import type { AccountType } from '@/components/auth/onboarding-options'
 import type { Country } from '@/lib/types'
+import type * as z from 'zod/mini'
 
 function flagCodeFor(country: Pick<Country, 'icon_key' | 'slug'>): string {
   return country.icon_key?.replace(/^flag-/, '') || country.slug
 }
 
-const individualSchema = z.object({
-  firstName: z.string().trim().min(1, 'Please enter your first name.'),
-  lastName: z.string().trim().min(1, 'Please enter your last name.'),
-  countryId: z.string().min(1, 'Please select your country.'),
-})
-
-const businessSchema = z.object({
-  businessName: z.string().trim().min(1, 'Please enter your legal business name.'),
-  // Decides which business identification number the next step asks for, so it
-  // has to be captured here.
-  countryId: z.string().min(1, 'Select a country of residence'),
-  legalFullName: z.string().trim().min(1, 'Please enter your legal full name.'),
-  roleId: z.string().min(1, 'Please select your role.'),
-})
-
-type IndividualValues = z.infer<typeof individualSchema>
-type BusinessValues = z.infer<typeof businessSchema>
+type IndividualValues = z.infer<typeof individualAccountSchema>
+type BusinessValues = z.infer<typeof businessAccountSchema>
 
 interface StepAccountTypeProps {
   accountType?: AccountType
@@ -53,11 +39,16 @@ interface StepAccountTypeProps {
   onAccountTypeChange: (type: AccountType) => void
   onIndividualContinue: (values: IndividualValues) => void | Promise<void>
   onBusinessContinue: (values: BusinessValues) => void | Promise<void>
+  /** Answers already saved, shown again when someone comes back to this step. */
+  individualDefaults?: Partial<IndividualValues>
+  businessDefaults?: Partial<BusinessValues>
 }
 
 function StepAccountType({
   accountType,
   submitting = false,
+  individualDefaults,
+  businessDefaults,
   onDisplayNameChange,
   onAccountTypeChange,
   onIndividualContinue,
@@ -79,6 +70,7 @@ function StepAccountType({
 
         {accountType === 'individual' ? (
           <IndividualProfileForm
+            defaults={individualDefaults}
             submitting={submitting}
             onDisplayNameChange={onDisplayNameChange}
             onContinue={onIndividualContinue}
@@ -86,6 +78,7 @@ function StepAccountType({
         ) : null}
         {accountType === 'business' ? (
           <BusinessProfileForm
+            defaults={businessDefaults}
             submitting={submitting}
             onDisplayNameChange={onDisplayNameChange}
             onContinue={onBusinessContinue}
@@ -97,10 +90,12 @@ function StepAccountType({
 }
 
 function IndividualProfileForm({
+  defaults,
   onContinue,
   submitting,
   onDisplayNameChange,
 }: {
+  defaults?: Partial<IndividualValues>
   onContinue: (values: IndividualValues) => void | Promise<void>
   submitting?: boolean
   onDisplayNameChange?: (name: string) => void
@@ -112,8 +107,12 @@ function IndividualProfileForm({
     handleSubmit,
     formState: { errors, isSubmitting },
   } = useForm<IndividualValues>({
-    resolver: zodResolver(individualSchema),
-    defaultValues: { firstName: '', lastName: '', countryId: '' },
+    resolver: zodResolver(individualAccountSchema),
+    defaultValues: {
+      firstName: defaults?.firstName ?? '',
+      lastName: defaults?.lastName ?? '',
+      countryId: defaults?.countryId ?? '',
+    },
   })
 
   const firstName = useWatch({ control, name: 'firstName' })
@@ -181,10 +180,12 @@ function IndividualProfileForm({
 }
 
 function BusinessProfileForm({
+  defaults,
   onContinue,
   submitting,
   onDisplayNameChange,
 }: {
+  defaults?: Partial<BusinessValues>
   onContinue: (values: BusinessValues) => void | Promise<void>
   submitting?: boolean
   onDisplayNameChange?: (name: string) => void
@@ -197,8 +198,13 @@ function BusinessProfileForm({
     handleSubmit,
     formState: { errors, isSubmitting },
   } = useForm<BusinessValues>({
-    resolver: zodResolver(businessSchema),
-    defaultValues: { businessName: '', countryId: '', legalFullName: '', roleId: '' },
+    resolver: zodResolver(businessAccountSchema),
+    defaultValues: {
+      businessName: defaults?.businessName ?? '',
+      countryId: defaults?.countryId ?? '',
+      legalFullName: defaults?.legalFullName ?? '',
+      roleId: defaults?.roleId ?? '',
+    },
   })
 
   const businessName = useWatch({ control, name: 'businessName' })

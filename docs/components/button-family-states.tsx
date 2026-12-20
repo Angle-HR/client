@@ -18,6 +18,7 @@ import {
 import { ICON_BUTTON_FIGMA } from '@/components/ui/button/icon-button.figma'
 import { LABEL_BUTTON_FIGMA } from '@/components/ui/button/label-button.figma'
 import {
+  TEXT_BUTTON_ACCENT,
   TEXT_BUTTON_FIGMA,
   TEXT_BUTTON_LAYOUT,
   TEXT_BUTTON_SHARED,
@@ -28,7 +29,11 @@ import { MaskIcon } from '@/components/ui/icons'
 
 import { StateTable } from './state-table'
 
-import type { TextButtonSize, TextButtonUnderline } from '@/components/ui/button/text-button'
+import type {
+  TextButtonAccent,
+  TextButtonSize,
+  TextButtonUnderline,
+} from '@/components/ui/button/text-button'
 import type { CSSProperties } from 'react'
 
 const STATES = ['rest', 'hover', 'pressed', 'focus', 'disabled'] as const
@@ -97,15 +102,20 @@ function IconButtonStates() {
 
 function TextButtonStates() {
   const F = TEXT_BUTTON_FIGMA
-  const colour = (state: State, underline: TextButtonUnderline) =>
-    state === 'rest' ? F.rest[underline] : F[state]
+  const colour = (state: State, underline: TextButtonUnderline, accent: TextButtonAccent) =>
+    accent === 'blue' && (state === 'rest' || state === 'hover')
+      ? TEXT_BUTTON_ACCENT.blue[state]
+      : state === 'rest'
+        ? F.rest[underline]
+        : F[state]
   const pinned = (
     state: State,
     underline: TextButtonUnderline,
     wrapped: boolean,
+    accent: TextButtonAccent,
   ): CSSProperties | undefined => {
     if (state === 'rest' || state === 'disabled') return undefined
-    const style: CSSProperties = { color: `var(--${colour(state, underline)})` }
+    const style: CSSProperties = { color: `var(--${colour(state, underline, accent)})` }
     if (TEXT_BUTTON_UNDERLINE[underline][state]) {
       style.textDecorationLine = 'underline'
       style.textUnderlineOffset = TEXT_BUTTON_UNDERLINE_STYLE.offset
@@ -114,28 +124,34 @@ function TextButtonStates() {
       style.backgroundColor = `var(--${TEXT_BUTTON_SHARED.wrapped.hoverBg})`
     return style
   }
-  // Figma oddity: at md and lg the left icon stays primary grey on press and focus.
-  const leftIcon = (size: TextButtonSize, state: State) => {
-    const keep = (size === 'md' || size === 'lg') && (state === 'pressed' || state === 'focus')
-    return (
-      <span
-        className="inline-flex"
-        style={keep ? { color: `var(--${F.leftIconPressedFocusMdLg})` } : undefined}
-      >
-        <MaskIcon
-          src="/dashboard/icons/arrow-left-outline.svg"
-          size={TEXT_BUTTON_LAYOUT[size].leftIcon}
-        />
-      </span>
-    )
-  }
-  const rows = [
+  // The icon takes the label's colour in every state (Figma keeps it grey at md and lg on
+  // press and focus; the code doesn't).
+  const leftIcon = (size: TextButtonSize) => (
+    <MaskIcon
+      src="/dashboard/icons/arrow-left-outline.svg"
+      size={TEXT_BUTTON_LAYOUT[size].leftIcon}
+    />
+  )
+  const rows: {
+    label: string
+    size: TextButtonSize
+    underline: TextButtonUnderline
+    wrapped: boolean
+    accent?: TextButtonAccent
+  }[] = [
     ...(['xs', 'sm', 'md', 'lg'] as const).map((size) => ({
       label: size,
       size,
       underline: 'hover' as TextButtonUnderline,
       wrapped: false,
     })),
+    {
+      label: 'md · blue',
+      size: 'md' as const,
+      underline: 'hover' as TextButtonUnderline,
+      wrapped: false,
+      accent: 'blue' as const,
+    },
     {
       label: 'md · never',
       size: 'md' as const,
@@ -167,11 +183,12 @@ function TextButtonStates() {
             size={row.size}
             underline={row.underline}
             wrapped={row.wrapped}
-            iconLeft={leftIcon(row.size, state)}
+            accent={row.accent}
+            iconLeft={leftIcon(row.size)}
             disabled={state === 'disabled'}
             tabIndex={-1}
             aria-hidden
-            style={pinned(state, row.underline, row.wrapped)}
+            style={pinned(state, row.underline, row.wrapped, row.accent ?? 'default')}
           >
             View details
           </TextButton>

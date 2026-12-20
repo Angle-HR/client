@@ -45,7 +45,8 @@ const SKELETON_SHIMMER = {
 /**
  * Side-bar/Item's loading row: 27px tall, 7px corners, padding 5px top and
  * bottom and 8px each side, so the bar is 17px tall. Open, it fills the row;
- * collapsed, the row is 29px wide and the bar 13px.
+ * collapsed, the bar is 13px. Not in Figma, whose collapsed row is 29px: it
+ * matches the rail's 33px items, 10px each side (sidebar.figma.ts).
  */
 const SKELETON_SIDEBAR_ITEM = {
   height: 27,
@@ -53,7 +54,8 @@ const SKELETON_SIDEBAR_ITEM = {
   paddingY: 5,
   paddingX: 8,
   bar: { height: 17, collapsedWidth: 13 },
-  collapsedWidth: 29,
+  collapsedWidth: 33,
+  collapsedPaddingX: 10,
 } as const
 
 /** Navigation/Section Label's loading row: a 48 × 13 bar, 4px in from the left of a 28px row. */

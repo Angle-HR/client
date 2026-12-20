@@ -1,10 +1,12 @@
 'use client'
 
-import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { useId, useRef, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 
 import { IconButton } from '../button/icon-button'
 import { MaskIcon } from '../icons/mask-icon'
+import { useDismiss } from '../shared/use-dismiss'
+import { useFocusTrap } from '../shared/use-focus-trap'
 import { Overlay } from '../sidebar/overlay'
 
 interface ModalProps {
@@ -26,6 +28,8 @@ interface ModalProps {
   gap?: ModalGap
   /** The card's padding. Figma uses 18 on most modals. */
   padding?: ModalPadding
+  /** Where focus starts when it opens, such as a form's first field. The dialog itself by default. */
+  initialFocus?: RefObject<HTMLElement | null>
 }
 
 type ModalWidth = 400 | 500 | 584 | 661 | 700 | 820
@@ -74,47 +78,17 @@ function Modal({
   titleAccent = 'default',
   gap = 28,
   padding = 18,
+  initialFocus,
 }: ModalProps): ReactNode {
   const titleId = useId()
   const panelRef = useRef<HTMLDivElement>(null)
 
-  useEffect(() => {
-    if (!open) return
-    const previouslyFocused = document.activeElement as HTMLElement | null
-    panelRef.current?.focus()
+  // Focus moves in, stays in, and goes back on close.
+  useFocusTrap(panelRef, open, () => initialFocus?.current)
 
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
-        // An open dropdown inside the dialog gets the first Escape.
-        if (panelRef.current?.querySelector('[aria-expanded="true"]')) return
-        // Stop other Escape handlers (e.g. clearing a selection) from also
-        // firing for the same key press.
-        event.stopPropagation()
-        onClose()
-        return
-      }
-      if (event.key !== 'Tab') return
-      const focusable = panelRef.current?.querySelectorAll<HTMLElement>(
-        'button:not([disabled]), [href], input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])',
-      )
-      if (!focusable || focusable.length === 0) return
-      const first = focusable[0]
-      const last = focusable[focusable.length - 1]
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault()
-        last?.focus()
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault()
-        first?.focus()
-      }
-    }
-
-    document.addEventListener('keydown', handleKeyDown, true)
-    return () => {
-      document.removeEventListener('keydown', handleKeyDown, true)
-      previouslyFocused?.focus()
-    }
-  }, [open, onClose])
+  // Escape closes it, once any menu opened inside it has closed (a menu
+  // opened later takes Escape first). The overlay takes the presses outside.
+  useDismiss(open, { outsidePress: false, onDismiss: onClose })
 
   if (!open || typeof document === 'undefined') return null
 
@@ -129,14 +103,21 @@ function Modal({
         tabIndex={-1}
         className={`relative z-50 flex max-w-full flex-col rounded-lg-12 bg-bg-primary pb-[3px] outline-none ${WIDTHS[width]}`}
       >
-        <div className="flex h-[42px] shrink-0 items-center justify-between">
+        {/* Not in Figma: a title too long for one line wraps and the bar grows
+            (12px above and below, so one line still centres in Figma's 42px). */}
+        <div className="flex min-h-[42px] shrink-0 items-center justify-between">
           <h2
             id={titleId}
-            className={`flex items-center gap-[2px] text-body-s leading-19_5 font-medium ${TITLE_ACCENTS[titleAccent]}`}
+            className={`flex min-w-0 items-start gap-[2px] py-[12px] text-body-s leading-19_5 font-medium ${TITLE_ACCENTS[titleAccent]}`}
           >
             {icon}
-            {/* Figma trims the title to cap height and centres the capitals in the bar. */}
-            <span className="text-trim-cap">{title}</span>
+            {/* Figma trims the title to cap height and centres the capitals in the bar.
+                Beside the 14px icon, the first line sits centred on it. */}
+            <span
+              className={`min-w-0 text-trim-cap-lines [overflow-wrap:anywhere] ${icon ? 'pt-[calc((14px-0.727em)/2)]' : ''}`}
+            >
+              {title}
+            </span>
           </h2>
           <span className="flex h-full items-center px-[10px]">
             <IconButton

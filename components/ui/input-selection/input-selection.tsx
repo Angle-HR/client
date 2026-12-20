@@ -17,6 +17,7 @@ import { ListItemDefault } from '../list/list-item-default'
 import { ListItemMultiSelect } from '../list/list-item-multi-select'
 import { ListItemSelected } from '../list/list-item-selected'
 import { Divider } from '../notification/divider'
+import { useDismiss } from '../shared/use-dismiss'
 import { Slots } from '../slots/slots'
 import { Chip } from '../tags/chip'
 import { Tag } from '../tags/tag'
@@ -202,21 +203,11 @@ function InputSelection({
     return () => clearTimeout(timeout)
   }, [open, instant])
 
-  useEffect(() => {
-    if (!open) return
-    function onDocClick(e: MouseEvent) {
-      if (wrapperRef.current && !wrapperRef.current.contains(e.target as Node)) setOpen(false)
-    }
-    function onKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') openList(false, true)
-    }
-    document.addEventListener('mousedown', onDocClick)
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('mousedown', onDocClick)
-      document.removeEventListener('keydown', onKey)
-    }
-  }, [open])
+  // Escape closes it at once; a press outside lets it fade.
+  useDismiss(open, {
+    inside: [wrapperRef],
+    onDismiss: (reason) => (reason === 'escape' ? openList(false, true) : setOpen(false)),
+  })
 
   function commit(next: string | string[]) {
     if (controlledValue === undefined) setInternalValue(next)
@@ -301,7 +292,7 @@ function InputSelection({
   return (
     <div
       ref={wrapperRef}
-      className={`relative flex flex-col gap-[6px] ${className}`}
+      className={`relative flex flex-col gap-6 ${className}`}
       onPointerDownCapture={() => (pointerDown.current = true)}
       onPointerUpCapture={() => (pointerDown.current = false)}
       // Tabbing on to another control closes the list, as a click outside does.
@@ -405,7 +396,7 @@ function InputSelection({
           shadow="medium"
           scrollable
           // Figma's floating list is inset 5px, a pixel more than a tight slot.
-          className={`absolute z-10 left-0 right-0 max-h-[249px] [&>div:first-child]:p-[5px]! transition-[opacity,transform] ease-out-strong motion-reduce:scale-100 ${dropUp ? 'bottom-full mb-[4px] origin-bottom' : 'top-full mt-[4px] origin-top'} ${visible ? 'opacity-100 scale-100 duration-150' : 'opacity-0 scale-[0.96] duration-100'}`}
+          className={`absolute z-10 left-0 right-0 max-h-[249px] [&>div:first-child]:p-[5px]! transition-[opacity,scale] ease-out-strong motion-reduce:scale-100 ${dropUp ? 'bottom-full mb-[4px] origin-bottom' : 'top-full mt-[4px] origin-top'} ${visible ? 'opacity-100 scale-100 duration-150' : 'pointer-events-none opacity-0 scale-[0.96] duration-100'}`}
         >
           {listSearchPlaceholder ? (
             // Edge to edge across the list's 5px inset, with a hairline under it.

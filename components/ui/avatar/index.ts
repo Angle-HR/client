@@ -15,3 +15,6 @@ export type { NotificationBadgeProps, BadgeSize } from './notification-badge'
 
 export { CountryFlag } from './country-flag'
 export type { CountryFlagProps } from './country-flag'
+
+export { UserChip } from './user-chip'
+export type { UserChipOrder, UserChipProps, UserChipState } from './user-chip'

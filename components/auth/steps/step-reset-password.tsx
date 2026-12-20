@@ -3,31 +3,14 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { z } from 'zod'
 
 import { ArrowRightIcon, EyeIcon, EyeOffIcon } from '@/components/auth/icons'
+import { resetPasswordSchema } from '@/components/auth/schemas'
 import { BannerSmall, FlowButton, IconButton, TextInput } from '@/components/ui'
 
-const PASSWORD_HINT = 'Password must be at least 8 characters and include both letters and numbers.'
+import type * as z from 'zod/mini'
 
-const passwordRule = z
-  .string()
-  .min(1, PASSWORD_HINT)
-  .refine((value) => value.length >= 8 && /[A-Za-z]/.test(value) && /\d/.test(value), {
-    message: PASSWORD_HINT,
-  })
-
-const resetSchema = z
-  .object({
-    password: passwordRule,
-    confirmPassword: z.string().min(1, 'Please confirm your password.'),
-  })
-  .refine((values) => values.password === values.confirmPassword, {
-    message: 'Passwords do not match',
-    path: ['confirmPassword'],
-  })
-
-type ResetPasswordValues = z.infer<typeof resetSchema>
+type ResetPasswordValues = z.infer<typeof resetPasswordSchema>
 
 interface StepResetPasswordProps {
   submitting?: boolean
@@ -51,7 +34,7 @@ function StepResetPassword({
     handleSubmit,
     formState: { errors },
   } = useForm<ResetPasswordValues>({
-    resolver: zodResolver(resetSchema),
+    resolver: zodResolver(resetPasswordSchema),
     defaultValues: { password: '', confirmPassword: '' },
   })
 

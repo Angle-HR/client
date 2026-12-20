@@ -9,16 +9,26 @@ import './globals.css'
 
 const inter = Inter({
   subsets: ['latin'],
-  weight: ['400', '500', '600'],
-  variable: '--font-sans',
+  // No `weight`: the variable font, so Figma's in-between weights (450, 550)
+  // render as drawn instead of snapping to 500 or 600.
+  // Not --font-sans: typography.css sets that on :root, which would replace
+  // this list and drop next/font's size-matched "Inter Fallback". The tokens
+  // read these instead.
+  variable: '--font-inter',
   display: 'swap',
 })
 
 const firaCode = Fira_Code({
   subsets: ['latin'],
   weight: ['400', '500'],
-  variable: '--font-mono',
+  // Not read by the tokens: next/font's stand-in for Fira Code is Arial, which
+  // isn't monospaced, so code would rewrap when Fira Code arrives.
+  // typography.css names "Fira Code" and falls back to the system monospace
+  // font, which has the same character width.
+  variable: '--font-fira-code',
   display: 'swap',
+  // Only code samples use it, so it loads when one is on the page, not on sign-in.
+  preload: false,
 })
 
 export const metadata: Metadata = {

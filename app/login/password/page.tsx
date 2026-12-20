@@ -1,6 +1,5 @@
 'use client'
 
-import axios from 'axios'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 
@@ -12,7 +11,9 @@ import {
 } from '@/components/auth/steps/step-login-password'
 import { useLoginEmail } from '@/components/auth/use-flow-storage'
 import {
+  apiStatus,
   applyApiError,
+  codeWaitMessage,
   formatWait,
   getApiError,
   getApiErrorDetails,
@@ -20,6 +21,7 @@ import {
 } from '@/lib/api-error'
 import { landAfterLogin, setLoginOtpSession, setVerificationSession } from '@/lib/auth-session'
 import { useLogin, useRequestLoginOtp } from '@/lib/mutations'
+import { useCountdown } from '@/lib/use-countdown'
 
 import type { AuthSignupData } from '@/lib/types'
 
@@ -29,6 +31,10 @@ function LoginPasswordPage() {
   const requestLoginOtp = useRequestLoginOtp()
   const email = useLoginEmail()
   const [formError, setFormError] = useState<string>()
+  // Seconds left before another email code can be asked for. The message counts
+  // down with it and goes when it reaches 0 (Not in Figma).
+  const [codeWait, setCodeWait] = useCountdown(0)
+  const shownError = formError ?? (codeWait > 0 ? codeWaitMessage(codeWait) : undefined)
 
   // Reached directly, with no email captured upstream — send them back to start.
   // Reads storage rather than the hook value: on a fresh page load the first
@@ -41,6 +47,7 @@ function LoginPasswordPage() {
   async function handleSignIn(values: LoginPasswordValues) {
     setLoginEmail(values.email)
     setFormError(undefined)
+    setCodeWait(0)
 
     try {
       // Either a session or a TOTP challenge; landAfterLogin notes whichever
@@ -55,7 +62,7 @@ function LoginPasswordPage() {
       const details = getApiErrorDetails(err)
 
       // Valid credentials but unverified email → resume verification.
-      if (axios.isAxiosError(err) && err.response?.status === 403) {
+      if (apiStatus(err) === 403) {
         const sessionId =
           typeof details?.verification_session_id === 'string'
             ? details.verification_session_id
@@ -110,17 +117,18 @@ function LoginPasswordPage() {
 
   async function handleEmailCode() {
     setFormError(undefined)
+    setCodeWait(0)
     try {
       const session = await requestLoginOtp.mutateAsync({ email })
       setLoginOtpSession(session)
       router.push('/login/verify')
     } catch (err) {
       const retryAfter = getRetryAfterSeconds(err)
-      setFormError(
-        retryAfter
-          ? `Please wait ${formatWait(retryAfter)} before requesting another code.`
-          : applyApiError(err),
-      )
+      if (retryAfter) {
+        setCodeWait(retryAfter)
+        return
+      }
+      setFormError(applyApiError(err))
     }
   }
 
@@ -132,7 +140,7 @@ function LoginPasswordPage() {
     <LoginShell footer={<LoginLegalFooter />}>
       <StepLoginPassword
         defaultEmail={email}
-        formError={formError}
+        formError={shownError}
         submitting={login.isPending}
         onSignIn={handleSignIn}
         onEmailCode={handleEmailCode}

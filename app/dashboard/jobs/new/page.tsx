@@ -5,15 +5,16 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 
 import { DashboardIcon } from '@/components/dashboard/nav-config'
-import { JobDetailsForm } from '@/components/jobs/create/job-details-form'
+import { JobDetailsForm, SectionRule } from '@/components/jobs/create/job-details-form'
 import { JobFlowHeader } from '@/components/jobs/create/job-flow-header'
 import { SaveTemplateModal } from '@/components/jobs/create/save-template-modal'
 import { ChooseTemplateModal } from '@/components/jobs/create/start-modals'
 import { JobToast } from '@/components/jobs/job-toast'
-import { BannerSmall, Button, Divider, ListItemToggle, TextButton } from '@/components/ui'
+import { BannerSmall, Button, ListItemToggle, TextButton } from '@/components/ui'
 import { apiMessage } from '@/lib/jobs/api'
 import { EMPTY_DRAFT, validateDraft } from '@/lib/jobs/draft'
 import { draftErrorsFrom, draftFromView, draftToBody } from '@/lib/jobs/draft-api'
+import { openJobPreview } from '@/lib/jobs/job-preview'
 import {
   useDepartments,
   useHiringCatalog,
@@ -31,6 +32,22 @@ import type { JobToastState } from '@/components/jobs/job-toast'
 import type { AiAccess } from '@/lib/jobs/ai-description'
 import type { DraftErrors, JobDraft } from '@/lib/jobs/draft'
 import type { TemplateDetails } from '@/lib/jobs/templates'
+
+/**
+ * The form column: 693px with 40px padding, its blocks Gap/2xl-40 (40px)
+ * apart as in Figma. From 1240px wide, where the tips show beside it:
+ * - Gap/3xl-44 (44px) apart (not in Figma, which only has the 40px frame).
+ * - Centred with its tips (not in Figma, whose 1280px frame starts it at the
+ *   left). What shows runs from the form's text (40px in) to the end of the
+ *   tips' text (983px in), 943px, so the column's left edge sits at
+ *   (width − 943px) / 2 − 40px = (width − 1023px) / 2, never below 0.
+ * The widths are in rem (693px = 43.3125rem, 1023px = 63.9375rem) and the
+ * gaps are tokens, so from 1600px wide the page grows with its text
+ * (globals.css, "Wide screens").
+ */
+const FORM_LAYOUT =
+  'flex w-[43.3125rem] max-w-full flex-col gap-40 p-40 ' +
+  'min-[1240px]:ml-[max(0px,calc((100%_-_63.9375rem)/2))] min-[1240px]:gap-44'
 
 /**
  * The "Job details" form, in its three uses. Figma: 8973:613907 for the form,
@@ -233,18 +250,24 @@ function NewJobPage() {
       <JobFlowHeader
         current="Job details"
         mode={mode}
+        jobId={jobId}
         onSave={() => void save(false)}
         saveDisabled={locked}
+        // The preview shows the details as typed, saved or not.
+        onPreview={() => openJobPreview(jobId ?? created?.id ?? null, { draft })}
       />
 
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      {/* `relative` makes this scroll area the box absolutely placed things
+          inside it are measured from, so nothing in the step can poke out
+          below it and make the dashboard card scroll as well. */}
+      <div className="relative min-h-0 flex-1 overflow-y-auto">
         <form
           noValidate
           onSubmit={(event) => {
             event.preventDefault()
             void save(true)
           }}
-          className="flex w-[693px] max-w-full flex-col gap-[40px] p-[40px]"
+          className={FORM_LAYOUT}
         >
           {locked ? (
             <BannerSmall state="info" outline={false} showCloseButton={false}>
@@ -288,7 +311,7 @@ function NewJobPage() {
           </div>
 
           <div className="flex w-[488px] max-w-full flex-col gap-[16px]">
-            <h1 className="-my-[9px] text-[21.1px] leading-[33.1px] font-semibold text-text-primary">
+            <h1 className="-my-[9px] text-subtitle-l leading-[33.1px] font-semibold text-text-primary">
               About the role
             </h1>
             <p className="-my-[5px] text-body-xs leading-19_2 font-medium text-text-secondary">
@@ -296,9 +319,7 @@ function NewJobPage() {
             </p>
           </div>
 
-          <div className="flex h-[4px] shrink-0 items-center">
-            <Divider />
-          </div>
+          <SectionRule />
 
           <JobDetailsForm
             draft={draft}
@@ -323,19 +344,24 @@ function NewJobPage() {
           {/* One block in the design: the toggle, then the actions 10px below. */}
           <div className="flex flex-col items-start gap-[10px] pt-[10px] pb-[32px]">
             {mode === 'create' ? (
-              <ListItemToggle
-                mainText="Save as template"
-                // The design sets this row flush with the form edge, at its own width.
-                className="w-[138px]! px-0!"
-                checked={draft.saveAsTemplate}
-                // Switching it on asks for the template's details; they are
-                // saved from that dialog, and cancelling switches it back off.
-                onChange={(saveAsTemplate) => {
-                  change({ saveAsTemplate })
-                  if (saveAsTemplate) setSavingTemplate(true)
-                  else setPendingTemplate(null)
-                }}
-              />
+              // The row hugs its text (138px in Figma) rather than fixing 138px,
+              // so "Save as template" stays whole when the browser's font
+              // renders a pixel or two wider than Figma's.
+              <div className="w-fit">
+                <ListItemToggle
+                  mainText="Save as template"
+                  // Flush with the form edge: Figma's unpadded row.
+                  padded={false}
+                  checked={draft.saveAsTemplate}
+                  // Switching it on asks for the template's details; they are
+                  // saved from that dialog, and cancelling switches it back off.
+                  onChange={(saveAsTemplate) => {
+                    change({ saveAsTemplate })
+                    if (saveAsTemplate) setSavingTemplate(true)
+                    else setPendingTemplate(null)
+                  }}
+                />
+              </div>
             ) : null}
             <div className="flex gap-[12px]">
               <Button

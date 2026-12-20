@@ -72,7 +72,9 @@ const ListItemMultiSelect = forwardRef<HTMLLIElement, ListItemMultiSelectProps>(
       'group/list-item flex w-full items-center gap-[8px] px-[6px] cursor-pointer',
       ROW_SIZE[size],
       ROW_MOTION,
-      state === 'hover' ? 'bg-bg-transparent-light' : 'hover:bg-bg-transparent-light',
+      state === 'hover'
+        ? 'bg-bg-transparent-light'
+        : 'hover:bg-bg-transparent-light data-active:bg-bg-transparent-light',
       className,
     ].join(' ')
 

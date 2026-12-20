@@ -17,7 +17,6 @@ function DashboardPage() {
     return (
       <DashboardErrorState
         kind={offline ? 'connection' : 'unknown'}
-        onContactSupport={() => router.push('/login/help')}
         onRetry={() => void me.refetch()}
       />
     )
@@ -36,6 +35,7 @@ function DashboardPage() {
   return (
     <WelcomeEmptyState
       verification={verification}
+      loading={me.isPending}
       onCreateJob={() => router.push('/dashboard/jobs')}
     />
   )

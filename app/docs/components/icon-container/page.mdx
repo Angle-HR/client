@@ -1,0 +1,77 @@
+import { AvatarIconStates } from '@/docs/components/avatar-icon-states'
+import { Example } from '@/docs/components/example'
+import { FigmaReference } from '@/docs/components/figma-reference'
+import { PropsTable } from '@/docs/components/props-table'
+
+export const metadata = { title: 'Icon container' }
+
+# Icon container
+
+Holds an icon or an avatar at one of five set sizes, either bare or on a faint rounded square. It's Figma's "avatar/Icon or avatar container". Use it wherever a row starts with an icon or an avatar, so they line up at the same size: list items, uploaded files, the company selector.
+
+<Example name="icon-container/overview" />
+
+```tsx
+import { AvatarIcon } from '@/components/ui/avatar'
+```
+
+## Using it
+
+Pass the icon as a `MaskIcon`, or an `Avatar`, at the content size for that size (below). It doesn't resize what you give it.
+
+```tsx
+<AvatarIcon size="sm" wrapped>
+  <MaskIcon src="/dashboard/icons/briefcase-outline.svg" size={14} />
+</AvatarIcon>
+
+<AvatarIcon type="avatar" size="md" wrapped>
+  <Avatar size={20} circular={false} text="AL" colour="blue" />
+</AvatarIcon>
+```
+
+An icon is drawn in text/Tetiary. An avatar keeps its own colours.
+
+## Variants
+
+<AvatarIconStates />
+
+| Size  | Figma    | Icon | Avatar | Wrapped icon      | Wrapped avatar    |
+| ----- | -------- | ---- | ------ | ----------------- | ----------------- |
+| `xxs` | XX-Small | 12px | 12px   | 14px, 1px in, 5px | 14px, 1px in, 4px |
+| `xs`  | X-Small  | 13px | 14px   | 15px, 1px in, 5px | 16px, 1px in, 4px |
+| `sm`  | Small    | 14px | 16px   | 24px, 5px in, 7px | 24px, 4px in, 7px |
+| `md`  | Medium   | 20px | 20px   | 32px, 6px in, 7px | 32px, 6px in, 7px |
+| `lg`  | Large    | 24px | 24px   | 40px, 8px in, 7px | 40px, 8px in, 7px |
+
+Wrapped lists the square's size, the padding round the content, then the corners. The content is centred, and the square clips anything bigger.
+
+| Colour                  | Light    | Dark     |
+| ----------------------- | -------- | -------- |
+| bg/Transparent/light    | black 4% | white 6% |
+| text/Tetiary (the icon) | #999     | #818181  |
+
+There's no stroke, shadow or motion.
+
+## Figma oddities, kept
+
+- At X-Small, a wrapped icon is 15px (a 13px icon) but a wrapped avatar is 16px (a 14px avatar). At every other size both types are the same size wrapped.
+- An unwrapped X-Small icon is a 12px box with the 13px icon centred in it, half a pixel over each edge.
+- At XX-Small and X-Small, the wrapped corners are 5px round an icon but 4px round an avatar.
+
+## Accessibility
+
+It's a plain box with no role. If the icon or avatar repeats the text next to it, hide it with `aria-hidden`. If it stands on its own, name it: give the `Avatar` an `aria-label`, or the container an `aria-label` and `role="img"`.
+
+## Props
+
+<PropsTable of="AvatarIcon" />
+
+## Figma
+
+<FigmaReference
+  src="/docs/figma/icon-container.png"
+  href="https://www.figma.com/design/7jCMwDng7HF5g7F3tGXf0E/Open-HR?node-id=1085-25568"
+  taken="30 Nov 2026"
+  alt="avatar/Icon or avatar container in Figma: in five sizes from smallest to largest, a grey ellipsis icon and a square green L avatar, each bare and on a faint grey rounded square."
+  width={249}
+/>

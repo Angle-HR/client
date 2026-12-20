@@ -123,13 +123,14 @@ function ListItemStates() {
         </Cell>
       )),
     })),
-    {
-      label: 'Toggle · padded, flush',
-      divider: true,
+    ...(['right', 'left'] as const).map((position, i) => ({
+      label: `Toggle ${position} · padded, flush`,
+      divider: i === 0,
       cells: SIZES.map((size) => (
         <div key={size} className="flex w-[214px] flex-col py-[4px]">
           <ListItemToggle
             size={size}
+            togglePosition={position}
             mainText="List item"
             subText="Sub text"
             icon={icon(size)}
@@ -137,6 +138,7 @@ function ListItemStates() {
           />
           <ListItemToggle
             size={size}
+            togglePosition={position}
             padded={false}
             mainText="List item"
             subText="Sub text"
@@ -145,7 +147,7 @@ function ListItemStates() {
           />
         </div>
       )),
-    },
+    })),
   ]
   const radioRows = (['rest', 'hover', 'selected', 'disabled'] as const).map((state, i) => ({
     label: state,

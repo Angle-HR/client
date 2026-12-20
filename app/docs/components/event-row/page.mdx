@@ -1,0 +1,105 @@
+import { DoDont, Guideline } from '@/docs/components/do-dont'
+import { EventRowStates } from '@/docs/components/event-row-states'
+import { Example } from '@/docs/components/example'
+import { FigmaReference } from '@/docs/components/figma-reference'
+import { PropsTable } from '@/docs/components/props-table'
+
+export const metadata = { title: 'Event row' }
+
+# Event row
+
+A scheduled event or interview. Click the row to see where it is, who's coming and what it's about. Click anywhere on it again to close it.
+
+<Example name="event-row/overview" />
+
+```tsx
+import { EventRow } from '@/components/ui/event-row'
+```
+
+## Layout
+
+| Part      | Value                                                                                                           |
+| --------- | --------------------------------------------------------------------------------------------------------------- |
+| Row       | 60px tall, 8px padding, 12px corners. No fill at rest; bg/Transparent/lighter on hover and when open            |
+| Date tile | 44px, 7px corners, bg/secondary with a 0.5px border. Month 10px, day 15.9px, both Semibold, 7px apart           |
+| Title     | 14px Semibold, 7px from the tile. Ends in "…" when it's too long                                                |
+| Line      | 12px Regular, 10px under the title: the day, the time, the length and a small [Status](/docs/components/status) |
+| Buttons   | Wrapped 12px [Text Buttons](/docs/components/text-button): Join meeting, Edit and ⋮                             |
+| Details   | Under a divider, 52px in: 120px labels, 7px from their values                                                   |
+| Attendees | [User chips](/docs/components/user-chip), 8px apart, with a 12px reply badge on the avatar                      |
+| Menu      | A 190px [Floating input](/docs/components/floating-input), 5px under ⋮                                          |
+
+## Date and status
+
+<EventRowStates />
+
+- The line starts with **Today**, **Tomorrow**, the weekday, or the full date in another year.
+- The length is worked out from the start and end.
+- Times are read in `timeZone`, or the browser's zone without it.
+
+## Motion
+
+Nothing moves until you click or point, and every animation can be reversed halfway.
+
+| What         | How                                                                                                                             |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| Hover        | The fill fades over 100ms                                                                                                       |
+| Open         | The height grows over 150ms. The details fade in and rise 4px over 120ms, each row 15ms after the last, so both finish together |
+| Close        | The height shrinks over 120ms and the details fade out together over 80ms                                                       |
+| Join meeting | Fades out of the header in 80ms as it appears in the details, and back in 120ms. Its space stays, so nothing shifts             |
+| Menu         | Grows out of ⋮ from 97% over 150ms, and fades out over 100ms                                                                    |
+
+With reduced motion on, the row opens at once and only the fades stay.
+
+**Figma oddities, copied as they are:**
+
+- The details start 52px in, 1px to the right of the title.
+- Join meeting is 13px in the details, beside 12px text.
+
+**Figma slips, not copied:**
+
+- The sample calls 11:45am to 1:00pm "1hr 30 min"; it's 1hr 15 min.
+- "Copy meeting Link" has a stray capital.
+- Cancel event's icon is 14px, where the other two are 13px.
+
+**Not in Figma, kept in code:**
+
+- All the motion above, except the buttons' own hover.
+- With keyboard focus the row gets the hover fill and a 1px blue ring.
+- Under 560px the buttons move below the text, on the right, and the labels narrow to 80px. Under 480px the buttons line up with the title, ⋮ moves to the top right, and Edit slides into Join meeting's place when the row opens.
+
+## Usage
+
+<DoDont>
+  <Guideline kind="do">
+    Leave out what doesn't apply. A button or menu row only shows when you pass its handler.
+  </Guideline>
+  <Guideline kind="dont">
+    Use it for past activity with nothing to open or do; use a list item.
+  </Guideline>
+</DoDont>
+
+The menu opens inside the row, so don't put rows in a box that clips what overflows it.
+
+Copying the link, sending the reminder and cancelling are up to you. Confirm before cancelling, and say when a link is copied.
+
+## Accessibility
+
+- The title is the button that opens the row, and it says whether the row is open.
+- Clicking the open details closes them too. Links still work, and selecting text to copy doesn't close the row.
+- Closed details are out of the tab order and hidden from screen readers.
+- ⋮ opens on its list: arrow keys move, Enter picks, Escape closes and returns to ⋮.
+- Each attendee's reply is read out as well as shown by the badge.
+
+## Props
+
+<PropsTable of="EventRow" />
+
+## Figma
+
+<FigmaReference
+  src="/docs/figma/event-row.png"
+  href="https://www.figma.com/design/7jCMwDng7HF5g7F3tGXf0E/Open-HR?node-id=12347-101925"
+  taken="13 Dec 2026"
+  alt="The event row in Figma: at rest, on hover, open with its details, and with its menu open."
+/>

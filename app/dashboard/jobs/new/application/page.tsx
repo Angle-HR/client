@@ -19,6 +19,7 @@ import {
   formToApi,
 } from '@/lib/jobs/application-form'
 import { previewJobFrom } from '@/lib/jobs/application-preview'
+import { openJobPreview } from '@/lib/jobs/job-preview'
 import { useApplicationForm, useHiringMe, useJob } from '@/lib/queries'
 import { queryKeys } from '@/lib/query-keys'
 import { requests } from '@/lib/requests'
@@ -127,19 +128,24 @@ function ApplicationFormPage() {
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
-      {/* Save as draft and Save & continue both save the form. Preview has no screen yet. */}
+      {/* Save as draft and Save & continue both save the form. Preview shows the questions as edited. */}
       <JobFlowHeader
         current="Application form"
         mode="create"
+        jobId={jobId}
         onSave={() => void save()}
         saveDisabled={saveDisabled}
+        onPreview={() => openJobPreview(jobId, form ? { form } : {})}
       />
 
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      {/* `relative` makes this scroll area the box absolutely placed things
+          inside it are measured from, so nothing in the step can poke out
+          below it and make the dashboard card scroll as well. */}
+      <div className="relative min-h-0 flex-1 overflow-y-auto">
         <div className="flex min-h-full">
-          <div className="w-[640px] max-w-full shrink-0 p-[40px]">
+          <div className="w-[40rem] max-w-full shrink-0 p-40">
             {locked ? (
-              <div className="pb-[24px]">
+              <div className="pb-24">
                 <BannerSmall state="info" outline={false} showCloseButton={false}>
                   This job has been published, so its application form can no longer be changed.
                   Candidates apply with the form it was published with.
@@ -159,7 +165,7 @@ function ApplicationFormPage() {
             ) : null}
           </div>
           {/* Figma 9270:375985: the phone preview sits beside the form on wide screens only. */}
-          <aside className="ml-[95px] hidden w-[283px] shrink-0 pt-[80px] xl:block">
+          <aside className="ml-[5.9375rem] hidden w-[283px] shrink-0 pt-[5rem] xl:block">
             <ApplicationPreview
               job={previewJob}
               questions={form?.questions ?? []}

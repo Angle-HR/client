@@ -16,12 +16,14 @@ const SIDEBAR_EASE = {
 
 /**
  * The whole sidebar. Open: 220 wide, padding 12 top and bottom, 8 each side,
- * 8px between the nav, the CTA and the footer. Closed: 52 wide, 40px apart.
+ * 8px between the nav, the CTA and the footer. Closed: 60 wide, 40px apart.
+ * Not in Figma, whose closed frame is 52 wide: the designer's rail (16 Dec
+ * 2026) is 49 wide, 8px either side of its 33px items, as the open sidebar has.
  * Inside the nav: the selector 24px above the items, groups 13px apart, and
  * 2px between items (also between the two top links).
  */
 const SIDEBAR = {
-  width: { open: 220, closed: 52 },
+  width: { open: 220, closed: 49 },
   paddingY: 12,
   paddingX: 8,
   gap: { open: 8, closed: 40 },
@@ -34,8 +36,9 @@ const SIDEBAR = {
 
 /**
  * Side-bar/Item: 27px tall, 7px corners, padding 7 top and bottom and 8 each
- * side, 8px between parts. Open it fills the 204px column; closed it hugs to
- * 29px. A 13px icon, then the label in Body/S Medium (13/19.5), then a Tag 6px
+ * side, 8px between parts. Open it fills the 204px column; closed it is 33px,
+ * with 10px each side of the icon. Not in Figma, which hugs to 29px (8px each
+ * side): the designer added 2px each side on the rail (16 Dec 2026). A 13px icon, then the label in Body/S Medium (13/19.5), then a Tag 6px
  * after the label ("Show Tag", off in the mockups), then the notification.
  * Text and icon share one colour.
  */
@@ -47,7 +50,9 @@ const SIDEBAR_ITEM = {
   gap: 8,
   tagGap: 6,
   icon: 13,
-  collapsedWidth: 29,
+  collapsedWidth: 33,
+  /** Closed only: the icon sits this much further in, so 10px each side. */
+  collapsedInset: 2,
   font: { size: 13, lineHeight: 19.5, weight: 'medium' },
   states: {
     rest: { bg: null, text: 'text-secondary' },
@@ -76,51 +81,18 @@ const SIDEBAR_ITEM = {
 
 /**
  * The closed item's label on hover: "Tool tip" Size=Small, Direction=Left
- * (9233:462982). Tool tip was rebuilt on 29 Nov 2026 from the "Union" drawn on
- * the Components page (11659:473530): in all 8 variants the box and its arrow
- * are one shape (Background > Shape, a union of Box and Arrow), so the stroke
- * runs round both with no line where they meet. The box is 22px tall (Small's
- * minimum height) with 6px corners; the arrow, 5.69px deep, points left from
- * the 10px of straight edge between the two left corners and curves into
- * them. bg/black (#171717, #222 dark), a 0.5px inside stroke in
- * border/Transparent/light (black 4%, white 6% dark), mitred.
- * It sits 34px from the item's left and 2px down, padding 8 each side, Body/S
- * Medium in text/inverted-white, with "general shadow/small". It fades with
- * the item's hover: 50ms.
+ * (9233:462982), drawn by the Tooltip component (tooltip.figma.ts has its
+ * shape, box, text and colours). It sits 34px from the item's left and 2px
+ * down, so the box's left edge is 34px in and the arrow's tip 5.69px before
+ * it. It fades with the item's hover: 50ms, ease in on the way in and ease
+ * out on the way out.
  */
 const SIDEBAR_TOOLTIP = {
   offset: { left: 34, top: 2 },
-  height: 22,
-  radius: 6,
-  paddingX: 8,
-  bg: 'bg-black',
-  text: 'text-inverted',
-  stroke: { token: 'border-transparent-light', weight: 0.5, align: 'inside', join: 'miter' },
-  /** Tool tip's two drop shadows, drawn round the whole shape. */
-  shadow: ['0_2px_4px_#00000014', '0_0_4px_#00000005'],
-  outline: {
-    node: '11659:473530',
-    /** How far the arrow reaches left of the box. */
-    arrowWidth: 5.694,
-    /**
-     * Figma's path for the left end, from the bottom edge round the arrow to
-     * the top edge. The box's right end is two 6px corners, placed by width.
-     */
-    left: 'H11.694C8.527 22 5.934 19.546 5.71 16.437C5.689 16.147 5.671 15.854 5.575 15.581C5.371 15.002 5.021 14.483 4.558 14.075L3.755 13.369C3.483 13.13 3.191 12.917 2.881 12.73L0 11 3.347 8.99 4.357 8.199C4.957 7.73 5.393 7.086 5.607 6.361C5.677 6.124 5.691 5.875 5.706 5.628C5.898 2.488 8.505 0 11.693 0',
-  },
+  size: 'small',
+  direction: 'left',
+  fade: 50,
 } as const
-
-/**
- * The tooltip's outline for a box `boxWidth` wide (padding included): the
- * Union's left end, then straight edges to two 6px corners on the right.
- * In the SVG's own coordinates, which start at the arrow's tip.
- */
-function sidebarTooltipOutline(boxWidth: number) {
-  const { height: h, radius: r, outline } = SIDEBAR_TOOLTIP
-  const right = Math.max(boxWidth, 2 * r) + outline.arrowWidth
-  const x = (n: number) => Math.round(n * 1000) / 1000
-  return `M11.693 0H${x(right - r)}A${r} ${r} 0 0 1 ${x(right)} ${r}V${h - r}A${r} ${r} 0 0 1 ${x(right - r)} ${h}${outline.left}Z`
-}
 
 /**
  * Side-bar/Title: a 28px row, 7px corners on hover only (the fill). Body/xS
@@ -172,7 +144,8 @@ const SIDEBAR_COMPANY_ITEM = {
   paddingX: 8,
   gap: 8,
   nameGap: 2,
-  avatar: 14,
+  /** Square, not round: 4px corners. */
+  avatar: { size: 14, radius: 4 },
   chevron: { size: 10, icon: 'chevron-down-outline', colour: 'text-secondary' },
   name: { weight: 'semibold', colour: 'text-primary', maxWidth: 108 },
   hover: 'bg-transparent-lighter',
@@ -183,7 +156,9 @@ const SIDEBAR_COMPANY_ITEM = {
  * Side-bar/Company Selector: the item, 12px, then the sidebar toggle in a
  * frame that fills the rest (padding 2 top and bottom, 3 each side, the button
  * at the right). Open the toggle is the 24px "light" Icon Button (text/Tetiary,
- * no fill on hover); closed it's the 24px Tetiary one, under the avatar.
+ * no fill on hover); closed it's the Tetiary one, under the avatar. Not in
+ * Figma, where it stays 24px closed: on the rail it is the items' size, 33 × 27,
+ * at their left edge (the designer, 16 Dec 2026).
  * The icon is the 14px outline sidebar-left.
  * The menu: Slots, 246 wide, 4px padding, bg/light, shadow Small, 12px
  * corners, 32px below the top. Rows are 32px List Items; the dividers are
@@ -201,6 +176,8 @@ const SIDEBAR_COMPANY_SELECTOR = {
     paddingY: 2,
     paddingX: 3,
     size: 'sm',
+    /** On the rail: the same size as the items (SIDEBAR_ITEM), not 24px. */
+    closed: { width: 33, height: 27 },
     variant: { open: 'light', closed: 'tertiary' },
     icon: 'sidebar-left',
   },
@@ -230,5 +207,4 @@ export {
   SIDEBAR_NOT_IN_FIGMA,
   SIDEBAR_TITLE,
   SIDEBAR_TOOLTIP,
-  sidebarTooltipOutline,
 }

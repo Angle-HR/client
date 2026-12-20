@@ -1,5 +1,12 @@
 import type { AvatarColour } from '@/components/ui'
 
+/**
+ * The tints a person's initials can wear: every avatar colour but grey. Grey
+ * initials on a grey chip or row (bg/transparent/light) all but disappear, so
+ * no person is ever drawn grey.
+ */
+type PersonColour = Exclude<AvatarColour, 'grey'>
+
 type JobStatus = 'open' | 'paused' | 'draft' | 'closed' | 'archived'
 
 type JobWorkplace = 'Remote' | 'Hybrid' | 'On-site'
@@ -11,11 +18,15 @@ interface JobManager {
   id?: string
   name: string
   /** Initials-avatar tint; stands in until managers carry a photo. */
-  colour: AvatarColour
+  colour: PersonColour
   /** Photo, for people who have uploaded one. */
   avatarUrl?: string
   /** Set for company people from the API, so typed emails can be matched. */
   email?: string
+  /** Their team, such as "Design", when the API sends it. */
+  team?: string
+  /** Their IANA time zone, when the API sends it. */
+  timezone?: string
 }
 
 interface Job {
@@ -46,4 +57,4 @@ interface Job {
   revision?: number
 }
 
-export type { Job, JobEmploymentType, JobManager, JobStatus, JobWorkplace }
+export type { PersonColour, Job, JobEmploymentType, JobManager, JobStatus, JobWorkplace }

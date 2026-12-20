@@ -1,9 +1,11 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 
 import { DashboardIcon } from '@/components/dashboard/nav-config'
-import { Button, TextButton, TextInput, Toggle } from '@/components/ui'
+import { Button, ListItemSelected, TextButton, TextInput, Toggle } from '@/components/ui'
+import { FloatingInput, FloatingInputSection } from '@/components/ui/floating-input'
+import { useDismiss } from '@/components/ui/shared/use-dismiss'
 import {
   QUESTION_TYPES,
   changeQuestionType,
@@ -143,20 +145,20 @@ function TypePicker({
 }) {
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
 
   // A click anywhere else closes the list, as the dropdown does in the design.
-  useEffect(() => {
-    if (!open) return
-    function handlePointerDown(event: PointerEvent) {
-      if (!root.current?.contains(event.target as Node)) setOpen(false)
-    }
-    document.addEventListener('pointerdown', handlePointerDown)
-    return () => document.removeEventListener('pointerdown', handlePointerDown)
-  }, [open])
+  // Not in Figma: Escape closes it too.
+  useDismiss(open, {
+    inside: [root],
+    onDismiss: () => setOpen(false),
+    returnFocus: () => trigger.current,
+  })
 
   return (
     <div ref={root} className="relative self-start">
       <button
+        ref={trigger}
         type="button"
         aria-haspopup="listbox"
         aria-expanded={open}
@@ -169,28 +171,27 @@ function TypePicker({
       </button>
 
       {open ? (
-        <ul
-          role="listbox"
-          aria-label="Question type"
-          className="absolute top-[30px] left-0 z-10 max-h-[260px] w-[200px] overflow-y-auto rounded-[10px] border-[0.5px] border-border-transparent-medium bg-bg-primary p-[4px] shadow-md"
+        <FloatingInput
+          width={200}
+          maxHeight={260}
+          className="absolute top-[30px] left-0 z-10"
+          listProps={{ 'aria-label': 'Question type' }}
         >
-          {QUESTION_TYPES.map((option) => (
-            <li key={option.type} role="option" aria-selected={option.type === type}>
-              <button
-                type="button"
+          <FloatingInputSection>
+            {QUESTION_TYPES.map((option) => (
+              <ListItemSelected
+                key={option.type}
+                icon={<DashboardIcon name={TYPE_ICONS[option.type]} size={14} />}
+                mainText={option.label}
+                selected={option.type === type}
                 onClick={() => {
                   onChange(option.type)
                   setOpen(false)
                 }}
-                className="flex h-[28px] w-full items-center gap-[8px] rounded-[7px] px-[8px] text-left text-body-s text-text-secondary hover:bg-bg-transparent-light"
-              >
-                <DashboardIcon name={TYPE_ICONS[option.type]} size={12} />
-                <span className="flex-1">{option.label}</span>
-                {option.type === type ? <DashboardIcon name="check-solid" size={12} /> : null}
-              </button>
-            </li>
-          ))}
-        </ul>
+              />
+            ))}
+          </FloatingInputSection>
+        </FloatingInput>
       ) : null}
     </div>
   )
@@ -237,7 +238,7 @@ function TypeFields({
       return <UploadPreview icon="arrow-up-tray-solid" formats="DOCX, DOTX, PDF" />
     case 'date':
       return (
-        <div className="flex h-[32px] items-center justify-between rounded-[7px] border-[0.5px] border-border-transparent-medium px-[10px] text-body-s text-light-grey-7">
+        <div className="flex h-[32px] items-center justify-between rounded-[7px] border-[0.5px] border-border-transparent-medium px-[10px] text-body-s text-text-light">
           <span>DD · MM · YYYY</span>
           <DashboardIcon name="calendar-solid" size={14} />
         </div>
@@ -288,7 +289,7 @@ function OptionsEditor({
           ) : (
             <span
               aria-hidden="true"
-              className={`size-[12px] shrink-0 border-[1px] border-light-grey-7 ${bullet ?? ''}`}
+              className={`size-[12px] shrink-0 border-[1px] border-text-light ${bullet ?? ''}`}
             />
           )}
           <input
@@ -303,14 +304,14 @@ function OptionsEditor({
                 ),
               })
             }
-            className="h-[28px] min-w-0 flex-1 rounded-[7px] border-[0.5px] border-border-transparent-medium bg-bg-primary px-[8px] text-body-s text-text-primary placeholder:text-light-grey-7 focus:border-blue-8 focus:outline-none"
+            className="h-[28px] min-w-0 flex-1 rounded-[7px] border-[0.5px] border-border-transparent-medium bg-bg-primary px-[8px] text-body-s text-text-primary placeholder:text-text-light focus:border-blue-8 focus:outline-none"
           />
         </div>
       ))}
       <div>
         <TextButton
           size="md"
-          className="text-text-tertiary!"
+          underline="never"
           onClick={() => onChange({ ...question, options: [...question.options, { label: '' }] })}
         >
           Add Option

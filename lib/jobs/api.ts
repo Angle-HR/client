@@ -9,8 +9,14 @@ import type {
 } from './api-types'
 import type { JobFilter, JobSort } from './filters'
 import type { JobTemplate } from './templates'
-import type { Job, JobEmploymentType, JobManager, JobStatus, JobWorkplace } from './types'
-import type { AvatarColour } from '@/components/ui'
+import type {
+  Job,
+  JobEmploymentType,
+  JobManager,
+  JobStatus,
+  JobWorkplace,
+  PersonColour,
+} from './types'
 
 /**
  * Between the hiring API and the jobs screens: API rows in, the screens' types
@@ -20,7 +26,8 @@ import type { AvatarColour } from '@/components/ui'
  * field says what stands in.
  */
 
-const COLOURS: AvatarColour[] = [
+/** Every person tint (no grey: see PersonColour). */
+const COLOURS: PersonColour[] = [
   'green',
   'purple',
   'aqua',
@@ -29,21 +36,29 @@ const COLOURS: AvatarColour[] = [
   'blue',
   'fuchsia',
   'red',
-  'grey',
   'teal',
 ]
 
 /** The same person always gets the same initials tint. */
-function colourFor(key: string): AvatarColour {
+function colourFor(key: string): PersonColour {
   let hash = 0
   for (const character of key) hash = (hash * 31 + character.charCodeAt(0)) >>> 0
-  return COLOURS[hash % COLOURS.length] ?? 'grey'
+  return COLOURS[hash % COLOURS.length] ?? 'blue'
 }
 
 function toManager(person: ApiListPerson | ApiPerson): JobManager {
   const name = person.name?.trim() || 'Unknown'
   const email = 'email' in person ? person.email : undefined
-  return { id: person.user_id, name, colour: colourFor(person.user_id || name), email }
+  const team = 'team' in person ? person.team?.trim() || undefined : undefined
+  const timezone = 'timezone' in person ? person.timezone || undefined : undefined
+  return {
+    id: person.user_id,
+    name,
+    colour: colourFor(person.user_id || name),
+    email,
+    team,
+    timezone,
+  }
 }
 
 // The API calls a live job "published"; the screens call it open.
@@ -242,10 +257,7 @@ interface ServerQueryInput {
   sort: JobSort | null
   /** The workspace's people, to turn a chosen name into the user id the API filters by. */
   people: JobManager[]
-  today?: Date
 }
-
-const CREATED_WITHIN_DAYS: Record<string, number> = { '7d': 7, '30d': 30, '12m': 365 }
 
 /**
  * The part of the page's search, filters and sort that `GET /jobs` can apply
@@ -253,13 +265,7 @@ const CREATED_WITHIN_DAYS: Record<string, number> = { '7d': 7, '30d': 30, '12m':
  * comes back, so a filter the API cannot express — several values, "is not",
  * "and", applicant counts, the other sorts — simply stays local.
  */
-function serverJobQuery({
-  search,
-  filters,
-  sort,
-  people,
-  today = new Date(),
-}: ServerQueryInput): JobListQuery {
+function serverJobQuery({ search, filters, sort, people }: ServerQueryInput): JobListQuery {
   const query: JobListQuery = {}
   if (search.trim()) query.q = search.trim()
 
@@ -291,15 +297,13 @@ function serverJobQuery({
         if (single === 'Anywhere') query.locationMode = 'anywhere'
         else if (single && /^[A-Z]{2}$/.test(single)) query.market = single
         break
-      case 'createdOn': {
-        const days = single ? CREATED_WITHIN_DAYS[single] : undefined
-        if (days) {
-          const from = new Date(today)
-          from.setDate(from.getDate() - days)
-          query.createdFrom = localIso(from)
+      case 'createdOn':
+        // One day from the calendar: from and to are the same date.
+        if (single) {
+          query.createdFrom = single
+          query.createdTo = single
         }
         break
-      }
       default:
         break
     }
@@ -314,10 +318,6 @@ function serverJobQuery({
   }
   return query
 }
-
-const two = (value: number) => String(value).padStart(2, '0')
-const localIso = (date: Date) =>
-  `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`
 
 /**
  * What to tell the user when a call fails: the API's own message, with the

@@ -4,17 +4,82 @@
 //   - example source, read from docs/examples and syntax-highlighted
 //   - design tokens, read from styles/design-system/*.css
 // Runs from `dev` and `build` (and `npm run docs:gen`). Output goes to
-// docs/generated, which is gitignored and rebuilt on every run.
+// docs/generated, which is gitignored. When none of the inputs changed since
+// the last run it stops at once; `--force` rebuilds anyway.
+import { createHash } from 'node:crypto'
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
+import { availableParallelism, cpus, totalmem } from 'node:os'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { Worker } from 'node:worker_threads'
 
-import docgen from 'react-docgen-typescript'
 import { createHighlighter } from 'shiki'
+
+import { readProps } from './build-docs-props.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const out = resolve(root, 'docs/generated')
 await mkdir(out, { recursive: true })
+
+async function walk(dir) {
+  const entries = await readdir(dir, { withFileTypes: true }).catch(() => [])
+  const files = await Promise.all(
+    entries.map((e) => (e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)])),
+  )
+  return files.flat()
+}
+
+/* ── Skip when nothing changed ─────────────────────────────────────────── */
+
+// Props types can come from any source file, so every .ts/.tsx/.css outside
+// node_modules counts, plus the icon names. A prop's type can also come from a
+// package, so the lockfiles count too, with npm's record of what is installed
+// and the installed parsers' versions (node_modules can lag the lockfiles).
+const sourceDirs = ['app', 'components', 'config', 'docs/examples', 'lib', 'providers', 'styles']
+const inputs = [
+  'scripts/build-docs.mjs',
+  'scripts/build-docs-props.mjs',
+  'tsconfig.json',
+  'bun.lock',
+  'package-lock.json',
+  'node_modules/.package-lock.json',
+  ...['react-docgen-typescript', 'shiki', 'typescript', '@types/react'].map(
+    (pkg) => `node_modules/${pkg}/package.json`,
+  ),
+  ...(await Promise.all(sourceDirs.map((dir) => walk(resolve(root, dir)))))
+    .flat()
+    .filter((file) => /\.(tsx?|css)$/.test(file))
+    .map((file) => relative(root, file))
+    // Tests never reach the docs, and editing one shouldn't cost a rebuild.
+    .filter((file) => !/(\.test\.tsx?$|(^|\/)__tests__\/)/.test(file))
+    .sort(),
+]
+const hash = createHash('sha256')
+for (const file of inputs) {
+  hash.update(`${file}\0`)
+  hash.update(await readFile(resolve(root, file)).catch(() => ''))
+}
+hash.update((await readdir(resolve(root, 'public/dashboard/icons'))).sort().join('\n'))
+const inputsHash = hash.digest('hex')
+const stamp = join(out, '.inputs-hash')
+const outputs = ['props.json', 'examples.json', 'tokens.json']
+const upToDate =
+  !process.argv.includes('--force') &&
+  (await readFile(stamp, 'utf8').catch(() => '')) === inputsHash &&
+  (
+    await Promise.all(
+      outputs.map((f) =>
+        readFile(join(out, f)).then(
+          () => true,
+          () => false,
+        ),
+      ),
+    )
+  ).every(Boolean)
+if (upToDate) {
+  console.log('build-docs: up to date')
+  process.exit(0)
+}
 
 /* ── Props ──────────────────────────────────────────────────────────────── */
 
@@ -28,13 +93,35 @@ const documented = [
   { file: 'components/ui/selection-controls/checkbox.tsx', name: 'Checkbox' },
   { file: 'components/ui/selection-controls/radio-button.tsx', name: 'RadioButton' },
   { file: 'components/ui/selection-controls/toggle.tsx', name: 'Toggle' },
+  { file: 'components/ui/editable-item/editable-item.tsx', name: 'EditableItem' },
+  { file: 'components/ui/editable-item/editable-item.tsx', name: 'EditableItemAdd' },
+  { file: 'components/ui/editable-item/editable-item-list.tsx', name: 'EditableItemList' },
+  { file: 'components/ui/editable-item/dropdown-item.tsx', name: 'DropdownItem' },
+  { file: 'components/ui/linear-scale/linear-scale.tsx', name: 'LinearScale' },
+  { file: 'components/ui/linear-scale/linear-selection-item.tsx', name: 'LinearSelectionItem' },
+  { file: 'components/ui/tooltip/tooltip.tsx', name: 'Tooltip' },
+  { file: 'components/ui/page-title/page-title.tsx', name: 'PageTitle' },
   { file: 'components/ui/tags/tag.tsx', name: 'Tag' },
   { file: 'components/ui/tags/chip.tsx', name: 'Chip' },
+  { file: 'components/ui/table/table.tsx', name: 'Table' },
+  { file: 'components/ui/table/table.tsx', name: 'TableGroupHeader' },
+  { file: 'components/ui/table/table.tsx', name: 'TableColumnLabels' },
+  { file: 'components/ui/table/table.tsx', name: 'TableRow' },
+  { file: 'components/ui/table/table.tsx', name: 'TableLeadCell' },
+  { file: 'components/ui/table/table.tsx', name: 'TableTitle' },
+  { file: 'components/ui/table/table.tsx', name: 'TableCell' },
+  { file: 'components/ui/table/table.tsx', name: 'TableMoreButton' },
   { file: 'components/ui/avatar/avatar.tsx', name: 'Avatar' },
+  { file: 'components/ui/avatar/avatar-pair.tsx', name: 'AvatarPair' },
   { file: 'components/ui/avatar/avatar-stack.tsx', name: 'AvatarStack' },
+  { file: 'components/ui/avatar/avatar-icon.tsx', name: 'AvatarIcon' },
   { file: 'components/ui/input/text-input.tsx', name: 'TextInput' },
   { file: 'components/ui/input/input.tsx', name: 'Input' },
   { file: 'components/ui/input/date-input.tsx', name: 'DateInput' },
+  { file: 'components/ui/input/time-input.tsx', name: 'TimeInput' },
+  { file: 'components/ui/avatar/user-chip.tsx', name: 'UserChip' },
+  { file: 'components/ui/event-row/event-row.tsx', name: 'EventRow' },
+  { file: 'components/ui/list/list-item-permission.tsx', name: 'ListItemPermission' },
   { file: 'components/ui/input/calendar.tsx', name: 'Calendar' },
   { file: 'components/ui/input/label-wrapper.tsx', name: 'LabelWrapper' },
   { file: 'components/ui/textarea/textarea.tsx', name: 'Textarea' },
@@ -78,6 +165,24 @@ const documented = [
   { file: 'components/ui/file-upload/file-dropzone-text.tsx', name: 'FileDropzoneText' },
   { file: 'components/ui/input-selection/input-selection.tsx', name: 'InputSelection' },
   { file: 'components/ui/input-selection/selection-field.tsx', name: 'SelectionField' },
+  { file: 'components/ui/segmented-control/segmented-control.tsx', name: 'SegmentedControl' },
+  {
+    file: 'components/ui/segmented-control/segmented-control-item.tsx',
+    name: 'SegmentedControlItem',
+  },
+  { file: 'components/ui/filter/filtering-item.tsx', name: 'FilteringItem' },
+  { file: 'components/ui/filter/filtering-item.tsx', name: 'SortItem' },
+  { file: 'components/ui/filter/filter-selection.tsx', name: 'FilterSelection' },
+  { file: 'components/ui/filter/filter-selection.tsx', name: 'FilterLogic' },
+  { file: 'components/ui/filter/sort-selection.tsx', name: 'SortSelection' },
+  { file: 'components/ui/floating-input/floating-input.tsx', name: 'FloatingInput' },
+  { file: 'components/ui/floating-input/floating-input.tsx', name: 'FloatingInputSection' },
+  { file: 'components/ui/floating-input/floating-input.tsx', name: 'FloatingSubHeader' },
+  { file: 'components/ui/floating-input/floating-input.tsx', name: 'FloatingHeader' },
+  {
+    file: 'components/ui/floating-input/floating-input-search.tsx',
+    name: 'FloatingInputSearch',
+  },
   { file: 'components/ui/tabs/tabs.tsx', name: 'Tabs' },
   { file: 'components/ui/tabs/tab-item.tsx', name: 'TabItem' },
   { file: 'components/ui/banner/banner-small.tsx', name: 'BannerSmall' },
@@ -87,6 +192,7 @@ const documented = [
   { file: 'components/ui/notification/divider.tsx', name: 'Divider' },
   { file: 'components/ui/notification/contact-us.tsx', name: 'ContactUsButton' },
   { file: 'components/ui/skeleton/skeleton.tsx', name: 'Skeleton' },
+  { file: 'components/ui/status/status.tsx', name: 'Status' },
   { file: 'components/ui/modal/modal.tsx', name: 'Modal' },
   { file: 'components/ui/sidebar/sidebar.tsx', name: 'Sidebar' },
   { file: 'components/ui/sidebar/item.tsx', name: 'SidebarItem' },
@@ -95,30 +201,33 @@ const documented = [
   { file: 'components/ui/sidebar/company-selector.tsx', name: 'CompanySelector' },
 ]
 
-const parser = docgen.withCustomConfig(resolve(root, 'tsconfig.json'), {
-  savePropValueAsString: true,
-  shouldExtractLiteralValuesFromEnum: true,
-  shouldRemoveUndefinedFromOptional: true,
-  // Keep the component's own props; native HTML attributes are summarised
-  // under the table instead of listed one by one.
-  propFilter: (prop) => !prop.parent || !prop.parent.fileName.includes('node_modules'),
+// Split across worker threads: each file needs its own TypeScript program
+// (about 0.3 s each), which made this step take 30 s on one thread. Each worker
+// holds about 0.8 GB, and more than four was no faster on an M4 Pro, so the
+// pool is sized from the memory this process may use (a container's limit).
+const cores = typeof availableParallelism === 'function' ? availableParallelism() : cpus().length
+const memory = Math.min(totalmem(), process.constrainedMemory?.() || Infinity)
+const workers = Math.max(1, Math.min(4, cores - 1, Math.floor(memory / 3e9)))
+const tsconfig = resolve(root, 'tsconfig.json')
+const items = documented.map(({ file, name }) => ({ file: resolve(root, file), name }))
+const shares = Array.from({ length: workers }, (_, i) => items.filter((_, j) => j % workers === i))
+const inWorker = (share) =>
+  new Promise((done, fail) => {
+    const worker = new Worker(new URL('./build-docs-props.mjs', import.meta.url), {
+      workerData: { tsconfig, items: share },
+    })
+    worker.once('message', done)
+    worker.once('error', fail)
+    worker.once('exit', (code) => fail(new Error(`props worker exited with ${code}`)))
+  })
+// The Docker build runs this under Bun: if a worker can't start or fails,
+// read everything on this thread instead, as the script used to.
+const results = await Promise.all(shares.map(inWorker)).catch((error) => {
+  console.warn(`build-docs: props workers failed (${error.message}); reading props on one thread`)
+  return [readProps(tsconfig, items)]
 })
-
 const props = {}
-for (const { file, name } of documented) {
-  const parsed = parser.parse(resolve(root, file)).find((c) => c.displayName === name)
-  if (!parsed) throw new Error(`build-docs: ${name} not found in ${file}`)
-  props[name] = Object.values(parsed.props)
-    .map((p) => ({
-      name: p.name,
-      type: p.type.raw && p.type.raw.length < 120 ? p.type.raw : p.type.name,
-      values: Array.isArray(p.type.value) ? p.type.value.map((v) => v.value) : null,
-      required: p.required,
-      defaultValue: p.defaultValue?.value ?? null,
-      description: p.description || '',
-    }))
-    .sort((a, b) => Number(b.required) - Number(a.required))
-}
+for (const { name } of documented) props[name] = results.find((r) => name in r)[name]
 
 /* ── Examples ───────────────────────────────────────────────────────────── */
 
@@ -126,14 +235,6 @@ const highlighter = await createHighlighter({
   themes: ['github-light', 'github-dark-default'],
   langs: ['tsx', 'css'],
 })
-
-async function walk(dir) {
-  const entries = await readdir(dir, { withFileTypes: true }).catch(() => [])
-  const files = await Promise.all(
-    entries.map((e) => (e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)])),
-  )
-  return files.flat()
-}
 
 const examples = {}
 for (const file of (await walk(resolve(root, 'docs/examples'))).filter((f) => f.endsWith('.tsx'))) {
@@ -268,6 +369,7 @@ await Promise.all([
   writeFile(join(out, 'examples.json'), JSON.stringify(examples, null, 2)),
   writeFile(join(out, 'tokens.json'), JSON.stringify(tokens, null, 2)),
 ])
+await writeFile(stamp, inputsHash)
 console.log(
   `build-docs: ${Object.keys(props).length} props tables, ${Object.keys(examples).length} examples, ` +
     `${colours.reduce((n, g) => n + g.tokens.length, 0)} colour tokens, ${typography.length} text styles, ${icons.length} icons`,

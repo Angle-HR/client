@@ -3,15 +3,10 @@
 import { useState, type MouseEvent, type ReactNode } from 'react'
 
 import { DashboardIcon } from '@/components/dashboard/nav-config'
-import {
-  AccessMenu,
-  AccessMenuHeading,
-  AccessMenuItem,
-  AccessMenuSeparator,
-} from '@/components/jobs/create/access-menu'
+import { AccessMenu, AccessMenuItem, AccessMenuSection } from '@/components/jobs/create/access-menu'
 import { toAnchor } from '@/components/jobs/floating'
 import { PersonAvatar } from '@/components/jobs/person-avatar'
-import { Button, Divider, Tag, TextButton } from '@/components/ui'
+import { Button, Divider, ListItemPermission, TextButton } from '@/components/ui'
 import { colourFor } from '@/lib/jobs/api'
 import {
   COLLAPSED_ROWS,
@@ -136,8 +131,9 @@ function PermissionsStep({
     const currentLevel = row.kind === 'member' ? levelOfRole(row.member.role) : row.invite.level
     return (
       <>
-        {spec.levels
-          ? MENU_LEVELS.map((level) => (
+        {spec.levels ? (
+          <AccessMenuSection border={spec.actions.length > 0}>
+            {MENU_LEVELS.map((level) => (
               <AccessMenuItem
                 key={level}
                 label={LEVEL_MENU_LABEL[level]}
@@ -148,21 +144,24 @@ function PermissionsStep({
                     onChangeLevel(row.member, level)
                 }}
               />
-            ))
-          : null}
-        {spec.levels && spec.actions.length > 0 ? <AccessMenuSeparator /> : null}
-        {spec.heading ? <AccessMenuHeading label={spec.heading} /> : null}
-        {spec.actions.map((item) => (
-          <AccessMenuItem
-            key={item.action}
-            label={item.label}
-            danger={item.danger}
-            onSelect={() => {
-              closeMenu()
-              if (row.kind === 'member' && item.action === 'revoke-access') onRevoke(row.member)
-            }}
-          />
-        ))}
+            ))}
+          </AccessMenuSection>
+        ) : null}
+        {spec.actions.length > 0 ? (
+          <AccessMenuSection title={spec.heading}>
+            {spec.actions.map((item) => (
+              <AccessMenuItem
+                key={item.action}
+                label={item.label}
+                danger={item.danger}
+                onSelect={() => {
+                  closeMenu()
+                  if (row.kind === 'member' && item.action === 'revoke-access') onRevoke(row.member)
+                }}
+              />
+            ))}
+          </AccessMenuSection>
+        ) : null}
       </>
     )
   }
@@ -173,17 +172,19 @@ function PermissionsStep({
     if (menu.id === 'general') {
       return (
         <AccessMenu label="General access" anchor={anchor} onClose={closeMenu}>
-          {(['restricted', ...MENU_LEVELS] as GeneralAccess[]).map((option) => (
-            <AccessMenuItem
-              key={option}
-              label={GENERAL_ACCESS_LABEL[option]}
-              checked={generalAccess === option}
-              onSelect={() => {
-                closeMenu()
-                onGeneralAccessChange(option)
-              }}
-            />
-          ))}
+          <AccessMenuSection>
+            {(['restricted', ...MENU_LEVELS] as GeneralAccess[]).map((option) => (
+              <AccessMenuItem
+                key={option}
+                label={GENERAL_ACCESS_LABEL[option]}
+                checked={generalAccess === option}
+                onSelect={() => {
+                  closeMenu()
+                  onGeneralAccessChange(option)
+                }}
+              />
+            ))}
+          </AccessMenuSection>
         </AccessMenu>
       )
     }
@@ -201,7 +202,7 @@ function PermissionsStep({
   }
 
   return (
-    <div className="flex flex-col gap-[40px]">
+    <div className="flex flex-col gap-40">
       <div className="flex h-[24px] items-center">
         <TextButton
           size="md"
@@ -213,7 +214,7 @@ function PermissionsStep({
       </div>
 
       <div className="flex flex-col gap-[16px]">
-        <h1 className="-my-[9px] text-[21.1px] leading-[33.1px] font-semibold text-text-primary">
+        <h1 className="-my-[9px] text-subtitle-l leading-[33.1px] font-semibold text-text-primary">
           Permissions
         </h1>
         <p className="-my-[5px] text-body-xs leading-19_2 font-medium text-text-secondary">
@@ -230,7 +231,7 @@ function PermissionsStep({
       {suggested.length > 0 ? (
         <section className="flex flex-col gap-[12px]">
           <h2 className={sectionLabel}>Suggested</h2>
-          <ul className="flex flex-wrap gap-[24px]">
+          <ul className="flex flex-wrap gap-24">
             {suggested.map((person) => (
               <li key={person.id}>
                 <button
@@ -339,7 +340,7 @@ function PermissionsStep({
                         person={
                           row.kind === 'creator'
                             ? row.person
-                            : { name: row.member.name, colour: 'grey' }
+                            : { name: row.member.name, colour: colourFor(row.member.userId) }
                         }
                       />
                     ),
@@ -392,27 +393,13 @@ interface AccessRowViewProps {
 function AccessRowView({ row, canEdit, menuOpen, onToggle }: AccessRowViewProps) {
   if (row.kind === 'invite') {
     return (
-      <div className="flex h-[32px] items-center justify-between gap-[8px]">
-        <div className="flex min-w-0 items-center gap-[8px]">
-          <span className="inline-flex text-text-tertiary">
-            <DashboardIcon name="user-circle-solid" size={20} />
-          </span>
-          <span className={rowText}>{row.invite.email}</span>
-          <Tag label="Invited" color="teal" weight="medium" />
-        </div>
-        <Button
-          variant="tertiary"
-          accent="default"
-          size="sm"
-          aria-haspopup="menu"
-          aria-expanded={menuOpen}
-          disabled={!canEdit}
-          iconSuffix={<DashboardIcon name="chevron-down-solid" size={14} />}
-          onClick={onToggle}
-        >
-          {LEVEL_LABEL[row.invite.level]}
-        </Button>
-      </div>
+      <ListItemPermission
+        email={row.invite.email}
+        status="invited"
+        actionLabel={LEVEL_LABEL[row.invite.level]}
+        actionProps={{ 'aria-haspopup': 'menu', 'aria-expanded': menuOpen, disabled: !canEdit }}
+        onAction={onToggle}
+      />
     )
   }
 
@@ -421,29 +408,21 @@ function AccessRowView({ row, canEdit, menuOpen, onToggle }: AccessRowViewProps)
   const role = row.kind === 'creator' ? 'hiring_manager' : row.member.role
   const avatar =
     row.kind === 'creator' ? row.person : { name, colour: colourFor(row.member.userId) }
-  const label = memberButtonLabel('active', role)
 
   return (
-    <div className="flex h-[32px] items-center justify-between gap-[8px]">
-      <div className="flex min-w-0 items-center gap-[8px]">
-        <PersonAvatar person={avatar} size={20} />
-        <span className="truncate text-body-s font-medium text-text-primary">{name}</span>
-        <span className={rowText}>{email}</span>
-      </div>
-      {/* The creator's level cannot be changed through the API, so their button is drawn without a menu. */}
-      <Button
-        variant="tertiary"
-        accent="default"
-        size="sm"
-        aria-haspopup={row.kind === 'creator' ? undefined : 'menu'}
-        aria-expanded={row.kind === 'creator' ? undefined : menuOpen}
-        disabled={row.kind === 'creator' || !canEdit}
-        iconSuffix={<DashboardIcon name="chevron-down-solid" size={14} />}
-        onClick={row.kind === 'creator' ? undefined : onToggle}
-      >
-        {label}
-      </Button>
-    </div>
+    <ListItemPermission
+      name={name}
+      email={email}
+      avatar={<PersonAvatar person={avatar} size={20} circular />}
+      actionLabel={memberButtonLabel('active', role)}
+      // The creator's level cannot be changed through the API, so their button is drawn without a menu.
+      actionProps={
+        row.kind === 'creator'
+          ? { disabled: true }
+          : { 'aria-haspopup': 'menu', 'aria-expanded': menuOpen, disabled: !canEdit }
+      }
+      onAction={row.kind === 'creator' ? undefined : onToggle}
+    />
   )
 }
 

@@ -5,7 +5,7 @@
 // - Selected ✅              2336:64258  (16)
 // - Multi-Select ☑️          1435:25352  (16)
 // - Button ⦿                 2336:64697  (48)
-// - 🔁Toggle                 4393:25519  (4)
+// - 🔁Toggle                 4393:25519  (8)
 // - Radio selection 🔘       2906:32286  (10)
 // - .Subcomponents/Picker    1127:43938  (10)
 // - Prod                     9312:558407 (3)
@@ -30,6 +30,9 @@ const LIST_ITEM_CONTENT = {
   sub: { style: 'Body/xS/Regular', size: 12, colour: 'text-light' },
   separator: { char: '·', style: 'Body/S/Regular', colour: 'text-light' },
   icon: { rest: 'text-tertiary', hover: 'text-secondary' },
+  // The component's note: "When replacing an icon with an image, set size to
+  // 16px", as the Managed by list's avatars are (7964:212981).
+  imageSize: 16,
   iconContainerFill: 'bg-transparent-light',
   disabledOpacity: 0.3, // the whole Content, in Content's own Disabled state
 } as const
@@ -97,9 +100,15 @@ const LIST_ITEM_BUTTON = {
   motion: { hoverIn: { ms: 100, easing: 'ease-in' }, hoverOut: { ms: 100, easing: 'ease-out' } },
 } as const
 
+/**
+ * Toggle Position (added in Figma by 10 Dec 2026): Right 🫱 (the original) puts
+ * the content first and the toggle at the far end (space between, 10px gap);
+ * Left 🫲 puts the toggle first, 7px from the content, both at the start. The
+ * content (160px in Figma, Fill in code) and the toggle are the same in both.
+ */
 const LIST_ITEM_TOGGLE = {
   padding: { padded: [0, 6, 0, 6], flush: [0, 0, 0, 0] },
-  gap: 10,
+  gap: { right: 10, left: 7 },
   radius: 0,
   subTextAlignment: 'left',
   toggle: 'sm', // the 16px toggle, 22×14

@@ -26,6 +26,7 @@
   --bg-transparent-lighter: var(--color-black-15);
   --bg-transparent-medium: var(--color-black-12);
   --bg-transparent-strong: var(--color-black-9);
+  --bg-transparent-inverted-strong: var(--color-white-3);
   --bg-transparent-blue-accent-lighter: var(--color-blue-alpha-5);
   --bg-transparent-blue-accent-light: var(--color-blue-alpha-5);
   --bg-transparent-blue-accent-medium: var(--color-blue-alpha-4);
@@ -164,6 +165,18 @@
   --bg-progress-bar-error: var(--color-red-7);
   --bg-progress-bar-neutral: var(--color-light-grey-2);
 
+  /* ── Background / Status (Figma bg/status/*, the Status component's icons) ── */
+  --bg-status-icon-success: var(--color-green-5);
+  --bg-status-icon-warning: var(--color-yellow-5);
+  --bg-status-icon-error: var(--color-red-7);
+  --bg-status-icon-info: var(--color-blue-8);
+
+  /* ── Text / Status (Figma text/status/*) ── */
+  --text-status-success: var(--color-green-4);
+  --text-status-warning: var(--color-yellow-4);
+  --text-status-error: var(--color-red-7);
+  --text-status-info: var(--color-blue-8);
+
   /* ── Background / Table Status ── */
   --bg-table-icon-open: var(--color-teal-4);
   --bg-table-icon-paused: var(--color-yellow-4);
@@ -171,12 +184,16 @@
   --bg-table-icon-draft: var(--color-aqua-4);
   --bg-table-icon-archived: var(--color-dark-grey-7);
   --bg-table-icon-expired: var(--color-dark-grey-7);
+  --bg-table-icon-template-pin: var(--color-fuchsia-4);
+  --bg-table-icon-template-others: var(--color-dark-grey-7);
   --bg-table-open: var(--color-teal-alpha-1);
   --bg-table-paused: var(--color-yellow-alpha-1);
   --bg-table-closed: var(--color-green-alpha-2);
   --bg-table-draft: var(--color-aqua-alpha-1);
   --bg-table-archived: var(--color-black-15);
   --bg-table-expired: var(--color-black-15);
+  --bg-table-template-pin: var(--color-fuchsia-alpha-2);
+  --bg-table-template-others: var(--color-black-15);
 
   /* ── Text / Generic ── */
   --text-primary: var(--color-dark-grey-4);
@@ -396,6 +413,7 @@
     --bg-transparent-lighter: var(--color-white-15);
     --bg-transparent-medium: var(--color-white-11);
     --bg-transparent-strong: var(--color-white-9);
+    --bg-transparent-inverted-strong: var(--color-black-3);
     --bg-transparent-blue-accent-lighter: var(--color-blue-alpha-5);
     --bg-transparent-blue-accent-light: var(--color-blue-alpha-4);
     --bg-transparent-blue-accent-medium: var(--color-blue-alpha-3);
@@ -534,6 +552,18 @@
     --bg-progress-bar-error: var(--color-red-6);
     --bg-progress-bar-neutral: var(--color-white-12);
 
+    /* ── Background / Status (Figma bg/status/*, the Status component's icons) ── */
+    --bg-status-icon-success: var(--color-green-5);
+    --bg-status-icon-warning: var(--color-yellow-5);
+    --bg-status-icon-error: var(--color-red-7);
+    --bg-status-icon-info: var(--color-blue-8);
+
+    /* ── Text / Status (Figma text/status/*) ── */
+    --text-status-success: var(--color-green-5);
+    --text-status-warning: var(--color-yellow-5);
+    --text-status-error: var(--color-red-7);
+    --text-status-info: var(--color-blue-8);
+
     /* ── Background / Table Status ── */
     --bg-table-icon-open: var(--color-teal-4);
     --bg-table-icon-paused: var(--color-yellow-4);
@@ -541,12 +571,16 @@
     --bg-table-icon-draft: var(--color-aqua-4);
     --bg-table-icon-archived: var(--color-dark-grey-7);
     --bg-table-icon-expired: var(--color-dark-grey-7);
+    --bg-table-icon-template-pin: var(--color-fuchsia-4);
+    --bg-table-icon-template-others: var(--color-dark-grey-7);
     --bg-table-open: var(--color-teal-alpha-2);
     --bg-table-paused: var(--color-yellow-alpha-2);
     --bg-table-closed: var(--color-green-alpha-3);
     --bg-table-draft: var(--color-aqua-alpha-1);
     --bg-table-archived: var(--color-white-15);
     --bg-table-expired: var(--color-white-15);
+    --bg-table-template-pin: var(--color-fuchsia-alpha-2);
+    --bg-table-template-others: var(--color-white-15);
 
     /* ── Text / Generic ── */
     --text-primary: var(--color-light-grey-4);
@@ -765,6 +799,7 @@
     --bg-transparent-lighter: var(--color-white-15);
     --bg-transparent-medium: var(--color-white-11);
     --bg-transparent-strong: var(--color-white-9);
+    --bg-transparent-inverted-strong: var(--color-black-3);
     --bg-transparent-blue-accent-lighter: var(--color-blue-alpha-5);
     --bg-transparent-blue-accent-light: var(--color-blue-alpha-4);
     --bg-transparent-blue-accent-medium: var(--color-blue-alpha-3);
@@ -903,6 +938,18 @@
     --bg-progress-bar-error: var(--color-red-6);
     --bg-progress-bar-neutral: var(--color-white-12);
 
+    /* ── Background / Status (Figma bg/status/*, the Status component's icons) ── */
+    --bg-status-icon-success: var(--color-green-5);
+    --bg-status-icon-warning: var(--color-yellow-5);
+    --bg-status-icon-error: var(--color-red-7);
+    --bg-status-icon-info: var(--color-blue-8);
+
+    /* ── Text / Status (Figma text/status/*) ── */
+    --text-status-success: var(--color-green-5);
+    --text-status-warning: var(--color-yellow-5);
+    --text-status-error: var(--color-red-7);
+    --text-status-info: var(--color-blue-8);
+
     /* ── Background / Table Status ── */
     --bg-table-icon-open: var(--color-teal-4);
     --bg-table-icon-paused: var(--color-yellow-4);
@@ -910,12 +957,16 @@
     --bg-table-icon-draft: var(--color-aqua-4);
     --bg-table-icon-archived: var(--color-dark-grey-7);
     --bg-table-icon-expired: var(--color-dark-grey-7);
+    --bg-table-icon-template-pin: var(--color-fuchsia-4);
+    --bg-table-icon-template-others: var(--color-dark-grey-7);
     --bg-table-open: var(--color-teal-alpha-2);
     --bg-table-paused: var(--color-yellow-alpha-2);
     --bg-table-closed: var(--color-green-alpha-3);
     --bg-table-draft: var(--color-aqua-alpha-1);
     --bg-table-archived: var(--color-white-15);
     --bg-table-expired: var(--color-white-15);
+    --bg-table-template-pin: var(--color-fuchsia-alpha-2);
+    --bg-table-template-others: var(--color-white-15);
 
     /* ── Text / Generic ── */
     --text-primary: var(--color-light-grey-4);

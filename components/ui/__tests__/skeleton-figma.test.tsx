@@ -6,6 +6,7 @@ import { render } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
 import { SidebarItem } from '../sidebar/item'
+import { SIDEBAR_ITEM } from '../sidebar/sidebar.figma'
 import { Skeleton } from '../skeleton/skeleton'
 import { SKELETON, SKELETON_SHIMMER, SKELETON_SIDEBAR_ITEM } from '../skeleton/skeleton.figma'
 
@@ -84,7 +85,8 @@ describe('Skeleton matches Figma (Side-bar/Item loading, 5958:70244)', () => {
 })
 
 describe("Side-bar/Item's loading row matches Figma", () => {
-  const { height, radius, paddingX, paddingY, collapsedWidth } = SKELETON_SIDEBAR_ITEM
+  const { height, radius, paddingX, paddingY, bar, collapsedWidth, collapsedPaddingX } =
+    SKELETON_SIDEBAR_ITEM
 
   it(`open: ${height}px tall, ${radius}px corners, ${paddingY}px top and bottom, ${paddingX}px each side, the bar filling it`, () => {
     const { container } = render(<SidebarItem label="Jobs" loading />)
@@ -103,8 +105,13 @@ describe("Side-bar/Item's loading row matches Figma", () => {
     )
   })
 
-  it(`collapsed: ${collapsedWidth}px wide`, () => {
+  it(`collapsed: ${collapsedWidth}px wide, ${collapsedPaddingX}px each side, like the rail's items`, () => {
     const { container } = render(<SidebarItem label="Jobs" loading collapsed />)
-    expect(classes(container.firstElementChild)).toContain(`w-[${collapsedWidth}px]`)
+    expect(classes(container.firstElementChild)).toEqual(
+      expect.arrayContaining([`w-[${collapsedWidth}px]`, `px-[${collapsedPaddingX}px]`]),
+    )
+    // The bar keeps the icon's 13px, and the row the item's width.
+    expect(collapsedWidth - 2 * collapsedPaddingX).toBe(bar.collapsedWidth)
+    expect(collapsedWidth).toBe(SIDEBAR_ITEM.collapsedWidth)
   })
 })

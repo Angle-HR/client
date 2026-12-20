@@ -1,8 +1,9 @@
 // Text Button, copied from Figma (Open HR › Button/Text button, node 2859:27385).
 // Values are the token names Figma binds, as CSS variable suffixes. Bold and
 // Wrapped don't change colours. Tests check text-button.tsx against this.
+// 200 variants: Underline × Bold × State × 𝐓 Test size × Wrapped × 🎨 Colour.
 
-import type { TextButtonSize, TextButtonUnderline } from './text-button'
+import type { TextButtonAccent, TextButtonSize, TextButtonUnderline } from './text-button'
 
 type TextButtonState = 'rest' | 'hover' | 'pressed' | 'focus' | 'disabled'
 
@@ -16,12 +17,31 @@ const TEXT_BUTTON_FIGMA = {
   pressed: 'text-blue-accent',
   focus: 'text-blue-accent', // Figma's whole focus style: no ring, no outline, no fill
   disabled: 'text-light',
-  /**
-   * Figma oddity kept: at 13 and 14px the left icon stays text/primary on press
-   * and focus while the label and right icon turn blue. 10 and 12px turn blue.
-   */
-  leftIconPressedFocusMdLg: 'text-primary',
 } as const
+
+/**
+ * Differs from Figma (asked for on 10 Dec 2026): both icons are always the
+ * label's colour. In Figma, at 13 and 14px, the left icon stays text/primary on
+ * press and focus while the label and right icon turn blue (10 and 12px turn
+ * blue). Figma's value, kept for the record:
+ */
+const TEXT_BUTTON_FIGMA_LEFT_ICON_PRESSED_FOCUS_MD_LG = 'text-primary'
+
+/**
+ * Figma's 🎨 Colour (⚫ Neutral = `default`, 🔵 Blue = `blue`), added in Figma by
+ * 10 Dec 2026. Blue only exists with Underline "On hover" and not Wrapped (40
+ * variants). Label and both icons are text/btn-blue/tetiary (Figma's spelling;
+ * --text-btn-blue-tertiary in code, blue 8, #3E63DD in light and dark) at rest
+ * and on hover. Pressed, focus and disabled are the same as Neutral, including
+ * Figma's grey left icon at 13 and 14px (which the code doesn't copy).
+ */
+const TEXT_BUTTON_ACCENT: Record<TextButtonAccent, { rest: string; hover: string }> = {
+  default: { rest: TEXT_BUTTON_FIGMA.rest.hover, hover: TEXT_BUTTON_FIGMA.hover },
+  blue: { rest: 'text-btn-blue-tertiary', hover: 'text-btn-blue-tertiary' },
+}
+
+/** Figma has Blue only for these options; with any other, the code ignores `accent="blue"`. */
+const TEXT_BUTTON_BLUE_ONLY_WITH = { underline: 'hover', wrapped: false } as const
 
 /** When the label is underlined, per underline mode (Figma "Underline": Never / On hover / Yes). */
 const TEXT_BUTTON_UNDERLINE: Record<TextButtonUnderline, Record<TextButtonState, boolean>> = {
@@ -100,7 +120,10 @@ const TEXT_BUTTON_MOTION = {
 } as const
 
 export {
+  TEXT_BUTTON_ACCENT,
+  TEXT_BUTTON_BLUE_ONLY_WITH,
   TEXT_BUTTON_FIGMA,
+  TEXT_BUTTON_FIGMA_LEFT_ICON_PRESSED_FOCUS_MD_LG,
   TEXT_BUTTON_LAYOUT,
   TEXT_BUTTON_MOTION,
   TEXT_BUTTON_SHARED,

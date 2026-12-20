@@ -12,6 +12,7 @@ import {
 
 import { IconButton } from '../button/icon-button'
 import { MaskIcon } from '../icons/mask-icon'
+import { useDismiss } from '../shared/use-dismiss'
 
 import { Calendar } from './calendar'
 import { HelperText } from './helper-text'
@@ -227,25 +228,13 @@ function DateInput({
     buttonSlotRef.current?.querySelector('button')?.focus()
   }
 
-  useEffect(() => {
-    if (!open) return
-    function onPointerDown(event: PointerEvent) {
-      if (!wrapperRef.current?.contains(event.target as Node)) setOpen(false)
-    }
-    // Escape closes it, and focus goes back to the button if it was inside.
-    // A year or month list handles its own Escape (and prevents the default).
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key !== 'Escape' || event.defaultPrevented) return
-      if (wrapperRef.current?.contains(document.activeElement)) closeToButton()
-      else setOpen(false)
-    }
-    document.addEventListener('pointerdown', onPointerDown)
-    document.addEventListener('keydown', onKeyDown)
-    return () => {
-      document.removeEventListener('pointerdown', onPointerDown)
-      document.removeEventListener('keydown', onKeyDown)
-    }
-  }, [open])
+  // Escape closes it, and focus goes back to the button if it was inside.
+  // A year or month list handles its own Escape (and prevents the default).
+  useDismiss(open, {
+    inside: [wrapperRef],
+    onDismiss: () => setOpen(false),
+    returnFocus: () => buttonSlotRef.current?.querySelector('button'),
+  })
 
   const isEmpty = !value.day && !value.month && !value.year
   const state = disabled
@@ -310,7 +299,7 @@ function DateInput({
         const next = event.relatedTarget as Node | null
         if (open && next && !wrapperRef.current?.contains(next)) setOpen(false)
       }}
-      className={`flex flex-col gap-[6px] ${className}`}
+      className={`flex flex-col gap-6 ${className}`}
     >
       <LabelWrapper label={label} required={required} id={labelId} />
       <div ref={anchorRef} className="relative">
@@ -378,5 +367,5 @@ function DateInput({
   )
 }
 
-export { DateInput, EMPTY_DATE, placeCalendar }
+export { CALENDAR_GAP, DateInput, EMPTY_DATE, FIELD_STATES as SEGMENT_FIELD_STATES, placeCalendar }
 export type { CalendarPlacement, CalendarPosition, DateInputProps, DateInputSize, DateParts }
