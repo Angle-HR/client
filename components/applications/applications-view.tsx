@@ -406,7 +406,6 @@ function ApplicationsView({ jobId }: ApplicationsViewProps): ReactElement {
         pending={bulk.isPending}
         disabled={!canDecide}
         onPick={pickBulkStage}
-        onAddStage={canDecide ? () => setAddingStage(true) : undefined}
         onClear={clearChecked}
         place={layout === 'grid' ? 'toolbar' : 'header'}
       />

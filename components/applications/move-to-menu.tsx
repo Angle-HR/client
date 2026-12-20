@@ -33,6 +33,12 @@ interface MoveToMenuProps {
   variant?: 'primary' | 'secondary' | 'text'
   /** The edge the list lines up with: the trigger's right (the panel's) or its left (the selection bar's). */
   align?: 'end' | 'start'
+  /**
+   * Just the stages: no "Move to stage" header with Back, and no Add new stage
+   * (the selection bar's, the user's call on 20 Dec). Escape or a click
+   * outside still closes it.
+   */
+  stagesOnly?: boolean
 }
 
 const WIDTH = 190
@@ -57,6 +63,7 @@ function MoveToMenu({
   disabled,
   variant = 'primary',
   align = 'end',
+  stagesOnly = false,
 }: MoveToMenuProps): ReactElement {
   const trigger = useRef<HTMLButtonElement>(null)
   const [anchor, setAnchor] = useState<AnchorRect | null>(null)
@@ -84,7 +91,8 @@ function MoveToMenu({
           size="sm"
           wrapped
           underline="never"
-          iconRight={<DashboardIcon name="chev-down-solid" size={10} />}
+          // A chevron, not the filled triangle the Primary button has (the user's call, 20 Dec).
+          iconRight={<DashboardIcon name="chevron-down-solid" size={10} />}
           aria-haspopup="listbox"
           aria-expanded={open}
           disabled={disabled}
@@ -121,16 +129,18 @@ function MoveToMenu({
           <FloatingInput
             width={WIDTH}
             header={
-              <FloatingHeader
-                size="small"
-                navigation="back"
-                title="Move to stage"
-                onNavigate={close}
-              />
+              stagesOnly ? undefined : (
+                <FloatingHeader
+                  size="small"
+                  navigation="back"
+                  title="Move to stage"
+                  onNavigate={close}
+                />
+              )
             }
             listProps={{ 'aria-label': 'Move to stage' }}
           >
-            <FloatingInputSection border>
+            <FloatingInputSection border={!stagesOnly}>
               {options.map((option) => (
                 <ListItemDefault
                   key={option.stage.id}
@@ -143,15 +153,17 @@ function MoveToMenu({
                 />
               ))}
             </FloatingInputSection>
-            <FloatingInputSection>
-              <ListItemDefault
-                size={24}
-                icon={<DashboardIcon name="plus-solid" size={13} />}
-                mainText="Add new stage"
-                disabled={!onAddStage}
-                onClick={() => choose(() => onAddStage?.())}
-              />
-            </FloatingInputSection>
+            {stagesOnly ? null : (
+              <FloatingInputSection>
+                <ListItemDefault
+                  size={24}
+                  icon={<DashboardIcon name="plus-solid" size={13} />}
+                  mainText="Add new stage"
+                  disabled={!onAddStage}
+                  onClick={() => choose(() => onAddStage?.())}
+                />
+              </FloatingInputSection>
+            )}
           </FloatingInput>
         </Floating>
       ) : null}
