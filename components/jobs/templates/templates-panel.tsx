@@ -23,6 +23,7 @@ import {
 import { useJobTemplates } from '@/lib/queries'
 import { queryKeys } from '@/lib/query-keys'
 import { requests } from '@/lib/requests'
+import { nextSelection } from '@/lib/selection'
 import { toShortId } from '@/lib/short-id'
 
 import { TemplatesBoard } from './templates-board'
@@ -243,17 +244,10 @@ function TemplatesPanel({ view, search }: TemplatesPanelProps) {
   }, [])
 
   function select(id: string, { range }: { range: boolean }) {
-    setSelectedIds((previous) => {
-      const next = new Set(previous)
-      const from = lastSelectedId.current ? visibleIds.indexOf(lastSelectedId.current) : -1
-      const to = visibleIds.indexOf(id)
-      if (range && from !== -1 && to !== -1) {
-        for (const each of visibleIds.slice(Math.min(from, to), Math.max(from, to) + 1))
-          next.add(each)
-      } else if (next.has(id)) next.delete(id)
-      else next.add(id)
-      return next
-    })
+    // Read the anchor now: the updater below can run after it moves to `id`,
+    // which made a Shift-click tick only the row clicked.
+    const anchor = lastSelectedId.current
+    setSelectedIds((previous) => nextSelection(visibleIds, previous, anchor, id, range))
     lastSelectedId.current = id
   }
 
