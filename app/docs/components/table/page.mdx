@@ -41,6 +41,21 @@ A `Table` holds `TableGroup`s. Each group starts with a `TableGroupHeader`; give
 - `TableCell text={…}` is plain text in the row's text style, cut off with "…".
 - `TableActionCell` with a `TableMoreButton` ends the row.
 
+## Templates list
+
+<Example name="table/templates" />
+
+The Templates tab's list and grid, Figma's "Job Template and secondary action" (8928:518336). Pinned comes first, then Others, each with the most recently used first. They work as the jobs list and board do:
+
+- A click on a row or card opens the template to edit, as Edit in its menu does. Not in Figma: the user's call, 20 Dec.
+- Shift-click, or Shift on a checkbox, ticks the run from the last ticked one.
+- A right-click, or a two-finger click on a trackpad, opens the template's menu at the pointer: Use, Edit, Rename (for its creator), Duplicate, Pin or Unpin, Export, then Delete.
+- A row or card dragged to the other group pins or unpins it; a ticked one brings the other ticked templates. Not in Figma.
+- In the grid, each column's ··· selects the column or exports it, as on the jobs board.
+- Ticked templates bring up the selection bar, Figma's Template Jobs variant (8928:567794): N selected, Pin (none pinned) or Unpin (all pinned), neither for a mix, Duplicate, delete, and close. After Pin, Unpin or Duplicate the selection clears.
+- A copy shows under its original, and copies of several under the last of them, in their order, until the page is reloaded; then it sorts by when it was last used.
+- Deleting a template someone else made is refused: it stays ticked, and a warning says "You can only delete templates you created." (8941:575583).
+
 ## Template picker
 
 <Example name="table/picker" />

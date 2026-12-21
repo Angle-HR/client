@@ -223,29 +223,88 @@ export const jobs = [
   }),
 ]
 
+// After Figma's templates list (8914:462970): three pinned, five others, most
+// of them the demo user's, one pinned one Alice's, so deleting it is refused.
+const template = (id, name, createdBy, pinned, useCount, usedDaysAgo, department, type) => ({
+  id,
+  name,
+  kind: 'job_details',
+  created_by: createdBy,
+  pinned,
+  use_count: useCount,
+  last_used_at: days(usedDaysAgo),
+  updated_at: days(usedDaysAgo + 5),
+  payload: { department_id: department, employment_type: type, workplace_type: 'hybrid' },
+})
+
+/**
+ * The questions a job's application form starts with, as `GET
+ * /jobs/{id}/application-form` sends them: the same rows as
+ * `defaultApplicationForm()` in lib/jobs/application-form.ts (a test keeps the
+ * two the same).
+ */
+export function defaultFormQuestions() {
+  const rows = [
+    [
+      'autofill-resume',
+      'personal_information',
+      'autofill_resume',
+      'Autofill with resume',
+      { system_key: 'autofill_resume' },
+    ],
+    [
+      'full-name',
+      'personal_information',
+      'short_text',
+      'Full name',
+      { required: true, locked: true, system_key: 'full_name' },
+    ],
+    [
+      'email-address',
+      'personal_information',
+      'email',
+      'Email address',
+      { required: true, locked: true, system_key: 'email' },
+    ],
+    ['location', 'personal_information', 'short_text', 'Location'],
+    ['cv-resume', 'profile', 'file_upload', 'CV / Resume'],
+    ['socials', 'profile', 'link', 'Socials - LinkedIn / Twitter'],
+    ['portfolio', 'profile', 'link', 'Portfolio Link / Github'],
+    ['right-to-work', 'eligibility', 'single_choice', 'Right to work'],
+    ['notice-period', 'eligibility', 'short_text', "What's your notice period?"],
+    ['salary-expectations', 'eligibility', 'number', 'What are your salary expectations?'],
+    [
+      'screening-expectations',
+      'screening',
+      'long_text',
+      'Describe a situation where you had to manage expectations fr...',
+    ],
+  ]
+  return rows.map(([key, section, type, label, extra = {}], position) => ({
+    id: `q-${key}`,
+    section,
+    position,
+    type,
+    label,
+    description: '',
+    required: false,
+    locked: false,
+    system_key: null,
+    config: {},
+    ...extra,
+  }))
+}
+
 export const templates = [
-  {
-    id: 't-design',
-    name: 'Design role (UK)',
-    kind: 'job_details',
-    created_by: ME_ID,
-    pinned: true,
-    use_count: 4,
-    last_used_at: days(3),
-    updated_at: days(10),
-    payload: { department_id: 'd-design', employment_type: 'full_time', workplace_type: 'hybrid' },
-  },
-  {
-    id: 't-eng',
-    name: 'Remote engineer',
-    kind: 'job_details',
-    created_by: 'u-bob',
-    pinned: false,
-    use_count: 2,
-    last_used_at: days(20),
-    updated_at: days(25),
-    payload: { department_id: 'd-eng', employment_type: 'full_time', workplace_type: 'remote' },
-  },
+  template('t-marketing', 'Marketing Specialist', 'u-alice', true, 27, 2, 'd-design', 'part_time'),
+  template('t-design', 'Design role (UK)', ME_ID, true, 4, 3, 'd-design', 'full_time'),
+  template('t-analyst', 'Data Analyst', ME_ID, true, 29, 9, 'd-design', 'part_time'),
+  template('t-frontend', 'Frontend Developer', ME_ID, false, 5, 12, 'd-eng', 'full_time'),
+  template('t-eng', 'Remote engineer', 'u-bob', false, 2, 20, 'd-eng', 'full_time'),
+  template('t-content', 'Content Strategist', ME_ID, false, 4, 40, 'd-design', 'part_time'),
+  template('t-software', 'Software Engineer', ME_ID, false, 7, 95, 'd-eng', 'full_time'),
+  template('t-seo', 'SEO Specialist', 'u-diana', false, 4, 140, 'd-design', 'part_time'),
+  template('t-graphic', 'Graphic Designer', ME_ID, false, 3, 220, 'd-design', 'contract'),
 ]
 
 const opt = (value, label) => ({ value, label })

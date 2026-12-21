@@ -118,6 +118,8 @@ const LIST_ITEM_RADIO = {
   padding: 4,
   gap: 4,
   radius: 14,
+  /** Every variant aligns MIN: the radio sits at the top, by the first line. */
+  align: 'top',
   radio: { area: 24, size: 'md' }, // Radio Button, Text size 13.8px
   text: {
     inline: { padding: [7, 0, 7, 0], first: 'sub', second: 'main' },
@@ -126,6 +128,8 @@ const LIST_ITEM_RADIO = {
     firstLineHeight: 12,
     main: { style: 'Body/S/Medium', colour: 'text-primary' },
     sub: { style: 'Body/xS/Regular', colour: 'text-secondary' },
+    /** Body/xS's 19.2px line: a sub line that wraps to two lines is 28px tall. */
+    subLineHeight: 19.2,
   },
   /**
    * "show check mark" (off by default): a 12px icon/check-circle Solid, 2px

@@ -1,12 +1,11 @@
 'use client'
 
-import Link from 'next/link'
 import { Fragment, useState, type ReactElement } from 'react'
 
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 import { formatPostedDate } from '@/components/jobs/job-status'
 import { PersonAvatar } from '@/components/jobs/person-avatar'
-import { Avatar, AvatarStack, Button, Chip, TextButton } from '@/components/ui'
+import { Avatar, AvatarStack, Button, Chip, Stepper, TextButton } from '@/components/ui'
 import { Divider } from '@/components/ui/notification'
 import { Tooltip } from '@/components/ui/tooltip'
 import { listNames, shortNames } from '@/lib/jobs/people'
@@ -42,22 +41,18 @@ interface CandidatesTopBarProps {
 /** The top bar: "Candidates › Marketing Specialist (32)" and the add action, which has no flow yet. */
 function CandidatesTopBar({ title, total, backHref }: CandidatesTopBarProps): ReactElement {
   return (
-    <header className="flex h-[44px] shrink-0 items-center justify-between border-b-[0.5px] border-border-transparent-medium pr-[10px] pl-[18px]">
-      <p className="flex min-w-0 items-center gap-[8px] text-body-xs leading-19_2 text-text-primary">
-        {backHref ? (
-          <TextButton as={Link} href={backHref} size="sm" className="shrink-0">
-            Jobs
-          </TextButton>
-        ) : (
-          <span>Candidates</span>
-        )}
-        <span aria-hidden="true" className="text-text-secondary">
-          ›
-        </span>
-        <span className="truncate">
-          {title} ({total})
-        </span>
-      </p>
+    <header className="flex h-[44px] shrink-0 items-center justify-between gap-[10px] border-b-[0.5px] border-border-transparent-medium pr-[10px]">
+      {/* Figma's StepperItem trail, as in the job creation flow (10670:729527). */}
+      <Stepper
+        aria-label="Breadcrumb"
+        currentAs="page"
+        steps={[
+          backHref
+            ? { label: 'Jobs', href: backHref, completed: true }
+            : { label: 'Candidates', completed: true },
+          { label: `${title} (${total})`, completed: true, current: true },
+        ]}
+      />
       <Button
         variant="secondary"
         accent="default"

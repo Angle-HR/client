@@ -29,7 +29,7 @@ describe('OTPCell matches Figma (2711:39040)', () => {
         `px-[${OTP_CELL_LAYOUT.paddingX - 1}px]`,
         'border',
         `rounded-sm-${OTP_CELL_LAYOUT.radius}`,
-        `md:${OTP_CELL_LAYOUT.text.utility}`,
+        `${OTP_CELL_LAYOUT.text.utility}`,
         'text-center',
       ]),
     )

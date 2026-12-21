@@ -46,6 +46,10 @@ import {
   FloatingSubHeader,
 } from '@/components/ui/floating-input'
 import {
+  FLOATING_PANEL,
+  FLOATING_SEARCH_LAYOUT,
+} from '@/components/ui/floating-input/floating-input.figma'
+import {
   FILTER_FIELDS,
   FILTER_FIELD_ORDER,
   SORT_FIELDS,
@@ -288,6 +292,9 @@ interface FilterMenuProps {
 // Keeps a long list off the foot of the window.
 const VIEWPORT_MARGIN = 8
 
+/** The middle of a fly-out's search, from the list's top: 1px padding and half the 36px search. */
+const FIRST_ROW_MIDDLE = FLOATING_PANEL.padding.top + FLOATING_SEARCH_LAYOUT.inPanelHeight / 2
+
 /**
  * The "Filter" menu: pick a field, then tick its values. Figma's filter sheet
  * (8440:566828): no search box in the menu, and each field's values beside it.
@@ -296,7 +303,8 @@ const VIEWPORT_MARGIN = 8
  * and Created on its calendar (8440:567016).
  */
 function FilterMenu({ jobs, filters, anchor, align, onChange, onClose }: FilterMenuProps) {
-  const [flyout, setFlyout] = useState<{ field: FilterField; top: number } | null>(null)
+  // `rowMiddle`: the middle of the row that opened the list, from the menu's top.
+  const [flyout, setFlyout] = useState<{ field: FilterField; rowMiddle: number } | null>(null)
   const [flyQuery, setFlyQuery] = useState('')
   // Bumped by a click or Enter on a row, to move focus into its list.
   const [focusFlyout, setFocusFlyout] = useState(0)
@@ -340,13 +348,15 @@ function FilterMenu({ jobs, filters, anchor, align, onChange, onClose }: FilterM
   useEffect(() => cancelTimer, [])
   const trail = usePointerTrail()
 
-  // Figma hangs the fly-out flush with the menu, 20px below its row's top
-  // (8440:566839 by Status, 8440:567080 by Employment type).
+  // The fly-out sits flush with the menu, its first row level with the row
+  // that opened it (the user's call, 20 Dec). Figma hangs it 20px below the
+  // row's top instead (8440:566839 by Status, 8440:567080 by Employment type).
   function openFlyout(key: FilterField, row: HTMLElement) {
     cancelTimer()
     if (flyout?.field === key) return
     const panelTop = row.closest('[data-floating-panel]')?.getBoundingClientRect().top ?? 0
-    setFlyout({ field: key, top: row.getBoundingClientRect().top - panelTop + 20 })
+    const rect = row.getBoundingClientRect()
+    setFlyout({ field: key, rowMiddle: rect.top - panelTop + rect.height / 2 })
     setFlyQuery('')
   }
 
@@ -368,17 +378,25 @@ function FilterMenu({ jobs, filters, anchor, align, onChange, onClose }: FilterM
     } else openFlyout(key, row)
   }
 
-  // A long list opened by a low row would run off the window: lift it, but
-  // never above the window's top.
+  // Before it paints: the list's first row (its search, or Created on's
+  // "Select date") goes level with the row that opened it. A long list opened
+  // by a low row would then run off the window: lift it, but never above the
+  // window's top.
   useLayoutEffect(() => {
     const box = flyoutRef.current
     if (!box || !flyout) return
-    box.style.top = `${flyout.top}px`
+    const first = box.querySelector('[data-floating-panel]')?.firstElementChild
+    const firstRect = first?.getBoundingClientRect()
+    const firstMiddle = firstRect
+      ? firstRect.top - box.getBoundingClientRect().top + firstRect.height / 2
+      : FIRST_ROW_MIDDLE
+    const top = flyout.rowMiddle - firstMiddle
+    box.style.top = `${top}px`
     const rect = box.getBoundingClientRect()
     const over = rect.bottom - (window.innerHeight - VIEWPORT_MARGIN)
     if (over > 0) {
       const lift = Math.min(over, rect.top - VIEWPORT_MARGIN)
-      if (lift > 0) box.style.top = `${flyout.top - lift}px`
+      if (lift > 0) box.style.top = `${top - lift}px`
     }
   }, [flyout])
 
@@ -496,7 +514,7 @@ function FilterMenu({ jobs, filters, anchor, align, onChange, onClose }: FilterM
           ref={flyoutRef}
           onPointerEnter={cancelTimer}
           className="absolute right-full"
-          style={{ top: flyout.top }}
+          style={{ top: flyout.rowMiddle - FIRST_ROW_MIDDLE }}
         >
           {flyoutPanel(flyout.field)}
         </div>

@@ -77,6 +77,48 @@ describe('DateInput', () => {
     fireEvent.change(screen.getByLabelText('Month'), { target: { value: '1a2b' } })
     expect(screen.getByLabelText('Month')).toHaveValue('12')
   })
+
+  // Not in Figma, the user's call (20 Dec): no "44 ⋅ 44".
+  it('keeps a typed day and month real as they are typed', () => {
+    render(<Field />)
+    const part = (name: string) => screen.getByLabelText(name) as HTMLInputElement
+    const type = (name: string, value: string) =>
+      fireEvent.change(part(name), { target: { value } })
+
+    type('Day', '44')
+    type('Month', '44')
+    expect([part('Day').value, part('Month').value]).toEqual(['31', '12'])
+    // A shorter month brings the day down with it.
+    type('Month', '04')
+    expect(part('Day').value).toBe('30')
+    type('Day', '31')
+    expect(part('Day').value).toBe('30')
+    // February has 29 days until the year says otherwise.
+    type('Month', '02')
+    expect(part('Day').value).toBe('29')
+    type('Year', '2027')
+    expect(part('Day').value).toBe('28')
+    type('Year', '2028')
+    type('Day', '29')
+    expect(part('Day').value).toBe('29')
+    // 00 is not a day or a month.
+    type('Day', '00')
+    type('Month', '00')
+    expect([part('Day').value, part('Month').value]).toEqual(['01', '01'])
+  })
+
+  it('lets one digit wait for the next, and pads it on leaving the part', () => {
+    render(<Field />)
+    const day = screen.getByLabelText('Day') as HTMLInputElement
+    fireEvent.change(day, { target: { value: '3' } })
+    expect(day.value).toBe('3')
+    fireEvent.blur(day)
+    expect(day.value).toBe('03')
+    // A lone 1 in the month could still be 10, 11 or 12, so it limits nothing.
+    fireEvent.change(day, { target: { value: '31' } })
+    fireEvent.change(screen.getByLabelText('Month'), { target: { value: '1' } })
+    expect(day.value).toBe('31')
+  })
 })
 
 describe('Calendar keyboard (WCAG 2.1.1; not in Figma)', () => {

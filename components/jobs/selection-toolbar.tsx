@@ -17,8 +17,14 @@ import type { JobStatus } from '@/lib/jobs/types'
  * not to the surface tokens — so the same greys are used directly here.
  */
 
-interface SelectionToolbarProps {
+interface SharedSelectionProps {
   count: number
+  onDelete?: () => void
+  onClear: () => void
+}
+
+interface JobSelectionProps extends SharedSelectionProps {
+  kind?: 'jobs'
   /** Statuses the selection can move to; depends on what is selected. */
   statusOptions: JobStatus[]
   /** Only offered when the selection includes an open job. */
@@ -29,9 +35,21 @@ interface SelectionToolbarProps {
   onDuplicate?: () => void
   onCopyLinks?: () => void
   onExport?: () => void
-  onDelete?: () => void
-  onClear: () => void
 }
+
+/**
+ * Figma's "Template Jobs ? = Yes" variant (Template Multi Actions, 8928:567794):
+ * Pin or Unpin, Duplicate, delete and close.
+ */
+interface TemplateSelectionProps extends SharedSelectionProps {
+  kind: 'templates'
+  /** Pin when none is pinned, Unpin when all are, neither for a mix. */
+  pin: 'pin' | 'unpin' | null
+  onPin: () => void
+  onDuplicate: () => void
+}
+
+type SelectionToolbarProps = JobSelectionProps | TemplateSelectionProps
 
 type OpenMenu = 'status' | 'more' | null
 
@@ -76,19 +94,9 @@ function Menu({
   )
 }
 
-function SelectionToolbar({
-  count,
-  statusOptions,
-  showClosingDate,
-  onChangeStatus,
-  onChangeClosingDate,
-  onAssign,
-  onDuplicate,
-  onCopyLinks,
-  onExport,
-  onDelete,
-  onClear,
-}: SelectionToolbarProps) {
+function SelectionToolbar(props: SelectionToolbarProps) {
+  const { count, onDelete, onClear } = props
+  const templates = props.kind === 'templates'
   const [menu, setMenu] = useState<OpenMenu>(null)
   const rootRef = useRef<HTMLDivElement>(null)
 
@@ -113,7 +121,7 @@ function SelectionToolbar({
     <div
       ref={rootRef}
       role="toolbar"
-      aria-label="Selected jobs"
+      aria-label={templates ? 'Selected templates' : 'Selected jobs'}
       className={`absolute bottom-[24px] left-1/2 z-20 flex h-[35px] w-max -translate-x-1/2 items-center gap-[6px] px-[7px] ${surface}`}
     >
       <span
@@ -123,6 +131,70 @@ function SelectionToolbar({
         {count} selected
       </span>
 
+      {props.kind === 'templates' ? (
+        <TemplateActions {...props} />
+      ) : (
+        <JobActions {...props} menu={menu} setMenu={setMenu} run={run} />
+      )}
+
+      <button
+        type="button"
+        aria-label={templates ? 'Delete selected templates' : 'Delete selected jobs'}
+        onClick={run(onDelete)}
+        className={`${control} w-[24px] text-red-7! hover:text-red-7!`}
+      >
+        <DashboardIcon name="trash-solid" size={14} />
+      </button>
+      <button
+        type="button"
+        aria-label="Clear selection"
+        onClick={onClear}
+        className={`${control} w-[24px]`}
+      >
+        <DashboardIcon name="x-mark-solid" size={14} />
+      </button>
+    </div>
+  )
+}
+
+function TemplateActions({ pin, onPin, onDuplicate }: TemplateSelectionProps) {
+  return (
+    <>
+      {pin ? (
+        <button type="button" onClick={onPin} className={`${control} gap-[4px] px-[8px]`}>
+          <DashboardIcon name={pin === 'pin' ? 'pin-solid' : 'unpin-solid'} size={14} />
+          <span className="text-body-s leading-19_5 font-medium">
+            {pin === 'pin' ? 'Pin' : 'Unpin'}
+          </span>
+        </button>
+      ) : null}
+      <button type="button" onClick={onDuplicate} className={`${control} gap-[4px] px-[8px]`}>
+        <DashboardIcon name="document-duplicate-solid" size={14} />
+        <span className="text-body-s leading-19_5 font-medium">Duplicate</span>
+      </button>
+    </>
+  )
+}
+
+function JobActions({
+  statusOptions,
+  showClosingDate,
+  onChangeStatus,
+  onChangeClosingDate,
+  onAssign,
+  onDuplicate,
+  onCopyLinks,
+  onExport,
+  menu,
+  setMenu,
+  run,
+}: JobSelectionProps & {
+  menu: OpenMenu
+  setMenu: (menu: OpenMenu) => void
+  run: (action?: () => void) => () => void
+}) {
+  return (
+    <>
       <div className="relative flex">
         <button
           type="button"
@@ -188,26 +260,9 @@ function SelectionToolbar({
           </Menu>
         ) : null}
       </div>
-
-      <button
-        type="button"
-        aria-label="Delete selected jobs"
-        onClick={run(onDelete)}
-        className={`${control} w-[24px] text-red-7! hover:text-red-7!`}
-      >
-        <DashboardIcon name="trash-solid" size={14} />
-      </button>
-      <button
-        type="button"
-        aria-label="Clear selection"
-        onClick={onClear}
-        className={`${control} w-[24px]`}
-      >
-        <DashboardIcon name="x-mark-solid" size={14} />
-      </button>
-    </div>
+    </>
   )
 }
 
 export { SelectionToolbar, control as toolbarControl, surface as toolbarSurface }
-export type { SelectionToolbarProps }
+export type { SelectionToolbarProps, TemplateSelectionProps }

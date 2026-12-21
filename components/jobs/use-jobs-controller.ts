@@ -26,7 +26,13 @@ import type { Job, JobManager, JobStatus } from '@/lib/jobs/types'
  */
 
 type JobDialog =
-  | { type: 'status'; jobIds: string[]; status: Exclude<JobStatus, 'open'> }
+  | {
+      type: 'status'
+      jobIds: string[]
+      status: Exclude<JobStatus, 'open'>
+      /** Runs when the change is confirmed, not when it is cancelled. */
+      onConfirmed?: () => void
+    }
   | { type: 'delete'; jobIds: string[] }
   | { type: 'closing-date'; jobIds: string[] }
   | { type: 'export'; jobIds: string[]; single?: boolean }
@@ -145,8 +151,13 @@ function useJobsController() {
               group.map((job) => job.id),
             )
             const done = new Set((result.done ?? []).map((item) => item.id))
-            for (const job of group) if (done.has(job.id)) moved.push({ job, before: job.status })
-            for (const skipped of result.skipped ?? []) failed.push({ reason: skipped.reason })
+            const reasons = new Map((result.skipped ?? []).map((item) => [item.id, item.reason]))
+            // A job the answer leaves out wasn't moved either, and is reported
+            // rather than quietly put back.
+            for (const job of group) {
+              if (done.has(job.id)) moved.push({ job, before: job.status })
+              else failed.push({ reason: reasons.get(job.id) })
+            }
           } catch (error) {
             failed.push({ error })
           }
@@ -314,13 +325,23 @@ function useJobsController() {
     [setManaging],
   )
 
-  /** Reopening happens straight away; every other status asks first. */
+  /**
+   * Only taking an open job off its job boards asks first (Figma: "Changing
+   * Job status for Open jobs", 7964:213181). Every other change, reopening
+   * included, happens at once with Undo in the toast ("Changing Job status for
+   * other jobs", 7964:213102). Either way it is the same whether a status was
+   * picked from a menu or the job was dropped on another group.
+   * `onConfirmed` runs only after the confirm step, not for a change that
+   * didn't ask.
+   */
   const requestStatus = useCallback(
-    (jobIds: string[], status: JobStatus) => {
-      const changing = jobIds.filter((id) => jobs.find((job) => job.id === id)?.status !== status)
+    (jobIds: string[], status: JobStatus, onConfirmed?: () => void) => {
+      const changing = jobs.filter((job) => jobIds.includes(job.id) && job.status !== status)
       if (changing.length === 0) return
-      if (status === 'open') void applyStatus(changing, status)
-      else setDialog({ type: 'status', jobIds: changing, status })
+      const ids = changing.map((job) => job.id)
+      if (status === 'open' || !changing.some((job) => job.status === 'open')) {
+        void applyStatus(ids, status)
+      } else setDialog({ type: 'status', jobIds: ids, status, onConfirmed })
     },
     [applyStatus, jobs],
   )
@@ -381,6 +402,7 @@ function useJobsController() {
     status: () => {
       if (dialog?.type !== 'status') return
       void applyStatus(dialog.jobIds, dialog.status)
+      dialog.onConfirmed?.()
       setDialog(null)
     },
     delete: () => {

@@ -78,6 +78,9 @@ function NewJobPage() {
       : 'create'
 
   const job = useJob(jobId).data
+  // A new job, or a draft opened to edit, saves and goes on to the next step
+  // ("Save & continue"). A job past draft only saves its changes.
+  const continuesFlow = mode === 'create' || (mode === 'edit-job' && job?.status === 'draft')
   const templates = useJobTemplates().data
   const template = templateId ? templates?.find((item) => item.id === templateId) : undefined
   const departments = useDepartments().data
@@ -178,11 +181,20 @@ function NewJobPage() {
       const body = draftToBody(draft, lookups, new Date())
 
       if (mode === 'edit-job' && jobId) {
-        await requests.updateJob(jobId, body, job?.revision)
+        const saved = await requests.updateJob(jobId, body, job?.revision)
+        // A draft carries on through the steps, as a new job does: its
+        // details are marked finished and the application form opens next.
+        if (continuesFlow && requireComplete) {
+          await requests.completeJobDetails(jobId, body, saved.revision)
+        }
         await queryClient.invalidateQueries({ queryKey: queryKeys.jobs })
         // The next open of this job must carry the new revision.
         await queryClient.invalidateQueries({ queryKey: queryKeys.job(jobId) })
-        router.push('/dashboard/jobs?saved=changes')
+        router.push(
+          continuesFlow && requireComplete
+            ? `/dashboard/jobs/new/application?job=${toShortId(jobId)}`
+            : '/dashboard/jobs?saved=changes',
+        )
         return
       }
 
@@ -382,7 +394,7 @@ function NewJobPage() {
                 disabled={locked}
                 iconSuffix={<DashboardIcon name="check-circle-solid" size={14} />}
               >
-                {mode === 'create' ? 'Save & continue' : 'Save Changes'}
+                {continuesFlow ? 'Save & continue' : 'Save Changes'}
               </Button>
             </div>
           </div>
@@ -417,7 +429,7 @@ function NewJobPage() {
           }}
         />
       ) : null}
-      {toast ? <JobToast toast={toast} onDismiss={() => setToast(null)} /> : null}
+      <JobToast toast={toast} onDismiss={() => setToast(null)} />
     </div>
   )
 }

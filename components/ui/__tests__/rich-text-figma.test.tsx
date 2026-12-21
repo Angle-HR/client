@@ -54,7 +54,7 @@ describe('RichTextField matches Figma (1023:43159)', () => {
     const c = classes(editor())
     expect(c).toEqual(
       expect.arrayContaining([
-        'md:text-body-m',
+        'text-body-m',
         `leading-${RICH_TEXT_BLOCKS.paragraph.lineHeight}`,
         `[&>*]:px-[${RICH_TEXT_BLOCKS.paragraph.padding.x}px]`,
         // 5.5px of the 21px line sits above the cap and below the baseline.
@@ -144,12 +144,7 @@ describe('RichTextField matches Figma (1023:43159)', () => {
     // Body/S (13/19.5) on the Body M (13.8/21) baseline: the paragraph's line
     // starts 6.5px down (4px + 2.5px), Body/S's baseline sits 1.04px higher in its line.
     expect(classes(placeholder)).toEqual(
-      expect.arrayContaining([
-        `px-[${x}px]`,
-        'md:pt-[7.54px]',
-        'md:text-body-s',
-        'md:leading-[19.5px]',
-      ]),
+      expect.arrayContaining([`px-[${x}px]`, 'pt-[7.54px]', 'text-body-s', 'leading-[19.5px]']),
     )
     expect(classes(placeholder)).not.toContain('-mt-[1px]')
     // An editor with no block yet puts the cursor on that same line.

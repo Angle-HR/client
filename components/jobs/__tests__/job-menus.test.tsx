@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { headingInto } from '../floating'
 import { ColumnMenu, JobRowMenu } from '../job-menus'
@@ -27,7 +27,13 @@ const job = {
 
 const anchor = { top: 100, left: 400, right: 424, bottom: 124 }
 
-describe('job menus on the design system panel', () => {
+describe("job menu A (Figma's, now only at ?jobMenu=a)", () => {
+  beforeEach(() => window.history.replaceState(null, '', '/dashboard/jobs?jobMenu=a'))
+  afterEach(() => {
+    window.sessionStorage.clear()
+    window.history.replaceState(null, '', '/')
+  })
+
   it('draws the row menu as a FloatingInput with 24px list items', () => {
     render(
       <JobRowMenu
@@ -137,6 +143,14 @@ describe('job menu B, built like the Filter menu (the A/B test; not in Figma)', 
     vi.useRealTimers()
     window.sessionStorage.clear()
     window.history.replaceState(null, '', '/')
+  })
+
+  it('is the menu every tab shows, with nothing in the address (agreed 21 Dec)', () => {
+    window.sessionStorage.clear()
+    window.history.replaceState(null, '', '/dashboard/jobs')
+    renderMenu()
+    expect(screen.getByRole('option', { name: /Change status/ })).toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: 'Paused' })).toBeNull()
   })
 
   it('?jobMenu=b shows the Filter-sized menu, and the tab keeps it until ?jobMenu=a', () => {

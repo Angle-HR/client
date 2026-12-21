@@ -103,7 +103,7 @@ interface JobRowMenuProps {
   canChangeClosingDate: boolean
 }
 
-/** The job menu this tab shows: Figma's (A) or the Filter-style one (B). See lib/jobs/menu-variant. */
+/** The job menu this tab shows: the Filter-style one (B, the default) or Figma's (A). See lib/jobs/menu-variant. */
 function JobRowMenu(props: JobRowMenuProps) {
   // Read once on open: the menu only exists in the browser.
   const [variant] = useState(jobMenuVariant)

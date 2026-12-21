@@ -42,8 +42,13 @@ interface ListItemButtonProps {
    * Not in Figma, where it is only drawn: what the row is in the page. `option`
    * (default) is a row of a listbox; `link` opens `href`; `button` runs
    * `onClick`; `static` shows a value and does nothing, so it has no hover.
+   * `row` runs `onClick` from anywhere on the row and can hold its own
+   * controls (a grip in the icon slot, toggles as trailing buttons), which a
+   * `button` can't: an unseen button covers the row under them.
    */
-  as?: 'option' | 'link' | 'button' | 'static'
+  as?: 'option' | 'link' | 'button' | 'static' | 'row'
+  /** For `as="row"`: the covering button's name, e.g. "Edit Location". Defaults to the main text. */
+  rowLabel?: string
   href?: string
   /** For `as="link"`: `_blank` opens a new tab, safely. */
   target?: '_blank'
@@ -74,6 +79,7 @@ const ListItemButton = forwardRef<HTMLElement, ListItemButtonProps>(function Lis
     disabled = false,
     onClick,
     as = 'option',
+    rowLabel,
     href,
     target,
     className = '',
@@ -98,6 +104,7 @@ const ListItemButton = forwardRef<HTMLElement, ListItemButtonProps>(function Lis
     as === 'link' || as === 'button'
       ? 'text-left outline-none focus-visible:bg-bg-transparent-light'
       : '',
+    as === 'row' ? 'relative has-[>[data-row-cover]:focus-visible]:bg-bg-transparent-light' : '',
     className,
   ].join(' ')
 
@@ -141,7 +148,7 @@ const ListItemButton = forwardRef<HTMLElement, ListItemButtonProps>(function Lis
       {buttons.length > 0 && (
         <span
           data-list-item-buttons
-          className={`inline-flex shrink-0 items-center gap-[2px] ${buttonVisibility}`}
+          className={`relative inline-flex shrink-0 items-center gap-[2px] ${buttonVisibility}`}
         >
           {buttons.map((b, i) => (
             <span key={i} className="inline-flex size-[24px] items-center justify-center">
@@ -177,6 +184,20 @@ const ListItemButton = forwardRef<HTMLElement, ListItemButtonProps>(function Lis
         >
           {content}
         </button>
+      ) : as === 'row' ? (
+        <div ref={ref as Ref<HTMLDivElement>} className={classes}>
+          {/* The row's own action, under the grip and buttons (they're positioned
+              after it, so they stay on top and take their own clicks). */}
+          <button
+            type="button"
+            data-row-cover
+            aria-label={rowLabel ?? mainText}
+            disabled={disabled}
+            onClick={onClick}
+            className="absolute inset-0 cursor-pointer rounded-[inherit] outline-none"
+          />
+          {content}
+        </div>
       ) : as === 'static' ? (
         <div ref={ref as Ref<HTMLDivElement>} className={classes}>
           {content}

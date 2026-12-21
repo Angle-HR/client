@@ -231,7 +231,7 @@ function QuestionControl({
                       onChange(event.target.value),
                   }
                 : {})}
-              className="min-w-0 flex-1 bg-transparent text-[1rem] text-text-input-filled placeholder:text-text-input-placeholder outline-none md:text-body-m"
+              className="min-w-0 flex-1 bg-transparent text-body-m text-text-input-filled placeholder:text-text-input-placeholder outline-none max-md:pointer-coarse:text-[1rem]"
             />
           </div>
         )

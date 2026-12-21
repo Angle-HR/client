@@ -61,4 +61,51 @@ describe('ApplicationFormBuilder questions', () => {
     expect(after.indexOf('CV / Resume')).toBe(b)
     expect(after.indexOf('Socials - LinkedIn / Twitter')).toBe(a)
   })
+
+  it('opens a question into the editor on click; Save keeps the change, Escape drops it', () => {
+    render(<Harness />)
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Location' }))
+    const editor = document.querySelector<HTMLElement>('[data-question-editor]')!
+    expect(editor).toBeTruthy()
+    // Figma 9270:376285: the type Button, the question fields, Save, Delete and Required.
+    expect(within(editor).getByRole('button', { name: /Short text Field/ })).toBeTruthy()
+    const question = within(editor).getByPlaceholderText('Question') as HTMLInputElement
+    expect(question.value).toBe('Location')
+    expect(within(editor).getByRole('switch', { name: 'Required' })).toBeTruthy()
+
+    fireEvent.change(question, { target: { value: 'Location (city)' } })
+    fireEvent.click(within(editor).getByRole('button', { name: /^Save/ }))
+    expect(document.querySelector('[data-question-editor]')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Edit Location (city)' })).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Location (city)' }))
+    const again = document.querySelector<HTMLElement>('[data-question-editor]')!
+    fireEvent.change(within(again).getByPlaceholderText('Question'), {
+      target: { value: 'Throw away' },
+    })
+    fireEvent.keyDown(within(again).getByPlaceholderText('Question'), { key: 'Escape' })
+    expect(document.querySelector('[data-question-editor]')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Edit Location (city)' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Edit Throw away' })).toBeNull()
+  })
+
+  it("doesn't open on the row's toggle or trash, and locked rows don't open at all", () => {
+    render(<Harness />)
+    fireEvent.click(screen.getByRole('switch', { name: 'Required: Location' }))
+    expect(document.querySelector('[data-question-editor]')).toBeNull()
+    expect(screen.getByRole('switch', { name: 'Required: Location' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    )
+    expect(screen.queryByRole('button', { name: 'Edit Full name' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Edit Email address' })).toBeNull()
+  })
+
+  it('opens a choice question with no options on two empty ones', () => {
+    render(<Harness />)
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Right to work' }))
+    const editor = document.querySelector<HTMLElement>('[data-question-editor]')!
+    expect(within(editor).getByPlaceholderText('1st Option')).toBeTruthy()
+    expect(within(editor).getByPlaceholderText('2nd Option')).toBeTruthy()
+  })
 })

@@ -132,6 +132,8 @@ const TEXT_AREA_FIGMA = {
  *   button shows as selected while the cursor sits in that format.
  * - A drag handle in the bottom-right corner makes the field taller (never
  *   under 80px, and past the 500px cap); a double-click puts it back.
+ * - Inside a modal the field stops at 200px, growing or dragged (the user's
+ *   call, 21 Dec): Figma's modal draws it at 80px.
  * - Keyboard focus on a toolbar button: the selection controls' 1px blue ring.
  * - The scrollbar shows whenever the text overflows (500px).
  * - Without the toolbar, the action button gets a row of its own above the

@@ -10,6 +10,7 @@ import BannerInfoExample from './banner/info'
 import BannerLargeExample from './banner/large'
 import LogoExample from './banner/logo'
 import BannerOverview from './banner/overview'
+import BannerToast from './banner/toast'
 import ButtonDestructive from './button/destructive'
 import ButtonDisabledReason from './button/disabled-reason'
 import ButtonFormSubmit from './button/form-submit'
@@ -106,9 +107,11 @@ import SlotsScrollable from './slots/scrollable'
 import StatusOverview from './status/overview'
 import StatusSmall from './status/small'
 import StatusSubtext from './status/subtext'
+import StepperOverview from './stepper/overview'
 import TableCompose from './table/compose'
 import TableOverview from './table/overview'
 import TablePicker from './table/picker'
+import TableTemplates from './table/templates'
 import TabsJobsBar from './tabs/jobs-bar'
 import TabsOverview from './tabs/overview'
 import TabsWithoutCounters from './tabs/without-counters'
@@ -135,6 +138,7 @@ import TimeInputStep from './time-input/step'
 import TimeInputWithoutButton from './time-input/without-button'
 import ToggleOverview from './toggle/overview'
 import ToggleSizes from './toggle/sizes'
+import TooltipHoverMarks from './tooltip/hover-marks'
 import TooltipIconButtons from './tooltip/icon-buttons'
 import TooltipLarge from './tooltip/large'
 import UserChipOverview from './user-chip/overview'
@@ -145,6 +149,7 @@ const EXAMPLES: Record<string, ComponentType> = {
   'banner/info': BannerInfoExample,
   'banner/large': BannerLargeExample,
   'banner/logo': LogoExample,
+  'banner/toast': BannerToast,
   'banner/overview': BannerOverview,
   'button/destructive': ButtonDestructive,
   'button/disabled-reason': ButtonDisabledReason,
@@ -180,6 +185,7 @@ const EXAMPLES: Record<string, ComponentType> = {
   'chip/overview': ChipOverview,
   'chip/removable': ChipRemovable,
   'chip/states': ChipStatesExample,
+  'stepper/overview': StepperOverview,
   'tag/overview': TagOverview,
   'tag/removable': TagRemovable,
   'tag/sizes': TagSizes,
@@ -205,6 +211,7 @@ const EXAMPLES: Record<string, ComponentType> = {
   'icon-container/overview': IconContainerOverview,
   'linear-scale/overview': LinearScaleOverview,
   'page-title/overview': PageTitleOverview,
+  'tooltip/hover-marks': TooltipHoverMarks,
   'tooltip/icon-buttons': TooltipIconButtons,
   'tooltip/large': TooltipLarge,
   'filter/overview': FilterOverview,
@@ -255,6 +262,7 @@ const EXAMPLES: Record<string, ComponentType> = {
   'table/compose': TableCompose,
   'table/overview': TableOverview,
   'table/picker': TablePicker,
+  'table/templates': TableTemplates,
   'slots/overview': SlotsOverview,
   'slots/scrollable': SlotsScrollable,
   'tabs/jobs-bar': TabsJobsBar,

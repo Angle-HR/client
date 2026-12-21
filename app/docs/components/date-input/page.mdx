@@ -16,7 +16,7 @@ A date typed as day, month and year, with a calendar to pick from.
 import { DateInput, EMPTY_DATE } from '@/components/ui/input'
 ```
 
-The date can be typed straight into the three parts, DD ⋅ MM ⋅ YYYY, or picked from the calendar button. Each part only accepts digits.
+The date can be typed straight into the three parts, DD ⋅ MM ⋅ YYYY, or picked from the calendar button. Each part only accepts digits, and a typed day and month stay real: 44 ⋅ 44 becomes 31 ⋅ 12, the day keeps to its month (30 in April, 29 or 28 in February once the year is known), and 00 becomes 01. One digit waits for the next and is padded when you leave the part.
 
 ## Sizes
 
@@ -68,6 +68,7 @@ Not in Figma: Figma has only Down and Up, left-aligned. `"auto"` picks between t
 **Not in Figma, kept in code:**
 
 - Typing the date (the designer's note asks for it).
+- Keeping a typed day and month in range as they're typed (the user's call, 20 Dec).
 - Error text under the field; Figma's Date Picker has none, so it uses the text input's error helper.
 - 16px text on small screens, so iOS doesn't zoom.
 

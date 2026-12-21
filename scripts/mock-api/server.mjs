@@ -31,6 +31,8 @@ const db = structuredClone({
   departments: seed.departments,
   jobs: seed.jobs,
   templates: seed.templates,
+  /** Application forms saved with PUT, by job id. A job without one has the default. */
+  forms: {},
   catalog: seed.catalog,
   verification: seed.verification,
   companySetup: seed.companySetup,
@@ -99,6 +101,68 @@ const routes = [
       return ok(db.templates.filter((t) => !kind || t.kind === kind))
     },
   ],
+  // Rename or pin. A name another template has is refused, as the API does.
+  [
+    'PATCH',
+    '/hiring/templates/:id',
+    ({ id }, _q, body) => {
+      const found = db.templates.find((t) => t.id === id)
+      if (!found) return fail(404, 'NOT_FOUND', 'template not found')
+      const name = typeof body?.name === 'string' ? body.name.trim() : undefined
+      if (
+        name &&
+        db.templates.some((t) => t.id !== id && t.name.toLowerCase() === name.toLowerCase())
+      )
+        return fail(400, 'VALIDATION', 'a template with this name already exists')
+      if (name) found.name = name
+      if (typeof body?.pinned === 'boolean') found.pinned = body.pinned
+      found.updated_at = now()
+      return ok(found)
+    },
+  ],
+  // A copy is the caller's, unpinned and unused, called "<name> (copy)".
+  [
+    'POST',
+    '/hiring/templates/:id/duplicate',
+    ({ id }, _q, body) => {
+      const source = db.templates.find((t) => t.id === id)
+      if (!source) return fail(404, 'NOT_FOUND', 'template not found')
+      const copy = {
+        ...structuredClone(source),
+        id: `t-${randomUUID().slice(0, 8)}`,
+        name: body?.name || `${source.name} (copy)`,
+        created_by: db.me.id,
+        pinned: false,
+        use_count: 0,
+        last_used_at: null,
+        updated_at: now(),
+      }
+      db.templates.push(copy)
+      return ok(copy)
+    },
+  ],
+  [
+    'GET',
+    '/hiring/templates/:id/export',
+    ({ id }) => {
+      const found = db.templates.find((t) => t.id === id)
+      if (!found) return fail(404, 'NOT_FOUND', 'template not found')
+      return ok({ version: 1, kind: found.kind, name: found.name, payload: found.payload })
+    },
+  ],
+  // Only the creator may delete a template.
+  [
+    'DELETE',
+    '/hiring/templates/:id',
+    ({ id }) => {
+      const found = db.templates.find((t) => t.id === id)
+      if (!found) return fail(404, 'NOT_FOUND', 'template not found')
+      if (found.created_by !== db.me.id)
+        return fail(403, 'FORBIDDEN', 'you can only delete templates you created')
+      db.templates = db.templates.filter((t) => t.id !== id)
+      return ok({ id })
+    },
+  ],
 
   ['GET', '/hiring/tags', () => ok(db.tags)],
   ['GET', '/hiring/disqualification-reasons', () => ok(db.disqualificationReasons)],
@@ -109,6 +173,39 @@ const routes = [
 
   ['GET', '/jobs/counts', () => ok(jobCounts())],
   ['GET', '/jobs', (_p, q) => ok(filterJobs(q).map(listRow), { has_more: false })],
+  // A status change for many jobs at once, not all-or-nothing: each job moved
+  // is listed in `done`, each one that wasn't in `skipped` with the reason.
+  [
+    'POST',
+    '/jobs/bulk',
+    (_p, _q, body) => {
+      const next = {
+        pause: 'paused',
+        resume: 'published',
+        close: 'closed',
+        reopen: 'published',
+        archive: 'archived',
+        to_draft: 'draft',
+      }[body.action]
+      if (!next) return fail(422, 'VALIDATION_FAILED', 'Unknown bulk action')
+      const ids = Array.isArray(body.ids) ? body.ids : []
+      const done = []
+      const skipped = []
+      for (const id of ids) {
+        const job = db.jobs.find((j) => j.id === id)
+        if (!job) {
+          skipped.push({ id, reason: 'Job not found' })
+          continue
+        }
+        done.push({ id, before: job.status, after: next })
+        job.status = next
+        job.revision += 1
+        job.updated_at = now()
+        if (next === 'published') job.published_at ??= now()
+      }
+      return ok({ action: body.action, done, skipped })
+    },
+  ],
   [
     'POST',
     '/jobs',
@@ -134,6 +231,44 @@ const routes = [
     ({ id }) => {
       const job = db.jobs.find((j) => j.id === id)
       return job ? ok(job) : fail(404, 'NOT_FOUND', 'job not found')
+    },
+  ],
+  // A job's application form: the default questions until a PUT replaces them.
+  [
+    'GET',
+    '/jobs/:id/application-form',
+    ({ id }) => {
+      const job = db.jobs.find((j) => j.id === id)
+      if (!job) return fail(404, 'NOT_FOUND', 'job not found')
+      const form = db.forms[id] ?? { questions: seed.defaultFormQuestions(), declarations: [] }
+      return ok({
+        job_id: id,
+        job_revision: job.revision,
+        automated_screening_enabled: false,
+        warnings: [],
+        ...structuredClone(form),
+      })
+    },
+  ],
+  [
+    'PUT',
+    '/jobs/:id/application-form',
+    ({ id }, _q, body) => {
+      const job = db.jobs.find((j) => j.id === id)
+      if (!job) return fail(404, 'NOT_FOUND', 'job not found')
+      if (job.status !== 'draft') {
+        return fail(409, 'CONFLICT', "only a draft job's application form can change")
+      }
+      // The whole form is replaced; new questions get an id, and positions follow the order sent.
+      const questions = (body.questions ?? []).map((question, position) => ({
+        ...question,
+        id: question.id ?? randomUUID(),
+        position,
+      }))
+      db.forms[id] = { questions, declarations: body.declarations ?? [] }
+      job.revision += 1
+      job.updated_at = now()
+      return ok({ job_id: id, job_revision: job.revision, ...structuredClone(db.forms[id]) })
     },
   ],
   ['PATCH', '/jobs/:id', ({ id }, _q, body) => updateJob(id, body)],

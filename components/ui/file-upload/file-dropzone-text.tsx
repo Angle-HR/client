@@ -72,11 +72,17 @@ function FileDropzoneText({
         </p>
       </div>
       {hint.length ? (
-        <p className="flex items-center gap-[3px] text-caption-s text-trim-cap text-text-tertiary">
+        // The trim goes on each part: they're flex items, and a flex container's
+        // own text-box trim doesn't reach them. Trimmed, the line is 7px, as in Figma.
+        <p className="flex items-center gap-[3px] text-caption-s text-text-tertiary">
           {hint.map((part, i) => (
             <span key={part} className="contents">
-              {i ? <span aria-hidden="true">·</span> : null}
-              <span>{part}</span>
+              {i ? (
+                <span aria-hidden="true" className="text-trim-cap">
+                  ·
+                </span>
+              ) : null}
+              <span className="text-trim-cap">{part}</span>
             </span>
           ))}
         </p>

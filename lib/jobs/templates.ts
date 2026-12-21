@@ -58,13 +58,64 @@ function sortTemplates(templates: JobTemplate[], sort: TemplateSort): JobTemplat
   }
 }
 
-/** Pinned first, then everything else — the order the designer's note sets. Empty groups are dropped. */
-function groupTemplates(templates: JobTemplate[]): TemplateGroup[] {
+/**
+ * Copies made in this visit, shown straight after what they were copied from.
+ * Figma: "Template Duplicated" puts the copy under its original (8928:542888),
+ * and "Templates duplicated" puts the copies under the last of the originals,
+ * in the originals' order (8928:570848).
+ */
+interface TemplatePlacement {
+  after: string
+  ids: string[]
+}
+
+/**
+ * Pinned first, then everything else — the order the designer's note sets
+ * (8928:518379) — each in the order given. The Templates tab gives them most
+ * recently used first, which is how Figma's frames place a template that was
+ * just pinned (last of Pinned, 8928:543913) or unpinned (first of Others,
+ * 8928:571675). Copies made this visit then move under their originals, when
+ * those are in the same group. Empty groups are dropped.
+ */
+function groupTemplates(
+  templates: JobTemplate[],
+  placements: readonly TemplatePlacement[] = [],
+): TemplateGroup[] {
   const groups: TemplateGroup[] = [
     { key: 'pinned', templates: templates.filter((template) => template.pinned) },
     { key: 'others', templates: templates.filter((template) => !template.pinned) },
   ]
+  for (const group of groups) {
+    for (const { after, ids } of placements) {
+      if (!group.templates.some((template) => template.id === after)) continue
+      const moving = ids
+        .map((id) => group.templates.find((template) => template.id === id))
+        .filter((template): template is JobTemplate => template !== undefined)
+      if (moving.length === 0) continue
+      const rest = group.templates.filter((template) => !ids.includes(template.id))
+      const at = rest.findIndex((template) => template.id === after) + 1
+      group.templates = [...rest.slice(0, at), ...moving, ...rest.slice(at)]
+    }
+  }
   return groups.filter((group) => group.templates.length > 0)
+}
+
+/**
+ * What the selection bar offers for pinning (Figma's Template Multi Actions,
+ * 8928:567794): Pin when none of the selection is pinned, Unpin when all of it
+ * is, and neither for a mix.
+ */
+function pinAction(selected: readonly JobTemplate[]): 'pin' | 'unpin' | null {
+  if (selected.length === 0) return null
+  if (selected.every((template) => template.pinned)) return 'unpin'
+  if (selected.every((template) => !template.pinned)) return 'pin'
+  return null
+}
+
+/** Figma's Visibility cell: a globe for Everyone, a person for Just me (8914:462970). */
+const VISIBILITY_ICON: Record<JobTemplate['visibility'], string> = {
+  Everyone: 'globe-alt-solid',
+  'Just me': 'user-solid',
 }
 
 /** Matches a template's title or department, title matches first. */
@@ -137,12 +188,15 @@ function validateTemplateDetails(
 export {
   validateTemplateDetails,
   TEMPLATE_SORTS,
+  VISIBILITY_ICON,
   exportTemplates,
   groupTemplates,
+  pinAction,
   searchTemplates,
   sortTemplates,
 }
 export type {
+  TemplatePlacement,
   TemplateDetailErrors,
   TemplateDetails,
   JobTemplate,

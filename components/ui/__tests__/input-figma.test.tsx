@@ -34,11 +34,11 @@ describe('Input field matches Figma (840:39704)', () => {
       expect(field(container).className).toMatch(new RegExp(`rounded-[a-z]+-${spec.radius}\\b`))
     })
 
-    it(`${size}: text is ${spec.text.style} from md up (16px below, for iOS)`, () => {
+    it(`${size}: text is ${spec.text.style}, except 16px on a touch screen below md (for iOS)`, () => {
       render(<Input size={size} aria-label="x" />)
       const c = classes(screen.getByLabelText('x'))
-      expect(c).toContain(`md:${spec.text.utility}`)
-      expect(c).toContain('text-[1rem]')
+      expect(c).toContain(`${spec.text.utility}`)
+      expect(c).toContain('max-md:pointer-coarse:text-[1rem]')
     })
 
     it(`${size}: prefix and suffix icons are ${spec.icon}px`, () => {

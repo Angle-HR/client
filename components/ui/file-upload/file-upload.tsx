@@ -32,6 +32,12 @@ interface FileUploadProps {
   errorText?: string
   /** Figma's Type while empty. */
   size?: FileUploadSize
+  /**
+   * Medium and Large: the field stretches to fill its container, as Figma's
+   * instances set to Fill do (the application form's File upload question).
+   * Off, it stops at Figma's 300px.
+   */
+  fill?: boolean
   /** Figma's Type once there are files. */
   uploadedLayout?: FileUploadedLayout
   fileType?: FileUploadFileType
@@ -77,6 +83,7 @@ function FileUpload({
   helperText,
   errorText,
   size = 'large',
+  fill = false,
   uploadedLayout = 'list',
   fileType = 'all',
   wrapped = false,
@@ -144,6 +151,7 @@ function FileUpload({
         controlLabel={label ? `Upload ${label}` : 'Upload a file'}
         describedBy={helper ? helperId : undefined}
         disabled={disabled}
+        fill={fill}
         onOpen={open}
         onDropFiles={select}
       />

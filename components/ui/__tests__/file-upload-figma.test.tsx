@@ -146,6 +146,10 @@ describe('FileDropzoneText matches Figma (4937:47369)', () => {
     expect(classes(hint)).toEqual(
       expect.arrayContaining(['gap-[3px]', 'text-caption-s', `text-${DROPZONE_TEXT.hint.colour}`]),
     )
+    // Figma trims the hint to cap height (7px): each part carries the trim, as
+    // the line's own trim doesn't reach its flex items.
+    expect(classes(screen.getByText('DOCX, PDF'))).toContain('text-trim-cap')
+    expect(classes(screen.getByText('Max 5 MB'))).toContain('text-trim-cap')
   })
 
   it('live: a secondary Attach, 6px from the text; error: the message in red, announced', () => {
@@ -315,6 +319,20 @@ describe('FileUpload matches Figma (4944:11786)', () => {
     )
     expect(screen.getByRole('alert')).toHaveTextContent('Upload failed')
     expect(screen.getByText('Use DOCX, DOTX or PDF · Max 5 MB')).toHaveClass('text-text-error')
+  })
+
+  it('fill: Medium and Large stretch to their container instead of stopping at 300px', () => {
+    const { container, rerender } = render(<FileUpload size="large" fileType="document" fill />)
+    const large = container.querySelector('rect')!.closest('svg')!.parentElement!
+    expect(classes(large)).toContain('w-full')
+    expect(classes(large)).not.toContain('max-w-[300px]')
+    rerender(<FileUpload size="medium" fileType="document" fill />)
+    const medium = screen.getByRole('button', { name: 'Upload a file' })
+    expect(classes(medium)).not.toContain('max-w-[300px]')
+    rerender(<FileUpload size="large" fileType="document" />)
+    expect(classes(container.querySelector('rect')!.closest('svg')!.parentElement!)).toContain(
+      'max-w-[300px]',
+    )
   })
 
   it('Large: a 2-2 dashed box, 24/12 padding, the Word and PDF tiles 14px above the dropzone text', () => {

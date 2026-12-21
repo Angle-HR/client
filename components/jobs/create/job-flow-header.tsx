@@ -1,10 +1,7 @@
 'use client'
 
-import Link from 'next/link'
-import { useEffect, useRef } from 'react'
-
 import { DashboardIcon } from '@/components/dashboard/nav-config'
-import { Button } from '@/components/ui'
+import { Button, Stepper } from '@/components/ui'
 import { openJobPreview } from '@/lib/jobs/job-preview'
 import { toShortId } from '@/lib/short-id'
 
@@ -57,8 +54,6 @@ interface JobFlowHeaderProps {
   jobId?: string | null
 }
 
-const stepText = 'text-body-xs leading-19_2'
-
 function JobFlowHeader({
   current,
   mode,
@@ -70,35 +65,6 @@ function JobFlowHeader({
 }: JobFlowHeaderProps) {
   const steps = mode === 'edit-template' ? STEPS.slice(0, 1) : STEPS
   const currentIndex = steps.indexOf(current)
-  const trailRef = useRef<HTMLElement>(null)
-
-  // Keep the open step in view when the trail is cut off.
-  useEffect(() => {
-    const trail = trailRef.current
-    if (!trail) return
-    // Fade only while more of the trail is hidden to the right.
-    const fade = () =>
-      trail.toggleAttribute(
-        'data-overflow',
-        trail.scrollLeft + trail.clientWidth < trail.scrollWidth - 1,
-      )
-    const update = () => {
-      const open = trail.querySelector<HTMLElement>('[aria-current="step"]')
-      if (open && trail.scrollWidth > trail.clientWidth + 1) {
-        const end = open.offsetLeft + open.offsetWidth + 24
-        if (end > trail.scrollLeft + trail.clientWidth) trail.scrollLeft = end - trail.clientWidth
-      }
-      fade()
-    }
-    update()
-    const observer = new ResizeObserver(update)
-    observer.observe(trail)
-    trail.addEventListener('scroll', fade, { passive: true })
-    return () => {
-      observer.disconnect()
-      trail.removeEventListener('scroll', fade)
-    }
-  }, [current])
   const root =
     mode === 'edit-template'
       ? { label: 'Job Templates', href: '/dashboard/jobs?tab=templates' }
@@ -106,68 +72,28 @@ function JobFlowHeader({
 
   return (
     <header className="flex h-[44px] shrink-0 items-center justify-between border-b-[0.5px] border-border-transparent-medium">
-      {/* Not in Figma, which is drawn at 1280px: when the trail and the
-          buttons don't fit, the trail scrolls sideways (no bar) and fades at
-          its right edge, rather than wrapping steps onto two lines. */}
-      <nav
-        ref={trailRef}
+      {/* Figma's StepperItem trail. Not in Figma: the other steps are links,
+          so the trail moves around the flow as well as showing where you are;
+          Figma 9270:377326 has the Publish step read as not yet reached while
+          it is open. */}
+      <Stepper
         aria-label="Job creation steps"
-        className="relative flex min-w-0 items-center overflow-x-auto pl-[18px] whitespace-nowrap [scrollbar-width:none] data-overflow:mask-[linear-gradient(to_right,black_calc(100%-24px),transparent)] [&::-webkit-scrollbar]:hidden"
-      >
-        <ol className="flex items-center">
-          <li className="flex items-center">
-            <Link href={root.href} className={`${stepText} text-text-primary`}>
-              {root.label}
-            </Link>
-          </li>
-          {steps.map((step, index) => {
-            // Figma 9270:377326: the Publish step reads as not yet reached while it is open.
-            const reached =
-              index < currentIndex || (index === currentIndex && current !== 'Publish')
-            // Not in Figma: the other steps are links, so the trail moves
-            // around the flow as well as showing where you are.
-            const href =
+        endsWithChevron={mode === 'edit-template'}
+        steps={[
+          { label: root.label, href: root.href, completed: true },
+          ...steps.map((step, index) => ({
+            label: step,
+            completed: index < currentIndex || (index === currentIndex && current !== 'Publish'),
+            current: step === current,
+            href:
               step === current
                 ? undefined
                 : jobId
                   ? `${STEP_PATHS[step]}?job=${toShortId(jobId)}`
-                  : STEP_PATHS[step]
-            return (
-              <li
-                key={step}
-                aria-current={step === current ? 'step' : undefined}
-                className={`flex items-center ${stepText} ${reached ? 'text-text-primary' : 'text-text-tertiary'}`}
-              >
-                {/* The separator belongs to the step it leads into: a 21px
-                    slot, then the step's own 10px lead-in. */}
-                <span
-                  aria-hidden="true"
-                  className={`flex w-[21px] justify-center ${reached ? 'text-text-secondary' : 'text-text-tertiary'}`}
-                >
-                  ›
-                </span>
-                {href ? (
-                  <Link
-                    href={href}
-                    className="ml-[10px] transition-colors duration-100 hover:text-text-primary"
-                  >
-                    {step}
-                  </Link>
-                ) : (
-                  <span className="pl-[10px]">{step}</span>
-                )}
-              </li>
-            )
-          })}
-          {/* The template trail ends on a separator in the design, with no
-              step after it. */}
-          {mode === 'edit-template' ? (
-            <li aria-hidden="true" className={`flex items-center ${stepText} text-text-secondary`}>
-              <span className="flex w-[21px] justify-center">›</span>
-            </li>
-          ) : null}
-        </ol>
-      </nav>
+                  : STEP_PATHS[step],
+          })),
+        ]}
+      />
       <div className="flex shrink-0 items-center gap-[10px] p-[10px]">
         {avatars}
         <Button

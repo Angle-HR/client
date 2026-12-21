@@ -19,6 +19,7 @@ import {
 import { IconButton } from '../button/icon-button'
 import { MaskIcon } from '../icons/mask-icon'
 import { HIDE_NATIVE, Scrollbar } from '../list/scrollbar'
+import { useInModal } from '../modal/in-modal'
 
 import { pasteHtml, pasteText } from './paste-html'
 import { TEXTAREA_LAYOUT, TEXTAREA_TOOLBAR, type TextareaState } from './textarea.figma'
@@ -102,7 +103,12 @@ const PLACEHOLDER_STATES = {
 // for one line). A 19.5px line puts the cap 5px below its top, so -1px above
 // and 6.5px below make the same 25px.
 const TEXT_BOX =
-  '-mt-[1px] pb-[6.5px] text-[1rem] leading-[19.5px] md:text-body-s md:leading-[19.5px]'
+  '-mt-[1px] pb-[6.5px] text-body-s leading-[19.5px] max-md:pointer-coarse:text-[1rem]'
+
+// Not in Figma (the user's call, 21 Dec): inside a modal the field stops at
+// 200px, growing or dragged, so it can't push the modal off the screen. Figma
+// draws the modal's field at its 80px minimum, under the component's 500px cap.
+const MODAL_MAX_HEIGHT = 200
 
 // Not in Figma: keyboard focus draws the selection controls' 1px blue ring.
 const TOOLBAR_FOCUS =
@@ -139,7 +145,7 @@ const isBlank = (html: string) =>
 // An editor with no block yet (empty, or just a <br>) puts the cursor on the
 // first paragraph's line: 8px in and 2.5px lower, 2.5px less below.
 const BLOCKS =
-  'min-h-[25px] pt-[4px] pb-[12px] text-[1rem] leading-21 md:text-body-m ' +
+  'min-h-[25px] pt-[4px] pb-[12px] text-body-m leading-21 max-md:pointer-coarse:text-[1rem] ' +
   '[&:not(:has(>:not(br)))]:px-[8px] [&:not(:has(>:not(br)))]:pt-[6.5px] [&:not(:has(>:not(br)))]:pb-[9.5px] ' +
   '[&>*]:px-[8px] [&>*]:pt-[2.5px] [&>*]:pb-[10.5px] ' +
   '[&>:is(h1,h2,h3,h4,h5,h6)]:pt-[14.3px] [&>:is(h1,h2,h3,h4,h5,h6)]:pb-[5.7px] [&>:is(h1,h2,h3,h4,h5,h6):first-child]:pt-[6.3px] ' +
@@ -153,7 +159,7 @@ const BLOCKS =
 // Here the placeholder sits on the first paragraph's line, where the cursor
 // is: 8px in, still Body/S (13/19.5), on the Body M (13.8/21) baseline.
 const RICH_PLACEHOLDER =
-  'px-[8px] pt-[7px] text-[1rem] leading-[19.5px] md:pt-[7.54px] md:text-body-s md:leading-[19.5px]'
+  'px-[8px] pt-[7.54px] text-body-s leading-[19.5px] max-md:pointer-coarse:pt-[7px] max-md:pointer-coarse:text-[1rem]'
 
 /** The top-level block (a child of the editor) that holds this node. */
 function blockOf(editor: HTMLElement, node: Node | null): HTMLElement | null {
@@ -165,8 +171,8 @@ function blockOf(editor: HTMLElement, node: Node | null): HTMLElement | null {
 /**
  * The text area field. Figma: .Subcomponents/Input/Text-area.
  *
- * It grows with its text from 80px to 500px, then scrolls with Figma's
- * scrollbar; the corner handle drags it taller or shorter. With the toolbar
+ * It grows with its text from 80px to 500px (200px in a modal), then scrolls
+ * with Figma's scrollbar; the corner handle drags it taller or shorter. With the toolbar
  * on it's a rich-text editor (the toolbar and ⌘B, ⌘I, ⌘U format the text).
  */
 const TextareaField = forwardRef<HTMLTextAreaElement, TextareaFieldProps>(function TextareaField(
@@ -196,6 +202,8 @@ const TextareaField = forwardRef<HTMLTextAreaElement, TextareaFieldProps>(functi
   const fieldRef = useRef<HTMLDivElement>(null)
   useImperativeHandle(ref, () => textareaRef.current as HTMLTextAreaElement)
   const rich = showToolbar || richText
+  // Rich text has no cap of its own, so only the text area takes the modal's.
+  const capInModal = useInModal() && !richText
   // Uncontrolled fields track their own text, so only an empty field hovers.
   const [ownText, setOwnText] = useState(String(defaultValue ?? ''))
   const text = value !== undefined ? String(value) : ownText
@@ -365,9 +373,12 @@ const TextareaField = forwardRef<HTMLTextAreaElement, TextareaFieldProps>(functi
   function onHandleMove(event: PointerEvent<HTMLSpanElement>) {
     const field = fieldRef.current
     if (!field || !event.currentTarget.hasPointerCapture?.(event.pointerId)) return
-    const next = Math.max(
-      TEXTAREA_LAYOUT.minHeight,
-      Math.round(drag.current.startHeight + event.clientY - drag.current.startY),
+    const next = Math.min(
+      capInModal ? MODAL_MAX_HEIGHT : Infinity,
+      Math.max(
+        TEXTAREA_LAYOUT.minHeight,
+        Math.round(drag.current.startHeight + event.clientY - drag.current.startY),
+      ),
     )
     drag.current.height = next
     field.style.height = `${next}px`
@@ -405,7 +416,8 @@ const TextareaField = forwardRef<HTMLTextAreaElement, TextareaFieldProps>(functi
               : 'empty'
   // Selected: Figma's Text box takes the highlight; real selections do too.
   const textBox = `${richText ? BLOCKS : TEXT_BOX} ${state === 'selected' ? 'bg-bg-input-highlighted' : 'bg-transparent'} selection:bg-bg-input-highlighted ${richText ? (look === 'disabled' ? TEXT_STATES.disabled : 'text-text-input-focus') : TEXT_STATES[look]}`
-  // A dragged height replaces the 500px cap; double-clicking the handle undoes it.
+  // A dragged height replaces the 500px cap (in a modal it stays under 200px);
+  // double-clicking the handle undoes it.
   const sized: CSSProperties | undefined = height ? { height, maxHeight: 'none' } : undefined
 
   return (
@@ -413,7 +425,7 @@ const TextareaField = forwardRef<HTMLTextAreaElement, TextareaFieldProps>(functi
       ref={fieldRef}
       style={sized}
       onPointerLeave={() => (dragging.current ? null : setGrip(null))}
-      className={`group/textarea relative flex ${richText ? '' : 'max-h-[500px]'} min-h-[80px] w-full flex-col gap-[12px] rounded-sm-8 border p-[11px] transition-colors duration-100 ease-figma-out ${FIELD_STATES[look]} ${className}`}
+      className={`group/textarea relative flex ${richText ? '' : capInModal ? 'max-h-[200px]' : 'max-h-[500px]'} min-h-[80px] w-full flex-col gap-[12px] rounded-sm-8 border p-[11px] transition-colors duration-100 ease-figma-out ${FIELD_STATES[look]} ${className}`}
     >
       {rich ? (
         // The toolbar's row: the formatting buttons, and the action at its end

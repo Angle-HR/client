@@ -178,7 +178,7 @@ function PublishPage() {
         onClose={leave}
       />
 
-      {toast ? <JobToast toast={toast} onDismiss={() => setToast(null)} /> : null}
+      <JobToast toast={toast} onDismiss={() => setToast(null)} />
     </div>
   )
 }

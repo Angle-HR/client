@@ -6,7 +6,14 @@ import { DashboardIcon } from '@/components/dashboard/nav-config'
 import { AccessMenu, AccessMenuItem, AccessMenuSection } from '@/components/jobs/create/access-menu'
 import { toAnchor } from '@/components/jobs/floating'
 import { PersonAvatar } from '@/components/jobs/person-avatar'
-import { Button, Divider, ListItemPermission, TextButton } from '@/components/ui'
+import {
+  AvatarIcon,
+  Button,
+  Divider,
+  ListItemPermission,
+  TextButton,
+  UserChip,
+} from '@/components/ui'
 import { colourFor } from '@/lib/jobs/api'
 import {
   COLLAPSED_ROWS,
@@ -73,8 +80,9 @@ interface PermissionsStepProps {
   onContinue: () => void
 }
 
-const sectionLabel = 'text-body-xs font-medium text-text-tertiary'
-const rowText = 'truncate text-body-s text-text-secondary'
+// Figma: section labels are Body/xS Regular in text/Tetiary, trimmed to cap
+// height, so the 24px gap below them is measured from the letters.
+const sectionLabel = 'text-body-xs leading-19_2 text-text-tertiary text-trim-cap'
 
 function PermissionsStep({
   backHref,
@@ -113,11 +121,10 @@ function PermissionsStep({
   const hiddenFaces = rows.slice(COLLAPSED_ROWS, COLLAPSED_ROWS + 2)
 
   function toggleMenu(id: string, event: MouseEvent<HTMLButtonElement>) {
-    setMenu((current) =>
-      current?.id === id
-        ? null
-        : { id, anchor: toAnchor(event.currentTarget.getBoundingClientRect()) },
-    )
+    // Read the button's place now: React clears `currentTarget` once the
+    // handler returns, and the updater below can run after that.
+    const anchor = toAnchor(event.currentTarget.getBoundingClientRect())
+    setMenu((current) => (current?.id === id ? null : { id, anchor }))
   }
 
   function closeMenu() {
@@ -226,23 +233,21 @@ function PermissionsStep({
         <Divider />
       </div>
 
-      {/* Suggested: company people without access. Figma: 9270:376943. People have
-          no department in the API, so the design's sub-line is left out. */}
+      {/* Suggested: company people without access, as Figma's UserChips (9270:376943),
+          14px apart. The line under the name is their team, when the API sends it. */}
       {suggested.length > 0 ? (
-        <section className="flex flex-col gap-[12px]">
+        <section className="flex flex-col gap-24">
           <h2 className={sectionLabel}>Suggested</h2>
-          <ul className="flex flex-wrap gap-24">
+          <ul className="flex flex-wrap gap-x-[14px] gap-y-[12px]">
             {suggested.map((person) => (
-              <li key={person.id}>
-                <button
-                  type="button"
-                  disabled={!canEdit}
-                  onClick={() => onInvite(person)}
-                  className="flex items-center gap-[8px] rounded-sm-8 p-[4px] text-left hover:bg-bg-transparent-light disabled:cursor-not-allowed"
-                >
-                  <PersonAvatar person={person} size={24} />
-                  <span className="text-body-s font-medium text-text-primary">{person.name}</span>
-                </button>
+              <li key={person.id ?? person.name} className="flex min-w-0">
+                <UserChip
+                  name={person.name}
+                  subText={person.team}
+                  avatar={<PersonAvatar person={person} size={24} circular />}
+                  // Before there is a job to share, the chips are only shown.
+                  onClick={canEdit ? () => onInvite(person) : undefined}
+                />
               </li>
             ))}
           </ul>
@@ -256,14 +261,18 @@ function PermissionsStep({
         </div>
       ) : null}
 
-      <section className="flex flex-col gap-[12px]">
-        <h2 className="text-caption-s leading-none font-semibold text-text-secondary">
-          INVITE COLLABORATORS
-        </h2>
-        <p className="-my-[5px] text-body-xs leading-19_2 text-text-tertiary">
-          You can invite and add other team members or recruiter to collaborate on this job.
-        </p>
-        <div>
+      {/* Figma: the heading and its note 10px apart (both trimmed to cap height),
+          then the button 24px below. */}
+      <section className="flex flex-col gap-24">
+        <div className="flex flex-col gap-[10px]">
+          <h2 className="text-caption-s leading-16 font-semibold text-text-secondary text-trim-cap">
+            INVITE COLLABORATORS
+          </h2>
+          <p className="text-body-xs leading-19_2 text-text-tertiary text-trim-cap">
+            You can invite and add other team members or recruiter to collaborate on this job.
+          </p>
+        </div>
+        <div className="flex">
           <Button
             variant="secondary"
             accent="blue"
@@ -280,83 +289,87 @@ function PermissionsStep({
         <Divider />
       </div>
 
-      <section className="flex flex-col gap-[4px]">
-        <h2 className={`${sectionLabel} pb-[8px]`}>People with access</h2>
-
-        <div className="flex h-[32px] items-center justify-between gap-[8px]">
-          <div className="flex min-w-0 items-center gap-[8px]">
-            <span className="inline-flex text-text-tertiary">
-              <DashboardIcon name="globe-alt-solid" size={20} />
-            </span>
-            <span className="text-body-s font-semibold text-text-primary">Anyone</span>
-            <span className={rowText}>Every team member</span>
-          </div>
-          <Button
-            variant="tertiary"
-            accent="default"
-            size="sm"
-            aria-haspopup="menu"
-            aria-expanded={menu?.id === 'general'}
-            disabled={!canEdit}
-            iconSuffix={<DashboardIcon name="chevron-down-solid" size={14} />}
-            onClick={(event) => toggleMenu('general', event)}
-          >
-            {generalAccess === 'restricted' ? 'Restricted' : LEVEL_MENU_LABEL[generalAccess]}
-          </Button>
-        </div>
-
-        {shown.map((row) => (
-          <AccessRowView
-            key={row.id}
-            row={row}
-            canEdit={canEdit}
-            menuOpen={menu?.id === row.id}
-            onToggle={(event) => toggleMenu(row.id, event)}
+      {/* Figma: the label, 24px, then the rows 8px apart. "Anyone" is a
+          List Item/Permission too, its avatar the 20px globe in text/Tetiary. */}
+      <section className="flex flex-col gap-24">
+        <h2 className={sectionLabel}>People with access</h2>
+        <div className="flex flex-col gap-[8px]">
+          <ListItemPermission
+            name="Anyone"
+            email="Every team member"
+            avatar={
+              <AvatarIcon size="md">
+                <DashboardIcon name="globe-alt-solid" size={20} />
+              </AvatarIcon>
+            }
+            actionLabel={
+              generalAccess === 'restricted' ? 'Restricted' : LEVEL_MENU_LABEL[generalAccess]
+            }
+            actionProps={{
+              'aria-haspopup': 'menu',
+              'aria-expanded': menu?.id === 'general',
+              disabled: !canEdit,
+            }}
+            onAction={(event) => toggleMenu('general', event)}
           />
-        ))}
 
-        {rows.length > COLLAPSED_ROWS ? (
-          <button
-            type="button"
-            aria-expanded={expanded}
-            onClick={() => setExpanded((current) => !current)}
-            className="mt-[4px] flex h-[32px] items-center gap-[8px] text-body-s font-medium text-text-blue-accent"
-          >
-            <span className="flex items-center -space-x-[4px]">
-              {expanded
-                ? null
-                : hiddenFaces.map((row) =>
-                    row.kind === 'invite' ? (
-                      <span
-                        key={row.id}
-                        className="inline-flex rounded-full bg-bg-secondary text-text-tertiary"
-                      >
-                        <DashboardIcon name="user-circle-solid" size={16} />
-                      </span>
-                    ) : (
-                      <PersonAvatar
-                        key={row.id}
-                        size={16}
-                        person={
-                          row.kind === 'creator'
-                            ? row.person
-                            : { name: row.member.name, colour: colourFor(row.member.userId) }
-                        }
-                      />
-                    ),
-                  )}
-            </span>
-            <span>{expanded ? 'See less' : 'See more people'}</span>
-            <DashboardIcon name={expanded ? 'chevron-up-solid' : 'chevron-down-solid'} size={12} />
-          </button>
-        ) : null}
+          {shown.map((row) => (
+            <AccessRowView
+              key={row.id}
+              row={row}
+              canEdit={canEdit}
+              menuOpen={menu?.id === row.id}
+              onToggle={(event) => toggleMenu(row.id, event)}
+            />
+          ))}
+
+          {rows.length > COLLAPSED_ROWS ? (
+            <button
+              type="button"
+              aria-expanded={expanded}
+              onClick={() => setExpanded((current) => !current)}
+              className="flex h-[32px] items-center gap-[8px] text-body-s font-medium text-text-blue-accent"
+            >
+              <span className="flex items-center -space-x-[4px]">
+                {expanded
+                  ? null
+                  : hiddenFaces.map((row) =>
+                      row.kind === 'invite' ? (
+                        <span
+                          key={row.id}
+                          className="inline-flex rounded-full bg-bg-secondary text-text-tertiary"
+                        >
+                          <DashboardIcon name="user-circle-solid" size={16} />
+                        </span>
+                      ) : (
+                        <PersonAvatar
+                          key={row.id}
+                          size={16}
+                          person={
+                            row.kind === 'creator'
+                              ? row.person
+                              : { name: row.member.name, colour: colourFor(row.member.userId) }
+                          }
+                        />
+                      ),
+                    )}
+              </span>
+              <span>{expanded ? 'See less' : 'See more people'}</span>
+              <DashboardIcon
+                name={expanded ? 'chevron-up-solid' : 'chevron-down-solid'}
+                size={12}
+              />
+            </button>
+          ) : null}
+        </div>
       </section>
 
       <div className="flex h-[4px] shrink-0 items-center">
         <Divider />
       </div>
 
-      <div className="flex items-center gap-[12px]">
+      {/* Figma: the buttons sit in a frame with 10px above and below. */}
+      <div className="flex items-center gap-[12px] py-[10px]">
         <Button
           variant="secondary"
           accent="blue"
