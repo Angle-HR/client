@@ -181,7 +181,7 @@ interface CandidateOverviewProps {
 /**
  * The Overview tab: the screening answers and the resume on the left, and the
  * contact details, location and work authorisation on the right. Next up is
- * the soonest interview still to come. "Add more info" is drawn with nothing
+ * the soonest interview still to come, and isn't there when none is. "Add more info" is drawn with nothing
  * behind it yet; Assigned keeps its people in this browser, as the API has no assignees.
  */
 function CandidateOverview({
@@ -263,17 +263,20 @@ function CandidateOverview({
       </div>
 
       <aside className="flex w-[301px] shrink-0 flex-col py-[5px]">
-        <Block title="Next up">
-          {next ? (
-            <ListItemDefault
-              as="button"
-              onClick={onOpenEvents}
-              mainText={nextUpText(next)}
-              icon={<DashboardIcon name="calendar-solid" size={14} />}
-            />
-          ) : null}
-        </Block>
-        <BlockDivider />
+        {/* With nothing coming up, there's no Next up (the user's call, 21 Dec). */}
+        {next ? (
+          <>
+            <Block title="Next up">
+              <ListItemDefault
+                as="button"
+                onClick={onOpenEvents}
+                mainText={nextUpText(next)}
+                icon={<DashboardIcon name="calendar-solid" size={14} />}
+              />
+            </Block>
+            <BlockDivider />
+          </>
+        ) : null}
         <Block title="Contact details">
           {/* Figma: List Item/Button rows 2px apart (phone, email, website),
               then the profiles as 32px light-w-hover IconButtons, 2px apart.

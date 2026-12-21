@@ -116,18 +116,20 @@ describe('the candidate row menu', () => {
       expect(option(name)).toHaveAttribute('aria-disabled', 'false')
   })
 
-  it('Move to stage lists the stages, then Add new stage for someone who can add one', () => {
+  it('Move to stage lists the stages beside the menu, then Add new stage for someone who can add one', () => {
     const onAddStage = vi.fn()
     renderMenu({ onAddStage }, { pointer: true })
     fireEvent.click(option('Move to stage'))
-    expect(screen.getByRole('listbox', { name: 'Move to stage' })).toBeInTheDocument()
-    expect(screen.getAllByRole('option').map((row) => row.textContent)).toEqual([
-      'Shortlisted',
-      'Interview',
-      'Disqualified',
-      'Add new stage',
-    ])
-    fireEvent.click(option('Add new stage'))
+    const stages = screen.getByRole('listbox', { name: 'Move to stage' })
+    // Beside the actions, not in their place (the user's call, 21 Dec).
+    expect(screen.getByRole('listbox', { name: 'Actions for Xavier Moreau' })).toBeInTheDocument()
+    expect(
+      within(stages)
+        .getAllByRole('option')
+        .map((row) => row.textContent),
+    ).toEqual(['Shortlisted', 'Interview', 'Disqualified', 'Add new stage'])
+    expect(within(stages).queryByRole('button', { name: 'Back' })).toBeNull()
+    fireEvent.click(within(stages).getByRole('option', { name: 'Add new stage' }))
     expect(onAddStage).toHaveBeenCalledOnce()
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
   })
@@ -138,11 +140,24 @@ describe('the candidate row menu', () => {
     expect(option('Add new stage')).toHaveAttribute('aria-disabled', 'true')
   })
 
-  it('Back in Move to stage returns to the actions', () => {
+  it('opens the stages when the pointer reaches Move to stage, and closes them on another row', () => {
     renderMenu({}, { pointer: true })
-    fireEvent.click(option('Move to stage'))
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
-    expect(screen.getByRole('listbox', { name: 'Actions for Xavier Moreau' })).toBeInTheDocument()
+    const actions = screen.getByRole('listbox', { name: 'Actions for Xavier Moreau' })
+    fireEvent.pointerMove(option('Move to stage'), { pointerType: 'mouse' })
+    expect(screen.getByRole('listbox', { name: 'Move to stage' })).toBeInTheDocument()
+    // Reaching it doesn't take focus from the actions.
+    expect(focused()).toBe(actions)
+    fireEvent.pointerMove(option('Add note'), { pointerType: 'mouse' })
+    expect(screen.queryByRole('listbox', { name: 'Move to stage' })).toBeNull()
+  })
+
+  it('takes the jobs menu sizes: 220px wide, 28px rows', () => {
+    renderMenu({}, { pointer: true })
+    const panel = screen
+      .getByRole('listbox', { name: 'Actions for Xavier Moreau' })
+      .closest<HTMLElement>('[data-floating-panel]')
+    expect(panel?.style.width).toBe('220px')
+    for (const row of screen.getAllByRole('option')) expect(row.className).toContain('h-[28px]!')
   })
 })
 

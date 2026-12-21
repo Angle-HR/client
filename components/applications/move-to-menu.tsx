@@ -155,6 +155,16 @@ interface MoveToStagePanelProps {
   /** Ids for the stage rows, so a caller can name one in `initialActiveId`. */
   rowId?: (stage: PipelineStage) => string
   onKeyDown?: (event: KeyboardEvent<HTMLDivElement>) => void
+  /**
+   * Add new stage under the stages even with no header: the row menu's list
+   * beside it has no Back but keeps Add new stage. On whenever there's a Back.
+   */
+  withAddStage?: boolean
+  /**
+   * Not in Figma: the jobs menu's rows (28px, 14px icons) and the given
+   * width, for the row menu's list beside it (the user's call, 21 Dec).
+   */
+  menuRows?: { width: number; className: string }
 }
 
 /**
@@ -174,11 +184,14 @@ function MoveToStagePanel({
   initialActiveId,
   rowId,
   onKeyDown,
+  withAddStage = Boolean(onBack),
+  menuRows,
 }: MoveToStagePanelProps): ReactElement {
   const stagesOnly = !onBack
+  const rowSize = menuRows ? 32 : 24
   return (
     <FloatingInput
-      width={WIDTH}
+      width={menuRows?.width ?? WIDTH}
       header={
         stagesOnly ? undefined : (
           <FloatingHeader
@@ -193,31 +206,33 @@ function MoveToStagePanel({
       initialActiveId={initialActiveId}
       onKeyDown={onKeyDown}
     >
-      <FloatingInputSection border={!stagesOnly}>
+      <FloatingInputSection border={withAddStage}>
         {options.map((option) => (
           <ListItemDefault
             key={option.stage.id}
             id={rowId?.(option.stage)}
-            size={24}
+            size={rowSize}
             icon={<StageAvatar kind={option.stage.kind} />}
             iconSize={14}
             mainText={option.stage.name}
             disabled={!option.enabled}
             onClick={() => onPick(option.stage)}
+            className={menuRows?.className}
           />
         ))}
       </FloatingInputSection>
-      {stagesOnly ? null : (
+      {withAddStage ? (
         <FloatingInputSection>
           <ListItemDefault
-            size={24}
-            icon={<DashboardIcon name="plus-solid" size={13} />}
+            size={rowSize}
+            icon={<DashboardIcon name="plus-solid" size={menuRows ? 14 : 13} />}
             mainText="Add new stage"
             disabled={!onAddStage}
             onClick={() => onAddStage?.()}
+            className={menuRows?.className}
           />
         </FloatingInputSection>
-      )}
+      ) : null}
     </FloatingInput>
   )
 }
