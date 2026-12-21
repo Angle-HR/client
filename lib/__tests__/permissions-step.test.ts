@@ -8,6 +8,7 @@ import {
   addEmailTags,
   levelOfRole,
   memberButtonLabel,
+  menuActions,
   sendableEmails,
   splitInvites,
   suggestedPeople,
@@ -148,25 +149,32 @@ describe('suggestions and collapsing', () => {
 describe('member menus', () => {
   it('offers levels and Revoke access to an active member', () => {
     expect(MEMBER_MENUS.active.levels).toBe(true)
-    expect(MEMBER_MENUS.active.actions.map((item) => item.label)).toEqual(['Revoke access'])
+    expect(menuActions(MEMBER_MENUS.active).map((item) => item.label)).toEqual(['Revoke access'])
   })
 
   it('offers levels and the invite actions to an invited member', () => {
     expect(MEMBER_MENUS.invited.levels).toBe(true)
-    expect(MEMBER_MENUS.invited.actions.map((item) => item.label)).toEqual([
-      'Change email',
-      'Resend invite',
-      'Revoke invite...',
+    // Figma: "Actions" over two, then Revoke invite in a section of its own.
+    expect(
+      MEMBER_MENUS.invited.groups.map((group) => [
+        group.heading,
+        group.actions.map((item) => item.label),
+      ]),
+    ).toEqual([
+      ['Actions', ['Change email', 'Resend invite']],
+      [undefined, ['Revoke invite...']],
     ])
   })
 
   it('offers no levels to a declined invite, which reads Options', () => {
     expect(MEMBER_MENUS.declined.levels).toBe(false)
-    expect(MEMBER_MENUS.declined.actions.map((item) => item.label)).toEqual([
+    expect(menuActions(MEMBER_MENUS.declined).map((item) => item.label)).toEqual([
       'Resend invite',
       'Revoke access',
     ])
-    expect(memberButtonLabel('declined', 'viewer')).toBe('Options')
-    expect(memberButtonLabel('active', 'interviewer')).toBe('Review')
+    expect(memberButtonLabel('declined')).toBe('Options')
+    // Figma draws "Manage" on every other row, whatever the level.
+    expect(memberButtonLabel('active')).toBe('Manage')
+    expect(memberButtonLabel('invited')).toBe('Manage')
   })
 })

@@ -7,8 +7,11 @@ import { Suspense, useMemo, useState } from 'react'
 import { JobFlowHeader } from '@/components/jobs/create/job-flow-header'
 import {
   ChangeAccessModal,
+  ChangeEmailModal,
   InviteModal,
   RevokeAccessModal,
+  RevokeInviteModal,
+  who,
 } from '@/components/jobs/create/permission-modals'
 import { PermissionsStep } from '@/components/jobs/create/permissions-step'
 import { JobToast } from '@/components/jobs/job-toast'
@@ -26,7 +29,11 @@ import { queryKeys } from '@/lib/query-keys'
 import { requests } from '@/lib/requests'
 import { idFromAddress, toShortId } from '@/lib/short-id'
 
-import type { GeneralAccess, InvitedPerson } from '@/components/jobs/create/permissions-step'
+import type {
+  GeneralAccess,
+  InviteAction,
+  InvitedPerson,
+} from '@/components/jobs/create/permissions-step'
 import type { JobToastState } from '@/components/jobs/job-toast'
 import type { ApiJobMember } from '@/lib/jobs/api-types'
 import type { AccessLevel, AccessMember } from '@/lib/jobs/permissions-step'
@@ -48,6 +55,9 @@ type PermissionModal =
   | { kind: 'invite'; person: JobManager | null }
   | { kind: 'level'; member: AccessMember; level: AccessLevel }
   | { kind: 'revoke'; member: AccessMember }
+  | { kind: 'invite-level'; invite: InvitedPerson; level: AccessLevel }
+  | { kind: 'change-email'; invite: InvitedPerson }
+  | { kind: 'revoke-invite'; invite: InvitedPerson }
 
 /** Company people carry an id; the team is keyed on it. */
 function memberFromPerson(person: JobManager): Pick<AccessMember, 'userId' | 'name' | 'email'> {
@@ -165,6 +175,45 @@ function PermissionsPage() {
     }
   }
 
+  /*
+   * Invited people are company invites sent from this page: the API can't
+   * attach them to the job, change an invite's address or withdraw one. So a
+   * level change and Revoke invite only change this list, and Change email and
+   * Resend invite send a company invite to the address. Figma: 9270:378362.
+   */
+  function changeInviteLevel(invite: InvitedPerson, level: AccessLevel) {
+    setInvited((current) =>
+      current.map((known) => (known.email === invite.email ? { ...known, level } : known)),
+    )
+    setModal(null)
+  }
+
+  function revokeInvite(invite: InvitedPerson) {
+    setInvited((current) => current.filter((known) => known.email !== invite.email))
+    setModal(null)
+  }
+
+  /** Sends a company invite to `email`, then shows Figma's toast. */
+  async function sendCompanyInvite(email: string, done: Omit<JobToastState, 'id' | 'kind'>) {
+    if (busy) return
+    setBusy(true)
+    try {
+      await requests.inviteTeammate({ email })
+      setModal(null)
+      setToast({ id: Date.now(), kind: 'done', ...done })
+    } catch (error) {
+      fail(error)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function onInviteAction(invite: InvitedPerson, action: InviteAction) {
+    if (action === 'change-email') setModal({ kind: 'change-email', invite })
+    else if (action === 'revoke-invite') setModal({ kind: 'revoke-invite', invite })
+    else void sendCompanyInvite(invite.email, { message: 'Invite resent' })
+  }
+
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
       {/* Save as draft leaves the flow for the job list, as Save & continue does. */}
@@ -193,6 +242,10 @@ function PermissionsPage() {
             onInvite={(person) => setModal({ kind: 'invite', person })}
             onChangeLevel={(member, level) => setModal({ kind: 'level', member, level })}
             onRevoke={(member) => setModal({ kind: 'revoke', member })}
+            onChangeInviteLevel={(invite, level) =>
+              setModal({ kind: 'invite-level', invite, level })
+            }
+            onInviteAction={onInviteAction}
             onBack={() => router.push(backHref)}
             onContinue={() => router.push(publishHref)}
           />
@@ -209,7 +262,7 @@ function PermissionsPage() {
       ) : null}
       {modal?.kind === 'level' ? (
         <ChangeAccessModal
-          member={modal.member}
+          who={who(modal.member)}
           level={modal.level}
           busy={busy}
           onConfirm={() => void changeLevel(modal.member, modal.level)}
@@ -221,6 +274,37 @@ function PermissionsPage() {
           member={modal.member}
           busy={busy}
           onConfirm={() => void revoke(modal.member)}
+          onClose={() => setModal(null)}
+        />
+      ) : null}
+
+      {modal?.kind === 'invite-level' ? (
+        <ChangeAccessModal
+          who={modal.invite.email}
+          level={modal.level}
+          busy={busy}
+          onConfirm={() => changeInviteLevel(modal.invite, modal.level)}
+          onClose={() => setModal(null)}
+        />
+      ) : null}
+      {modal?.kind === 'change-email' ? (
+        <ChangeEmailModal
+          email={modal.invite.email}
+          busy={busy}
+          onSave={(email) =>
+            void sendCompanyInvite(email, {
+              message: 'Verification mail sent',
+              detail: 'The email will be changed once verified.',
+            })
+          }
+          onClose={() => setModal(null)}
+        />
+      ) : null}
+      {modal?.kind === 'revoke-invite' ? (
+        <RevokeInviteModal
+          who={modal.invite.email}
+          busy={busy}
+          onConfirm={() => revokeInvite(modal.invite)}
           onClose={() => setModal(null)}
         />
       ) : null}

@@ -183,41 +183,64 @@ type MemberState = 'active' | 'invited' | 'declined'
 
 type MemberAction = 'change-email' | 'resend-invite' | 'revoke-invite' | 'revoke-access'
 
+interface MemberMenuItem {
+  action: MemberAction
+  label: string
+  danger: boolean
+}
+
 interface MemberMenu {
   /** Whether the access levels are offered for this state. */
   levels: boolean
-  /** Heading above the actions, when the design has one. */
-  heading?: string
-  actions: { action: MemberAction; label: string; danger: boolean }[]
+  /** The action sections in order, a line between them; a heading where the design has one. */
+  groups: { heading?: string; actions: MemberMenuItem[] }[]
 }
 
 /** Which menu each member state gets. Figma: dev-note sheet 9270:378362. */
 const MEMBER_MENUS: Record<MemberState, MemberMenu> = {
   active: {
     levels: true,
-    actions: [{ action: 'revoke-access', label: 'Revoke access', danger: true }],
+    groups: [{ actions: [{ action: 'revoke-access', label: 'Revoke access', danger: true }] }],
   },
   invited: {
     levels: true,
-    heading: 'Actions',
-    actions: [
-      { action: 'change-email', label: 'Change email', danger: false },
-      { action: 'resend-invite', label: 'Resend invite', danger: false },
-      { action: 'revoke-invite', label: 'Revoke invite...', danger: true },
+    // Figma: "Actions" over Change email and Resend invite, then Revoke invite on its own.
+    groups: [
+      {
+        heading: 'Actions',
+        actions: [
+          { action: 'change-email', label: 'Change email', danger: false },
+          { action: 'resend-invite', label: 'Resend invite', danger: false },
+        ],
+      },
+      { actions: [{ action: 'revoke-invite', label: 'Revoke invite...', danger: true }] },
     ],
   },
   declined: {
     levels: false,
-    actions: [
-      { action: 'resend-invite', label: 'Resend invite', danger: false },
-      { action: 'revoke-access', label: 'Revoke access', danger: true },
+    groups: [
+      {
+        actions: [
+          { action: 'resend-invite', label: 'Resend invite', danger: false },
+          { action: 'revoke-access', label: 'Revoke access', danger: true },
+        ],
+      },
     ],
   },
 }
 
-/** What a member's button reads: the level, or "Options" once the invite was declined. */
-function memberButtonLabel(state: MemberState, role: JobMemberRole): string {
-  return state === 'declined' ? 'Options' : ROLE_LABEL[role]
+/** Every action in a menu, in order. */
+function menuActions(menu: MemberMenu): MemberMenuItem[] {
+  return menu.groups.flatMap((group) => group.actions)
+}
+
+/**
+ * What a member's button reads: "Manage", or "Options" once the invite was
+ * declined. Figma draws "Manage" on every row whatever their level (9270:376943,
+ * 9270:378362); the menu's tick shows the level.
+ */
+function memberButtonLabel(state: MemberState): string {
+  return state === 'declined' ? 'Options' : 'Manage'
 }
 
 /** The confirm copy for a level change. The caller puts the person's name or email before it. */
@@ -249,6 +272,7 @@ export {
   isValidEmail,
   levelOfRole,
   memberButtonLabel,
+  menuActions,
   sendableEmails,
   splitInvites,
   suggestedPeople,
@@ -264,5 +288,6 @@ export type {
   InviteSplit,
   MemberAction,
   MemberMenu,
+  MemberMenuItem,
   MemberState,
 }
