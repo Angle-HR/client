@@ -374,8 +374,10 @@ describe('Candidates table: right-click', () => {
     expect(fireEvent.contextMenu(cell, { clientX: 300, clientY: 200 })).toBe(false)
     const menu = screen.getByRole('menu')
     expect(within(menu).getByRole('menuitem', { name: /View profile/ })).toBeInTheDocument()
-    expect(menu.style.left).toBe('300px')
-    expect(menu.style.top).toBe('200px')
+    // Floating places the menu's box at the pointer.
+    const placed = menu.parentElement!
+    expect(placed.style.left).toBe('300px')
+    expect(placed.style.top).toBe('200px')
     expect(onOpen).not.toHaveBeenCalled()
     fireEvent.click(within(menu).getByRole('menuitem', { name: /View profile/ }))
     expect(onOpen).toHaveBeenCalledWith('a2')

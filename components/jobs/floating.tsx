@@ -60,6 +60,16 @@ const NO_REFS: ReadonlyArray<RefObject<HTMLElement | null>> = []
 const ITEMS = '[role="menuitem"], [role="option"], [role="menuitemcheckbox"]'
 const PANEL_LIST = '[data-floating-panel] [role="listbox"][tabindex="0"]'
 
+/**
+ * The items the arrow keys can land on. A disabled button can't take focus,
+ * so counting one left the arrows stuck on the item before it.
+ */
+function focusableItems(root: HTMLElement | null): HTMLElement[] {
+  return [...(root?.querySelectorAll<HTMLElement>(ITEMS) ?? [])].filter(
+    (item) => !item.matches(':disabled') && item.getAttribute('aria-disabled') !== 'true',
+  )
+}
+
 function toAnchor(rect: DOMRect): AnchorRect {
   return { top: rect.top, left: rect.left, right: rect.right, bottom: rect.bottom }
 }
@@ -135,7 +145,7 @@ function Floating({
     if (!placed || !focusFirstItem) return
     // A FloatingInput's list takes focus itself and highlights its rows.
     const list = ref.current?.querySelector<HTMLElement>(PANEL_LIST)
-    ;(list ?? ref.current?.querySelector<HTMLElement>(ITEMS))?.focus({ preventScroll: true })
+    ;(list ?? focusableItems(ref.current)[0])?.focus({ preventScroll: true })
   }, [placed, focusFirstItem])
 
   // Escape or a press outside closes it; focus then goes back (above).
@@ -146,7 +156,7 @@ function Floating({
       if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
       // A FloatingInput moves its own highlight.
       if (ref.current?.querySelector('[data-floating-panel]')) return
-      const items = [...(ref.current?.querySelectorAll<HTMLElement>(ITEMS) ?? [])]
+      const items = focusableItems(ref.current)
       if (items.length === 0) return
       const index = items.indexOf(document.activeElement as HTMLElement)
       const next = event.key === 'ArrowDown' ? index + 1 : index - 1
