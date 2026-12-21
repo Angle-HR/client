@@ -1,6 +1,13 @@
 'use client'
 
-import { useCallback, useRef, useState, type MouseEvent, type ReactElement } from 'react'
+import {
+  useCallback,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type MouseEvent,
+  type ReactElement,
+} from 'react'
 
 import { StageAvatar } from '@/components/applications/stage-chip'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
@@ -46,13 +53,8 @@ const WIDTH = 190
 const GAP = 4
 
 /**
- * The Move to menu: the job's stages, with the ones this application cannot
- * reach disabled. Figma: the "Move to stage" Inputs/Floating Input ↕️ in
- * "Moving User forward and backward between Stages" (11747:1028505): 190px, a
- * small header with Back, the stages in a section with a line under it, then
- * Add new stage. Its rows are 24px List Item/Default with the 14px stage
- * avatar. Older frames draw Interview with a phone; the newest has the
- * calendar, as the Stage column does, so that's used here.
+ * The Move to button and its list (`MoveToStagePanel`): the candidate panel's
+ * Primary Move to, and the selection bar's.
  */
 function MoveToMenu({
   open,
@@ -126,50 +128,99 @@ function MoveToMenu({
           returnFocus={() => trigger.current}
           onClose={close}
         >
-          <FloatingInput
-            width={WIDTH}
-            header={
-              stagesOnly ? undefined : (
-                <FloatingHeader
-                  size="small"
-                  navigation="back"
-                  title="Move to stage"
-                  onNavigate={close}
-                />
-              )
-            }
-            listProps={{ 'aria-label': 'Move to stage' }}
-          >
-            <FloatingInputSection border={!stagesOnly}>
-              {options.map((option) => (
-                <ListItemDefault
-                  key={option.stage.id}
-                  size={24}
-                  icon={<StageAvatar kind={option.stage.kind} />}
-                  iconSize={14}
-                  mainText={option.stage.name}
-                  disabled={!option.enabled}
-                  onClick={() => choose(() => onPick(option.stage))}
-                />
-              ))}
-            </FloatingInputSection>
-            {stagesOnly ? null : (
-              <FloatingInputSection>
-                <ListItemDefault
-                  size={24}
-                  icon={<DashboardIcon name="plus-solid" size={13} />}
-                  mainText="Add new stage"
-                  disabled={!onAddStage}
-                  onClick={() => choose(() => onAddStage?.())}
-                />
-              </FloatingInputSection>
-            )}
-          </FloatingInput>
+          <MoveToStagePanel
+            options={options}
+            onPick={(stage) => choose(() => onPick(stage))}
+            onAddStage={onAddStage ? () => choose(onAddStage) : undefined}
+            onBack={stagesOnly ? undefined : close}
+          />
         </Floating>
       ) : null}
     </>
   )
 }
 
-export { MoveToMenu }
-export type { MoveToMenuProps, MoveToOption }
+interface MoveToStagePanelProps {
+  options: MoveToOption[]
+  onPick: (stage: PipelineStage) => void
+  /** Opens the add-a-stage form; omitted when the person cannot manage stages. */
+  onAddStage?: () => void
+  /**
+   * The header's Back. Left out, the panel is just the stages, with no header
+   * and no Add new stage (the selection bar's, the user's call on 20 Dec).
+   */
+  onBack?: () => void
+  /** A row to highlight when it opens, for a panel opened from the keyboard. */
+  initialActiveId?: string
+  /** Ids for the stage rows, so a caller can name one in `initialActiveId`. */
+  rowId?: (stage: PipelineStage) => string
+  onKeyDown?: (event: KeyboardEvent<HTMLDivElement>) => void
+}
+
+/**
+ * The "Move to stage" panel: a small header with Back, the job's stages with
+ * the ones this application cannot reach disabled, a line, then Add new
+ * stage. Figma 11311:249926 (and 11747:1028505): Inputs/Floating Input ↕️,
+ * 190px. Its rows are 24px List Item/Default with the 14px stage avatar.
+ * Older frames draw Interview with a phone; the newest has the calendar, as
+ * the Stage column does, so that's used here. The panel's Move to and the
+ * table row's ··· menu both open it.
+ */
+function MoveToStagePanel({
+  options,
+  onPick,
+  onAddStage,
+  onBack,
+  initialActiveId,
+  rowId,
+  onKeyDown,
+}: MoveToStagePanelProps): ReactElement {
+  const stagesOnly = !onBack
+  return (
+    <FloatingInput
+      width={WIDTH}
+      header={
+        stagesOnly ? undefined : (
+          <FloatingHeader
+            size="small"
+            navigation="back"
+            title="Move to stage"
+            onNavigate={onBack}
+          />
+        )
+      }
+      listProps={{ 'aria-label': 'Move to stage' }}
+      initialActiveId={initialActiveId}
+      onKeyDown={onKeyDown}
+    >
+      <FloatingInputSection border={!stagesOnly}>
+        {options.map((option) => (
+          <ListItemDefault
+            key={option.stage.id}
+            id={rowId?.(option.stage)}
+            size={24}
+            icon={<StageAvatar kind={option.stage.kind} />}
+            iconSize={14}
+            mainText={option.stage.name}
+            disabled={!option.enabled}
+            onClick={() => onPick(option.stage)}
+          />
+        ))}
+      </FloatingInputSection>
+      {stagesOnly ? null : (
+        <FloatingInputSection>
+          <ListItemDefault
+            size={24}
+            icon={<DashboardIcon name="plus-solid" size={13} />}
+            mainText="Add new stage"
+            disabled={!onAddStage}
+            onClick={() => onAddStage?.()}
+          />
+        </FloatingInputSection>
+      )}
+    </FloatingInput>
+  )
+}
+
+export { MoveToMenu, MoveToStagePanel }
+export type { MoveToMenuProps, MoveToOption, MoveToStagePanelProps }

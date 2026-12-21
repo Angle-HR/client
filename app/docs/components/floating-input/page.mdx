@@ -49,7 +49,7 @@ Type to narrow the list, then use the keys:
 
 The highlighted row has its hover look, straight away rather than with the hover's 100ms fade. Moving the pointer onto another row hands the highlight back to the mouse, and the keys carry on from there. Disabled rows are skipped. Try it in the example above: open it, type "man" and press ⏎.
 
-Without a search (`search` left out), the list itself takes focus and the same keys, and Space picks too. The filter chips' condition and status menus work this way.
+Without a search (`search` left out), the list itself takes focus and the same keys, and Space picks too. Home and End highlight the first and last rows (not in Figma). The filter chips' condition and status menus work this way, and so do the jobs and candidates row menus. A menu opened from the keyboard can start on a row with `initialActiveId` (not in Figma).
 
 ## Parts
 
@@ -159,6 +159,7 @@ The sections sit in a listbox: name it with `listProps={{ 'aria-label': … }}`,
 - Not copied: Focus also turns the icon text/primary and the line border/transparent/light while the text is selected. The browser can't style the row by whether text is selected, so only the selection colour follows.
 - Not copied: Figma's bottom fade in the panel is stretched to 34.47px; the code uses its 28px component, as Slots does.
 - Figma's "With Button" icon is a placeholder magnifying glass; pass the button you need.
+- `prefixIconName` swaps the magnifying glass for another Outline icon where Figma does, such as the email fallback's user-circle (10333:310506).
 
 ## Props
 

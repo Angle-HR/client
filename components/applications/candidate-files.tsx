@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactElement, type ReactNode } from 'react'
 
+import { ParsedResumeView } from '@/components/applications/parsed-resume'
 import { PdfPages } from '@/components/applications/pdf-pages'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 import { TextButton } from '@/components/ui'
@@ -90,8 +91,9 @@ const RESUME_VIEWS: ReadonlyArray<{ key: ResumeView; label: string }> = [
 
 /**
  * Figma 10670:729591: the title, Original or Parsed, and Download in a 26px
- * row 6px apart; the resume as the candidate uploaded it 28px under it, at
- * most 700px wide; then the footer. 12px in and 28px apart throughout.
+ * row 6px apart; the resume as the candidate uploaded it, or as it was read
+ * (Parsed, 10670:730212), 28px under it, at most 700px wide; then the footer.
+ * 12px in and 28px apart throughout.
  */
 function Resume({ jobId, appId, file, onError, footer }: ResumeProps): ReactElement {
   const link = useApplicationFileLink(jobId, appId, file.id)
@@ -125,10 +127,7 @@ function Resume({ jobId, appId, file, onError, footer }: ResumeProps): ReactElem
         </TextButton>
       </div>
       {view === 'parsed' ? (
-        // Not in Figma, which only draws the original: there's no parsed resume yet.
-        <p className="max-w-[700px] text-body-s text-text-tertiary">
-          There&apos;s no parsed version of this resume yet.
-        </p>
+        <ParsedResumeView jobId={jobId} appId={appId} />
       ) : bytes ? (
         <div className="max-w-[700px]">
           <PdfPages data={bytes} title={file.filename} />

@@ -7,8 +7,9 @@ import { BannerLarge, BannerSmall, Toaster, type BannerLargeState } from '@/comp
 /**
  * Feedback after an action on jobs. Figma: Banner/small at the top centre for
  * reversible changes ("Job reopened · Undo", 7964:213415), Banner/Large at the
- * bottom right for outcomes that can't be undone ("Jobs permanently deleted",
- * 8941:580588). They come and go with Sonner's motion (the Toaster).
+ * bottom right for outcomes ("Jobs permanently deleted", 8941:580588), with an
+ * Undo beside its close button when it can be taken back ("Sofia → Interview",
+ * 11311:249927). They come and go with Sonner's motion (the Toaster).
  */
 
 interface JobToastState {
@@ -22,11 +23,17 @@ interface JobToastState {
    * something is not possible yet.
    */
   kind: 'undoable' | 'done' | 'progress' | 'error' | 'warning' | 'info'
+  /** The Undo: Banner/small's button, or Banner/Large's beside the close button. */
   onUndo?: () => void
   /** A second line under the message, for outcomes that need explaining. */
   detail?: string
   /** A follow-up offered under the message, e.g. "Try again". */
   action?: { label: string; onClick: () => void }
+  /**
+   * The primary button beside it ("Calendar access wasn't granted" · Undo ·
+   * Try again, 11311:249833).
+   */
+  primaryAction?: { label: string; onClick: () => void }
 }
 
 /** Banner/Large's state for each kind of outcome. */
@@ -45,7 +52,10 @@ const ACTION_DISMISS_MS = 12000
 function JobToast({ toast, onDismiss }: { toast: JobToastState | null; onDismiss: () => void }) {
   useEffect(() => {
     if (!toast || toast.kind === 'progress') return
-    const timer = window.setTimeout(onDismiss, toast.action ? ACTION_DISMISS_MS : AUTO_DISMISS_MS)
+    const timer = window.setTimeout(
+      onDismiss,
+      toast.action || toast.primaryAction ? ACTION_DISMISS_MS : AUTO_DISMISS_MS,
+    )
     return () => window.clearTimeout(timer)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- restart per toast, not per render
   }, [toast?.id, toast?.kind, onDismiss])
@@ -83,7 +93,42 @@ function JobToast({ toast, onDismiss }: { toast: JobToastState | null; onDismiss
         title={toast.message}
         subText={toast.detail}
         onClose={onDismiss}
-        secondaryAction={toast.action}
+        // Banner/Large's Undo beside the close button ("Sofia → Interview", 11311:249927).
+        topAction={
+          toast.onUndo
+            ? {
+                label: 'Undo',
+                onClick: () => {
+                  toast.onUndo?.()
+                  onDismiss()
+                },
+              }
+            : undefined
+        }
+        // Its buttons close the toast first, as Sonner's do, so one that shows a
+        // new toast keeps it.
+        secondaryAction={
+          toast.action
+            ? {
+                label: toast.action.label,
+                onClick: () => {
+                  onDismiss()
+                  toast.action?.onClick()
+                },
+              }
+            : undefined
+        }
+        primaryAction={
+          toast.primaryAction
+            ? {
+                label: toast.primaryAction.label,
+                onClick: () => {
+                  onDismiss()
+                  toast.primaryAction?.onClick()
+                },
+              }
+            : undefined
+        }
       />
     )
 

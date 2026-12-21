@@ -68,6 +68,12 @@ interface FloatingInputProps extends Omit<HTMLAttributes<HTMLDivElement>, 'child
    * `aria-multiselectable` for checkboxes.
    */
   listProps?: HTMLAttributes<HTMLDivElement>
+  /**
+   * Not in Figma: the id of a row to highlight when the panel opens, for a
+   * panel opened from the keyboard (a menu's first row, or the row a submenu
+   * came back to). Left out, nothing is highlighted until a key is pressed.
+   */
+  initialActiveId?: string
 }
 
 /**
@@ -90,6 +96,7 @@ function FloatingInput({
   fade = true,
   listProps,
   autoFocusSearch = true,
+  initialActiveId,
   className = '',
   style,
   onMouseDown,
@@ -185,6 +192,14 @@ function FloatingInput({
     else if (rect.bottom > box.bottom) list.scrollTop += rect.bottom - box.bottom
   }
 
+  // Opened from the keyboard: start on the row asked for.
+  useEffect(() => {
+    if (!initialActiveId) return
+    const row = options().find((option) => option.id === initialActiveId)
+    if (row) highlight(row, { reveal: true })
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the panel opens
+  }, [])
+
   // When the list changes: drop a highlight whose row has gone, and highlight
   // the only row left, so Enter picks it.
   useEffect(() => {
@@ -232,6 +247,11 @@ function FloatingInput({
             : rows.length - 1
           : (index + (down ? 1 : -1) + rows.length) % rows.length
       highlight(rows[next] ?? null, { reveal: true })
+    } else if (onList && (event.key === 'Home' || event.key === 'End')) {
+      // In a search, Home and End move the caret instead.
+      if (rows.length === 0) return
+      event.preventDefault()
+      highlight(rows.at(event.key === 'Home' ? 0 : -1) ?? null, { reveal: true })
     } else if (event.key === 'Enter' || (onList && event.key === ' ')) {
       const { row } = active.current
       const pick = row && rows.includes(row) ? row : rows.length === 1 ? rows[0] : null

@@ -11,8 +11,10 @@ import {
   toOfferEvent,
   toOfferTemplate,
 } from './applications/communications'
+import { toMailbox } from './applications/mailbox'
 import { toPublicOffer } from './applications/offers'
 import { toActivity, toNote, toReason, toStage, toTag } from './applications/pipeline'
+import { toParsedResume } from './applications/resume'
 import { toApplicationBody, toCareersJobPage, toUploadBody } from './careers/api'
 import { ENDPOINTS } from './endpoints'
 import { countsByStatus, jobListParams, toJob, toManager, toTemplate } from './jobs/api'
@@ -36,6 +38,7 @@ import type {
   ApiEmailTemplate,
   Attachment,
   EmailTemplate,
+  EmailTemplateBody,
   Interview,
   InterviewBody,
   Message,
@@ -45,6 +48,7 @@ import type {
   OfferEvent,
   OfferTemplate,
 } from './applications/communications'
+import type { ApiMailbox, Mailbox, MailboxProvider } from './applications/mailbox'
 import type { ApiPublicOffer, PublicOffer } from './applications/offers'
 import type {
   ActivityItem,
@@ -58,6 +62,7 @@ import type {
   PipelineStage,
   Tag,
 } from './applications/pipeline'
+import type { ApiParsedResume, ParsedResume } from './applications/resume'
 import type { ApiApplicationReceipt, ApiPublicJobData, ApiUploadTarget } from './careers/api-types'
 import type { ApplicationAnswers } from './careers/application'
 import type { CareersJob, CareersJobPage, CareersPage } from './careers/types'
@@ -533,10 +538,7 @@ const requests = {
     return (data.data ?? []).map(toEmailTemplate)
   },
 
-  saveEmailTemplate: async (
-    id: string | null,
-    body: { name: string; subject: string; body: string },
-  ): Promise<EmailTemplate> => {
+  saveEmailTemplate: async (id: string | null, body: EmailTemplateBody): Promise<EmailTemplate> => {
     const { data } = id
       ? await apiClient.put<ApiResponse<ApiEmailTemplate>>(ENDPOINTS.hiring.emailTemplate(id), body)
       : await apiClient.post<ApiResponse<ApiEmailTemplate>>(ENDPOINTS.hiring.emailTemplates(), body)
@@ -554,12 +556,57 @@ const requests = {
     return { replyTo: data.data.reply_to ?? '' }
   },
 
+  /**
+   * The person's connected mailbox, or null where the API has no mailboxes yet
+   * (staging answers 404), so nothing waits for a connection there.
+   */
+  getMailbox: async (): Promise<Mailbox | null> => {
+    try {
+      const { data } = await apiClient.get<ApiResponse<ApiMailbox>>(ENDPOINTS.hiring.mailbox())
+      return toMailbox(data.data)
+    } catch (error) {
+      if (apiStatus(error) === 404) return null
+      throw error
+    }
+  },
+
+  /**
+   * Not in the API yet. The mock answers at once; the real flow is expected to
+   * go through Google's or Microsoft's consent screen first.
+   */
+  connectMailbox: async (provider: MailboxProvider): Promise<Mailbox> => {
+    const { data } = await apiClient.post<ApiResponse<ApiMailbox>>(ENDPOINTS.hiring.mailbox(), {
+      provider,
+    })
+    return toMailbox(data.data)
+  },
+
+  disconnectMailbox: async (): Promise<void> => {
+    await apiClient.delete(ENDPOINTS.hiring.mailbox())
+  },
+
   setEmailSettings: async (replyTo: string): Promise<{ replyTo: string }> => {
     const { data } = await apiClient.put<ApiResponse<{ reply_to?: string }>>(
       ENDPOINTS.hiring.emailSettings(),
       { reply_to: replyTo },
     )
     return { replyTo: data.data.reply_to ?? '' }
+  },
+
+  /**
+   * Not in the API yet: the resume as the server reads it. Null where there's
+   * none (staging answers 404), so the panel says there's no parsed version.
+   */
+  getParsedResume: async (jobId: string, appId: string): Promise<ParsedResume | null> => {
+    try {
+      const { data } = await apiClient.get<ApiResponse<ApiParsedResume>>(
+        ENDPOINTS.jobs.applicationParsedResume(jobId, appId),
+      )
+      return data.data ? toParsedResume(data.data) : null
+    } catch (error) {
+      if (apiStatus(error) === 404) return null
+      throw error
+    }
   },
 
   getApplicationInterviews: async (jobId: string, appId: string): Promise<Interview[]> => {

@@ -1,0 +1,879 @@
+'use client'
+
+import { useRouter } from 'next/navigation'
+import {
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactElement,
+  type ReactNode,
+} from 'react'
+
+import {
+  FallbackPopover,
+  TemplatesMenu,
+  VariablesMenu,
+} from '@/components/applications/email-menus'
+import {
+  AllTemplatesDialog,
+  SaveTemplateDialog,
+  type SaveTemplateValues,
+  type TemplateStage,
+} from '@/components/applications/email-template-dialogs'
+import { MessageEditor, type MessageEditorHandle } from '@/components/applications/message-editor'
+import { DashboardIcon } from '@/components/dashboard/nav-config'
+import { Floating, clampLeft, toAnchor } from '@/components/jobs/floating'
+import { PersonAvatar } from '@/components/jobs/person-avatar'
+import {
+  BannerSmall,
+  Button,
+  Chip,
+  Divider,
+  IconButton,
+  TextButton,
+  TextInput,
+} from '@/components/ui'
+import { FileUploadedItem } from '@/components/ui/file-upload'
+import { FloatingInputSearch } from '@/components/ui/floating-input'
+import {
+  ATTACHMENT_ACCEPT,
+  ATTACHMENT_MAX_BYTES,
+  MAX_ATTACHMENTS_PER_MESSAGE,
+  attachmentFormat,
+  formatFileSize,
+  replySubject,
+  type EmailTemplate,
+  type Interview,
+  type MessageBody,
+} from '@/lib/applications/communications'
+import {
+  fillKnownVariables,
+  fillVariables,
+  variableProblems,
+  variableTokens,
+  type VariableData,
+} from '@/lib/applications/email-variables'
+import { localInput } from '@/lib/applications/time'
+import { apiMessage, colourFor } from '@/lib/jobs/api'
+import {
+  useDeleteAttachment,
+  useEmailTemplateActions,
+  useSendApplicationEmail,
+  useUploadAttachment,
+} from '@/lib/mutations'
+import {
+  useApplicationAttachments,
+  useApplicationInterviews,
+  useEmailTemplates,
+  useHiringMe,
+  useJob,
+  usePeople,
+  useStages,
+} from '@/lib/queries'
+
+import type { AnchorRect } from '@/components/jobs/floating'
+import type { JobToastState } from '@/components/jobs/job-toast'
+import type { StageKind } from '@/lib/applications/pipeline'
+
+/**
+ * Figma's Email compose window states (10262:119037): "First time" sits in the
+ * tab with no box, "On-canvas" is a card in the thread, and Pop-out and Closed
+ * are drawn over it.
+ */
+type ComposerSurface = 'plain' | 'card'
+
+interface EmailComposerProps {
+  jobId: string
+  appId: string
+  candidateName: string
+  /**
+   * Figma's "with CC and Bcc": only when they send from their own mailbox
+   * (lib/applications/mailbox.ts). Open HR's own sending has one recipient.
+   */
+  withCcAndBcc: boolean
+  surface: ComposerSurface
+  /** Figma's "Reply?": answers this thread. No From and no Subject; the subject is "Re: …". */
+  replyTo?: string
+  /** Figma's Pop-out state, which the Emails tab places over the thread. */
+  poppedOut?: boolean
+  onPopOut?: (next: boolean) => void
+  /** A subject and body to start from. */
+  initial?: { subject: string; body: string }
+  onSent: (message: string) => void
+  /** The bin: the draft is thrown away. */
+  onDiscard: () => void
+  /** Figma's "Template applied · Undo" and "Template saved" (10670:731537, 10670:733050). */
+  onToast?: (toast: Omit<JobToastState, 'id'>) => void
+}
+
+/** Which menu is open over the composer, and where it was opened from. */
+type ComposerMenu =
+  | { kind: 'templates'; at: AnchorRect }
+  /** `below` opens under a typed `{` or `/`; the toolbar's opens above its button. */
+  | { kind: 'variables'; at: AnchorRect; below: boolean; slash?: boolean; replace?: number }
+  | { kind: 'fallback'; at: AnchorRect; index: number }
+
+/** Templates used last, newest first, kept in this browser (not in the API). */
+const RECENT_KEY = 'openhr.emailTemplates.recent'
+
+function readRecent(): string[] {
+  try {
+    const value: unknown = JSON.parse(window.localStorage.getItem(RECENT_KEY) ?? '[]')
+    return Array.isArray(value)
+      ? value.filter((item): item is string => typeof item === 'string')
+      : []
+  } catch {
+    return []
+  }
+}
+
+function rememberTemplate(id: string): string[] {
+  const next = [id, ...readRecent().filter((item) => item !== id)].slice(0, 10)
+  try {
+    window.localStorage.setItem(RECENT_KEY, JSON.stringify(next))
+  } catch {
+    // Private windows can refuse storage; the order just isn't kept.
+  }
+  return next
+}
+
+/** Beside its anchor, flipped to the other side when it would leave the window. */
+function placeBy(
+  at: AnchorRect,
+  size: { width: number; height: number },
+  side: 'above' | 'below',
+  gap: number,
+): { top: number; left: number } {
+  const below = at.bottom + gap
+  const above = at.top - size.height - gap
+  const fitsBelow = below + size.height <= window.innerHeight - 8
+  const top =
+    side === 'below' ? (fitsBelow || above < 8 ? below : above) : above >= 8 ? above : below
+  return { top, left: clampLeft(at.left, size.width) }
+}
+
+const WHEN = new Intl.DateTimeFormat('en-GB', {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+  hour: '2-digit',
+  minute: '2-digit',
+})
+
+/** The next interview still to come, which the interview variables are filled from. */
+function nextInterview(interviews: ReadonlyArray<Interview> | undefined): Interview | undefined {
+  const now = Date.now()
+  return [...(interviews ?? [])]
+    .filter((item) => item.status === 'scheduled' && Date.parse(item.endsAt) >= now)
+    .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt))[0]
+}
+
+/** Figma's icons for the four starting templates (10262:119428); any other gets the envelope. */
+const TEMPLATE_ICONS: Record<string, string> = {
+  'interview invite': 'calendar-days-solid',
+  'next steps': 'arrow-right-end-on-rectangle-solid',
+  disqualification: 'x-mark-solid',
+  offer: 'document-check-solid',
+}
+
+function templateIcon(template: EmailTemplate): string {
+  return TEMPLATE_ICONS[template.name.trim().toLowerCase()] ?? 'envelope-solid'
+}
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+/** A From / To / Cc / Bcc line: Figma's 30px label, 2px, then a Small Floating Input Search. */
+function RecipientRow({ label, children }: { label: string; children: ReactNode }): ReactElement {
+  return (
+    <div className="flex w-full items-center gap-[2px]">
+      <span className="w-[30px] shrink-0 text-body-xs leading-19_2 font-medium text-text-tertiary">
+        {label}
+      </span>
+      {children}
+    </div>
+  )
+}
+
+/**
+ * From and To: a chip in Figma's Floating Input Search row. The API sends from
+ * the signed-in person to the candidate only, so neither chip can be removed
+ * (Figma draws a ×).
+ */
+function FixedRecipient({ children }: { children: ReactNode }): ReactElement {
+  return (
+    <div className="flex h-[24px] min-w-0 flex-1 items-center gap-[2px] overflow-clip border-b border-transparent px-[4px]">
+      {children}
+    </div>
+  )
+}
+
+/** Cc and Bcc: typed addresses become chips on Enter, comma or leaving the field. */
+function AddressField({
+  label,
+  addresses,
+  onChange,
+}: {
+  label: string
+  addresses: string[]
+  onChange: (next: string[]) => void
+}): ReactElement {
+  const [draft, setDraft] = useState('')
+  const invalid = draft.trim() !== '' && !EMAIL.test(draft.trim().replace(/,$/, ''))
+
+  function commit(): void {
+    const value = draft.trim().replace(/,$/, '')
+    if (!value || !EMAIL.test(value)) return
+    if (!addresses.includes(value)) onChange([...addresses, value])
+    setDraft('')
+  }
+
+  function onKeyDown(event: KeyboardEvent<HTMLInputElement>): void {
+    if (event.key === 'Enter' || event.key === ',') {
+      event.preventDefault()
+      commit()
+    } else if (event.key === 'Backspace' && draft === '' && addresses.length > 0) {
+      onChange(addresses.slice(0, -1))
+    }
+  }
+
+  return (
+    <FloatingInputSearch
+      size="small"
+      hoverBorder
+      prefixIcon={false}
+      className="min-w-0 flex-1"
+      placeholder={addresses.length ? '' : 'Add recipient'}
+      aria-label={`${label} recipients`}
+      invalid={invalid}
+      chips={
+        addresses.length
+          ? addresses.map((address) => (
+              <Chip
+                key={address}
+                label={address}
+                withIcon={false}
+                removable
+                onRemove={() => onChange(addresses.filter((item) => item !== address))}
+              />
+            ))
+          : undefined
+      }
+      value={draft}
+      onChange={(event) => setDraft(event.target.value)}
+      onKeyDown={onKeyDown}
+      onBlur={commit}
+    />
+  )
+}
+
+/**
+ * Writes to the candidate inside the Emails tab (Figma: Email compose window,
+ * 10670:731162 in the tab, 10670:730968 replying, 10670:731627 popped out).
+ * The candidate is always the recipient: the server knows it, so it is shown
+ * and never sent. Templates fill the subject and body; `{{placeholders}}` are
+ * filled in when it is sent.
+ */
+function EmailComposer({
+  jobId,
+  appId,
+  candidateName,
+  withCcAndBcc,
+  surface,
+  replyTo,
+  poppedOut = false,
+  onPopOut,
+  initial,
+  onSent,
+  onDiscard,
+  onToast,
+}: EmailComposerProps): ReactElement {
+  const router = useRouter()
+  const templates = useEmailTemplates()
+  const templateActions = useEmailTemplateActions()
+  const me = useHiringMe()
+  const people = usePeople()
+  const job = useJob(jobId)
+  const stageList = useStages(jobId)
+  const interviews = useApplicationInterviews(jobId, appId)
+  // From: the signed-in person, in their own tint (never grey) when there is no photo.
+  const myId = me.data?.user_id ?? ''
+  const mine = people.data?.find((person) => person.id === myId)
+  const sender = {
+    name: mine?.name || 'You',
+    colour: mine?.colour ?? colourFor(myId || 'you'),
+    avatarUrl: mine?.avatarUrl,
+  }
+  const waiting = useApplicationAttachments(jobId, appId)
+  const send = useSendApplicationEmail(jobId, appId)
+  const upload = useUploadAttachment(jobId, appId)
+  const removeFile = useDeleteAttachment(jobId, appId)
+  const fileInput = useRef<HTMLInputElement>(null)
+  const editor = useRef<MessageEditorHandle>(null)
+  const templatesButton = useRef<HTMLButtonElement>(null)
+  const variablesButton = useRef<HTMLButtonElement>(null)
+
+  const replying = replyTo !== undefined
+  const [subject, setSubject] = useState(
+    replying ? replySubject(replyTo) : (initial?.subject ?? ''),
+  )
+  const [body, setBody] = useState(initial?.body ?? '')
+  const [templateId, setTemplateId] = useState<string | undefined>()
+  const [cc, setCc] = useState<string[]>([])
+  const [bcc, setBcc] = useState<string[]>([])
+  const [picked, setPicked] = useState<string[]>([])
+  const [scheduling, setScheduling] = useState(false)
+  const [when, setWhen] = useState(() => localInput(new Date(Date.now() + 60 * 60 * 1000)))
+  const [closed, setClosed] = useState(false)
+  const [error, setError] = useState('')
+  const [menu, setMenu] = useState<ComposerMenu | null>(null)
+  const [dialog, setDialog] = useState<'save' | 'all' | null>(null)
+  const [saveError, setSaveError] = useState('')
+  const [recent, setRecent] = useState<string[]>(() =>
+    typeof window === 'undefined' ? [] : readRecent(),
+  )
+
+  // What the variables are filled with (lib/applications/email-variables.ts).
+  // The API has no sender job title or phone, privacy link or careers page yet.
+  const interview = nextInterview(interviews.data)
+  const interviewer = people.data?.find((person) => person.id === interview?.interviewerIds[0])
+  const names = candidateName.trim().split(/\s+/)
+  const data: VariableData = useMemo(
+    () => ({
+      first_name: names[0],
+      last_name: names.length > 1 ? names.slice(1).join(' ') : undefined,
+      full_name: candidateName.trim() || undefined,
+      job_title: job.data?.title,
+      interview_date: interview ? WHEN.format(new Date(interview.startsAt)) : undefined,
+      duration: interview?.durationMinutes ? `${interview.durationMinutes} minutes` : undefined,
+      meeting_link: interview?.kind === 'video' ? interview.location || undefined : undefined,
+      interviewer_name: interviewer?.name,
+      sender_name: mine?.name,
+      company_name: me.data?.company_name,
+    }),
+    // `names` follows candidateName.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [
+      candidateName,
+      job.data?.title,
+      interview,
+      interviewer?.name,
+      mine?.name,
+      me.data?.company_name,
+    ],
+  )
+  // A stage kind each, named as this job names it (Figma's Stages list).
+  const templateStages: TemplateStage[] = []
+  for (const stage of stageList.data ?? []) {
+    if (templateStages.some((item) => item.kind === stage.kind)) continue
+    templateStages.push({
+      kind: stage.kind as StageKind,
+      name: stage.kind === 'custom' ? 'Others' : stage.name,
+    })
+  }
+
+  const title = replying ? 'Reply' : 'New mail'
+  const files = waiting.data ?? []
+  const attached = files.filter((file) => picked.includes(file.id))
+  const problems = variableProblems([replying ? '' : subject, body], data)
+  const problem = problems[0]
+  const blocked = !subject.trim() || !body.trim() || problems.some((item) => item.blocks)
+  const starters = (templates.data ?? []).slice(0, 4)
+
+  function messageBody(): MessageBody {
+    // Not in the API yet: the server fills only its own four placeholders, so
+    // every variable is filled here, and a left-out one takes its line with it.
+    return {
+      subject: fillVariables(subject, data).trim(),
+      body: fillVariables(body, data).trim(),
+      template_id: templateId,
+      attachment_ids: attached.length ? attached.map((file) => file.id) : undefined,
+      schedule_at: scheduling ? new Date(when).toISOString() : undefined,
+      cc: withCcAndBcc && cc.length ? cc : undefined,
+      bcc: withCcAndBcc && bcc.length ? bcc : undefined,
+    }
+  }
+
+  function fail(cause: unknown): void {
+    setError(apiMessage(cause, 'That did not go through. Try again.'))
+  }
+
+  function applyTemplate(template: EmailTemplate): void {
+    const before = { subject, body, templateId }
+    setMenu(null)
+    setDialog(null)
+    setTemplateId(template.id)
+    // A reply keeps its thread's subject. The subject is a plain field, so
+    // what is known is filled in and the rest stays to be fixed.
+    if (!replying) setSubject(fillKnownVariables(template.subject, data))
+    setBody(template.body)
+    setRecent(rememberTemplate(template.id))
+    editor.current?.focus()
+    onToast?.({
+      kind: 'done',
+      message: 'Template applied',
+      onUndo: () => {
+        setSubject(before.subject)
+        setBody(before.body)
+        setTemplateId(before.templateId)
+      },
+    })
+  }
+
+  function closeMenu(): void {
+    if (menu?.kind === 'variables' && menu.below) editor.current?.focus()
+    editor.current?.clearTrigger()
+    setMenu(null)
+  }
+
+  function pickVariable(key: string): void {
+    if (menu?.kind === 'variables' && menu.replace !== undefined) {
+      editor.current?.replaceVariable(menu.replace, key)
+    } else {
+      editor.current?.insertVariable(key)
+    }
+    setMenu(null)
+  }
+
+  function saveFallback(index: number, fallback: string): void {
+    editor.current?.setFallback(index, fallback)
+    setMenu(null)
+  }
+
+  function removeVariable(index: number): void {
+    editor.current?.removeVariable(index)
+    setMenu(null)
+  }
+
+  // The variable whose fallback is open.
+  const fallbackToken = menu?.kind === 'fallback' ? variableTokens(body)[menu.index] : undefined
+
+  function saveTemplate(values: SaveTemplateValues): void {
+    setSaveError('')
+    templateActions.save.mutate(
+      { id: null, body: { ...values, subject: subject.trim(), body } },
+      {
+        onSuccess: (saved) => {
+          setDialog(null)
+          setRecent(rememberTemplate(saved.id))
+          onToast?.({ kind: 'done', message: 'Template saved' })
+        },
+        onError: (cause) =>
+          setSaveError(apiMessage(cause, 'The template was not saved. Try again.')),
+      },
+    )
+  }
+
+  function chooseFile(file: File | undefined): void {
+    if (!file) return
+    setError('')
+    if (file.size > ATTACHMENT_MAX_BYTES) {
+      setError(`${file.name} is over ${formatFileSize(ATTACHMENT_MAX_BYTES)}.`)
+      return
+    }
+    if (picked.length >= MAX_ATTACHMENTS_PER_MESSAGE) {
+      setError(`Attach at most ${MAX_ATTACHMENTS_PER_MESSAGE} files to one email.`)
+      return
+    }
+    upload.mutate(file, {
+      onSuccess: (attachment) => setPicked((current) => [...current, attachment.id]),
+      onError: fail,
+    })
+  }
+
+  function drop(id: string): void {
+    setPicked((current) => current.filter((item) => item !== id))
+    removeFile.mutate(id, { onError: fail })
+  }
+
+  function submit(): void {
+    setError('')
+    send.mutate(messageBody(), {
+      onSuccess: () =>
+        onSent(
+          scheduling
+            ? `Email to ${candidateName} scheduled`
+            : `Email to ${candidateName} is on its way`,
+        ),
+      onError: fail,
+    })
+  }
+
+  // Figma: bg/light with a 0.5px border/Transparent/medium inside stroke on a
+  // card, general shadow/x-small in the thread and /small over it; Closed is
+  // bg/primary with 20px under the header.
+  const box = closed
+    ? 'bg-bg-primary pb-[20px] shadow-slots-small outline-[0.5px] -outline-offset-[0.5px] outline-border-transparent-medium'
+    : poppedOut
+      ? 'bg-bg-light shadow-slots-small outline-[0.5px] -outline-offset-[0.5px] outline-border-transparent-medium'
+      : surface === 'card'
+        ? 'bg-bg-light shadow-slots-xsmall outline-[0.5px] -outline-offset-[0.5px] outline-border-transparent-medium'
+        : ''
+
+  return (
+    <section
+      aria-label={title}
+      className={`flex w-full flex-col gap-[12px] rounded-lg-10 px-[6px] pt-[10px] ${closed ? '' : 'pb-[10px]'} ${box}`}
+    >
+      <div className="flex w-full items-center justify-between pr-[4px] pl-[10px]">
+        <h3 className="min-w-0 flex-1 truncate text-body-s leading-19_5 font-medium text-text-primary">
+          {title}
+        </h3>
+        <div className="flex items-start gap-[2px]">
+          {onPopOut ? (
+            <IconButton
+              variant="tertiary"
+              size="sm"
+              aria-label={poppedOut ? 'Put back in the tab' : 'Pop out'}
+              tooltip={poppedOut ? 'Put back' : 'Pop out'}
+              onClick={() => onPopOut(!poppedOut)}
+              icon={
+                <DashboardIcon name={poppedOut ? 'zoom-outline' : 'pop-out-outline'} size={14} />
+              }
+            />
+          ) : null}
+          <IconButton
+            variant="tertiary"
+            size="sm"
+            aria-label={closed ? `Open ${title.toLowerCase()}` : 'Minimise'}
+            tooltip={closed ? 'Open' : 'Minimise'}
+            aria-expanded={!closed}
+            onClick={() => setClosed((value) => !value)}
+            icon={<DashboardIcon name="dash-solid" size={14} />}
+          />
+        </div>
+      </div>
+
+      {/* Closed keeps the draft: it is hidden, not thrown away. */}
+      <div hidden={closed} className="flex w-full flex-col gap-[20px] py-[10px]">
+        <div className="flex w-full flex-col gap-[8px]">
+          <div className="flex w-full flex-col gap-[6px] px-[10px]">
+            {replying ? null : (
+              <RecipientRow label="From">
+                <FixedRecipient>
+                  <Chip label={sender.name} icon={<PersonAvatar person={sender} size={14} />} />
+                </FixedRecipient>
+              </RecipientRow>
+            )}
+            <RecipientRow label="To">
+              <FixedRecipient>
+                <Chip label={candidateName} withIcon={false} />
+              </FixedRecipient>
+            </RecipientRow>
+            {withCcAndBcc ? (
+              <>
+                <RecipientRow label="Cc">
+                  <AddressField label="Cc" addresses={cc} onChange={setCc} />
+                </RecipientRow>
+                <RecipientRow label="Bcc">
+                  <AddressField label="Bcc" addresses={bcc} onChange={setBcc} />
+                </RecipientRow>
+              </>
+            ) : null}
+          </div>
+          {replying ? null : (
+            <FloatingInputSearch
+              prefixIcon={false}
+              aria-label="Subject"
+              // Figma writes the label into the field: "Subject: Interview Invitation".
+              chips={
+                <span className="mr-[2px] text-body-m leading-21 whitespace-nowrap text-text-primary">
+                  Subject:
+                </span>
+              }
+              value={subject}
+              onChange={(event) => setSubject(event.target.value)}
+            />
+          )}
+        </div>
+
+        <div className="relative w-full px-[10px] py-[12px]">
+          {/* 200px tall at first and up to 270 (Figma), counting the 12px above and below. */}
+          <MessageEditor
+            ref={editor}
+            aria-label="Message"
+            value={body}
+            onChange={setBody}
+            data={data}
+            onTrigger={(trigger, at) =>
+              setMenu({ kind: 'variables', at, below: true, slash: trigger === '/' })
+            }
+            onVariable={(index, at) => setMenu({ kind: 'fallback', at, index })}
+            className="block max-h-[246px] min-h-[176px] w-full overflow-y-auto text-body-s leading-19_5 text-text-primary"
+          />
+          {body === '' ? (
+            // Figma's empty message: a hint, and the first templates to start from.
+            <div className="pointer-events-none absolute inset-x-[10px] top-[12px] flex flex-col gap-[14px]">
+              <p
+                aria-hidden="true"
+                className="flex items-center gap-[3px] text-body-s leading-19_5 font-medium whitespace-nowrap text-text-light"
+              >
+                Write a message, or type
+                <span className="inline-flex h-[20px] items-center rounded-sm-7 bg-bg-transparent-light px-[3px]">
+                  <span className="inline-flex size-[14px] items-center justify-center">
+                    <DashboardIcon name="slash-solid" size={12} />
+                  </span>
+                </span>
+                for templates and variables
+              </p>
+              {starters.length > 0 ? (
+                <ul
+                  aria-label="Start from a template"
+                  className="pointer-events-auto flex w-fit flex-col items-start gap-[8px] py-[16px]"
+                >
+                  {starters.map((template) => (
+                    <li key={template.id}>
+                      <Chip
+                        label={template.name}
+                        icon={<DashboardIcon name={templateIcon(template)} size={12} />}
+                        onClick={() => applyTemplate(template)}
+                      />
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+
+        {attached.length > 0 ? (
+          <ul className="flex flex-wrap gap-[4px] px-[10px]" aria-label="Attachments">
+            {attached.map((file) => (
+              <li key={file.id}>
+                <FileUploadedItem
+                  fileName={file.filename}
+                  fileType={attachmentFormat(file)}
+                  onRemove={() => drop(file.id)}
+                />
+              </li>
+            ))}
+          </ul>
+        ) : null}
+
+        {scheduling ? (
+          // Not in Figma: when a scheduled email goes.
+          <div className="px-[10px]">
+            <TextInput
+              label="Send at"
+              type="datetime-local"
+              value={when}
+              helperText="A minute to 90 days from now, in your time zone."
+              onChange={(event) => setWhen(event.target.value)}
+            />
+          </div>
+        ) : null}
+
+        {error ? (
+          <p role="alert" className="px-[10px] text-body-s text-text-error">
+            {error}
+          </p>
+        ) : null}
+
+        {/* Figma's Banner/small over the buttons (10670:731847): the first
+            variable that needs fixing, red when it stops the email. */}
+        {problem ? (
+          <div className="-mb-[14px] px-[10px]">
+            <BannerSmall
+              state={problem.blocks ? 'error' : 'rest'}
+              outline={false}
+              showCloseButton={false}
+              withButton={Boolean(problem.action)}
+              buttonLabel={problem.action?.label}
+              onUndo={() => problem.action && router.push(problem.action.href)}
+              className="w-full"
+            >
+              {problem.message}
+            </BannerSmall>
+          </div>
+        ) : null}
+
+        <div
+          className={`flex w-full items-center justify-between gap-[10px] px-[10px] pb-[2px] ${problem ? 'pt-0' : 'pt-[32px]'}`}
+        >
+          <div className="flex items-center gap-[10px]">
+            <Button
+              variant="primary"
+              accent="blue"
+              size="sm"
+              disabled={blocked || upload.isPending}
+              loading={send.isPending}
+              onClick={submit}
+            >
+              {scheduling ? 'Schedule email' : 'Send'}
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              aria-pressed={scheduling}
+              onClick={() => setScheduling((value) => !value)}
+            >
+              {scheduling ? 'Send now instead' : 'Schedule'}
+            </Button>
+          </div>
+          <div className="flex min-w-0 items-center justify-end">
+            <TextButton
+              ref={templatesButton}
+              size="md"
+              wrapped
+              underline="never"
+              aria-haspopup="listbox"
+              aria-expanded={menu?.kind === 'templates'}
+              iconLeft={<DashboardIcon name="rectangle-stack-solid" size={11} />}
+              iconLeftSize={11}
+              onClick={(event) =>
+                setMenu(
+                  menu?.kind === 'templates'
+                    ? null
+                    : {
+                        kind: 'templates',
+                        at: toAnchor(event.currentTarget.getBoundingClientRect()),
+                      },
+                )
+              }
+            >
+              Templates
+            </TextButton>
+            <IconButton
+              ref={variablesButton}
+              variant="tertiary"
+              size="md"
+              aria-label="Variables"
+              tooltip="Variables"
+              aria-haspopup="listbox"
+              aria-expanded={menu?.kind === 'variables' && !menu.below}
+              onClick={(event) =>
+                setMenu(
+                  menu?.kind === 'variables' && !menu.below
+                    ? null
+                    : {
+                        kind: 'variables',
+                        at: toAnchor(event.currentTarget.getBoundingClientRect()),
+                        below: false,
+                      },
+                )
+              }
+              icon={<DashboardIcon name="bracket-outline" size={14} />}
+            />
+            <IconButton
+              variant="tertiary"
+              size="md"
+              aria-label="Attachment"
+              tooltip="Attachment"
+              disabled={upload.isPending}
+              onClick={() => fileInput.current?.click()}
+              icon={<DashboardIcon name="paper-clip-solid" size={14} />}
+            />
+            {/* Not in the API yet: signatures. */}
+            <IconButton
+              variant="tertiary"
+              size="md"
+              aria-label="Signatures"
+              tooltip="Signatures"
+              disabled
+              icon={<DashboardIcon name="pencil-solid" size={14} />}
+            />
+            <div className="flex h-[32px] py-[10px]">
+              <Divider orientation="vertical" padded />
+            </div>
+            <IconButton
+              variant="tertiary"
+              size="md"
+              aria-label="Delete draft"
+              tooltip="Delete"
+              onClick={onDiscard}
+              icon={<DashboardIcon name="trash-solid" size={14} />}
+            />
+          </div>
+        </div>
+      </div>
+
+      {menu ? (
+        <Floating
+          anchor={menu.at}
+          focusFirstItem={false}
+          inside={[templatesButton, variablesButton]}
+          onClose={closeMenu}
+          place={(size) =>
+            placeBy(
+              menu.at,
+              size,
+              menu.kind === 'templates' || (menu.kind === 'variables' && !menu.below)
+                ? 'above'
+                : 'below',
+              menu.kind === 'fallback' ? 6 : 4,
+            )
+          }
+        >
+          {menu.kind === 'templates' ? (
+            <TemplatesMenu
+              templates={templates.data ?? []}
+              recent={recent}
+              onPick={applyTemplate}
+              onSeeAll={() => {
+                setMenu(null)
+                setDialog('all')
+              }}
+              onSaveAs={
+                subject.trim() || body.trim()
+                  ? () => {
+                      setMenu(null)
+                      setSaveError('')
+                      setDialog('save')
+                    }
+                  : undefined
+              }
+            />
+          ) : menu.kind === 'variables' ? (
+            <VariablesMenu
+              onPick={pickVariable}
+              templates={menu.slash ? (templates.data ?? []) : undefined}
+              onTemplate={applyTemplate}
+            />
+          ) : fallbackToken ? (
+            <FallbackPopover
+              key={`${menu.index}-${fallbackToken.key}`}
+              variableKey={fallbackToken.key}
+              initial={fallbackToken.fallback}
+              onSave={(fallback) => saveFallback(menu.index, fallback)}
+              onRemove={() => removeVariable(menu.index)}
+              onChangeVariable={() =>
+                setMenu({ kind: 'variables', at: menu.at, below: true, replace: menu.index })
+              }
+            />
+          ) : null}
+        </Floating>
+      ) : null}
+
+      {dialog === 'all' ? (
+        <AllTemplatesDialog
+          templates={templates.data ?? []}
+          stages={templateStages}
+          onUse={applyTemplate}
+          onClose={() => setDialog(null)}
+        />
+      ) : dialog === 'save' ? (
+        <SaveTemplateDialog
+          stages={templateStages}
+          saving={templateActions.save.isPending}
+          error={saveError}
+          onSave={saveTemplate}
+          onClose={() => setDialog(null)}
+        />
+      ) : null}
+
+      <input
+        ref={fileInput}
+        type="file"
+        hidden
+        accept={ATTACHMENT_ACCEPT}
+        onChange={(event) => {
+          chooseFile(event.target.files?.[0])
+          event.target.value = ''
+        }}
+      />
+    </section>
+  )
+}
+
+export { EmailComposer, templateIcon }
+export type { ComposerSurface, EmailComposerProps }

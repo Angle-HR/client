@@ -166,6 +166,15 @@ function useApplicationAttachments(jobId: string, appId: string | null, enabled 
   })
 }
 
+/** The parsed resume, fetched once Parsed is chosen. Null when there's none. */
+function useParsedResume(jobId: string, appId: string, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.parsedResume(jobId, appId),
+    queryFn: () => requests.getParsedResume(jobId, appId),
+    enabled: Boolean(jobId) && Boolean(appId) && enabled,
+  })
+}
+
 function useApplicationInterviews(jobId: string, appId: string | null, enabled = true) {
   return useQuery({
     queryKey: queryKeys.interviews(jobId, appId ?? ''),
@@ -196,6 +205,11 @@ function useEmailTemplates() {
 
 function useEmailSettings() {
   return useQuery({ queryKey: queryKeys.emailSettings, queryFn: requests.getEmailSettings })
+}
+
+/** The person's connected mailbox; null where the API has none yet (see lib/applications/mailbox.ts). */
+function useMailbox() {
+  return useQuery({ queryKey: queryKeys.mailbox, queryFn: requests.getMailbox, retry: false })
 }
 
 function useOfferTemplates() {
@@ -410,10 +424,12 @@ export {
   useApplicationEmails,
   useApplicationAttachments,
   useApplicationInterviews,
+  useParsedResume,
   useApplicationOffers,
   useOfferAudit,
   useEmailTemplates,
   useEmailSettings,
+  useMailbox,
   useOfferTemplates,
   usePublicOffer,
   useApplicationNotes,

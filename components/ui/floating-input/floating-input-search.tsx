@@ -43,6 +43,11 @@ interface FloatingInputSearchProps extends Omit<
   hoverBorder?: boolean
   /** Figma's "Show Prefix Icon": the magnifying glass. On by default. */
   prefixIcon?: boolean
+  /**
+   * The prefix icon's file, when Figma swaps the glass for another glyph (the
+   * Email/Fallback modal's user-circle, 10333:310506).
+   */
+  prefixIconName?: string
   /** Figma's "Show Caret": the blue caret. On by default. */
   caret?: boolean
   /** Figma's "With Button": a 24px tertiary `IconButton` at the end. */
@@ -228,6 +233,7 @@ const FloatingInputSearch = forwardRef<HTMLInputElement, FloatingInputSearchProp
       size = 'medium',
       hoverBorder = false,
       prefixIcon = true,
+      prefixIconName = 'magnifying-glass-outline',
       caret = true,
       button,
       chips,
@@ -318,7 +324,7 @@ const FloatingInputSearch = forwardRef<HTMLInputElement, FloatingInputSearchProp
             data-part="icon"
             className={`inline-flex shrink-0 ${ICON[spec.icon]} ${hover ? ICON_HOVER[hover.icon] : ''}`}
           >
-            <MaskIcon src="/dashboard/icons/magnifying-glass-outline.svg" size={14} />
+            <MaskIcon src={`/dashboard/icons/${prefixIconName}.svg`} size={14} />
           </span>
         ) : null}
         {/* Figma's text frame: 2px each side. */}

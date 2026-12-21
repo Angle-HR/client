@@ -52,6 +52,8 @@ interface CandidatesTableProps {
   onOpen: (id: string, tab?: 'communications' | 'notes', action?: 'compose' | 'schedule') => void
   /** A stage picked from a row's menu. */
   onPick: (row: Applicant, stage: PipelineStage) => void
+  /** Opens the add-a-stage form from a row's Move to stage; left out when the person cannot manage stages. */
+  onAddStage?: () => void
   onToggleFollow: (row: Applicant) => void
   onDownloadCv: (row: Applicant) => void
   /** Whether the signed-in person may move or disqualify this job's applications. */
@@ -94,6 +96,7 @@ function CandidatesTable({
   onCheck,
   onOpen,
   onPick,
+  onAddStage,
   onToggleFollow,
   onDownloadCv,
   canDecide,
@@ -299,6 +302,7 @@ function CandidatesTable({
                       stages={stages}
                       onView={() => onOpen(row.id)}
                       onPick={(stage) => onPick(row, stage)}
+                      onAddStage={onAddStage}
                       onAddNote={() => onOpen(row.id, 'notes')}
                       onCompose={() => onOpen(row.id, 'communications', 'compose')}
                       onSchedule={() => onOpen(row.id, 'communications', 'schedule')}

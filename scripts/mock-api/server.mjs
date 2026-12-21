@@ -17,7 +17,7 @@ import { randomUUID } from 'node:crypto'
 import { createServer } from 'node:http'
 
 import { hash, seeded } from './applications.mjs'
-import { makeCandidateDetail, makeResumePdf } from './candidate-detail.mjs'
+import { makeCandidateDetail, makeParsedResume, makeResumePdf } from './candidate-detail.mjs'
 import * as seed from './data.mjs'
 
 const PORT = Number(process.env.MOCK_API_PORT ?? 4010)
@@ -40,6 +40,15 @@ const db = structuredClone({
   tags: seed.tags,
   disqualificationReasons: seed.disqualificationReasons,
   applicantSettings: seed.applicantSettings,
+  emailTemplates: seed.emailTemplates,
+  emailSettings: seed.emailSettings,
+  mailbox: seed.mailbox,
+  /**
+   * How the next mailbox connection ends: `ok`, `partial` (calendar access not
+   * granted) or `fail`. Set it with PUT /__mock/mailbox-outcome {"outcome": …}
+   * or MOCK_MAILBOX_OUTCOME, to see each of Figma's three banners.
+   */
+  mailboxOutcome: process.env.MOCK_MAILBOX_OUTCOME ?? 'ok',
   applications: seed.applications,
   members: {},
   // Per application: notes, emails, interviews and the timeline, rolled on first read.
@@ -167,6 +176,39 @@ const routes = [
   ['GET', '/hiring/tags', () => ok(db.tags)],
   ['GET', '/hiring/disqualification-reasons', () => ok(db.disqualificationReasons)],
   ['GET', '/hiring/applicant-settings', () => ok(db.applicantSettings)],
+  ['GET', '/hiring/email-templates', () => ok(db.emailTemplates)],
+  ['POST', '/hiring/email-templates', (_p, _q, body) => saveEmailTemplate(null, body)],
+  ['PUT', '/hiring/email-templates/:id', ({ id }, _q, body) => saveEmailTemplate(id, body)],
+  [
+    'DELETE',
+    '/hiring/email-templates/:id',
+    ({ id }) => {
+      db.emailTemplates = db.emailTemplates.filter((t) => t.id !== id)
+      return ok({})
+    },
+  ],
+  ['GET', '/hiring/email-settings', () => ok(db.emailSettings)],
+  [
+    'PUT',
+    '/hiring/email-settings',
+    (_p, _q, body) => ok(Object.assign(db.emailSettings, { reply_to: body.reply_to ?? '' })),
+  ],
+  // Not in the API yet: connecting the person's own mailbox and calendar.
+  ['GET', '/hiring/mailbox', () => ok(db.mailbox)],
+  ['POST', '/hiring/mailbox', (_p, _q, body) => connectMailbox(body.provider)],
+  [
+    'DELETE',
+    '/hiring/mailbox',
+    () => ok(Object.assign(db.mailbox, { provider: '', email: '', mail: false, calendar: false })),
+  ],
+  [
+    'PUT',
+    '/__mock/mailbox-outcome',
+    (_p, _q, body) => {
+      db.mailboxOutcome = ['ok', 'partial', 'fail'].includes(body.outcome) ? body.outcome : 'ok'
+      return ok({ outcome: db.mailboxOutcome })
+    },
+  ],
 
   ['GET', '/organization/verification', () => ok(db.verification)],
   ['GET', '/organization/agreements', () => ok(db.companySetup)],
@@ -563,6 +605,23 @@ function candidateRoutes() {
       }),
     ],
     ['GET', '/jobs/:id/applications/:appId/offers', () => ok([])],
+    // Not in the API yet: the CV as a parser reads it, for the Parsed view.
+    [
+      'GET',
+      '/jobs/:id/applications/:appId/parsed-resume',
+      withExtras((x, app, { id }) => {
+        if (!app.has_files) return fail(404, 'NOT_FOUND', 'no parsed resume')
+        const job = db.jobs.find((j) => j.id === id)
+        return ok(
+          makeParsedResume({
+            role: app.detail.role ?? job?.title ?? '',
+            company: app.detail.company,
+            years: app.detail.years,
+            cv: x.cv,
+          }),
+        )
+      }),
+    ],
     [
       'GET',
       '/jobs/:id/applications/:appId/files/:fileId',
@@ -821,6 +880,52 @@ function membersOf(id) {
       })
   }
   return db.members[id]
+}
+
+function saveEmailTemplate(id, body) {
+  const fields = {
+    name: String(body.name ?? '').trim(),
+    subject: String(body.subject ?? ''),
+    body: String(body.body ?? ''),
+    updated_at: now(),
+    // Not in the API yet (Figma's Save as template): stages and who can use it.
+    ...(Array.isArray(body.stages) ? { stages: body.stages.map(String) } : {}),
+    ...(body.visibility === 'me' || body.visibility === 'everyone'
+      ? { visibility: body.visibility }
+      : {}),
+  }
+  if (!fields.name) return fail(422, 'VALIDATION_FAILED', 'name is required')
+  if (fields.name.length > 50) return fail(422, 'VALIDATION_FAILED', 'name is over 50 characters')
+  if (!id) {
+    const template = {
+      id: `et-${randomUUID().slice(0, 8)}`,
+      created_by: db.hiringMe.user_id,
+      ...fields,
+    }
+    db.emailTemplates.unshift(template)
+    return ok(template)
+  }
+  const template = db.emailTemplates.find((t) => t.id === id)
+  if (!template) return fail(404, 'NOT_FOUND', 'template not found')
+  return ok(Object.assign(template, fields))
+}
+
+/** Pretends to finish Google's or Microsoft's consent screen, as `db.mailboxOutcome` says. */
+function connectMailbox(provider) {
+  if (!['google', 'microsoft'].includes(provider)) {
+    return fail(422, 'VALIDATION_FAILED', 'provider must be google or microsoft')
+  }
+  if (db.mailboxOutcome === 'fail') {
+    return fail(502, 'MAILBOX_CONNECT_FAILED', `could not connect to ${provider}`)
+  }
+  return ok(
+    Object.assign(db.mailbox, {
+      provider,
+      email: db.me.email,
+      mail: true,
+      calendar: db.mailboxOutcome !== 'partial',
+    }),
+  )
 }
 
 function updateJob(id, body) {
