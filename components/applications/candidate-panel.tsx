@@ -530,10 +530,11 @@ function CandidatePanel({
         {/* Figma 10670:729555: everything under the action bar sits 6px in from
             each side, and scrolls as one: the name and details go up under the
             bar and the tabs stay at the top (Figma 10670:730369). Only up and
-            down: it fills the panel's width and never moves sideways. */}
+            down: it fills the panel's width and never moves sideways. What
+            focus scrolls to stops clear of the 44px tabs. */}
         <div
           ref={scrollerRef}
-          className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-[6px]"
+          className="min-h-0 flex-1 scroll-pt-[44px] overflow-x-hidden overflow-y-auto px-[6px]"
         >
           {/* Figma 10670:729557: 12px in and 10px down, then 6px more; the
               avatar, then 14px to the name, the date and the role, 8px apart. */}

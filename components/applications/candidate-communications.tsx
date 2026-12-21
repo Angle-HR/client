@@ -208,11 +208,15 @@ function EmailItem({
 }): ReactElement {
   const me = useHiringMe()
   const people = usePeople()
-  const sender = people.data?.find((person) => person.id === message.senderId)
   const mine = message.senderId === '' || message.senderId === me.data?.user_id
+  const senderId = mine ? (me.data?.user_id ?? '') : message.senderId
+  const sender = people.data?.find((person) => person.id === senderId)
+  const label = mine ? 'You' : sender?.name || 'Someone on your team'
+  // The avatar is the person, as in Figma and the composer's From: their
+  // photo, else their initials in their tint ("You" would draw a Y).
   const person = {
-    name: mine ? 'You' : sender?.name || 'Someone on your team',
-    colour: sender?.colour ?? colourFor(message.senderId || 'you'),
+    name: sender?.name || label,
+    colour: sender?.colour ?? colourFor(senderId || 'you'),
     avatarUrl: sender?.avatarUrl,
   }
   const state = messageState(message)
@@ -228,7 +232,7 @@ function EmailItem({
         <PersonAvatar person={person} size={32} circular />
         <div className="flex min-w-0 flex-1 flex-col justify-center gap-[2px] pt-[2px]">
           <p className="flex min-h-[14px] items-center gap-[8px] text-body-s leading-19_5 font-semibold text-text-primary">
-            {person.name}
+            {label}
           </p>
           <div className="flex min-w-0 items-center gap-[4px] whitespace-nowrap">
             <span className="text-body-xs leading-19_2 font-medium text-text-tertiary">To:</span>
@@ -413,7 +417,8 @@ function EmailsPane({
         surface={surface}
         replyTo={replyTo}
         poppedOut={replyTo === undefined ? poppedOut : undefined}
-        onPopOut={replyTo === undefined && threads.length > 0 ? setPoppedOut : undefined}
+        // Figma's First time state has Pop out too, with no thread to cover.
+        onPopOut={replyTo === undefined ? setPoppedOut : undefined}
         onSent={(message) => {
           setPoppedOut(false)
           onSent(message)

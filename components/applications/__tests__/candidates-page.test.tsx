@@ -334,10 +334,19 @@ describe('Next up', () => {
     )
   })
 
-  it('stays empty with no interview to come', async () => {
+  it('is not there with no interview to come', async () => {
+    interviews = [
+      interview({
+        id: 'past',
+        starts_at: '2020-01-01T09:00:00Z',
+        ends_at: '2020-01-01T09:30:00Z',
+      }),
+    ]
     renderPage()
     const panel = await openCandidate('Anna Bell')
-    await within(panel).findByText('Next up')
+    // Contact details is the first block then.
+    await within(panel).findByText('Contact details')
+    expect(within(panel).queryByText('Next up')).toBeNull()
     expect(within(panel).queryByRole('button', { name: /on \d\d\/\d\d\/\d\d at/ })).toBeNull()
   })
 })
@@ -999,6 +1008,45 @@ describe('the Emails tab (Figma 10670:730604)', () => {
     expect(await screen.findByText('Email to Anna Bell is on its way')).toBeInTheDocument()
     const posted = calls.find((call) => call.method === 'post' && call.url.endsWith('/emails'))
     expect(sentJson(posted!)).toEqual({ subject: 'Hello', body: 'Hi Anna' })
+    await waitFor(() =>
+      expect(within(panel).queryByRole('region', { name: 'New mail' })).toBeNull(),
+    )
+  })
+
+  it("has Figma's header buttons, subject placeholder and Signatures (12807:184134)", async () => {
+    renderPage()
+    const panel = await openEmails()
+    fireEvent.click(await within(panel).findByRole('button', { name: 'Send email' }))
+    const composer = await within(panel).findByRole('region', { name: 'New mail' })
+    // First time: Pop out and Minimise, even with no thread to cover.
+    expect(within(composer).getByRole('button', { name: 'Pop out' })).toBeInTheDocument()
+    expect(within(composer).getByRole('button', { name: 'Minimise' })).toBeInTheDocument()
+    // Empty, the field says "Subject…"; the label is written in once there is a subject.
+    const subject = within(composer).getByRole('textbox', { name: 'Subject' })
+    expect(subject).toHaveAttribute('placeholder', 'Subject…')
+    expect(within(composer).queryByText('Subject:')).toBeNull()
+    fireEvent.change(subject, { target: { value: 'Hello' } })
+    expect(within(composer).getByText('Subject:')).toBeInTheDocument()
+    // Signatures adds the templates' sign-off, once.
+    const signatures = within(composer).getByRole('button', { name: 'Signatures' })
+    expect(signatures).toBeEnabled()
+    fireEvent.click(signatures)
+    fireEvent.click(signatures)
+    const message = within(composer).getByRole('textbox', { name: 'Message' })
+    expect(message.querySelectorAll('[data-token="{{sender_name}}"]')).toHaveLength(1)
+    expect(message).toHaveTextContent('Best,')
+  })
+
+  it("closed, it has Figma's Open and Close, and Close drops the draft", async () => {
+    renderPage()
+    const panel = await openEmails()
+    fireEvent.click(await within(panel).findByRole('button', { name: 'Send email' }))
+    const composer = await within(panel).findByRole('region', { name: 'New mail' })
+    fireEvent.click(within(composer).getByRole('button', { name: 'Minimise' }))
+    expect(within(composer).queryByRole('button', { name: 'Minimise' })).toBeNull()
+    fireEvent.click(within(composer).getByRole('button', { name: 'Open new mail' }))
+    fireEvent.click(within(composer).getByRole('button', { name: 'Minimise' }))
+    fireEvent.click(within(composer).getByRole('button', { name: 'Close new mail' }))
     await waitFor(() =>
       expect(within(panel).queryByRole('region', { name: 'New mail' })).toBeNull(),
     )

@@ -392,5 +392,14 @@ function ColumnMenu({ label, anchor, onSelectAll, onExport, onClose }: ColumnMen
   )
 }
 
-export { ColumnMenu, FloatingMenu, JobRowMenu, MenuRow }
+// The candidate row menu uses menu B's sizes too (the user's call, 21 Dec).
+export {
+  ColumnMenu,
+  FloatingMenu,
+  JobRowMenu,
+  MENU_B_ROW,
+  MENU_B_WIDTH,
+  MenuRow,
+  STATUS_LIST_WIDTH,
+}
 export type { JobRowAction }

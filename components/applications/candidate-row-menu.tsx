@@ -4,17 +4,27 @@ import {
   useEffect,
   useId,
   useImperativeHandle,
+  useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent,
   type MouseEvent,
+  type PointerEvent,
   type ReactElement,
   type Ref,
 } from 'react'
 
 import { MoveToStagePanel } from '@/components/applications/move-to-menu'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
-import { Floating, atPointer, toAnchor } from '@/components/jobs/floating'
+import {
+  FLYOUT_AIM_MS,
+  Floating,
+  atPointer,
+  headingInto,
+  toAnchor,
+  usePointerTrail,
+} from '@/components/jobs/floating'
+import { MENU_B_ROW, MENU_B_WIDTH, STATUS_LIST_WIDTH } from '@/components/jobs/job-menus'
 import { ListItemDefault, ListItemWithIcon } from '@/components/ui'
 import { FloatingInput, FloatingInputSection } from '@/components/ui/floating-input'
 import { moveOptionsFor } from '@/lib/applications/stages'
@@ -23,7 +33,8 @@ import type { AnchorRect } from '@/components/jobs/floating'
 import type { Applicant } from '@/lib/applications/api'
 import type { PipelineStage } from '@/lib/applications/pipeline'
 
-const WIDTH = 190
+/** The jobs menu's rows and fly-out, so the two menus match (the user's call, 21 Dec). */
+const STAGE_ROWS = { width: STATUS_LIST_WIDTH, className: MENU_B_ROW }
 
 interface CandidateRowMenuProps {
   row: Applicant
@@ -52,19 +63,27 @@ interface RowMenuHandle {
 type MenuPlace = { from: 'button'; anchor: AnchorRect } | { from: 'pointer'; x: number; y: number }
 
 /**
- * Which list shows: the actions, or Move to stage. `highlight` is the row to
- * start on when the list was opened from the keyboard.
+ * The stages list beside the menu: which side, whether focus moved into it
+ * (a click, Enter or →; reaching the row with the pointer doesn't), and the
+ * row to start on when the keyboard opened it.
  */
-interface MenuView {
-  list: 'actions' | 'stages'
+interface StagesList {
+  side: 'left' | 'right'
+  focus: boolean
   highlight?: string
 }
 
 /**
  * The ··· menu on a table row, and on a right-click. Figma: "For simple
- * actions" in Candidate more actions (11311:249895). Inputs/Floating Input ↕️,
- * 190px: eight 24px List Item rows with 13px icons, a line, then Delete
- * candidate; Move to stage opens the stages in its place (11311:249926).
+ * actions" in Candidate more actions (11311:249895): eight List Item rows, a
+ * line, then Delete candidate.
+ *
+ * Not in Figma: it takes the jobs menu's sizes (220px wide, 28px rows, 14px
+ * icons; Figma draws 190px and 24px rows), and Move to stage opens the
+ * stages beside it as the jobs menu's Change status does, where Figma swaps
+ * them in (11311:249926). Reaching the row opens them at once; another row
+ * closes them at once unless the pointer is heading into them (the user's
+ * call, 21 Dec).
  *
  * The permissions follow Figma's "ATS action and compliance" table
  * (11311:249844): Send email, Schedule interview, Move to stage and Disqualify
@@ -73,7 +92,7 @@ interface MenuView {
  *
  * It opens in `Floating`, portalled to the body so the table's scroll box
  * does not clip it, and it has the jobs menu's keys (FloatingInput): ↑ ↓ Home
- * End move the highlight, Enter or Space picks, → opens Move to stage and ←
+ * End move the highlight, Enter or Space picks, → opens the stages and ←
  * goes back, Escape closes it and returns focus to the ··· button, and Tab
  * closes it and moves on from the button.
  */
@@ -92,51 +111,76 @@ function CandidateRowMenu({
   ref,
 }: CandidateRowMenuProps): ReactElement {
   const [place, setPlace] = useState<MenuPlace | null>(null)
-  const [view, setView] = useState<MenuView>({ list: 'actions' })
+  // The actions list's starting row; a new key remounts it to apply one.
+  const [actions, setActions] = useState<{ key: number; highlight?: string }>({ key: 0 })
+  const [stagesList, setStagesList] = useState<StagesList | null>(null)
   const open = place !== null
   const buttonRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
-  // Which list focus was last moved into, so switching lists moves it again.
-  const focusedList = useRef<MenuView['list']>('actions')
+  const stagesRef = useRef<HTMLDivElement>(null)
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const cancelTimer = (): void => clearTimeout(timer.current)
+  useEffect(() => cancelTimer, [])
+  const trail = usePointerTrail()
   const name = row.name || row.email
   const baseId = useId()
   const rowId = (key: string) => `${baseId}-${key}`
+  const moveRowId = rowId('move')
   const stageRowId = (stage: PipelineStage) => rowId(`stage-${stage.id}`)
 
   function close(): void {
+    cancelTimer()
     setPlace(null)
-    setView({ list: 'actions' })
+    setStagesList(null)
   }
 
   // Floating closes it on Escape and a press outside. So does a scroll: the
   // menu is fixed, so it would be left behind.
   useEffect(() => {
     if (!open) return
-    function onScroll(): void {
+    function onScroll(event: Event): void {
+      // Scrolling the menu's own lists doesn't.
+      if (event.target instanceof Node && menuRef.current?.contains(event.target)) return
+      cancelTimer()
       setPlace(null)
-      setView({ list: 'actions' })
+      setStagesList(null)
     }
     window.addEventListener('scroll', onScroll, true)
     return () => window.removeEventListener('scroll', onScroll, true)
   }, [open])
 
-  // Floating focuses the list when the menu opens. Switching between the
-  // actions and the stages swaps the list, so focus moves into the new one.
+  // Focus follows the keyboard into the stages list and back out of it.
+  const stagesFocused = stagesList?.focus ?? false
   useEffect(() => {
-    if (!open) {
-      focusedList.current = 'actions'
-      return
-    }
-    if (view.list === focusedList.current) return
-    focusedList.current = view.list
-    menuRef.current?.querySelector<HTMLElement>('[role="listbox"]')?.focus({ preventScroll: true })
-  }, [open, view.list])
+    if (!open) return
+    const list = stagesFocused
+      ? stagesRef.current
+      : menuRef.current?.querySelector('[data-actions]')
+    list?.querySelector<HTMLElement>('[role="listbox"]')?.focus({ preventScroll: true })
+  }, [open, stagesFocused, actions.key])
+
+  // The stages list starts level with Move to stage, its first stage beside
+  // the row, and moves up if it would run off the bottom of the window.
+  const stagesShown = stagesList !== null
+  useLayoutEffect(() => {
+    const list = stagesRef.current
+    const move = menuRef.current?.querySelector<HTMLElement>(`[id="${moveRowId}"]`)
+    if (!stagesShown || !list || !move) return
+    const first = list.querySelector<HTMLElement>('[role="option"]')
+    const base = list.offsetParent?.getBoundingClientRect().top ?? 0
+    const lead = first ? first.getBoundingClientRect().top - list.getBoundingClientRect().top : 0
+    let top = move.getBoundingClientRect().top - base - lead
+    const overflow = base + top + list.offsetHeight - (window.innerHeight - 8)
+    if (overflow > 0) top -= overflow
+    list.style.top = `${top}px`
+  }, [stagesShown, moveRowId])
 
   // A right-click on the row: the menu's corner at the pointer, flipped
   // left or up before paint when it would run off the window.
   useImperativeHandle(ref, () => ({
     openAt(x, y) {
-      setView({ list: 'actions' })
+      setStagesList(null)
+      setActions((current) => ({ key: current.key + 1 }))
       setPlace({ from: 'pointer', x, y })
     },
   }))
@@ -148,7 +192,10 @@ function CandidateRowMenu({
     }
     // Enter or Space on the button (a click with no pointer) starts on the
     // first row, as a menu opened from the keyboard should.
-    setView({ list: 'actions', highlight: event.detail === 0 ? rowId('view') : undefined })
+    setActions((current) => ({
+      key: current.key + 1,
+      highlight: event.detail === 0 ? rowId('view') : undefined,
+    }))
     setPlace({ from: 'button', anchor: toAnchor(event.currentTarget.getBoundingClientRect()) })
   }
 
@@ -158,40 +205,77 @@ function CandidateRowMenu({
   const options = moveOptionsFor(stages, { status: row.status, stageId: row.stageId }, canDecide)
   const disqualify = options.find((option) => option.stage.kind === 'disqualified')
 
-  function openStages(fromKeyboard: boolean): void {
+  /**
+   * Opens the stages beside the menu, on the side it opened towards (left
+   * from the ··· button) unless the window has no room there.
+   */
+  function openStages({ focus, fromKeyboard }: { focus: boolean; fromKeyboard: boolean }): void {
+    cancelTimer()
+    if (!canDecide) return
+    const panel = menuRef.current?.querySelector('[data-actions]')?.getBoundingClientRect()
+    const side = panel && panel.left - STATUS_LIST_WIDTH < 8 ? 'right' : 'left'
     const first = options.find((option) => option.enabled)
-    setView({
-      list: 'stages',
-      highlight: fromKeyboard && first ? stageRowId(first.stage) : undefined,
-    })
+    setStagesList((current) => ({
+      side: current?.side ?? side,
+      focus: focus || (current?.focus ?? false),
+      highlight: fromKeyboard && first ? stageRowId(first.stage) : current?.highlight,
+    }))
   }
 
-  function backToActions(fromKeyboard: boolean): void {
-    setView({ list: 'actions', highlight: fromKeyboard ? rowId('move') : undefined })
+  /** Closes the stages; from the keyboard, back on Move to stage. */
+  function closeStages(fromKeyboard: boolean): void {
+    cancelTimer()
+    const hadFocus = stagesList?.focus ?? false
+    setStagesList(null)
+    if (fromKeyboard || hadFocus)
+      setActions((current) => ({ key: current.key + 1, highlight: moveRowId }))
+  }
+
+  // As the jobs menu: reaching Move to stage opens the stages; another row
+  // closes them, after a moment if the pointer is on its way into them.
+  function followPointer(event: PointerEvent<HTMLDivElement>): void {
+    if (event.pointerType === 'touch') return
+    const { from, to } = trail(event)
+    const target = (event.target as HTMLElement).closest<HTMLElement>('[role="option"]')
+    if (!target) return
+    cancelTimer()
+    if (target.id === moveRowId) {
+      if (!stagesList) openStages({ focus: false, fromKeyboard: false })
+      return
+    }
+    if (!stagesList) return
+    const list = stagesRef.current?.getBoundingClientRect()
+    if (list && headingInto(from, to, list))
+      timer.current = setTimeout(() => setStagesList(null), FLYOUT_AIM_MS)
+    else setStagesList(null)
+  }
+
+  function onTab(event: KeyboardEvent<HTMLDivElement>): void {
+    if (event.key !== 'Tab') return
+    // The menu sits at the end of the page, so Tab would leave the table
+    // behind. Back on the ··· button, the browser's Tab moves on from there.
+    buttonRef.current?.focus({ preventScroll: true })
+    close()
   }
 
   // Runs before FloatingInput's own keys (↑ ↓ Home End Enter Space).
-  function onKeys(event: KeyboardEvent<HTMLDivElement>): void {
+  function onActionKeys(event: KeyboardEvent<HTMLDivElement>): void {
     const active = event.currentTarget.querySelector<HTMLElement>('[role="listbox"] [data-active]')
-    switch (event.key) {
-      case 'ArrowRight':
-        if (view.list === 'actions' && active?.id === rowId('move')) {
-          event.preventDefault()
-          openStages(true)
-        }
-        return
-      case 'ArrowLeft':
-        if (view.list === 'stages') {
-          event.preventDefault()
-          backToActions(true)
-        }
-        return
-      case 'Tab':
-        // The menu sits at the end of the page, so Tab would leave the table
-        // behind. Back on the ··· button, the browser's Tab moves on from there.
-        buttonRef.current?.focus({ preventScroll: true })
-        close()
+    if (event.key === 'ArrowRight' && active?.id === moveRowId) {
+      event.preventDefault()
+      openStages({ focus: true, fromKeyboard: true })
+      return
     }
+    onTab(event)
+  }
+
+  function onStageKeys(event: KeyboardEvent<HTMLDivElement>): void {
+    if (event.key === 'ArrowLeft') {
+      event.preventDefault()
+      closeStages(true)
+      return
+    }
+    onTab(event)
   }
 
   function choose(action: () => void): void {
@@ -230,110 +314,133 @@ function CandidateRowMenu({
         >
           {/* The menu sits in the body, but a click on it must not open the row. */}
           <div ref={menuRef} onClick={(event) => event.stopPropagation()}>
-            {view.list === 'stages' ? (
-              <MoveToStagePanel
-                // A new panel per opening, so its starting row applies.
-                key="stages"
-                options={options}
-                rowId={stageRowId}
-                initialActiveId={view.highlight}
-                onPick={(stage) => choose(() => onPick(stage))}
-                onAddStage={onAddStage ? () => choose(onAddStage) : undefined}
-                onBack={() => backToActions(false)}
-                onKeyDown={onKeys}
-              />
-            ) : (
-              <FloatingInput
-                key="actions"
-                width={WIDTH}
-                listProps={{ 'aria-label': `Actions for ${name}` }}
-                initialActiveId={view.highlight}
-                onKeyDown={onKeys}
+            <FloatingInput
+              key={actions.key}
+              data-actions=""
+              width={MENU_B_WIDTH}
+              listProps={{ 'aria-label': `Actions for ${name}` }}
+              initialActiveId={actions.highlight}
+              onKeyDown={onActionKeys}
+              onPointerMove={followPointer}
+            >
+              <FloatingInputSection border>
+                <MenuRow
+                  id={rowId('view')}
+                  icon="eye-solid"
+                  label="View profile"
+                  onClick={() => choose(onView)}
+                />
+                <MenuRow
+                  icon="envelope-solid"
+                  label="Send email"
+                  disabled={!canDecide}
+                  onClick={() => choose(onCompose)}
+                />
+                <MenuRow
+                  icon="calendar-solid"
+                  label="Schedule interview"
+                  disabled={!canDecide}
+                  onClick={() => choose(onSchedule)}
+                />
+                {/* Figma's List Item "with Icon": 5px in on the right, then a
+                    light 14px chevron. */}
+                <ListItemWithIcon
+                  id={moveRowId}
+                  icon={<DashboardIcon name="chevron-double-right-solid" size={14} />}
+                  mainText="Move to stage"
+                  trailingIcon={<DashboardIcon name="chevron-right-solid" size={14} />}
+                  state={stagesList ? 'hover' : undefined}
+                  disabled={!canDecide}
+                  className={MENU_B_ROW}
+                  onClick={(event: MouseEvent<HTMLLIElement>) =>
+                    openStages({ focus: true, fromKeyboard: event.detail === 0 })
+                  }
+                />
+                <MenuRow
+                  icon="minus-circle-solid"
+                  label="Disqualify"
+                  disabled={!disqualify?.enabled}
+                  onClick={() => disqualify && choose(() => onPick(disqualify.stage))}
+                />
+                <MenuRow
+                  icon="pencil-square-solid"
+                  label="Add note"
+                  onClick={() => choose(onAddNote)}
+                />
+                <MenuRow
+                  icon={row.followed ? 'user-minus-solid' : 'user-plus-solid'}
+                  // Figma draws Follow; a followed candidate's row offers the way back.
+                  label={row.followed ? 'Unfollow' : 'Follow'}
+                  onClick={() => choose(onToggleFollow)}
+                />
+                <MenuRow
+                  icon="arrow-down-tray-solid"
+                  label="Download CV"
+                  disabled={!row.hasFiles}
+                  onClick={() => choose(onDownloadCv)}
+                />
+              </FloatingInputSection>
+              <FloatingInputSection>
+                {/* Admin only in Figma's table. There is no endpoint to
+                    delete an application yet, so it stays disabled. */}
+                <MenuRow icon="trash-solid" label="Delete candidate" danger disabled />
+              </FloatingInputSection>
+            </FloatingInput>
+
+            {stagesList ? (
+              // Boxless: it only stops a pending close once the pointer is in it.
+              <div
+                ref={stagesRef}
+                onPointerEnter={cancelTimer}
+                className={`absolute ${stagesList.side === 'left' ? 'right-full' : 'left-full'}`}
               >
-                <FloatingInputSection border>
-                  <ListItemDefault
-                    id={rowId('view')}
-                    size={24}
-                    icon={<DashboardIcon name="eye-solid" size={13} />}
-                    mainText="View profile"
-                    onClick={() => choose(onView)}
-                  />
-                  <ListItemDefault
-                    size={24}
-                    icon={<DashboardIcon name="envelope-solid" size={13} />}
-                    mainText="Send email"
-                    disabled={!canDecide}
-                    onClick={() => choose(onCompose)}
-                  />
-                  <ListItemDefault
-                    size={24}
-                    icon={<DashboardIcon name="calendar-solid" size={13} />}
-                    mainText="Schedule interview"
-                    disabled={!canDecide}
-                    onClick={() => choose(onSchedule)}
-                  />
-                  {/* Figma's List Item "with Icon": 5px in on the right, then a
-                      light 14px chevron. */}
-                  <ListItemWithIcon
-                    id={rowId('move')}
-                    size={24}
-                    icon={<DashboardIcon name="chevron-double-right-solid" size={13} />}
-                    mainText="Move to stage"
-                    trailingIcon={<DashboardIcon name="chevron-right-solid" size={14} />}
-                    disabled={!canDecide}
-                    onClick={(event) => openStages(event.detail === 0)}
-                  />
-                  <ListItemDefault
-                    size={24}
-                    icon={<DashboardIcon name="minus-circle-solid" size={13} />}
-                    mainText="Disqualify"
-                    disabled={!disqualify?.enabled}
-                    onClick={() => disqualify && choose(() => onPick(disqualify.stage))}
-                  />
-                  <ListItemDefault
-                    size={24}
-                    icon={<DashboardIcon name="pencil-square-solid" size={13} />}
-                    mainText="Add note"
-                    onClick={() => choose(onAddNote)}
-                  />
-                  <ListItemDefault
-                    size={24}
-                    icon={
-                      <DashboardIcon
-                        name={row.followed ? 'user-minus-solid' : 'user-plus-solid'}
-                        size={13}
-                      />
-                    }
-                    // Figma draws Follow; a followed candidate's row offers the way back.
-                    mainText={row.followed ? 'Unfollow' : 'Follow'}
-                    onClick={() => choose(onToggleFollow)}
-                  />
-                  <ListItemDefault
-                    size={24}
-                    icon={<DashboardIcon name="arrow-down-tray-solid" size={13} />}
-                    mainText="Download CV"
-                    disabled={!row.hasFiles}
-                    onClick={() => choose(onDownloadCv)}
-                  />
-                </FloatingInputSection>
-                <FloatingInputSection>
-                  {/* Admin only in Figma's table. There is no endpoint to
-                      delete an application yet, so it stays disabled. */}
-                  <ListItemDefault
-                    size={24}
-                    icon={<DashboardIcon name="trash-solid" size={14} />}
-                    iconSize={14}
-                    mainText="Delete candidate"
-                    danger
-                    disabled
-                  />
-                </FloatingInputSection>
-              </FloatingInput>
-            )}
+                <MoveToStagePanel
+                  // A new list when focus moves in, so its starting row applies.
+                  key={`${stagesList.focus}:${stagesList.highlight ?? ''}`}
+                  options={options}
+                  rowId={stageRowId}
+                  initialActiveId={stagesList.highlight}
+                  onPick={(stage) => choose(() => onPick(stage))}
+                  onAddStage={onAddStage ? () => choose(onAddStage) : undefined}
+                  withAddStage
+                  menuRows={STAGE_ROWS}
+                  onKeyDown={onStageKeys}
+                />
+              </div>
+            ) : null}
           </div>
         </Floating>
       ) : null}
     </>
+  )
+}
+
+/** One row at the jobs menu's size: 28px, a 14px icon. */
+function MenuRow({
+  id,
+  icon,
+  label,
+  danger = false,
+  disabled = false,
+  onClick,
+}: {
+  id?: string
+  icon: string
+  label: string
+  danger?: boolean
+  disabled?: boolean
+  onClick?: () => void
+}): ReactElement {
+  return (
+    <ListItemDefault
+      id={id}
+      icon={<DashboardIcon name={icon} size={14} />}
+      mainText={label}
+      danger={danger}
+      disabled={disabled}
+      onClick={onClick}
+      className={MENU_B_ROW}
+    />
   )
 }
 

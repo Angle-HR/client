@@ -58,8 +58,11 @@ function Divider({
       aria-hidden="true"
       className={`flex shrink-0 ${vertical ? 'self-stretch' : 'w-full'} ${padded ? (vertical ? 'px-[2px]' : 'py-[2px]') : ''} ${className}`}
     >
+      {/* Upright, it takes the row's height without adding to it: an SVG with
+          no height of its own is 150px, which made a row of text buttons
+          160px tall. */}
       <svg
-        className={`block shrink-0 overflow-visible ${vertical ? 'h-full' : 'w-full'} ${strokeClasses[width]}`}
+        className={`block shrink-0 overflow-visible ${vertical ? 'h-0 min-h-full' : 'w-full'} ${strokeClasses[width]}`}
         style={svgStyle}
       >
         {centres.map((centre) => {

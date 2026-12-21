@@ -177,11 +177,47 @@ const TEMPLATE_ICONS: Record<string, string> = {
   offer: 'document-check-solid',
 }
 
+/** The sign-off the templates end with, which Signatures adds. */
+const SIGN_OFF = 'Best,\n{{sender_name}}\n{{sender_title}}'
+
 function templateIcon(template: EmailTemplate): string {
   return TEMPLATE_ICONS[template.name.trim().toLowerCase()] ?? 'envelope-solid'
 }
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+/** The nearest box that scrolls `element` up and down: the candidate panel. */
+function scrollParent(element: HTMLElement): HTMLElement | null {
+  for (let node = element.parentElement; node; node = node.parentElement) {
+    const { overflowY } = getComputedStyle(node)
+    if ((overflowY === 'auto' || overflowY === 'scroll') && node.scrollHeight > node.clientHeight)
+      return node
+  }
+  return null
+}
+
+/**
+ * Not in Figma: while a long message is written, the panel scrolls so the
+ * caret stays 8px above the buttons stuck at its foot, rather than under them.
+ */
+function keepCaretAbove(bar: HTMLElement | null): void {
+  const selection = window.getSelection()
+  if (!bar || !selection || selection.rangeCount === 0) return
+  const range = selection.getRangeAt(0)
+  // jsdom has no layout for ranges.
+  if (typeof range.getBoundingClientRect !== 'function') return
+  // A caret at the start of an empty line has no box; its line's element does.
+  let rect = range.getBoundingClientRect()
+  if (rect.height === 0) {
+    const node = range.startContainer
+    const element = node instanceof Element ? node : node.parentElement
+    if (!element) return
+    rect = element.getBoundingClientRect()
+  }
+  const limit = bar.getBoundingClientRect().top - 8
+  if (rect.height === 0 || rect.bottom <= limit) return
+  scrollParent(bar)?.scrollBy({ top: rect.bottom - limit })
+}
 
 /** A From / To / Cc / Bcc line: Figma's 30px label, 2px, then a Small Floating Input Search. */
 function RecipientRow({ label, children }: { label: string; children: ReactNode }): ReactElement {
@@ -310,6 +346,7 @@ function EmailComposer({
   const removeFile = useDeleteAttachment(jobId, appId)
   const fileInput = useRef<HTMLInputElement>(null)
   const editor = useRef<MessageEditorHandle>(null)
+  const footer = useRef<HTMLDivElement>(null)
   const templatesButton = useRef<HTMLButtonElement>(null)
   const variablesButton = useRef<HTMLButtonElement>(null)
 
@@ -396,6 +433,19 @@ function EmailComposer({
 
   function fail(cause: unknown): void {
     setError(apiMessage(cause, 'That did not go through. Try again.'))
+  }
+
+  /**
+   * Not in Figma, which draws Signatures with no flow, and there is no
+   * signatures API yet: it ends the message with the sign-off every template
+   * has, your name and job title as variables. Once is enough.
+   */
+  function addSignature(): void {
+    if (!body.includes(SIGN_OFF)) {
+      const text = body.trimEnd()
+      setBody(text ? `${text}\n\n${SIGN_OFF}` : SIGN_OFF)
+    }
+    editor.current?.focus()
   }
 
   function applyTemplate(template: EmailTemplate): void {
@@ -519,29 +569,52 @@ function EmailComposer({
         <h3 className="min-w-0 flex-1 truncate text-body-s leading-19_5 font-medium text-text-primary">
           {title}
         </h3>
-        <div className="flex items-start gap-[2px]">
-          {onPopOut ? (
+        {closed ? (
+          // Figma's Closed state: open it again, or close the draft.
+          <div className="flex items-start gap-[2px]">
             <IconButton
               variant="tertiary"
               size="sm"
-              aria-label={poppedOut ? 'Put back in the tab' : 'Pop out'}
-              tooltip={poppedOut ? 'Put back' : 'Pop out'}
-              onClick={() => onPopOut(!poppedOut)}
-              icon={
-                <DashboardIcon name={poppedOut ? 'zoom-outline' : 'pop-out-outline'} size={14} />
-              }
+              aria-label={`Open ${title.toLowerCase()}`}
+              tooltip="Open"
+              aria-expanded={false}
+              onClick={() => setClosed(false)}
+              icon={<DashboardIcon name="zoom-outline" size={14} />}
             />
-          ) : null}
-          <IconButton
-            variant="tertiary"
-            size="sm"
-            aria-label={closed ? `Open ${title.toLowerCase()}` : 'Minimise'}
-            tooltip={closed ? 'Open' : 'Minimise'}
-            aria-expanded={!closed}
-            onClick={() => setClosed((value) => !value)}
-            icon={<DashboardIcon name="dash-solid" size={14} />}
-          />
-        </div>
+            <IconButton
+              variant="tertiary"
+              size="sm"
+              aria-label={`Close ${title.toLowerCase()}`}
+              tooltip="Close"
+              onClick={onDiscard}
+              icon={<DashboardIcon name="x-mark-solid" size={14} />}
+            />
+          </div>
+        ) : (
+          <div className="flex items-start gap-[2px]">
+            {onPopOut ? (
+              <IconButton
+                variant="tertiary"
+                size="sm"
+                aria-label={poppedOut ? 'Put back in the tab' : 'Pop out'}
+                tooltip={poppedOut ? 'Put back' : 'Pop out'}
+                onClick={() => onPopOut(!poppedOut)}
+                icon={
+                  <DashboardIcon name={poppedOut ? 'zoom-outline' : 'pop-out-outline'} size={14} />
+                }
+              />
+            ) : null}
+            <IconButton
+              variant="tertiary"
+              size="sm"
+              aria-label="Minimise"
+              tooltip="Minimise"
+              aria-expanded
+              onClick={() => setClosed(true)}
+              icon={<DashboardIcon name="dash-solid" size={14} />}
+            />
+          </div>
+        )}
       </div>
 
       {/* Closed keeps the draft: it is hidden, not thrown away. */}
@@ -575,11 +648,15 @@ function EmailComposer({
             <FloatingInputSearch
               prefixIcon={false}
               aria-label="Subject"
-              // Figma writes the label into the field: "Subject: Interview Invitation".
+              // Figma: "Subject…" in the empty field, and the label written in
+              // once there is one: "Subject: Interview Invitation".
+              placeholder="Subject…"
               chips={
-                <span className="mr-[2px] text-body-m leading-21 whitespace-nowrap text-text-primary">
-                  Subject:
-                </span>
+                subject ? (
+                  <span className="mr-[2px] text-body-m leading-21 whitespace-nowrap text-text-primary">
+                    Subject:
+                  </span>
+                ) : undefined
               }
               value={subject}
               onChange={(event) => setSubject(event.target.value)}
@@ -587,8 +664,15 @@ function EmailComposer({
           )}
         </div>
 
-        <div className="relative w-full px-[10px] py-[12px]">
-          {/* 200px tall at first and up to 270 (Figma), counting the 12px above and below. */}
+        <div
+          className="relative w-full px-[10px] py-[12px]"
+          onInput={() => requestAnimationFrame(() => keepCaretAbove(footer.current))}
+          onKeyUp={() => keepCaretAbove(footer.current)}
+        >
+          {/* 200px tall at first (Figma), counting the 12px above and below.
+              Not in Figma, which stops it at 270 and scrolls inside: it grows
+              with the text and the panel scrolls, as Notion and Gmail do, so
+              there's no scroll box inside the scrolling panel. */}
           <MessageEditor
             ref={editor}
             aria-label="Message"
@@ -599,7 +683,7 @@ function EmailComposer({
               setMenu({ kind: 'variables', at, below: true, slash: trigger === '/' })
             }
             onVariable={(index, at) => setMenu({ kind: 'fallback', at, index })}
-            className="block max-h-[246px] min-h-[176px] w-full overflow-y-auto text-body-s leading-19_5 text-text-primary"
+            className="block min-h-[176px] w-full text-body-s leading-19_5 text-text-primary"
           />
           {body === '' ? (
             // Figma's empty message: a hint, and the first templates to start from.
@@ -625,7 +709,12 @@ function EmailComposer({
                     <li key={template.id}>
                       <Chip
                         label={template.name}
-                        icon={<DashboardIcon name={templateIcon(template)} size={12} />}
+                        // Figma: 12px icons in text/Tertiary, lighter than the name.
+                        icon={
+                          <span className="inline-flex text-text-tertiary">
+                            <DashboardIcon name={templateIcon(template)} size={12} />
+                          </span>
+                        }
                         onClick={() => applyTemplate(template)}
                       />
                     </li>
@@ -669,120 +758,129 @@ function EmailComposer({
           </p>
         ) : null}
 
-        {/* Figma's Banner/small over the buttons (10670:731847): the first
-            variable that needs fixing, red when it stops the email. */}
-        {problem ? (
-          <div className="-mb-[14px] px-[10px]">
-            <BannerSmall
-              state={problem.blocks ? 'error' : 'rest'}
-              outline={false}
-              showCloseButton={false}
-              withButton={Boolean(problem.action)}
-              buttonLabel={problem.action?.label}
-              onUndo={() => problem.action && router.push(problem.action.href)}
-              className="w-full"
-            >
-              {problem.message}
-            </BannerSmall>
-          </div>
-        ) : null}
-
+        {/* Not in Figma: the banner and buttons stay at the foot of the panel
+            while a long message scrolls under them, so Send is always in
+            reach. The composer's own background hides what passes behind. */}
         <div
-          className={`flex w-full items-center justify-between gap-[10px] px-[10px] pb-[2px] ${problem ? 'pt-0' : 'pt-[32px]'}`}
+          ref={footer}
+          className={`sticky bottom-0 z-[1] -mb-[10px] flex w-full flex-col gap-[6px] pb-[10px] ${surface === 'card' || poppedOut ? 'bg-bg-light' : 'bg-bg-secondary'}`}
         >
-          <div className="flex items-center gap-[10px]">
-            <Button
-              variant="primary"
-              accent="blue"
-              size="sm"
-              disabled={blocked || upload.isPending}
-              loading={send.isPending}
-              onClick={submit}
-            >
-              {scheduling ? 'Schedule email' : 'Send'}
-            </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              aria-pressed={scheduling}
-              onClick={() => setScheduling((value) => !value)}
-            >
-              {scheduling ? 'Send now instead' : 'Schedule'}
-            </Button>
-          </div>
-          <div className="flex min-w-0 items-center justify-end">
-            <TextButton
-              ref={templatesButton}
-              size="md"
-              wrapped
-              underline="never"
-              aria-haspopup="listbox"
-              aria-expanded={menu?.kind === 'templates'}
-              iconLeft={<DashboardIcon name="rectangle-stack-solid" size={11} />}
-              iconLeftSize={11}
-              onClick={(event) =>
-                setMenu(
-                  menu?.kind === 'templates'
-                    ? null
-                    : {
-                        kind: 'templates',
-                        at: toAnchor(event.currentTarget.getBoundingClientRect()),
-                      },
-                )
-              }
-            >
-              Templates
-            </TextButton>
-            <IconButton
-              ref={variablesButton}
-              variant="tertiary"
-              size="md"
-              aria-label="Variables"
-              tooltip="Variables"
-              aria-haspopup="listbox"
-              aria-expanded={menu?.kind === 'variables' && !menu.below}
-              onClick={(event) =>
-                setMenu(
-                  menu?.kind === 'variables' && !menu.below
-                    ? null
-                    : {
-                        kind: 'variables',
-                        at: toAnchor(event.currentTarget.getBoundingClientRect()),
-                        below: false,
-                      },
-                )
-              }
-              icon={<DashboardIcon name="bracket-outline" size={14} />}
-            />
-            <IconButton
-              variant="tertiary"
-              size="md"
-              aria-label="Attachment"
-              tooltip="Attachment"
-              disabled={upload.isPending}
-              onClick={() => fileInput.current?.click()}
-              icon={<DashboardIcon name="paper-clip-solid" size={14} />}
-            />
-            {/* Not in the API yet: signatures. */}
-            <IconButton
-              variant="tertiary"
-              size="md"
-              aria-label="Signatures"
-              tooltip="Signatures"
-              disabled
-              icon={<DashboardIcon name="pencil-solid" size={14} />}
-            />
-            <div className="flex h-[32px] py-[10px]">
-              <Divider orientation="vertical" padded />
+          {/* Figma's Banner/small over the buttons (10670:731847): the first
+            variable that needs fixing, red when it stops the email. */}
+          {problem ? (
+            <div className="px-[10px]">
+              <BannerSmall
+                state={problem.blocks ? 'error' : 'rest'}
+                outline={false}
+                showCloseButton={false}
+                withButton={Boolean(problem.action)}
+                buttonLabel={problem.action?.label}
+                onUndo={() => problem.action && router.push(problem.action.href)}
+                className="w-full"
+              >
+                {problem.message}
+              </BannerSmall>
             </div>
-            <IconButton
-              variant="tertiary"
-              size="md"
-              aria-label="Delete draft"
-              tooltip="Delete"
-              onClick={onDiscard}
-              icon={<DashboardIcon name="trash-solid" size={14} />}
-            />
+          ) : null}
+
+          {/* Figma's frames put 32, 20 or (replying) 10px above the buttons;
+            10 for all, to keep them close to the message (the user's call, 21 Dec). */}
+          <div
+            className={`flex w-full items-center justify-between gap-[10px] px-[10px] pb-[2px] ${problem ? 'pt-0' : 'pt-[10px]'}`}
+          >
+            <div className="flex items-center gap-[10px]">
+              <Button
+                variant="primary"
+                accent="blue"
+                size="sm"
+                disabled={blocked || upload.isPending}
+                loading={send.isPending}
+                onClick={submit}
+              >
+                {scheduling ? 'Schedule email' : 'Send'}
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                aria-pressed={scheduling}
+                onClick={() => setScheduling((value) => !value)}
+              >
+                {scheduling ? 'Send now instead' : 'Schedule'}
+              </Button>
+            </div>
+            <div className="flex min-w-0 items-center justify-end">
+              <TextButton
+                ref={templatesButton}
+                size="md"
+                wrapped
+                underline="never"
+                aria-haspopup="listbox"
+                aria-expanded={menu?.kind === 'templates'}
+                iconLeft={<DashboardIcon name="rectangle-stack-solid" size={11} />}
+                iconLeftSize={11}
+                onClick={(event) =>
+                  setMenu(
+                    menu?.kind === 'templates'
+                      ? null
+                      : {
+                          kind: 'templates',
+                          at: toAnchor(event.currentTarget.getBoundingClientRect()),
+                        },
+                  )
+                }
+              >
+                Templates
+              </TextButton>
+              <IconButton
+                ref={variablesButton}
+                variant="tertiary"
+                size="md"
+                aria-label="Variables"
+                tooltip="Variables"
+                aria-haspopup="listbox"
+                aria-expanded={menu?.kind === 'variables' && !menu.below}
+                onClick={(event) =>
+                  setMenu(
+                    menu?.kind === 'variables' && !menu.below
+                      ? null
+                      : {
+                          kind: 'variables',
+                          at: toAnchor(event.currentTarget.getBoundingClientRect()),
+                          below: false,
+                        },
+                  )
+                }
+                icon={<DashboardIcon name="bracket-outline" size={14} />}
+              />
+              <IconButton
+                variant="tertiary"
+                size="md"
+                aria-label="Attachment"
+                tooltip="Attachment"
+                disabled={upload.isPending}
+                onClick={() => fileInput.current?.click()}
+                icon={<DashboardIcon name="paper-clip-solid" size={14} />}
+              />
+              <IconButton
+                variant="tertiary"
+                size="md"
+                aria-label="Signatures"
+                tooltip="Signatures"
+                onClick={addSignature}
+                icon={<DashboardIcon name="pencil-solid" size={14} />}
+              />
+              <div className="flex h-[32px] py-[10px]">
+                <Divider orientation="vertical" padded />
+              </div>
+              <IconButton
+                variant="tertiary"
+                size="md"
+                aria-label="Delete draft"
+                tooltip="Delete"
+                onClick={onDiscard}
+                icon={<DashboardIcon name="trash-solid" size={14} />}
+              />
+            </div>
           </div>
         </div>
       </div>
