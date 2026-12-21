@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 import { QuestionEditor, TYPE_ICONS } from '@/components/jobs/create/application-question-editor'
@@ -9,7 +9,9 @@ import {
   Button,
   Checkbox,
   Divider,
+  IconButton,
   InputSelection,
+  ListItemButton,
   Modal,
   ModalActions,
   TextButton,
@@ -25,6 +27,7 @@ import {
   SPECIAL_CATEGORIES,
   addQuestion,
   createQuestion,
+  isChoiceType,
   isSpecialCategoryChecked,
   legalConditionsFor,
   moveQuestion,
@@ -51,8 +54,12 @@ import type { Dispatch, SetStateAction } from 'react'
 /**
  * The left column of "Create Application Form": the rows of each section, the
  * inline editor, the Add a question modal and the footer. Figma: 9270:375985
- * (default), 9270:376125 (type dropdown), 9270:377879 (Add a question), 9270:377778
- * (Question removed toast).
+ * (default), 9270:376285 (a question open), 9270:376125 (type dropdown),
+ * 9270:377879 (Add a question), 9270:377778 (Question removed toast).
+ *
+ * Each section is its heading, 24px, then the rows, the open editor and "Add
+ * a question" 6px apart. A row is a List Item/Button; clicking it opens it
+ * into the editor in its place.
  *
  * The page saves the form; this column only reports the footer's clicks.
  */
@@ -97,6 +104,9 @@ function ApplicationFormBuilder({
 }: ApplicationFormBuilderProps) {
   // The question being added, in the section it was added to. Only one at a time.
   const [draft, setDraft] = useState<FormQuestion | null>(null)
+  // A saved question opened for editing, and its unsaved changes. Opening one
+  // closes any other editor (and a new question's) without saving it.
+  const [editing, setEditing] = useState<FormQuestion | null>(null)
   // The section whose "Add a question" modal is open.
   const [pickingFor, setPickingFor] = useState<QuestionSection | null>(null)
   // The question whose trash was pressed, waiting on the confirm modal.
@@ -121,12 +131,47 @@ function ApplicationFormBuilder({
   function startDraft(type: QuestionType) {
     if (!pickingFor) return
     setDraft(createQuestion(crypto.randomUUID(), type, pickingFor))
+    setEditing(null)
     setPickingFor(null)
   }
 
   function saveDraft(question: FormQuestion) {
     setForm((current) => addQuestion(current, question))
     setDraft(null)
+  }
+
+  function openQuestion(question: FormQuestion) {
+    setDraft(null)
+    // A choice question with no options yet opens with Figma's two empty ones
+    // ("1st Option", "2nd Option"); empty options aren't saved.
+    setEditing(
+      isChoiceType(question.type) && question.options.length === 0
+        ? { ...question, options: [{ label: '' }, { label: '' }] }
+        : question,
+    )
+  }
+
+  // The row to focus once its editor has closed and the row is back (not in Figma).
+  const refocus = useRef<string | null>(null)
+  useEffect(() => {
+    const key = refocus.current
+    if (!key) return
+    refocus.current = null
+    document
+      .querySelector<HTMLElement>(`[data-question-key="${CSS.escape(key)}"] [data-row-cover]`)
+      ?.focus()
+  })
+
+  /** Closes the open question and puts focus back on its row. */
+  function closeEditor(key: string) {
+    refocus.current = key
+    setEditing(null)
+  }
+
+  function saveEdit(question: FormQuestion) {
+    const { key, section: _section, ...patch } = question
+    setForm((current) => updateQuestion(current, key, patch))
+    closeEditor(key)
   }
 
   return (
@@ -165,49 +210,68 @@ function ApplicationFormBuilder({
               ) : null}
             </div>
 
-            {/* The DS reorder list: drag a row by its grip, or focus the grip and
+            {/* Figma: the rows, the open editor and "Add a question" 6px apart.
+                The DS reorder list: drag a row by its grip, or focus the grip and
                 press ↑ or ↓. Rows only move within their own section, and locked
                 rows have no grip and keep their place. */}
-            <EditableItemList
-              items={rows}
-              getKey={(question) => question.key}
-              gap={10}
-              dropIndicator
-              onMove={(from, to) => {
-                const moving = rows[from]
-                if (moving) setForm((current) => moveQuestion(current, moving.key, to))
-              }}
-            >
-              {(question, _index, reorder) => (
-                <QuestionRow
-                  question={question}
-                  handle={reorder.handle}
-                  dragging={reorder.dragging}
-                  onRequiredChange={(required) =>
-                    setForm((current) => updateQuestion(current, question.key, { required }))
-                  }
-                  onRemove={() => setConfirmingDelete(question)}
-                />
-              )}
-            </EditableItemList>
-
-            {draft?.section === section ? (
-              <QuestionEditor
-                question={draft}
-                onChange={setDraft}
-                onSave={saveDraft}
-                onDelete={() => setDraft(null)}
-              />
-            ) : null}
-
-            <div>
-              <TextButton
-                size="md"
-                iconLeft={<DashboardIcon name="plus-solid" size={11} />}
-                onClick={() => setPickingFor(section)}
+            <div className="flex flex-col gap-[6px]">
+              <EditableItemList
+                items={rows}
+                getKey={(question) => question.key}
+                gap={6}
+                dropIndicator
+                onMove={(from, to) => {
+                  const moving = rows[from]
+                  if (moving) setForm((current) => moveQuestion(current, moving.key, to))
+                }}
               >
-                Add a question
-              </TextButton>
+                {(question, _index, reorder) =>
+                  editing?.key === question.key ? (
+                    <QuestionEditor
+                      question={editing}
+                      handle={reorder.handle}
+                      onChange={setEditing}
+                      onSave={saveEdit}
+                      onDelete={() => setConfirmingDelete(question)}
+                      onCancel={() => closeEditor(question.key)}
+                    />
+                  ) : (
+                    <QuestionRow
+                      question={question}
+                      handle={reorder.handle}
+                      dragging={reorder.dragging}
+                      onOpen={() => openQuestion(question)}
+                      onRequiredChange={(required) =>
+                        setForm((current) => updateQuestion(current, question.key, { required }))
+                      }
+                      onRemove={() => setConfirmingDelete(question)}
+                    />
+                  )
+                }
+              </EditableItemList>
+
+              {draft?.section === section ? (
+                <QuestionEditor
+                  question={draft}
+                  onChange={setDraft}
+                  onSave={saveDraft}
+                  onDelete={() => setDraft(null)}
+                  onCancel={() => setDraft(null)}
+                />
+              ) : null}
+
+              <div className="flex">
+                <Button
+                  type="button"
+                  variant="tertiary"
+                  accent="blue"
+                  size="sm"
+                  iconPrefix={<DashboardIcon name="plus-solid" size={14} />}
+                  onClick={() => setPickingFor(section)}
+                >
+                  Add a question
+                </Button>
+              </div>
             </div>
           </section>
         )
@@ -355,6 +419,7 @@ function ApplicationFormBuilder({
               size="md"
               onClick={() => {
                 removeRow(confirmingDelete)
+                if (editing?.key === confirmingDelete.key) setEditing(null)
                 setConfirmingDelete(null)
               }}
             >
@@ -364,7 +429,7 @@ function ApplicationFormBuilder({
         </Modal>
       ) : null}
 
-      {toast ? <JobToast toast={toast} onDismiss={() => setToast(null)} /> : null}
+      <JobToast toast={toast} onDismiss={() => setToast(null)} />
     </div>
   )
 }
@@ -374,74 +439,85 @@ interface QuestionRowProps {
   /** The reorder list's grip props; left off locked rows. */
   handle: ReorderHandleProps
   dragging: boolean
+  /** Opens the question into the editor. Locked rows don't open. */
+  onOpen: () => void
   onRequiredChange: (required: boolean) => void
   onRemove: () => void
 }
 
-/** One saved question: drag handle, label, Required and its toggle, and the trash. */
-function QuestionRow({ question, handle, dragging, onRequiredChange, onRemove }: QuestionRowProps) {
+/**
+ * One saved question: Figma's List Item/Button (32px, buttons always shown),
+ * the grip in its icon slot, "Required" (or the description) as its sub-text
+ * on the right, then the 16px Toggle and the trash (IconButton, light with
+ * hover; light and disabled on locked rows). Figma 9270:376285.
+ */
+function QuestionRow({
+  question,
+  handle,
+  dragging,
+  onOpen,
+  onRequiredChange,
+  onRemove,
+}: QuestionRowProps) {
   const showsToggle = question.type !== 'autofill_resume'
   // Drawn as the row's right-hand text: the description when there is one, otherwise "Required".
   const rightText = question.description || (showsToggle ? 'Required' : '')
-
-  return (
-    <div
-      // While dragged the row lifts onto its own solid card above the rows it
-      // passes. The hover tint is left off then: it is translucent and would
-      // win over the card's fill under the pointer.
-      className={`group flex h-[28px] items-center gap-[10px] rounded-[7px] px-[8px] ${
-        dragging ? 'bg-bg-secondary shadow-slots-small' : 'hover:bg-bg-transparent-lighter'
+  const grip = question.locked ? (
+    <DashboardIcon name="grip-vertical-solid" size={14} />
+  ) : (
+    // Positioned, so it sits over the row's own button and takes the drag.
+    <button
+      type="button"
+      {...handle}
+      aria-label={`Reorder ${question.label}`}
+      className={`relative flex size-[14px] items-center justify-center rounded-[3px] ${
+        dragging ? 'cursor-grabbing' : 'cursor-grab'
       }`}
     >
-      {question.locked ? (
-        <span
-          aria-hidden="true"
-          className="flex size-[14px] shrink-0 cursor-default items-center justify-center text-text-light"
-        >
-          <DashboardIcon name="grip-vertical-solid" size={12} />
-        </span>
-      ) : (
-        <button
-          type="button"
-          {...handle}
-          aria-label={`Reorder ${question.label}`}
-          className={`flex size-[14px] shrink-0 items-center justify-center rounded-[3px] text-text-tertiary ${
-            dragging ? 'cursor-grabbing' : 'cursor-grab'
-          }`}
-        >
-          <DashboardIcon name="grip-vertical-solid" size={12} />
-        </button>
-      )}
+      <DashboardIcon name="grip-vertical-solid" size={14} />
+    </button>
+  )
+  const toggle = (
+    <Toggle
+      size="sm"
+      toggled={question.required}
+      disabled={question.locked}
+      aria-label={`Required: ${question.label}`}
+      onChange={onRequiredChange}
+    />
+  )
+  // Figma draws a magnifying glass on Autofill with resume's one button; it
+  // keeps the trash here, as the row can be removed (the user's call to change).
+  const trash = (
+    <IconButton
+      variant={question.locked ? 'light' : 'light-w-hover'}
+      size="sm"
+      disabled={question.locked}
+      aria-label={`Remove ${question.label}`}
+      icon={<DashboardIcon name="trash-solid" size={14} />}
+      onClick={onRemove}
+    />
+  )
 
-      <span className="min-w-0 flex-1 truncate text-body-s text-text-secondary">
-        {question.label}
-      </span>
-
-      {rightText ? (
-        <span className="max-w-[260px] shrink truncate text-body-xs text-text-light">
-          {rightText}
-        </span>
-      ) : null}
-
-      {showsToggle ? (
-        <Toggle
-          size="sm"
-          toggled={question.required}
-          disabled={question.locked}
-          aria-label={`Required: ${question.label}`}
-          onChange={onRequiredChange}
-        />
-      ) : null}
-
-      <button
-        type="button"
-        onClick={onRemove}
-        disabled={question.locked}
-        aria-label={`Remove ${question.label}`}
-        className="flex size-[24px] shrink-0 items-center justify-center rounded-[7px] text-text-secondary hover:bg-bg-transparent-light disabled:cursor-not-allowed disabled:text-text-light disabled:hover:bg-transparent"
-      >
-        <DashboardIcon name="trash-solid" size={14} />
-      </button>
+  return (
+    <div data-question-key={question.key}>
+      <ListItemButton
+        // Locked rows can't be edited, so they're drawn only.
+        as={question.locked ? 'static' : 'row'}
+        rowLabel={`Edit ${question.label}`}
+        onClick={onOpen}
+        mainText={question.label}
+        subText={rightText || undefined}
+        subTextAlignment={rightText ? 'right' : 'none'}
+        icon={grip}
+        alwaysShowButton
+        button={showsToggle ? 'two' : 'one'}
+        trailingButton={showsToggle ? toggle : trash}
+        trailingButton2={showsToggle ? trash : undefined}
+        // While dragged the row lifts onto its own solid card above the rows it
+        // passes (not in Figma).
+        className={dragging ? 'bg-bg-secondary shadow-slots-small hover:bg-bg-secondary' : ''}
+      />
     </div>
   )
 }

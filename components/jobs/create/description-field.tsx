@@ -358,8 +358,9 @@ function DescriptionField({
             : { type: 'edits', anchor: toAnchor(event.currentTarget.getBoundingClientRect()) },
         )
       }}
-      // Sits 2px into the editor's padding, so its right edge is 10px from the border.
-      className="-mr-[2px]"
+      // The toolbar's slot already sits it 2px into the editor's padding (10px
+      // from the border). A margin of its own as well squeezed it 2px, which
+      // cut "Generate" short.
       iconPrefix={<DashboardIcon name="sparkles-solid" size={14} />}
       iconSuffix={hasDraft ? <DashboardIcon name="chevron-down-solid" size={14} /> : undefined}
     >

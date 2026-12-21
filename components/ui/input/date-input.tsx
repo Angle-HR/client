@@ -84,6 +84,37 @@ const EMPTY_DATE: DateParts = { day: '', month: '', year: '' }
 
 const digits = (text: string, maxLength: number) => text.replace(/\D/g, '').slice(0, maxLength)
 
+/** How many days a month has: 31 until the month is known, 29 in February until the year is. */
+function daysInMonth(month: number, year?: number): number {
+  if (month === 2) {
+    if (year === undefined) return 29
+    return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0 ? 29 : 28
+  }
+  return [4, 6, 9, 11].includes(month) ? 30 : 31
+}
+
+/** A two-digit part kept between `min` and `max`; one digit stays as typed unless `pad`. */
+function fitPart(part: string, min: number, max: number, pad = false): string {
+  if (part.length < 2 && !(pad && part)) return part
+  return String(Math.min(Math.max(Number(part), min), max)).padStart(2, '0')
+}
+
+/**
+ * Keeps a typed date real (not in Figma, the user's call, 20 Dec): a month
+ * goes no further than 12 and a day no further than its month's length, so "44 ⋅ 44" becomes
+ * "31 ⋅ 12" as it's typed, and 31 ⋅ 04 becomes 30 ⋅ 04. 00 becomes 01. A
+ * single digit waits for the next, except on leaving the part (`pad`), when
+ * it's padded: 4 becomes 04.
+ */
+function fitDate({ day, month, year }: DateParts, pad = false): DateParts {
+  const fittedMonth = fitPart(month, 1, 12, pad)
+  const m = Number(fittedMonth)
+  // A lone 0 or 1 could still become any month from 01 to 12.
+  const known = fittedMonth.length === 2 || m > 1 ? m : 0
+  const max = known ? daysInMonth(known, year.length === 4 ? Number(year) : undefined) : 31
+  return { day: fitPart(day, 1, max, pad), month: fittedMonth, year }
+}
+
 // All values from date-input.figma.ts (Figma 5042:53560 and the Calendar
 // suffix of 840:39704). Padding is Figma's minus the 1px border; the right
 // side is the text input's button padding, so the button sits as Figma has it.
@@ -101,7 +132,7 @@ const sizeConfig: Record<
   sm: {
     field: 'h-[25px] pl-[7px] pr-0 rounded-sm-7',
     buttonSlot: '',
-    text: 'md:text-body-s',
+    text: 'text-body-s',
     dot: 'w-[3px]',
     button: 'sm',
     icon: 'calendar-days-outline',
@@ -109,7 +140,7 @@ const sizeConfig: Record<
   md: {
     field: 'h-[32px] pl-[7px] pr-0 rounded-sm-8',
     buttonSlot: '-mr-[1px]',
-    text: 'md:text-body-m',
+    text: 'text-body-m',
     dot: 'w-[4px]',
     button: 'md',
     icon: 'calendar-date-range-outline',
@@ -117,7 +148,7 @@ const sizeConfig: Record<
   lg: {
     field: 'h-[40px] pl-[11px] pr-[3px] rounded-lg-10',
     buttonSlot: '',
-    text: 'md:text-body-l',
+    text: 'text-body-l',
     dot: 'w-[4px]',
     button: 'md',
     icon: 'calendar-days-outline',
@@ -257,8 +288,8 @@ function DateInput({
       : undefined
   // Each part hugs what it shows: its placeholder while empty, its digits
   // once typed, so a filled date closes up as in Figma. A hidden copy of the
-  // text sizes the box and the input fills it. 16px below md, for iOS.
-  const text = `text-[1rem] ${config.text} leading-none`
+  // text sizes the box and the input fills it. 16px on a touch screen below md, for iOS.
+  const text = `${config.text} max-md:pointer-coarse:text-[1rem] leading-none`
   const segment = (key: keyof DateParts, placeholder: string, name: string) => (
     <span className="relative inline-grid shrink-0">
       <span aria-hidden="true" className={`invisible whitespace-pre ${text}`}>
@@ -267,8 +298,12 @@ function DateInput({
       <input
         value={value[key]}
         onChange={(event) =>
-          onChange({ ...value, [key]: digits(event.target.value, placeholder.length) })
+          onChange(fitDate({ ...value, [key]: digits(event.target.value, placeholder.length) }))
         }
+        onBlur={() => {
+          const fitted = fitDate(value, true)
+          if (fitted.day !== value.day || fitted.month !== value.month) onChange(fitted)
+        }}
         inputMode="numeric"
         placeholder={placeholder}
         aria-label={name}
@@ -367,5 +402,13 @@ function DateInput({
   )
 }
 
-export { CALENDAR_GAP, DateInput, EMPTY_DATE, FIELD_STATES as SEGMENT_FIELD_STATES, placeCalendar }
+export {
+  CALENDAR_GAP,
+  DateInput,
+  EMPTY_DATE,
+  FIELD_STATES as SEGMENT_FIELD_STATES,
+  daysInMonth,
+  fitDate,
+  placeCalendar,
+}
 export type { CalendarPlacement, CalendarPosition, DateInputProps, DateInputSize, DateParts }

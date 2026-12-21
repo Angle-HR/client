@@ -62,9 +62,9 @@ const OTPCell = forwardRef<HTMLInputElement, OTPCellProps>(function OTPCell(
         : 'placeholder'
 
   const classes = [
-    // 12px padding less the 1px border. text-[1rem] (16px) below md: iOS
-    // Safari zooms on focus for any input under 16px; from md, Figma's 14px.
-    'h-[42px] w-[38px] shrink-0 px-[11px] border rounded-sm-8 text-center text-[1rem] md:text-body-l',
+    // 12px padding less the 1px border. text-[1rem] (16px) on a touch screen below md: iOS
+    // Safari zooms on focus for any input under 16px; elsewhere, Figma's 14px.
+    'h-[42px] w-[38px] shrink-0 px-[11px] border rounded-sm-8 text-center text-body-l max-md:pointer-coarse:text-[1rem]',
     'outline-none transition-colors duration-100 ease-figma-out',
     STATE_CLASSES[resolved],
     className,

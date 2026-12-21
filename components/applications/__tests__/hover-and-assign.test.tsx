@@ -36,7 +36,7 @@ const JOBS = [
 const anchor = { top: 40, left: 900, right: 960, bottom: 64 }
 
 describe('HoverTooltip', () => {
-  it('shows our small Tooltip under the thing on hover, and goes when the pointer leaves', () => {
+  it('shows our small Tooltip above the thing on hover, and goes when the pointer leaves', () => {
     render(
       <HoverTooltip label="Following">
         <span role="img" aria-label="Following">
@@ -45,16 +45,48 @@ describe('HoverTooltip', () => {
       </HoverTooltip>,
     )
     const mark = screen.getByRole('img', { name: 'Following' })
+    vi.spyOn(mark.parentElement!, 'getBoundingClientRect').mockReturnValue({
+      top: 200,
+      bottom: 210,
+      left: 100,
+      width: 10,
+    } as DOMRect)
     expect(document.querySelector('[data-hover-tooltip]')).toBeNull()
     fireEvent.pointerOver(mark)
     const tip = document.querySelector('[data-hover-tooltip]') as HTMLElement
     expect(tip).toHaveTextContent('Following')
+    // Above it, 7px off, arrow pointing down at it, as Figma's Icon Button tooltip.
+    expect(tip.style.top).toBe('193px')
+    expect(tip.className).toContain('-translate-y-full')
+    expect(tip.querySelector('[data-direction]')).toHaveAttribute('data-direction', 'down')
     // In the body, so a sideways-scrolling table can't clip it.
     expect(tip.parentElement).toBe(document.body)
     expect(tip).toHaveAttribute('aria-hidden', 'true')
     expect(tip.className).toContain('fixed')
     fireEvent.pointerOut(mark)
     expect(document.querySelector('[data-hover-tooltip]')).toBeNull()
+  })
+
+  it('goes under the thing only when the window top would cut it off', () => {
+    render(
+      <HoverTooltip label="Following">
+        <span role="img" aria-label="Following">
+          x
+        </span>
+      </HoverTooltip>,
+    )
+    const mark = screen.getByRole('img', { name: 'Following' })
+    vi.spyOn(mark.parentElement!, 'getBoundingClientRect').mockReturnValue({
+      top: 20,
+      bottom: 30,
+      left: 100,
+      width: 10,
+    } as DOMRect)
+    fireEvent.pointerOver(mark)
+    const tip = document.querySelector('[data-hover-tooltip]') as HTMLElement
+    expect(tip.style.top).toBe('37px')
+    expect(tip.className).not.toContain('-translate-y-full')
+    expect(tip.querySelector('[data-direction]')).toHaveAttribute('data-direction', 'top')
   })
 
   it('shows on keyboard focus too', () => {
@@ -150,6 +182,78 @@ describe('jobs Filter menu: each field opens beside the menu on hover', () => {
     const { row, hover } = open()
     hover(row(/Created on/))
     expect(screen.getByRole('group', { name: 'Created on' })).toBeInTheDocument()
+  })
+
+  // The user's call (20 Dec): the list's first row sits level with the row that
+  // opened it. jsdom does no layout, so each box gets a stand-in rect: the menu
+  // at 100, the field rows 32 tall, and in the open list a first row 1px in
+  // (the panel's padding), 36 tall for a search or 22 for "Select date".
+  describe('lines the list up with its row', () => {
+    const MENU_TOP = 100
+    const ROW_TOP: Record<string, number> = { Status: 124, Team: 260, 'Created on': 328 }
+
+    beforeEach(() => {
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        const panel = this.closest('[data-floating-panel]')
+        const inMenu = panel?.querySelector('[aria-label="Filter by"]')
+        if (this.matches('[data-floating-panel]') && inMenu)
+          return new DOMRect(0, MENU_TOP, 220, 347)
+        if (this.getAttribute('role') === 'option' && inMenu) {
+          const name = Object.keys(ROW_TOP).find((key) => this.textContent?.trim().startsWith(key))
+          return new DOMRect(0, ROW_TOP[name ?? 'Status'] ?? 0, 210, 32)
+        }
+        // The open list, 300 tall, where its `top` puts it, and its first row.
+        const box = this.closest<HTMLElement>('.absolute')
+        const boxTop = MENU_TOP + parseFloat(box?.style.top || '0')
+        if (this === box && this.querySelector('[data-floating-panel]'))
+          return new DOMRect(0, boxTop, 178, 300)
+        if (panel && !inMenu && this === panel.firstElementChild)
+          return new DOMRect(
+            0,
+            boxTop + 1,
+            178,
+            /Select date/.test(this.textContent ?? '') ? 22 : 36,
+          )
+        return new DOMRect(0, 0, 0, 0)
+      })
+    })
+    afterEach(() => {
+      vi.restoreAllMocks()
+      window.innerHeight = 768
+    })
+
+    const boxOf = (listName: string) =>
+      (list(listName) ?? screen.getByRole('group', { name: listName })).closest<HTMLElement>(
+        '.absolute',
+      )!
+
+    it("puts a list's search level with its row", () => {
+      const { row, hover } = open()
+      hover(row(/Team/))
+      // Team's middle is 176 down the menu (260 - 100 + 16); the search's is
+      // 19 down its list (1 + 36 / 2), so the list starts 157 down.
+      expect(boxOf('Team').style.top).toBe('157px')
+      hover(row(/Status/))
+      expect(boxOf('Status').style.top).toBe('21px')
+    })
+
+    it('puts Created on’s "Select date" level with its row', () => {
+      const { row, hover } = open()
+      hover(row(/Created on/))
+      // 328 - 100 + 16 = 244, less "Select date"'s middle at 12 (1 + 22 / 2).
+      expect(boxOf('Created on').style.top).toBe('232px')
+    })
+
+    it('still lifts a list that would run off the foot of the window', () => {
+      window.innerHeight = 500
+      const { row, hover } = open()
+      hover(row(/Team/))
+      // Level, it would end at 557 (100 + 157 + 300): 65 past 492, the window
+      // less its 8px margin, so it goes up 65.
+      expect(boxOf('Team').style.top).toBe('92px')
+    })
   })
 })
 

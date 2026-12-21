@@ -90,10 +90,12 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
           {spinnerOrPrefix}
         </span>
       )}
-      {/* Ends in "…" if the button has less room than its label (a narrow
-          container or a max width): not in Figma. At its own width nothing
-          changes. */}
-      {children && <span className="truncate-cap">{children}</span>}
+      {/* Trimmed to its capitals, as Figma's label is, so its baseline lands
+          exactly where a Text button's does: beside one ("Back" and "Use
+          templates"), both fall on the same pixel row. Ends in "…" if the
+          button has less room than its label (a narrow container or a max
+          width): not in Figma. At its own width nothing changes. */}
+      {children && <span className="text-trim-cap truncate-cap">{children}</span>}
       {iconSuffix && (
         <span className="inline-flex h-[14px] w-[14px] items-center justify-center shrink-0">
           {iconSuffix}

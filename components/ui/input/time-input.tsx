@@ -86,7 +86,7 @@ const SIZE_CONFIG: Record<
 > = {
   sm: {
     field: 'h-[25px] pl-[7px] pr-0 rounded-sm-7',
-    text: 'md:text-body-s',
+    text: 'text-body-s',
     shownText: 'text-body-s',
     separator: 'w-[3px]',
     // Figma's 25px time shows ⋅ between the hour and minute too.
@@ -96,7 +96,7 @@ const SIZE_CONFIG: Record<
   },
   md: {
     field: 'h-[32px] pl-[7px] pr-0 rounded-sm-8',
-    text: 'md:text-body-m',
+    text: 'text-body-m',
     shownText: 'text-body-m',
     separator: 'w-[4px]',
     colon: ':',
@@ -332,8 +332,8 @@ function TimeInput({
   const textColour = disabled
     ? 'text-text-input-disabled placeholder:text-text-input-disabled'
     : `${errorText ? 'text-text-input-error' : 'text-text-input-filled'} placeholder:text-text-input-placeholder`
-  // 16px below md, so iOS doesn't zoom; Figma's Body M (32px) or S (25px) from md up.
-  const text = `text-[1rem] ${config.text} leading-none`
+  // 16px on a touch screen below md, so iOS doesn't zoom; otherwise Figma's Body M (32px) or S (25px).
+  const text = `${config.text} max-md:pointer-coarse:text-[1rem] leading-none`
   const shownText = `${config.shownText} leading-none`
   const shared = {
     'aria-invalid': errorText ? true : undefined,
@@ -363,7 +363,12 @@ function TimeInput({
       <input
         {...shared}
         value={value[key]}
-        onChange={(event) => onChange({ ...value, [key]: digits(event.target.value) })}
+        // Two digits are kept in range as they're typed (99 becomes 12 or 59),
+        // not only on leaving the part (the user's call, 20 Dec).
+        onChange={(event) => {
+          const part = digits(event.target.value)
+          onChange({ ...value, [key]: part.length === 2 ? clampPart(part, key) : part })
+        }}
         onBlur={() => {
           const fixed = clampPart(value[key], key)
           if (fixed !== value[key]) onChange({ ...value, [key]: fixed })

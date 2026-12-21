@@ -27,6 +27,8 @@ const server = vi.hoisted(() => ({
   held: [] as Array<{ name: string; go: () => void }>,
   hold: new Set<string>(),
   refuse: new Set<string>(),
+  /** The bulk endpoint answers without saying which jobs it moved. */
+  emptyBulk: false,
   listReads: 0,
   /** Each job's team, as `GET /jobs/:id/members` gives it. */
   members: {} as Record<string, Array<{ user_id: string; role: string }>>,
@@ -86,6 +88,7 @@ vi.mock('@/lib/requests', () => ({
     },
     bulkJobs: async (action: string, ids: string[]) => {
       await maybeHold('bulkJobs')
+      if (server.emptyBulk) return { action }
       const done = ids.filter((id) => !server.refuse.has(id))
       for (const id of done) change(id, action)
       return {
@@ -140,6 +143,7 @@ beforeEach(() => {
   server.held = []
   server.hold = new Set()
   server.refuse = new Set()
+  server.emptyBulk = false
   server.listReads = 0
   server.members = {}
   server.saves = []
@@ -218,6 +222,16 @@ describe('changing a job status', () => {
     await release()
   })
 
+  it('reports jobs the bulk answer leaves out, instead of quietly putting them back', async () => {
+    const { result, statusOf } = await setup()
+    server.emptyBulk = true
+    act(() => void result.current.applyStatus([OPEN[0]!, OPEN[1]!], 'paused'))
+
+    await waitFor(() => expect(result.current.toast?.kind).toBe('error'))
+    expect(result.current.toast?.message).toBe('2 jobs could not be changed')
+    expect(statusOf(OPEN[0]!)).toBe('open')
+  })
+
   it('says it is done when the server answers, without waiting for the reload', async () => {
     const { result } = await setup()
     server.hold.add('getJobs')
@@ -254,6 +268,78 @@ describe('changing a job status', () => {
     await waitFor(() => expect(statusOf(OPEN[0]!)).toBe('paused'))
     expect(result.current.toast?.kind).toBe('error')
     await release()
+  })
+})
+
+describe('asking before a status change', () => {
+  // The Change status menu, the row menu and a drop on another group all go
+  // through requestStatus. Figma: 7964:213181 (open jobs) and 7964:213102 (others).
+  const firstWith = (status: JobStatus) => server.jobs.find((job) => job.status === status)!.id
+
+  it('asks before an open job leaves Open, and moves nothing until confirmed', async () => {
+    const { result, statusOf } = await setup()
+    const onConfirmed = vi.fn()
+    act(() => result.current.requestStatus([OPEN[0]!, OPEN[1]!], 'paused', onConfirmed))
+
+    expect(result.current.dialog).toMatchObject({ type: 'status', status: 'paused' })
+    expect(statusOf(OPEN[0]!)).toBe('open')
+    expect(onConfirmed).not.toHaveBeenCalled()
+
+    act(() => result.current.confirmDialog.status())
+    expect(onConfirmed).toHaveBeenCalledTimes(1)
+    expect(result.current.dialog).toBeNull()
+    await waitFor(() => expect(statusOf(OPEN[0]!)).toBe('paused'))
+    expect(statusOf(OPEN[1]!)).toBe('paused')
+    await waitFor(() => expect(result.current.toast?.message).toBe('2 jobs paused'))
+  })
+
+  it('Cancel leaves the jobs where they were', async () => {
+    const { result, statusOf } = await setup()
+    const onConfirmed = vi.fn()
+    act(() => result.current.requestStatus([OPEN[0]!], 'closed', onConfirmed))
+    act(() => result.current.closeDialog())
+
+    expect(result.current.dialog).toBeNull()
+    expect(onConfirmed).not.toHaveBeenCalled()
+    expect(statusOf(OPEN[0]!)).toBe('open')
+    expect(server.held).toHaveLength(0)
+  })
+
+  it('changes a job that is not open at once, and keeps it selected', async () => {
+    const { result, statusOf } = await setup()
+    const paused = firstWith('paused')
+    const onConfirmed = vi.fn()
+    act(() => result.current.requestStatus([paused], 'closed', onConfirmed))
+
+    expect(result.current.dialog).toBeNull()
+    await waitFor(() => expect(statusOf(paused)).toBe('closed'))
+    await waitFor(() => expect(result.current.toast?.message).toBe('Job closed'))
+    expect(onConfirmed).not.toHaveBeenCalled()
+  })
+
+  it('reopens at once, without asking', async () => {
+    const { result, statusOf } = await setup()
+    const paused = firstWith('paused')
+    const onConfirmed = vi.fn()
+    act(() => result.current.requestStatus([paused], 'open', onConfirmed))
+
+    expect(result.current.dialog).toBeNull()
+    expect(onConfirmed).not.toHaveBeenCalled()
+    await waitFor(() => expect(statusOf(paused)).toBe('open'))
+  })
+
+  it('a selection with an open job in it asks for all of them', async () => {
+    const { result } = await setup()
+    const paused = firstWith('paused')
+    act(() => result.current.requestStatus([OPEN[0]!, paused], 'closed'))
+    expect(result.current.dialog).toMatchObject({ jobIds: [OPEN[0]!, paused] })
+  })
+
+  it('asks only about the jobs that would change', async () => {
+    const { result } = await setup()
+    const paused = firstWith('paused')
+    act(() => result.current.requestStatus([OPEN[0]!, paused], 'paused'))
+    expect(result.current.dialog).toMatchObject({ jobIds: [OPEN[0]!] })
   })
 })
 

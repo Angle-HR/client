@@ -9,6 +9,8 @@ import { useDismiss } from '../shared/use-dismiss'
 import { useFocusTrap } from '../shared/use-focus-trap'
 import { Overlay } from '../sidebar/overlay'
 
+import { InModalContext } from './in-modal'
+
 interface ModalProps {
   open: boolean
   title: string
@@ -132,7 +134,7 @@ function Modal({
         <div
           className={`mx-[3px] flex flex-col rounded-lg-10 bg-bg-secondary ${GAPS[gap]} ${PADDINGS[padding]}`}
         >
-          {children}
+          <InModalContext.Provider value>{children}</InModalContext.Provider>
         </div>
       </div>
     </div>,

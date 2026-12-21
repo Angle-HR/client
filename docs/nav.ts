@@ -225,6 +225,11 @@ const DOCS_NAV: DocsNavGroup[] = [
         href: '/docs/components/sidebar',
         keywords: ['navigation', 'nav', 'company selector'],
       },
+      {
+        label: 'Stepper',
+        href: '/docs/components/stepper',
+        keywords: ['breadcrumb', 'trail', 'steps', 'StepperItem'],
+      },
     ],
   },
   {

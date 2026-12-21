@@ -225,7 +225,7 @@ function PermissionsPage() {
         />
       ) : null}
 
-      {toast ? <JobToast toast={toast} onDismiss={() => setToast(null)} /> : null}
+      <JobToast toast={toast} onDismiss={() => setToast(null)} />
     </div>
   )
 }

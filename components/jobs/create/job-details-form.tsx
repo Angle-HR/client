@@ -571,53 +571,25 @@ function JobDetailsForm({ draft, errors, onChange, ai, onToast }: JobDetailsForm
       <section className="flex flex-col gap-24">
         <SectionTitle>Compensation</SectionTitle>
         <div className="flex flex-col gap-24">
-          <div role="radiogroup" aria-label="Pay type" className="flex flex-wrap gap-[8px]">
-            <RadioButton
-              name="pay-type"
-              label="Exact Amount"
-              checked={draft.payType === 'exact'}
-              onChange={() => onChange({ payType: 'exact' })}
-            />
-            <RadioButton
-              name="pay-type"
-              label="Pay range"
-              checked={draft.payType === 'range'}
-              onChange={() => onChange({ payType: 'range' })}
-            />
-          </div>
-          <div className="flex flex-col gap-[14px]">
-            <div className={WRAP_ROW}>
-              <div className={PAY_FIELD}>
-                <InputSelection
-                  label="Currency"
-                  placeholder="Select Currency"
-                  options={currencyOptions}
-                  searchable
-                  value={draft.currency}
-                  onChange={(value) => onChange({ currency: single(value) })}
-                />
-              </div>
-              <div className={PAY_FIELD}>
-                <TextInput
-                  label={draft.payType === 'range' ? 'Minimum' : 'Pay amount'}
-                  placeholder="0"
-                  value={draft.payMin}
-                  onChange={(event) => onChange({ payMin: formatAmount(event.target.value) })}
-                  errorText={errors.pay}
-                />
-              </div>
-              {/* An exact amount has no maximum: the field stays, switched off. */}
-              <div className={PAY_FIELD}>
-                <TextInput
-                  label="Maximum"
-                  placeholder={draft.payType === 'range' ? '0' : '-'}
-                  value={draft.payType === 'range' ? draft.payMax : ''}
-                  disabled={draft.payType !== 'range'}
-                  onChange={(event) => onChange({ payMax: formatAmount(event.target.value) })}
-                />
-              </div>
+          {/* The pay period sits in the pay type's row, as Employment type sits by
+              Industry. Not in Figma, which has it under the amounts: the user's
+              call, 21 Dec. */}
+          <div className="flex flex-wrap items-center gap-x-16 gap-y-[14px]">
+            <div role="radiogroup" aria-label="Pay type" className="flex flex-wrap gap-[8px]">
+              <RadioButton
+                name="pay-type"
+                label="Exact Amount"
+                checked={draft.payType === 'exact'}
+                onChange={() => onChange({ payType: 'exact' })}
+              />
+              <RadioButton
+                name="pay-type"
+                label="Pay range"
+                checked={draft.payType === 'range'}
+                onChange={() => onChange({ payType: 'range' })}
+              />
             </div>
-            <div className="flex flex-wrap gap-[6px]">
+            <div role="group" aria-label="Pay period" className="flex flex-wrap gap-[6px]">
               {PAY_PERIODS.map((period) => (
                 <LabelButton
                   key={period.value}
@@ -628,6 +600,37 @@ function JobDetailsForm({ draft, errors, onChange, ai, onToast }: JobDetailsForm
                   {period.label}
                 </LabelButton>
               ))}
+            </div>
+          </div>
+          <div className={WRAP_ROW}>
+            <div className={PAY_FIELD}>
+              <InputSelection
+                label="Currency"
+                placeholder="Select Currency"
+                options={currencyOptions}
+                searchable
+                value={draft.currency}
+                onChange={(value) => onChange({ currency: single(value) })}
+              />
+            </div>
+            <div className={PAY_FIELD}>
+              <TextInput
+                label={draft.payType === 'range' ? 'Minimum' : 'Pay amount'}
+                placeholder="0"
+                value={draft.payMin}
+                onChange={(event) => onChange({ payMin: formatAmount(event.target.value) })}
+                errorText={errors.pay}
+              />
+            </div>
+            {/* An exact amount has no maximum: the field stays, switched off. */}
+            <div className={PAY_FIELD}>
+              <TextInput
+                label="Maximum"
+                placeholder={draft.payType === 'range' ? '0' : '-'}
+                value={draft.payType === 'range' ? draft.payMax : ''}
+                disabled={draft.payType !== 'range'}
+                onChange={(event) => onChange({ payMax: formatAmount(event.target.value) })}
+              />
             </div>
           </div>
           <Checkbox

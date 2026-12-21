@@ -44,7 +44,7 @@ describe('CodeField matches Figma (997:24057)', () => {
     expect(classes(box())).toEqual(
       expect.arrayContaining([
         'font-mono',
-        `md:text-[${CODE_FIELD_LAYOUT.text.fontSize}px]`,
+        `text-[${CODE_FIELD_LAYOUT.text.fontSize}px]`,
         `leading-[${CODE_FIELD_LAYOUT.text.lineHeight}px]`,
       ]),
     )

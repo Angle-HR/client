@@ -54,17 +54,21 @@ function ListItemRadioSelection({
 }: ListItemRadioSelectionProps) {
   // Figma: 4px padding with a 1px inside stroke (shown only when disabled), so
   // the border sits inside the padding. Hover fills bg/input/hover, no stroke.
+  // Every variant aligns to the top: the radio stays by the first line when
+  // the second wraps.
   const classes = [
-    'flex w-full items-center gap-[4px] rounded-xl-14 border p-[3px] transition-colors duration-100 ease-figma-out',
+    'flex w-full items-start gap-[4px] rounded-xl-14 border p-[3px] transition-colors duration-100 ease-figma-out',
     disabled
       ? 'pointer-events-none border-border-input-disabled bg-bg-input-disabled'
       : `cursor-pointer border-transparent ${state === 'hover' ? 'bg-bg-input-hover' : 'hover:bg-bg-input-hover'}`,
     className,
   ].join(' ')
 
+  // Figma: Body/xS on a 19.2px line, cap-trimmed, so a description that wraps
+  // to two lines stands 28px tall (Invite modal 9270:376989).
   const labelLine = label ? (
     <span
-      className={`text-body-xs text-trim-cap ${disabled ? 'text-text-light' : 'text-text-secondary'}`}
+      className={`text-body-xs leading-19_2 text-trim-cap-lines ${disabled ? 'text-text-light' : 'text-text-secondary'}`}
     >
       {label}
     </span>
@@ -96,7 +100,10 @@ function ListItemRadioSelection({
         tabIndex={disabled ? -1 : undefined}
         aria-disabled={disabled || undefined}
         onChange={() => !disabled && onSelect?.(value)}
-        aria-label={[label, value].filter(Boolean).join(' ')}
+        // Named in the order the lines read: "Review, See applicants…" for Top.
+        aria-label={(layout === 'inline' ? [label, value] : [value, label])
+          .filter(Boolean)
+          .join(', ')}
       />
       <span
         className={`flex min-w-0 flex-1 flex-col gap-[10px] ${layout === 'inline' ? 'py-[7px]' : 'pt-[6px] pb-[7px]'}`}

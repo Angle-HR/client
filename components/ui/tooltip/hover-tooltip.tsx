@@ -12,16 +12,18 @@ interface HoverTooltipProps {
   className?: string
 }
 
-/** Figma's Icon Button tooltip sits 7px off its button; this uses the same gap. */
+/** Figma's Icon Button tooltip sits 7px above its button; this uses the same gap. */
 const GAP = 7
-/** Small is 22px tall; with the gap, the room it needs below the thing. */
-const ROOM = 22 + GAP + 8
+/** Small is 22px tall; with the gap, the room it needs above the thing. */
+const ROOM = 22 + GAP
 
 /**
  * Our Tooltip (Small) on hover or keyboard focus, for something that isn't an
  * Icon Button, such as a row's 10px Following mark. It's drawn in a fixed
  * layer, so a table that scrolls sideways (and so clips) can't cut it off:
- * centred under the thing, arrow up, or over it when there's no room below.
+ * centred above the thing, arrow down, as Figma's Icon Button tooltip (the
+ * user's call, 21 Dec). It goes under only when the window's top edge would
+ * cut it off.
  * Fades in over 100ms like Icon Button's; goes at once. Not in Figma, which
  * only puts tooltips on Icon Buttons and the closed sidebar.
  */
@@ -32,7 +34,7 @@ function HoverTooltip({ label, children, className = '' }: HoverTooltipProps) {
   function show() {
     const rect = ref.current?.getBoundingClientRect()
     if (!rect) return
-    const above = rect.bottom + ROOM > window.innerHeight
+    const above = rect.top - ROOM >= 0
     setAt({ x: rect.left + rect.width / 2, top: above ? rect.top - GAP : rect.bottom + GAP, above })
   }
   const hide = () => setAt(null)

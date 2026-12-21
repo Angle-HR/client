@@ -634,7 +634,7 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
           }
         />
       ) : null}
-      {toast ? <JobToast toast={toast} onDismiss={dismissToast} /> : null}
+      <JobToast toast={toast} onDismiss={dismissToast} />
     </div>
   )
 }

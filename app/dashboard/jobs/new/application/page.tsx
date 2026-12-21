@@ -8,7 +8,7 @@ import { ApplicationFormBuilder } from '@/components/jobs/create/application-for
 import { ApplicationPreview } from '@/components/jobs/create/application-preview'
 import { JobFlowHeader } from '@/components/jobs/create/job-flow-header'
 import { JobToast } from '@/components/jobs/job-toast'
-import { BannerSmall } from '@/components/ui'
+import { BannerSmall, TextButton } from '@/components/ui'
 import { getFieldErrors } from '@/lib/api-error'
 import { apiMessage } from '@/lib/jobs/api'
 import {
@@ -52,7 +52,8 @@ function ApplicationFormPage() {
     ? `/dashboard/jobs/new/permissions?job=${toShortId(jobId)}`
     : '/dashboard/jobs/new/permissions'
 
-  const savedForm = useApplicationForm(jobId).data
+  const formQuery = useApplicationForm(jobId)
+  const savedForm = formQuery.data
   // Without a job there is no saved form to load, so the drawn rows stand in.
   const startingForm = useMemo<ApplicationForm | null>(() => {
     if (!jobId) return defaultApplicationForm()
@@ -152,6 +153,17 @@ function ApplicationFormPage() {
                 </BannerSmall>
               </div>
             ) : null}
+            {/* Not in Figma: a form that fails to load says so, instead of an empty page. */}
+            {!form && formQuery.isError ? (
+              <div role="alert" className="flex flex-col items-start gap-[12px]">
+                <BannerSmall state="error" outline={false} showCloseButton={false}>
+                  We couldn&apos;t load this job&apos;s application form.
+                </BannerSmall>
+                <TextButton size="md" onClick={() => void formQuery.refetch()}>
+                  Try again
+                </TextButton>
+              </div>
+            ) : null}
             {form ? (
               <ApplicationFormBuilder
                 backHref={backHref}
@@ -176,7 +188,7 @@ function ApplicationFormPage() {
         </div>
       </div>
 
-      {toast ? <JobToast toast={toast} onDismiss={() => setToast(null)} /> : null}
+      <JobToast toast={toast} onDismiss={() => setToast(null)} />
     </div>
   )
 }

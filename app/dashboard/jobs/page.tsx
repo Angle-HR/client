@@ -200,6 +200,23 @@ function JobsPage() {
     lastSelectedId.current = null
   }, [])
 
+  // A change that had to be confirmed (open jobs leaving Open) takes the jobs
+  // out of the selection, so the toolbar goes when they were all of it
+  // (7964:213284: "The SelectionToolbar should be removed"). Any other change
+  // keeps them selected "so users can track it" (7964:213178); Esc or the
+  // toolbar's close button ends the selection.
+  const deselect = useCallback((jobIds: string[]) => {
+    setSelectedIds((previous) => {
+      if (!jobIds.some((id) => previous.has(id))) return previous
+      const next = new Set(previous)
+      for (const id of jobIds) next.delete(id)
+      if (next.size === 0) lastSelectedId.current = null
+      return next
+    })
+  }, [])
+  const changeStatus = (jobIds: string[], status: JobStatus) =>
+    controller.requestStatus(jobIds, status, () => deselect(jobIds))
+
   // Selected jobs that still exist — a deleted job drops out on its own.
   const selectedJobs = jobs.filter((job) => selectedIds.has(job.id))
   const selectedJobIds = selectedJobs.map((job) => job.id)
@@ -295,9 +312,7 @@ function JobsPage() {
         >
           Learn How to create job on OpenHR
         </TextButton>
-        {controller.toast ? (
-          <JobToast toast={controller.toast} onDismiss={controller.dismissToast} />
-        ) : null}
+        <JobToast toast={controller.toast} onDismiss={controller.dismissToast} />
       </div>
     )
   }
@@ -481,8 +496,8 @@ function JobsPage() {
             people={people}
             onAddManager={controller.addManager}
             onRemoveManager={controller.removeManager}
-            // A drop is its own confirmation, and the toast offers Undo, as on the board.
-            onMoveJobs={(jobIds, status) => controller.applyStatus(jobIds, status)}
+            // A drop asks as the Change status menu does (the user's call, 20 Dec).
+            onMoveJobs={changeStatus}
           />
         </div>
       ) : (
@@ -492,8 +507,8 @@ function JobsPage() {
           menuStatus={columnMenu?.status ?? null}
           onSelect={selectJob}
           onOpen={(jobId) => router.push(applicantsFromJobs(jobId, tab, view))}
-          // A drop is its own confirmation, and the toast offers Undo.
-          onMoveJob={(jobId, status) => controller.applyStatus([jobId], status)}
+          // A drop asks as the Change status menu does (the user's call, 20 Dec).
+          onMoveJob={(jobId, status) => changeStatus([jobId], status)}
           onOpenColumnMenu={(status, rect) => setColumnMenu({ status, anchor: toAnchor(rect) })}
           // The list's job menu, opened at the pointer.
           menuJobId={rowMenu?.jobId ?? null}
@@ -509,9 +524,7 @@ function JobsPage() {
           count={selectedJobs.length}
           statusOptions={statusTargets(selectedJobs)}
           showClosingDate={canChangeClosingDate(permissions, selectedJobs)}
-          // The selection is kept after a status change so the moved jobs can
-          // still be tracked; Escape or the close button dismisses it.
-          onChangeStatus={(status) => controller.requestStatus(selectedJobIds, status)}
+          onChangeStatus={(status) => changeStatus(selectedJobIds, status)}
           onChangeClosingDate={() =>
             controller.openDialog({ type: 'closing-date', jobIds: selectedJobIds })
           }
@@ -534,9 +547,7 @@ function JobsPage() {
         onClose={() => setFilterPopover(null)}
       />
 
-      {controller.toast ? (
-        <JobToast toast={controller.toast} onDismiss={controller.dismissToast} />
-      ) : null}
+      <JobToast toast={controller.toast} onDismiss={controller.dismissToast} />
 
       {rowMenu && menuJob ? (
         <JobRowMenu
@@ -545,7 +556,7 @@ function JobsPage() {
           atPoint={rowMenu.atPoint}
           canChangeClosingDate={canChangeClosingDate(permissions, [menuJob])}
           onAction={(action) => handleRowAction(menuJob, action)}
-          onChangeStatus={(status) => controller.requestStatus([menuJob.id], status)}
+          onChangeStatus={(status) => changeStatus([menuJob.id], status)}
           onClose={() => setRowMenu(null)}
         />
       ) : null}

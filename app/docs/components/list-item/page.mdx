@@ -115,6 +115,7 @@ A large choice card with an illustration, for picking how to start something. 16
 - Radio selection uses a real radio input; give the rows one `name` so arrow keys move between them.
 - Icons and the checkbox are hidden from screen readers; the row's text names it.
 - IconButtons in Button rows need their own `aria-label`.
+- A Button row with `as="row"` (not in Figma) opens from anywhere on the row: an unseen button covers it, named by `rowLabel` ("Edit Location"), while the grip, toggle and buttons on top keep their own clicks and focus. The application form's question rows use it.
 
 ## Props
 

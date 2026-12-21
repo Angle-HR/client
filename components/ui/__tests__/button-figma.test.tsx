@@ -112,4 +112,9 @@ describe('Button matches Figma', () => {
     expect(screen.getByRole('button')).toHaveClass('max-w-full', 'whitespace-nowrap')
     expect(screen.getByText('Save changes')).toHaveClass('truncate-cap')
   })
+
+  it('trims its label to cap height, as Figma does, so it lines up with a Text button', () => {
+    render(<Button>Use templates</Button>)
+    expect(screen.getByText('Use templates')).toHaveClass('text-trim-cap')
+  })
 })

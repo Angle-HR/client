@@ -16,7 +16,7 @@ A time of day typed as hours, minutes and AM or PM, with a list of times to pick
 import { EMPTY_TIME, TimeInput } from '@/components/ui/input'
 ```
 
-The time can be typed straight into the parts, 00 : 00 ⋅ AM, or picked from the clock button. Hours take 1 to 12 and minutes 0 to 59; a one-digit part is padded when you leave it. In the AM/PM part, type A or P, or press ↑ or ↓ to switch.
+The time can be typed straight into the parts, 00 : 00 ⋅ AM, or picked from the clock button. Hours take 1 to 12 and minutes 0 to 59, kept in range as they're typed: 99 minutes becomes 59 and 00 hours becomes 01. A one-digit part waits for the next digit and is padded when you leave it. In the AM/PM part, type A or P, or press ↑ or ↓ to switch.
 
 ## Size
 
@@ -60,6 +60,7 @@ The list is the [Floating input](/docs/components/floating-input) panel, the sam
 **Not in Figma, kept in code:**
 
 - Typing the time into the parts.
+- Keeping a typed hour and minute in range as they're typed (the user's call, 20 Dec).
 - Parts that keep their width as you type. In Figma each part hugs its text, so a filled 11 : 30 sits a little tighter there.
 - The list fills the field's width. Figma's is 1px narrower.
 - The list opens with the chosen time at the top, as Figma draws it. With no time set it opens at 09:00 AM.

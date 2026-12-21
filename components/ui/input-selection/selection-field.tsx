@@ -75,7 +75,7 @@ const sizeConfig: Record<
     icon: 'size-[12px]',
     iconPx: 12,
     text: 'text-body-s',
-    search: 'md:text-body-s',
+    search: 'text-body-s',
   },
   md: {
     height: 'h-[32px]',
@@ -84,7 +84,7 @@ const sizeConfig: Record<
     icon: 'size-[14px]',
     iconPx: 14,
     text: 'text-body-m',
-    search: 'md:text-body-m',
+    search: 'text-body-m',
   },
   lg: {
     height: 'h-[40px]',
@@ -93,7 +93,7 @@ const sizeConfig: Record<
     icon: 'size-[14px]',
     iconPx: 14,
     text: 'text-body-l',
-    search: 'md:text-body-l',
+    search: 'text-body-l',
   },
 }
 
@@ -262,8 +262,8 @@ const SelectionField = forwardRef<HTMLButtonElement, SelectionFieldProps>(functi
       aria-label={search['aria-label']}
       disabled={disabled}
       autoComplete="off"
-      // 16px below md so iOS Safari doesn't zoom on focus, as in Input.
-      className={`min-w-[40px] flex-1 text-ellipsis bg-transparent text-[1rem] ${config.search} ${VALUE_TEXT[resolved]} outline-none ${groupTagsPlaceholder && withSelection ? 'placeholder:text-text-input-with-tags-placeholder' : 'placeholder:text-text-input-placeholder'} disabled:placeholder:text-text-input-disabled`}
+      // 16px on a touch screen below md so iOS Safari doesn't zoom on focus, as in Input.
+      className={`min-w-[40px] flex-1 text-ellipsis bg-transparent ${config.search} max-md:pointer-coarse:text-[1rem] ${VALUE_TEXT[resolved]} outline-none ${groupTagsPlaceholder && withSelection ? 'placeholder:text-text-input-with-tags-placeholder' : 'placeholder:text-text-input-placeholder'} disabled:placeholder:text-text-input-disabled`}
     />
   ) : null
 

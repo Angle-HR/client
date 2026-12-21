@@ -77,7 +77,7 @@ const PLACEHOLDER: Record<Look, string> = {
 // its bottom, so -3px above (on the text box) and 5px below make the same
 // 25px. Below md the text is 16px, so iOS Safari doesn't zoom in (not in Figma).
 const TEXT =
-  'pb-[5px] font-mono text-[1rem] leading-[23px] md:text-[13px] whitespace-pre-wrap [overflow-wrap:anywhere]'
+  'pb-[5px] font-mono text-[13px] leading-[23px] max-md:pointer-coarse:text-[1rem] whitespace-pre-wrap [overflow-wrap:anywhere]'
 
 /** Splits JSON into string values (green) and the rest (black). */
 function highlightJson(code: string): ReactNode[] {
