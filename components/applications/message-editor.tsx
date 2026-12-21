@@ -49,6 +49,13 @@ const CHIP_ICON: Partial<Record<VariableStatus, string>> = {
   invalid: 'exclamation-triangle-solid',
 }
 
+/**
+ * What a copy from the message puts on the clipboard beside the plain text: the
+ * text with its variables as `{{key}}`, so a paste in this app brings back the
+ * chips. Other apps get the plain text, as the chips show it. Not in Figma.
+ */
+const MESSAGE_CLIPBOARD_TYPE = 'application/x-openhr-message'
+
 /** Typed to open a menu: `{` the variables, `/` the templates and variables. */
 type EditorTrigger = '{' | '/'
 
@@ -144,8 +151,8 @@ function chipFor(raw: string, data: VariableData): HTMLSpanElement {
   return chip
 }
 
-/** Draws the text: words as text, variables as chips, and a `<br>` that keeps a last empty line. */
-function draw(root: HTMLElement, value: string, data: VariableData): void {
+/** Words as text and variables as chips. */
+function nodesFor(value: string, data: VariableData): Node[] {
   const parts: Node[] = []
   let last = 0
   for (const token of variableTokens(value)) {
@@ -154,25 +161,33 @@ function draw(root: HTMLElement, value: string, data: VariableData): void {
     last = token.end
   }
   if (last < value.length) parts.push(document.createTextNode(value.slice(last)))
-  const end = document.createElement('br')
-  end.dataset.end = ''
-  parts.push(end)
-  root.replaceChildren(...parts)
+  return parts
 }
 
-/** The text back from what is drawn: chips as `{{key}}`, line breaks as `\n`. */
-function read(root: Node): string {
+/** Draws the text, with a `<br>` that keeps a last empty line. */
+function draw(root: HTMLElement, value: string, data: VariableData): void {
+  const end = document.createElement('br')
+  end.dataset.end = ''
+  root.replaceChildren(...nodesFor(value, data), end)
+}
+
+/**
+ * The text back from what is drawn, line breaks as `\n`: chips as `{{key}}`,
+ * or as they show (`shown`), for the plain text other apps get.
+ */
+function read(root: Node, chips: 'token' | 'shown' = 'token'): string {
   let out = ''
   for (const node of root.childNodes) {
     if (node.nodeType === Node.TEXT_NODE) {
       out += node.nodeValue ?? ''
     } else if (node instanceof HTMLElement) {
-      if (node.dataset.token) out += node.dataset.token
+      if (node.dataset.token)
+        out += chips === 'token' ? node.dataset.token : (node.dataset.text ?? '')
       else if (node.tagName === 'BR') out += node.dataset.end === undefined ? '\n' : ''
       else {
         // A line a browser wrapped in its own <div>.
         if (out !== '' && !out.endsWith('\n')) out += '\n'
-        out += read(node)
+        out += read(node, chips)
       }
     }
   }
@@ -364,10 +379,61 @@ function MessageEditor({
     }
   }
 
-  function onPaste(event: ClipboardEvent<HTMLDivElement>): void {
-    // Plain text only: no styles from another page.
+  /** The selected part of the message, or null when nothing in it is selected. */
+  function selectedPart(): DocumentFragment | null {
+    const root = rootRef.current
+    const selection = window.getSelection()
+    if (!root || !selection?.rangeCount) return null
+    const range = selection.getRangeAt(0)
+    if (range.collapsed || !root.contains(range.commonAncestorContainer)) return null
+    return range.cloneContents()
+  }
+
+  function onCopy(event: ClipboardEvent<HTMLDivElement>): boolean {
+    const part = selectedPart()
+    if (!part) return false
     event.preventDefault()
-    insertText(event.clipboardData.getData('text/plain'))
+    event.clipboardData.setData('text/plain', read(part, 'shown'))
+    event.clipboardData.setData(MESSAGE_CLIPBOARD_TYPE, read(part))
+    return true
+  }
+
+  function onCut(event: ClipboardEvent<HTMLDivElement>): void {
+    if (!onCopy(event)) return
+    // execCommand keeps the browser's undo; jsdom and old browsers lack it.
+    if (!(typeof document.execCommand === 'function' && document.execCommand('delete'))) {
+      window.getSelection()?.getRangeAt(0).deleteContents()
+    }
+    emit()
+  }
+
+  /** Puts text with variables in place of the selection, the variables as chips. */
+  function insertWithChips(text: string): void {
+    const root = rootRef.current
+    const selection = window.getSelection()
+    if (!root || !selection?.rangeCount) return
+    const range = selection.getRangeAt(0)
+    if (!root.contains(range.startContainer)) return
+    range.deleteContents()
+    const parts = nodesFor(text, data)
+    const last = parts.at(-1)
+    const fragment = document.createDocumentFragment()
+    fragment.append(...parts)
+    range.insertNode(fragment)
+    if (last) placeAfter(last)
+  }
+
+  function onPaste(event: ClipboardEvent<HTMLDivElement>): void {
+    // Plain text only: no styles from another page. Text copied from a message
+    // here keeps its variables, and `{{key}}` from anywhere becomes a chip.
+    event.preventDefault()
+    const text = (
+      event.clipboardData.getData(MESSAGE_CLIPBOARD_TYPE) ||
+      event.clipboardData.getData('text/plain')
+    ).replace(/\r\n?/g, '\n')
+    // Text alone goes in through the browser, which keeps its undo; chips can't.
+    if (variableTokens(text).length > 0) insertWithChips(text)
+    else insertText(text)
     emit()
   }
 
@@ -390,6 +456,8 @@ function MessageEditor({
         onKeyUp={saveCaret}
         onMouseUp={saveCaret}
         onBlur={saveCaret}
+        onCopy={onCopy}
+        onCut={onCut}
         onPaste={onPaste}
         onDrop={(event) => event.preventDefault()}
         onClick={(event) => {
@@ -424,5 +492,5 @@ function MessageEditor({
   )
 }
 
-export { MessageEditor }
+export { MESSAGE_CLIPBOARD_TYPE, MessageEditor }
 export type { EditorTrigger, MessageEditorHandle, MessageEditorProps }
