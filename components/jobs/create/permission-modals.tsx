@@ -138,18 +138,25 @@ function who(member: AccessMember): string {
 }
 
 interface ChangeAccessModalProps {
-  member: AccessMember
+  /** A member's name or email, or the address an invite went to. */
+  who: string
   level: AccessLevel
   busy: boolean
   onConfirm: () => void
   onClose: () => void
 }
 
-function ChangeAccessModal({ member, level, busy, onConfirm, onClose }: ChangeAccessModalProps) {
+function ChangeAccessModal({
+  who: person,
+  level,
+  busy,
+  onConfirm,
+  onClose,
+}: ChangeAccessModalProps) {
   const copy = LEVEL_CONFIRM[level]
   return (
     <Modal open title={copy.title} onClose={onClose}>
-      <p className={bodyText}>{`${who(member)} ${copy.body}`}</p>
+      <p className={bodyText}>{`${person} ${copy.body}`}</p>
       <ModalActions>
         <Button variant="primary" accent="default" size="md" onClick={onClose}>
           Cancel
@@ -257,4 +264,11 @@ function RevokeInviteModal({ who: person, busy, onConfirm, onClose }: RevokeInvi
   )
 }
 
-export { ChangeAccessModal, ChangeEmailModal, InviteModal, RevokeAccessModal, RevokeInviteModal }
+export {
+  ChangeAccessModal,
+  ChangeEmailModal,
+  InviteModal,
+  RevokeAccessModal,
+  RevokeInviteModal,
+  who,
+}

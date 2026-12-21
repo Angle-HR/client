@@ -17,7 +17,6 @@ import {
 import { colourFor } from '@/lib/jobs/api'
 import {
   COLLAPSED_ROWS,
-  LEVEL_LABEL,
   LEVEL_MENU_LABEL,
   MEMBER_MENUS,
   levelOfRole,
@@ -26,7 +25,12 @@ import {
 } from '@/lib/jobs/permissions-step'
 
 import type { AnchorRect } from '@/components/jobs/floating'
-import type { AccessLevel, AccessMember, MemberState } from '@/lib/jobs/permissions-step'
+import type {
+  AccessLevel,
+  AccessMember,
+  MemberAction,
+  MemberState,
+} from '@/lib/jobs/permissions-step'
 import type { JobManager } from '@/lib/jobs/types'
 
 /**
@@ -44,6 +48,9 @@ interface InvitedPerson {
   email: string
   level: AccessLevel
 }
+
+/** What an invited person's menu can do besides change their level. */
+type InviteAction = Exclude<MemberAction, 'revoke-access'>
 
 /** The order the menus list the levels in: "Can view" first, as drawn. */
 const MENU_LEVELS: AccessLevel[] = ['view', 'review', 'manage']
@@ -75,6 +82,10 @@ interface PermissionsStepProps {
   onInvite: (person: JobManager | null) => void
   onChangeLevel: (member: AccessMember, level: AccessLevel) => void
   onRevoke: (member: AccessMember) => void
+  /** An invited person's level, from their menu. */
+  onChangeInviteLevel: (invite: InvitedPerson, level: AccessLevel) => void
+  /** Change email, Resend invite or Revoke invite, from an invited person's menu. */
+  onInviteAction: (invite: InvitedPerson, action: InviteAction) => void
   onBack: () => void
   /** Save & continue: on to the Publish step. */
   onContinue: () => void
@@ -96,6 +107,8 @@ function PermissionsStep({
   onInvite,
   onChangeLevel,
   onRevoke,
+  onChangeInviteLevel,
+  onInviteAction,
   onBack,
   onContinue,
 }: PermissionsStepProps) {
@@ -131,7 +144,7 @@ function PermissionsStep({
     setMenu(null)
   }
 
-  /** The level and action items for a member row. Invited rows' items do nothing yet. */
+  /** The level and action items for a member or invited row. Figma: 9270:378362. */
   function memberMenu(row: AccessRow & { kind: 'member' | 'invite' }): ReactNode {
     const state: MemberState = row.kind === 'member' ? 'active' : 'invited'
     const spec = MEMBER_MENUS[state]
@@ -139,7 +152,7 @@ function PermissionsStep({
     return (
       <>
         {spec.levels ? (
-          <AccessMenuSection border={spec.actions.length > 0}>
+          <AccessMenuSection border={spec.groups.length > 0}>
             {MENU_LEVELS.map((level) => (
               <AccessMenuItem
                 key={level}
@@ -147,28 +160,37 @@ function PermissionsStep({
                 checked={currentLevel === level}
                 onSelect={() => {
                   closeMenu()
-                  if (row.kind === 'member' && currentLevel !== level)
-                    onChangeLevel(row.member, level)
+                  if (currentLevel === level) return
+                  if (row.kind === 'member') onChangeLevel(row.member, level)
+                  else onChangeInviteLevel(row.invite, level)
                 }}
               />
             ))}
           </AccessMenuSection>
         ) : null}
-        {spec.actions.length > 0 ? (
-          <AccessMenuSection title={spec.heading}>
-            {spec.actions.map((item) => (
+        {spec.groups.map((group, index) => (
+          <AccessMenuSection
+            key={index}
+            title={group.heading}
+            border={index < spec.groups.length - 1}
+          >
+            {group.actions.map((item) => (
               <AccessMenuItem
                 key={item.action}
                 label={item.label}
                 danger={item.danger}
                 onSelect={() => {
                   closeMenu()
-                  if (row.kind === 'member' && item.action === 'revoke-access') onRevoke(row.member)
+                  if (row.kind === 'member') {
+                    if (item.action === 'revoke-access') onRevoke(row.member)
+                  } else if (item.action !== 'revoke-access') {
+                    onInviteAction(row.invite, item.action)
+                  }
                 }}
               />
             ))}
           </AccessMenuSection>
-        ) : null}
+        ))}
       </>
     )
   }
@@ -409,7 +431,7 @@ function AccessRowView({ row, canEdit, menuOpen, onToggle }: AccessRowViewProps)
       <ListItemPermission
         email={row.invite.email}
         status="invited"
-        actionLabel={LEVEL_LABEL[row.invite.level]}
+        actionLabel={memberButtonLabel('invited')}
         actionProps={{ 'aria-haspopup': 'menu', 'aria-expanded': menuOpen, disabled: !canEdit }}
         onAction={onToggle}
       />
@@ -418,7 +440,6 @@ function AccessRowView({ row, canEdit, menuOpen, onToggle }: AccessRowViewProps)
 
   const name = row.kind === 'creator' ? row.person.name : row.member.name
   const email = row.kind === 'creator' ? (row.person.email ?? '') : row.member.email
-  const role = row.kind === 'creator' ? 'hiring_manager' : row.member.role
   const avatar =
     row.kind === 'creator' ? row.person : { name, colour: colourFor(row.member.userId) }
 
@@ -427,7 +448,7 @@ function AccessRowView({ row, canEdit, menuOpen, onToggle }: AccessRowViewProps)
       name={name}
       email={email}
       avatar={<PersonAvatar person={avatar} size={20} circular />}
-      actionLabel={memberButtonLabel('active', role)}
+      actionLabel={memberButtonLabel('active')}
       // The creator's level cannot be changed through the API, so their button is drawn without a menu.
       actionProps={
         row.kind === 'creator'
@@ -440,4 +461,4 @@ function AccessRowView({ row, canEdit, menuOpen, onToggle }: AccessRowViewProps)
 }
 
 export { PermissionsStep }
-export type { GeneralAccess, InvitedPerson, PermissionsStepProps }
+export type { GeneralAccess, InviteAction, InvitedPerson, PermissionsStepProps }

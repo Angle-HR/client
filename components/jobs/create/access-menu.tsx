@@ -27,8 +27,12 @@ function AccessMenu({ label, anchor, onClose, children }: AccessMenuProps) {
   return (
     <Floating
       anchor={anchor}
-      place={({ width }) => ({
-        top: anchor.bottom + 4,
+      place={({ width, height }) => ({
+        // Not in Figma, which only draws it below: with no room there, it opens above.
+        top:
+          anchor.bottom + 4 + height > window.innerHeight - 8
+            ? Math.max(8, anchor.top - 4 - height)
+            : anchor.bottom + 4,
         left: clampLeft(anchor.right - width, width),
       })}
       onClose={onClose}

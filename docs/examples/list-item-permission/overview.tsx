@@ -8,6 +8,7 @@ import {
   ChangeEmailModal,
   RevokeAccessModal,
   RevokeInviteModal,
+  who,
 } from '@/components/jobs/create/permission-modals'
 import { toAnchor, type AnchorRect } from '@/components/jobs/floating'
 import { JobToast, type JobToastState } from '@/components/jobs/job-toast'
@@ -15,7 +16,6 @@ import { Avatar } from '@/components/ui/avatar'
 import { TextButton } from '@/components/ui/button'
 import { ListItemPermission, type PermissionStatus } from '@/components/ui/list'
 import {
-  LEVEL_LABEL,
   LEVEL_MENU_LABEL,
   LEVEL_ROLE,
   MEMBER_MENUS,
@@ -100,7 +100,8 @@ export default function ListItemPermissionOverview() {
           email={person.email}
           avatar={person.name ? avatar : undefined}
           status={person.status}
-          actionLabel={person.status === 'declined' ? 'Options' : LEVEL_LABEL[person.level]}
+          // Figma draws Manage on every row; the menu's tick shows the level.
+          actionLabel={person.status === 'declined' ? 'Options' : 'Manage'}
           actionProps={{ 'aria-haspopup': 'menu', 'aria-expanded': menu?.id === person.id }}
           onAction={(event) => toggle(person.id, event)}
         />
@@ -132,22 +133,24 @@ export default function ListItemPermissionOverview() {
               ))}
             </AccessMenuSection>
           ) : null}
-          <AccessMenuSection title={MEMBER_MENUS[open.status].heading}>
-            {MEMBER_MENUS[open.status].actions.map((item) => (
-              <AccessMenuItem
-                key={item.action}
-                label={item.label}
-                danger={item.danger}
-                onSelect={() => act(open, item.action)}
-              />
-            ))}
-          </AccessMenuSection>
+          {MEMBER_MENUS[open.status].groups.map((group, index, groups) => (
+            <AccessMenuSection key={index} title={group.heading} border={index < groups.length - 1}>
+              {group.actions.map((item) => (
+                <AccessMenuItem
+                  key={item.action}
+                  label={item.label}
+                  danger={item.danger}
+                  onSelect={() => act(open, item.action)}
+                />
+              ))}
+            </AccessMenuSection>
+          ))}
         </AccessMenu>
       ) : null}
 
       {dialog?.kind === 'level' ? (
         <ChangeAccessModal
-          member={asMember(dialog.person)}
+          who={who(asMember(dialog.person))}
           level={dialog.level}
           busy={false}
           onConfirm={() => {
