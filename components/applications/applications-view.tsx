@@ -244,14 +244,35 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
     moveTo(target, stage)
   }
 
-  /** Moves at once. `thenOffer` then opens the offer form on the candidate. */
+  /**
+   * Moves at once. `thenOffer` then opens the offer form on the candidate.
+   * Figma's toast is "Sofia → {Stage}" with Undo (11311:249927). Undo moves
+   * them back, when the stage they came from is one Move to can reach (not
+   * Applied, where everyone starts).
+   */
   function moveTo(target: CandidateTarget, stage: PipelineStage, thenOffer = false): void {
     setOfferTarget(null)
+    const from = stages.find((candidate) => candidate.id === target.stageId)
+    const canGoBack = from !== undefined && from.kind !== 'applied' && from.kind !== 'disqualified'
     move.mutate(
       { appId: target.id, stage_id: stage.id },
       {
         onSuccess: () => {
-          done(`${firstName(target.name)} moved to ${stage.name}`)
+          setToast({
+            id: Date.now(),
+            kind: 'done',
+            message: `${firstName(target.name)} → ${stage.name}`,
+            onUndo: canGoBack
+              ? () =>
+                  move.mutate(
+                    { appId: target.id, stage_id: from.id },
+                    {
+                      onSuccess: () => done(`${firstName(target.name)} → ${from.name}`),
+                      onError: reportError,
+                    },
+                  )
+              : undefined,
+          })
           if (thenOffer) {
             setOpenTab('communications')
             setOpenAction('offer')
@@ -334,8 +355,18 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
     lastChecked.current = id
   }
 
+  /** Figma's toast for following is "Following Sofia" (11311:249929); unfollowing has none. */
   function toggleFollow(appId: string, next: boolean): void {
-    follow.mutate({ appId, follow: next }, { onError: reportError })
+    follow.mutate(
+      { appId, follow: next },
+      {
+        onSuccess: () => {
+          const name = rows.find((row) => row.id === appId)?.name
+          if (next && name) done(`Following ${firstName(name)}`)
+        },
+        onError: reportError,
+      },
+    )
   }
 
   /** Downloads the candidate's resume, the first PDF they uploaded (candidate-files). */
@@ -345,10 +376,21 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
         queryKey: queryKeys.application(jobId, appId),
         queryFn: () => requests.getApplication(jobId, appId),
       })
-      .then((detail) => {
+      .then(async (detail) => {
+        const name = firstName(rows.find((row) => row.id === appId)?.name ?? '')
         const resume = findResume(detail.files)
-        if (resume) return openApplicationFile(jobId, appId, resume.id)
-        return undefined
+        if (!resume) {
+          // Not in Figma: without this the click did nothing.
+          setToast({
+            id: Date.now(),
+            kind: 'info',
+            message: name ? `${name} has no CV to download` : 'There is no CV to download',
+          })
+          return
+        }
+        await openApplicationFile(jobId, appId, resume.id)
+        // Figma: "Sofia CV downloaded" (11311:249930).
+        done(name ? `${name} CV downloaded` : 'CV downloaded')
       })
       .catch(reportError)
   }
@@ -530,6 +572,7 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
                   }
                   onOpen={openCandidate}
                   onPick={(row, stage) => pickStage(targetOfRow(row), stage)}
+                  onAddStage={canDecide ? () => setAddingStage(true) : undefined}
                   onToggleFollow={(row) => toggleFollow(row.id, !row.followed)}
                   onDownloadCv={(row) => downloadCv(row.id)}
                   canDecide={canDecide}
@@ -573,6 +616,7 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
           initialAction={openAction}
           jobTitle={view?.title ?? ''}
           onNotify={done}
+          onToast={(next) => setToast({ ...next, id: Date.now() })}
           onOpen={openCandidate}
           onClose={closeCandidate}
           onError={reportError}

@@ -372,14 +372,14 @@ describe('Candidates table: right-click', () => {
     render(<CandidatesTable {...tableProps} rows={ROWS} onOpen={onOpen} />)
     const cell = within(screen.getAllByRole('row')[2]!).getAllByRole('cell')[2]!
     expect(fireEvent.contextMenu(cell, { clientX: 300, clientY: 200 })).toBe(false)
-    const menu = screen.getByRole('menu')
-    expect(within(menu).getByRole('menuitem', { name: /View profile/ })).toBeInTheDocument()
+    const menu = screen.getByRole('listbox', { name: /^Actions for/ })
+    expect(within(menu).getByRole('option', { name: /View profile/ })).toBeInTheDocument()
     // Floating places the menu's box at the pointer.
-    const placed = menu.parentElement!
+    const placed = menu.closest<HTMLElement>('.fixed')!
     expect(placed.style.left).toBe('300px')
     expect(placed.style.top).toBe('200px')
     expect(onOpen).not.toHaveBeenCalled()
-    fireEvent.click(within(menu).getByRole('menuitem', { name: /View profile/ }))
+    fireEvent.click(within(menu).getByRole('option', { name: /View profile/ }))
     expect(onOpen).toHaveBeenCalledWith('a2')
   })
 
@@ -387,7 +387,7 @@ describe('Candidates table: right-click', () => {
     render(<CandidatesTable {...tableProps} rows={ROWS} />)
     const link = within(screen.getAllByRole('row')[1]!).getByRole('link')
     expect(fireEvent.contextMenu(link)).toBe(true)
-    expect(screen.queryByRole('menu')).toBeNull()
+    expect(screen.queryByRole('listbox')).toBeNull()
   })
 })
 

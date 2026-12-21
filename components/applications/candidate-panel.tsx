@@ -7,7 +7,7 @@ import { CandidateCommunications } from '@/components/applications/candidate-com
 import { CandidateNotes } from '@/components/applications/candidate-notes'
 import { CandidateOverview, formatDateTime } from '@/components/applications/candidate-overview'
 import { CandidateTags } from '@/components/applications/candidate-tags'
-import { ComposeDialog } from '@/components/applications/compose-dialog'
+import { ConnectMailboxDialog } from '@/components/applications/connect-mailbox-dialog'
 import { DisqualifyPopover } from '@/components/applications/disqualify-popover'
 import { MoveToMenu } from '@/components/applications/move-to-menu'
 import { OfferDialog } from '@/components/applications/offer-dialog'
@@ -28,16 +28,20 @@ import {
 import { useDismiss } from '@/components/ui/shared/use-dismiss'
 import { useFocusTrap } from '@/components/ui/shared/use-focus-trap'
 import { currentRoleFromAnswers } from '@/lib/applications/contact'
+import { PROVIDER_NAMES, needsMailbox } from '@/lib/applications/mailbox'
 import {
   disqualifyPlan,
   findStage,
   moveOptionsFor,
   type CandidateTarget,
 } from '@/lib/applications/stages'
-import { useApplication } from '@/lib/queries'
+import { useMailboxActions } from '@/lib/mutations'
+import { useApplication, useMailbox } from '@/lib/queries'
 
+import type { JobToastState } from '@/components/jobs/job-toast'
 import type { Applicant } from '@/lib/applications/api'
 import type { Interview, Offer } from '@/lib/applications/communications'
+import type { MailboxProvider } from '@/lib/applications/mailbox'
 import type { DisqualifyReason, PipelineStage } from '@/lib/applications/pipeline'
 
 type PanelTab = 'overview' | 'communications' | 'notes' | 'activity'
@@ -96,11 +100,14 @@ interface CandidatePanelProps {
   jobTitle: string
   /** Says something went well: a toast. */
   onNotify: (message: string) => void
+  /** Any toast, for outcomes with more to say (the mailbox connection's three banners). Falls back to `onNotify`. */
+  onToast?: (toast: Omit<JobToastState, 'id'>) => void
 }
 
 /** The write-to-the-candidate dialogs the header buttons and the Communications tab open. */
 type PanelDialog =
-  | { kind: 'compose' }
+  /** Written in the Emails tab, not a dialog (Figma 10670:730604); `replyTo` is a thread's subject. */
+  | { kind: 'compose'; replyTo?: string }
   | { kind: 'schedule'; interview?: Interview }
   | { kind: 'offer'; draft?: Offer }
 
@@ -132,6 +139,7 @@ function CandidatePanel({
   onDownloadCv,
   jobTitle,
   onNotify,
+  onToast,
 }: CandidatePanelProps): ReactElement {
   const application = useApplication(jobId, appId)
   const detail = application.data
@@ -156,13 +164,108 @@ function CandidatePanel({
     onClose()
   }
 
-  const [tab, setTab] = useState<PanelTab>(initialTab)
+  // Email is written in the Communications tab, so Send email opens there.
+  const [tab, setTab] = useState<PanelTab>(
+    initialAction === 'compose' ? 'communications' : initialTab,
+  )
   const [moveOpen, setMoveOpen] = useState(false)
   const [disqualifyOpen, setDisqualifyOpen] = useState(false)
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
   const [dialog, setDialog] = useState<PanelDialog | null>(
     initialAction ? { kind: initialAction } : null,
   )
+  // Figma 10670:730369: once the name has scrolled away under the action bar,
+  // it shows in the bar, before the stage chip.
+  const scrollerRef = useRef<HTMLDivElement>(null)
+  const nameRef = useRef<HTMLHeadingElement>(null)
+  const [nameAway, setNameAway] = useState(false)
+  const detailsRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const root = scrollerRef.current
+    const target = nameRef.current
+    if (!root || !target || typeof IntersectionObserver === 'undefined') return
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry) return
+        const top = entry.rootBounds?.top ?? root.getBoundingClientRect().top
+        setNameAway(!entry.isIntersecting && entry.boundingClientRect.top < top)
+      },
+      { root },
+    )
+    observer.observe(target)
+    return () => observer.disconnect()
+  }, [])
+  const mailbox = useMailbox()
+  const mailboxActions = useMailboxActions()
+  // Not in the API yet (lib/applications/mailbox.ts): where mailboxes exist,
+  // writing to a candidate waits for one, and an interview for its calendar.
+  const writing = dialog?.kind === 'compose' || dialog?.kind === 'schedule' ? dialog.kind : null
+  const mustConnect =
+    writing !== null && needsMailbox(mailbox.data, writing === 'schedule' ? 'schedule' : 'email')
+  const writerReady = writing !== null && !mustConnect && !mailbox.isPending
+
+  /**
+   * Changes tab. Not in Figma: once the tabs are stuck to the top, the new tab
+   * starts at its top, just under them, rather than part way down.
+   */
+  function selectTab(next: PanelTab): void {
+    const root = scrollerRef.current
+    const details = detailsRef.current
+    if (root && details) {
+      const under = details.offsetTop + details.offsetHeight
+      if (root.scrollTop > under) root.scrollTop = under
+    }
+    setTab(next)
+  }
+
+  function compose(replyTo?: string): void {
+    selectTab('communications')
+    setDialog({ kind: 'compose', replyTo })
+  }
+
+  function toast(next: Omit<JobToastState, 'id'>): void {
+    if (onToast) onToast(next)
+    else onNotify(next.message)
+  }
+
+  function disconnectMailbox(): void {
+    mailboxActions.disconnect.mutate(undefined, { onError })
+  }
+
+  /** Figma's three outcomes (11311:249833): connected, not connected, not fully connected. */
+  function connectMailbox(provider: MailboxProvider, goal: 'compose' | 'schedule' | null): void {
+    const providerName = PROVIDER_NAMES[provider]
+    mailboxActions.connect.mutate(provider, {
+      onSuccess: (box) => {
+        if (!box.canSchedule) {
+          // Email works without the calendar, so a message still opens.
+          if (goal === 'schedule') setDialog(null)
+          toast({
+            kind: 'warning',
+            message: 'Calendar access wasn’t granted.',
+            detail: 'Reconnect to schedule interviews.',
+            action: { label: 'Undo', onClick: disconnectMailbox },
+            primaryAction: { label: 'Try again', onClick: () => connectMailbox(provider, null) },
+          })
+          return
+        }
+        toast({
+          kind: 'done',
+          message: `${providerName} connected`,
+          detail: `Connected as ${box.email}`,
+          onUndo: disconnectMailbox,
+        })
+      },
+      // The dialog stays open, so trying again is one click.
+      onError: () =>
+        toast({
+          kind: 'error',
+          message: `Couldn’t connect to ${providerName}.`,
+          detail: 'Try again to email candidates and schedule interviews.',
+        }),
+    })
+  }
+
   const name = detail?.name || row?.name || row?.email || ''
   const role = detail ? currentRoleFromAnswers(detail.answers) : { role: '', company: '' }
   // The decision is made for this candidate; canDecide is only known once the detail loads.
@@ -303,6 +406,17 @@ function CandidatePanel({
                 icon={<DashboardIcon name="chevron-right-solid" size={14} />}
               />
             </div>
+            {/* Figma 10670:730417: the name in 13px Medium, 2px in and 8px
+                before the chip. No motion: Figma draws the two states only.
+                When the bar is short of room the name gives way before the chip. */}
+            {nameAway && name ? (
+              <p
+                data-testid="panel-bar-name"
+                className="min-w-0 shrink-[999] truncate-cap pr-[8px] pl-[2px] text-body-s font-medium whitespace-nowrap text-text-primary"
+              >
+                <span className="text-trim-cap">{name}</span>
+              </p>
+            ) : null}
             {stage ? (
               <div className="flex h-[44px] min-w-0 items-center px-[2px] py-[10px]">
                 <StageChip kind={stage.kind} name={stage.name} />
@@ -318,7 +432,7 @@ function CandidatePanel({
                 aria-label="Mail"
                 tooltip="Mail"
                 disabled={!canDecide}
-                onClick={() => setDialog({ kind: 'compose' })}
+                onClick={() => compose()}
                 icon={<DashboardIcon name="envelope-solid" size={14} />}
               />
               <IconButton
@@ -335,7 +449,7 @@ function CandidatePanel({
                 size="md"
                 aria-label="Add comment"
                 tooltip="Add comment"
-                onClick={() => setTab('notes')}
+                onClick={() => selectTab('notes')}
                 icon={<DashboardIcon name="chat-bubble-oval-left-solid" size={14} />}
               />
               <IconButton
@@ -414,16 +528,24 @@ function CandidatePanel({
         </div>
 
         {/* Figma 10670:729555: everything under the action bar sits 6px in from
-            each side. */}
-        <div className="flex min-h-0 flex-1 flex-col px-[6px]">
+            each side, and scrolls as one: the name and details go up under the
+            bar and the tabs stay at the top (Figma 10670:730369). Only up and
+            down: it fills the panel's width and never moves sideways. */}
+        <div
+          ref={scrollerRef}
+          className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-[6px]"
+        >
           {/* Figma 10670:729557: 12px in and 10px down, then 6px more; the
               avatar, then 14px to the name, the date and the role, 8px apart. */}
-          <div className="flex shrink-0 flex-col px-[12px] py-[10px]">
+          <div ref={detailsRef} className="flex shrink-0 flex-col px-[12px] py-[10px]">
             <div className="flex flex-col gap-[14px] px-[6px]">
               <Avatar size={32} type="initials" colour="green" text={getInitials(name || '?')} />
               <div className="flex flex-col items-start gap-[8px]">
                 <div className="flex max-w-full items-center gap-[6px]">
-                  <h2 className="text-trim-cap truncate-cap text-body-xl font-semibold text-text-primary">
+                  <h2
+                    ref={nameRef}
+                    className="text-trim-cap truncate-cap text-body-xl font-semibold text-text-primary"
+                  >
                     {name}
                   </h2>
                   {/* Not in Figma: Unfollow, with user-minus, once followed. */}
@@ -474,22 +596,25 @@ function CandidatePanel({
             </div>
           </div>
           {/* Figma ATS/Selection. Notes counts the candidate's notes; Figma's red
-              dot on Communications needs unread messages, which the API doesn't have. */}
-          <Tabs
-            bar="selection"
-            tabs={PANEL_TABS.map((item) =>
-              item.key === 'notes' && (row?.noteCount ?? 0) > 0
-                ? { ...item, count: row?.noteCount }
-                : item,
-            )}
-            value={tab}
-            onValueChange={setTab}
-            aria-label="Candidate details"
-          />
+              dot on Communications needs unread messages, which the API doesn't have.
+              It sticks to the top once the details have scrolled away. */}
+          <div className="sticky top-0 z-10 bg-bg-secondary">
+            <Tabs
+              bar="selection"
+              tabs={PANEL_TABS.map((item) =>
+                item.key === 'notes' && (row?.noteCount ?? 0) > 0
+                  ? { ...item, count: row?.noteCount }
+                  : item,
+              )}
+              value={tab}
+              onValueChange={selectTab}
+              aria-label="Candidate details"
+            />
+          </div>
 
           {/* Figma 10670:729571: 18px under the tabs and 6px in. The Overview's
               sections pad themselves; the other tabs keep their own 24px edge. */}
-          <div className="min-h-0 flex-1 overflow-y-auto px-[6px] pt-[18px]">
+          <div className="px-[6px] pt-[18px]">
             {application.isError ? (
               <p role="alert" className="px-[12px] text-body-s text-text-secondary">
                 We couldn&apos;t open this application.
@@ -499,17 +624,29 @@ function CandidatePanel({
                 jobId={jobId}
                 detail={detail}
                 onError={onError}
-                onOpenEvents={() => setTab('communications')}
-                onCompose={canDecide ? () => setDialog({ kind: 'compose' }) : undefined}
+                onOpenEvents={() => selectTab('communications')}
+                onCompose={canDecide ? () => compose() : undefined}
                 canAssign={canDecide}
+                onNotify={onNotify}
               />
             ) : tab === 'communications' ? (
               <CandidateCommunications
                 jobId={jobId}
                 appId={appId}
+                candidateName={name}
                 canAct={canDecide}
                 canOffer={status === 'in_review'}
-                onCompose={() => setDialog({ kind: 'compose' })}
+                draft={
+                  dialog?.kind === 'compose' && writerReady ? { replyTo: dialog.replyTo } : null
+                }
+                withCcAndBcc={Boolean(mailbox.data?.canEmail)}
+                onCompose={compose}
+                onCloseDraft={() => setDialog(null)}
+                onSent={(message) => {
+                  setDialog(null)
+                  onNotify(message)
+                }}
+                onToast={toast}
                 onSchedule={(interview) => setDialog({ kind: 'schedule', interview })}
                 onOffer={(draft) => setDialog({ kind: 'offer', draft })}
                 onNotify={onNotify}
@@ -524,20 +661,14 @@ function CandidatePanel({
         </div>
       </aside>
       <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
-      {dialog?.kind === 'compose' ? (
-        <ComposeDialog
-          jobId={jobId}
-          appId={appId}
-          candidateName={name}
-          candidateEmail={detail?.email ?? row?.email ?? ''}
+      {mustConnect ? (
+        <ConnectMailboxDialog
+          connecting={mailboxActions.connect.isPending ? mailboxActions.connect.variables : null}
+          onConnect={(provider) => connectMailbox(provider, writing)}
           onClose={() => setDialog(null)}
-          onSent={(message) => {
-            setTab('communications')
-            onNotify(message)
-          }}
         />
       ) : null}
-      {dialog?.kind === 'schedule' ? (
+      {dialog?.kind === 'schedule' && writerReady ? (
         <ScheduleInterviewDialog
           jobId={jobId}
           appId={appId}
@@ -545,7 +676,7 @@ function CandidatePanel({
           interview={dialog.interview}
           onClose={() => setDialog(null)}
           onDone={(message) => {
-            setTab('communications')
+            selectTab('communications')
             onNotify(message)
           }}
         />
@@ -559,7 +690,7 @@ function CandidatePanel({
           draft={dialog.draft}
           onClose={() => setDialog(null)}
           onDone={(message) => {
-            setTab('communications')
+            selectTab('communications')
             onNotify(message)
           }}
         />

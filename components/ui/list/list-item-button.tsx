@@ -44,7 +44,8 @@ interface ListItemButtonProps {
    * `onClick`; `static` shows a value and does nothing, so it has no hover.
    * `row` runs `onClick` from anywhere on the row and can hold its own
    * controls (a grip in the icon slot, toggles as trailing buttons), which a
-   * `button` can't: an unseen button covers the row under them.
+   * `button` can't: an unseen button covers the row under them. With `href`
+   * the cover is a link instead, as for a contact row with a Copy button.
    */
   as?: 'option' | 'link' | 'button' | 'static' | 'row'
   /** For `as="row"`: the covering button's name, e.g. "Edit Location". Defaults to the main text. */
@@ -188,14 +189,27 @@ const ListItemButton = forwardRef<HTMLElement, ListItemButtonProps>(function Lis
         <div ref={ref as Ref<HTMLDivElement>} className={classes}>
           {/* The row's own action, under the grip and buttons (they're positioned
               after it, so they stay on top and take their own clicks). */}
-          <button
-            type="button"
-            data-row-cover
-            aria-label={rowLabel ?? mainText}
-            disabled={disabled}
-            onClick={onClick}
-            className="absolute inset-0 cursor-pointer rounded-[inherit] outline-none"
-          />
+          {href ? (
+            <a
+              data-row-cover
+              href={disabled ? undefined : href}
+              target={target}
+              rel={target === '_blank' ? 'noopener noreferrer' : undefined}
+              aria-label={rowLabel ?? mainText}
+              aria-disabled={disabled || undefined}
+              onClick={disabled ? undefined : onClick}
+              className="absolute inset-0 cursor-pointer rounded-[inherit] outline-none"
+            />
+          ) : (
+            <button
+              type="button"
+              data-row-cover
+              aria-label={rowLabel ?? mainText}
+              disabled={disabled}
+              onClick={onClick}
+              className="absolute inset-0 cursor-pointer rounded-[inherit] outline-none"
+            />
+          )}
           {content}
         </div>
       ) : as === 'static' ? (

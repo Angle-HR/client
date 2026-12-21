@@ -153,6 +153,20 @@ export const jobs = [
     updated_at: days(2),
     published_at: days(28),
     closing_date: ahead(14),
+    // The keywords the Parsed resume matches skills against.
+    skills: [
+      'User research',
+      'Prototyping',
+      'Usability testing',
+      'Wireframing',
+      'Figma',
+      'Accessibility',
+      'Design systems',
+      'Interaction design',
+      'Visual design',
+      'Workshops',
+      'Presenting',
+    ].map((name) => ({ name })),
   }),
   job(2, {
     title: 'Frontend Engineer',
@@ -412,3 +426,56 @@ export const applicantSettings = {
 
 /** Demo candidates per job id (applications.mjs). */
 export const applications = makeApplications(jobs, stages, tags)
+
+/**
+ * The company's email templates: the composer's four chips and its Templates
+ * menu (Figma: Email and templates, 10670:730604). Bodies are Figma's, with
+ * the API's `{{placeholders}}`.
+ */
+export const emailTemplates = [
+  {
+    id: 'et-interview-invite',
+    name: 'Interview invite',
+    subject: 'Interview Invitation',
+    body: 'Hi {{first_name}},\n\nThanks for applying for the {{job_title}}.\nWe’d like to invite you to an interview with {{interviewer_name}}.\nIt’ll take about {{duration}}.\n\nPlease pick a time that works for you: {{booking_link}}\nIf none of the slots suit, just reply and we’ll find another time.\n\nBest,\n{{sender_name}}\n{{sender_title}}',
+    updated_at: days(3),
+    stages: ['interview'],
+    visibility: 'everyone',
+  },
+  {
+    id: 'et-next-steps',
+    name: 'Next steps',
+    subject: 'Next steps for the {{job_title}} role',
+    body: 'Hi {{first_name}},\n\nThanks again for your time during the interview process. We’ve really enjoyed getting to know you, and we’d like to move forward with references for the {{job_title}} role at {{company_name}}.\n\nCould you share contact details for two professional referees? Ideally at least one should be a recent manager.\n\nIf you have any questions, just reply to this email.\n\nBest,\n{{sender_name}}\n{{sender_title}}',
+    updated_at: days(9),
+    stages: ['shortlisted', 'interview'],
+    visibility: 'everyone',
+  },
+  {
+    id: 'et-disqualification',
+    name: 'Disqualification',
+    subject: 'Update on your {{job_title}} application',
+    body: 'Hi {{first_name}},\n\nThanks for applying for the {{job_title}}.\n\nAfter careful consideration, we’ve decided not to move forward with your application. This was a difficult decision, and it doesn’t reflect your potential.\nWe’d love to stay in touch. You can find future openings on our careers page: {{careers_page}}\n\nBest,\n{{sender_name}}\n{{sender_title}}',
+    updated_at: days(14),
+    stages: ['disqualified'],
+    visibility: 'everyone',
+  },
+  {
+    id: 'et-offer',
+    name: 'Offer',
+    subject: 'Your offer for the {{job_title}} role',
+    body: 'Hi {{first_name}},\n\nWe’re delighted to offer you the {{job_title}} role at {{company_name}}. Your offer letter is attached.\n\nBest,\n{{sender_name}}\n{{sender_title}}',
+    updated_at: days(21),
+    stages: ['offer'],
+    visibility: 'me',
+  },
+]
+
+export const emailSettings = { reply_to: 'hiring@northwind.example.test' }
+
+/**
+ * Not in the API yet: the person's own Google or Microsoft mailbox and
+ * calendar (Figma: Connect email and calendar, 11311:249555). Empty until they
+ * connect one.
+ */
+export const mailbox = { provider: '', email: '', mail: false, calendar: false }

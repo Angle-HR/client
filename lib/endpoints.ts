@@ -90,6 +90,9 @@ const ENDPOINTS = {
       `/jobs/${seg(id)}/applications/${seg(appId)}/email-attachments`,
     applicationAttachment: (id: string, appId: string, attachmentId: string) =>
       `/jobs/${seg(id)}/applications/${seg(appId)}/email-attachments/${seg(attachmentId)}`,
+    /** Not in the API yet: the resume as the server reads it (mock only). */
+    applicationParsedResume: (id: string, appId: string) =>
+      `/jobs/${seg(id)}/applications/${seg(appId)}/parsed-resume`,
     applicationInterviews: (id: string, appId: string) =>
       `/jobs/${seg(id)}/applications/${seg(appId)}/interviews`,
     applicationInterview: (id: string, appId: string, interviewId: string) =>
@@ -129,6 +132,8 @@ const ENDPOINTS = {
     emailTemplates: () => '/hiring/email-templates',
     emailTemplate: (id: string) => `/hiring/email-templates/${seg(id)}`,
     emailSettings: () => '/hiring/email-settings',
+    /** Not in the API yet: only the local mock API answers it (lib/applications/mailbox.ts). */
+    mailbox: () => '/hiring/mailbox',
     offerTemplates: () => '/hiring/offer-templates',
     offerTemplate: (id: string) => `/hiring/offer-templates/${seg(id)}`,
     myInterviews: () => '/hiring/interviews/mine',

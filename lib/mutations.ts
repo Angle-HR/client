@@ -10,7 +10,13 @@ import { requests } from './requests'
 
 import type { Applicant, ApplicantDetail, ApplicationStatus } from './applications/api'
 import type { ApplicationDecision } from './applications/api-types'
-import type { InterviewBody, MessageBody, OfferBody } from './applications/communications'
+import type {
+  EmailTemplateBody,
+  InterviewBody,
+  MessageBody,
+  OfferBody,
+} from './applications/communications'
+import type { MailboxProvider } from './applications/mailbox'
 import type { PublicOffer } from './applications/offers'
 import type { ApplicantPages, ListFilters } from './applications/optimistic'
 import type { Tag } from './applications/pipeline'
@@ -182,13 +188,8 @@ function useEmailTemplateActions() {
   const queryClient = useQueryClient()
   const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.emailTemplates })
   const save = useMutation({
-    mutationFn: ({
-      id,
-      body,
-    }: {
-      id: string | null
-      body: { name: string; subject: string; body: string }
-    }) => requests.saveEmailTemplate(id, body),
+    mutationFn: ({ id, body }: { id: string | null; body: EmailTemplateBody }) =>
+      requests.saveEmailTemplate(id, body),
     onSuccess: refresh,
   })
   const remove = useMutation({
@@ -211,6 +212,20 @@ function useOfferTemplateActions() {
     onSuccess: refresh,
   })
   return { save, remove }
+}
+
+/** Connects (or takes back) the person's own mailbox and calendar. */
+function useMailboxActions() {
+  const queryClient = useQueryClient()
+  const connect = useMutation({
+    mutationFn: (provider: MailboxProvider) => requests.connectMailbox(provider),
+    onSuccess: (mailbox) => queryClient.setQueryData(queryKeys.mailbox, mailbox),
+  })
+  const disconnect = useMutation({
+    mutationFn: () => requests.disconnectMailbox(),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.mailbox }),
+  })
+  return { connect, disconnect }
 }
 
 function useSetEmailSettings() {
@@ -862,6 +877,7 @@ export {
   useEmailTemplateActions,
   useOfferTemplateActions,
   useSetEmailSettings,
+  useMailboxActions,
   useSignOffer,
   useDeclineOffer,
   useReviewApplication,

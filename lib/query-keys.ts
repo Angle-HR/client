@@ -20,6 +20,8 @@ const queryKeys = {
     ['jobs', 'one', jobId, 'applications', 'one', appId] as const,
   applicationFile: (jobId: string, appId: string, fileId: string) =>
     ['jobs', 'one', jobId, 'applications', 'one', appId, 'file', fileId] as const,
+  parsedResume: (jobId: string, appId: string) =>
+    ['jobs', 'one', jobId, 'applications', 'one', appId, 'parsed-resume'] as const,
   publicOffer: (token: string) => ['offers', token] as const,
   stages: (jobId: string) => ['jobs', 'one', jobId, 'stages'] as const,
   notes: (jobId: string, appId: string) =>
@@ -39,6 +41,7 @@ const queryKeys = {
     ['jobs', 'one', jobId, 'applications', 'one', appId, 'offers', offerId, 'audit'] as const,
   emailTemplates: ['hiring', 'email-templates'] as const,
   emailSettings: ['hiring', 'email-settings'] as const,
+  mailbox: ['hiring', 'mailbox'] as const,
   offerTemplates: ['hiring', 'offer-templates'] as const,
   disqualificationReasons: ['hiring', 'disqualification-reasons'] as const,
   compliance: (id: string) => ['jobs', 'one', id, 'compliance'] as const,

@@ -99,6 +99,38 @@ function toUrl(url: string): string {
 }
 
 /**
+ * Figma's List Item/Button hover button (2336:64713): a 24px light-w-hover
+ * IconButton at the row's end, with no tooltip. The icon and the copying are
+ * the code's own; Figma's button has a placeholder.
+ */
+function CopyButton({
+  value,
+  what,
+  onNotify,
+}: {
+  value: string
+  /** "phone number", "email address", "link". */
+  what: string
+  onNotify?: (message: string) => void
+}): ReactElement {
+  const label = `Copy ${what}`
+  return (
+    <IconButton
+      variant="light-w-hover"
+      size="sm"
+      aria-label={label}
+      icon={<DashboardIcon name="document-duplicate-solid" size={14} />}
+      onClick={() => {
+        void navigator.clipboard.writeText(value).then(
+          () => onNotify?.(`${what.charAt(0).toUpperCase()}${what.slice(1)} copied`),
+          () => onNotify?.(`Couldn’t copy the ${what}`),
+        )
+      }}
+    />
+  )
+}
+
+/**
  * A block of the right-hand column (Figma 10670:729730): 12px in, 10px down,
  * its 11px title 6px further in, and 12px to what's under it.
  */
@@ -142,6 +174,8 @@ interface CandidateOverviewProps {
   onCompose?: () => void
   /** Whether the plus under Assigned shows, to add or remove people. */
   canAssign?: boolean
+  /** A short message, e.g. "Email address copied". */
+  onNotify?: (message: string) => void
 }
 
 /**
@@ -157,6 +191,7 @@ function CandidateOverview({
   onOpenEvents,
   onCompose,
   canAssign = false,
+  onNotify,
 }: CandidateOverviewProps): ReactElement {
   const interviews = useApplicationInterviews(jobId, detail.id)
   const people = usePeople()
@@ -241,32 +276,42 @@ function CandidateOverview({
         <BlockDivider />
         <Block title="Contact details">
           {/* Figma: List Item/Button rows 2px apart (phone, email, website),
-              then the profiles as 32px light-w-hover IconButtons, 2px apart. */}
+              then the profiles as 32px light-w-hover IconButtons, 2px apart.
+              On hover each row shows its button: here, Copy. */}
           <div className="flex flex-col gap-[2px]">
             {contact.phone ? (
               <ListItemButton
-                as="link"
+                as="row"
                 href={`tel:${contact.phone.replace(/[^\d+]/g, '')}`}
                 mainText={contact.phone}
                 icon={<DashboardIcon name="phone-solid" size={14} />}
+                trailingButton={
+                  <CopyButton value={contact.phone} what="phone number" onNotify={onNotify} />
+                }
               />
             ) : null}
             {detail.email ? (
               <ListItemButton
-                as={onCompose ? 'button' : 'static'}
+                as={onCompose ? 'row' : 'static'}
                 onClick={onCompose}
                 mainText={detail.email}
                 icon={<DashboardIcon name="envelope-solid" size={14} />}
+                trailingButton={
+                  <CopyButton value={detail.email} what="email address" onNotify={onNotify} />
+                }
               />
             ) : null}
             {websites.map((link) => (
               <ListItemButton
                 key={link.url}
-                as="link"
+                as="row"
                 href={toUrl(link.url)}
                 target="_blank"
                 mainText={link.url}
                 icon={<DashboardIcon name={LINK_META[link.kind].icon} size={14} />}
+                trailingButton={
+                  <CopyButton value={toUrl(link.url)} what="link" onNotify={onNotify} />
+                }
               />
             ))}
             {profiles.length > 0 ? (

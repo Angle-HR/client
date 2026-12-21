@@ -16,6 +16,8 @@ interface BannerSmallProps {
   outline?: boolean
   showCloseButton?: boolean
   withButton?: boolean
+  /** The button's words; Undo unless Figma names another ("Link job", 10670:731848). */
+  buttonLabel?: string
   onUndo?: () => void
   onClose?: () => void
   children: ReactNode
@@ -75,6 +77,7 @@ function BannerSmall({
   outline = true,
   showCloseButton = true,
   withButton = false,
+  buttonLabel = 'Undo',
   onUndo,
   onClose,
   children,
@@ -111,7 +114,7 @@ function BannerSmall({
       </div>
       {withButton && (
         <Button variant="secondary" size="sm" accent={BANNER_SMALL_UNDO[state]} onClick={onUndo}>
-          Undo
+          {buttonLabel}
         </Button>
       )}
       {showCloseButton && (

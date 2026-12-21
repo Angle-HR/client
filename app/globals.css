@@ -381,6 +381,7 @@ input:-webkit-autofill:active {
   --color-bg-notification: var(--bg-notification);
   --color-bg-logo: var(--bg-logo);
   --color-bg-danger: var(--bg-danger);
+  --color-bg-warning: var(--bg-warning);
   --color-bg-light: var(--bg-light);
   --color-bg-black: var(--bg-black);
 

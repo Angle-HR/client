@@ -1,62 +1,100 @@
 'use client'
 
-import { useState, type ReactElement } from 'react'
+import { useState, type ReactElement, type ReactNode } from 'react'
 
 import { formatDateTime } from '@/components/applications/candidate-overview'
+import { EmailComposer } from '@/components/applications/email-composer'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
-import { Button, Checkbox, TextButton } from '@/components/ui'
+import { PersonAvatar } from '@/components/jobs/person-avatar'
 import {
+  Button,
+  Checkbox,
+  Divider,
+  IconButton,
+  SidebarItem,
+  TextButton,
+  TextInput,
+} from '@/components/ui'
+import { FileUploadedItem } from '@/components/ui/file-upload'
+import { SegmentedControl } from '@/components/ui/segmented-control'
+import { Status } from '@/components/ui/status'
+import {
+  attachmentFormat,
+  emailThreads,
   formatFileSize,
   isLiveOffer,
   messageState,
   offerEventLabel,
+  type EmailThread,
   type Interview,
   type Message,
   type Offer,
 } from '@/lib/applications/communications'
 import { formatInterviewTime } from '@/lib/applications/time'
+import { colourFor } from '@/lib/jobs/api'
 import { useCancelApplicationEmail, useInterviewActions, useOfferActions } from '@/lib/mutations'
 import {
   useApplicationEmails,
   useApplicationInterviews,
   useApplicationOffers,
+  useHiringMe,
   useOfferAudit,
+  usePeople,
 } from '@/lib/queries'
 import { requests } from '@/lib/requests'
 
+import type { JobToastState } from '@/components/jobs/job-toast'
+
 type CommsTab = 'emails' | 'events' | 'offers'
 
+/** Figma has Emails and Events (10670:730682); Offers is the code's own. */
 const SUB_TABS: ReadonlyArray<{ key: CommsTab; label: string }> = [
   { key: 'emails', label: 'Emails' },
   { key: 'events', label: 'Events' },
   { key: 'offers', label: 'Offers' },
 ]
 
+/** The email being written in the Emails tab: a new one, or a reply in one thread. */
+interface EmailDraft {
+  /** The subject of the thread being answered. */
+  replyTo?: string
+}
+
 interface CandidateCommunicationsProps {
   jobId: string
   appId: string
+  candidateName: string
   /** Whether the person may write, schedule and make offers (the same access as deciding). */
   canAct: boolean
   /** The application is still open, so an offer can be made. */
   canOffer: boolean
   initialTab?: CommsTab
-  onCompose: () => void
+  /** The email being written, once the panel has checked the mailbox. */
+  draft: EmailDraft | null
+  /** Figma's "with CC and Bcc": sending from their own mailbox. */
+  withCcAndBcc: boolean
+  /** Asks to write: a new email, or a reply to the thread with this subject. */
+  onCompose: (replyTo?: string) => void
+  onCloseDraft: () => void
+  onSent: (message: string) => void
   onSchedule: (interview?: Interview) => void
   onOffer: (draft?: Offer) => void
   onNotify: (message: string) => void
+  /** The panel's toasts, for the composer's "Template applied · Undo". */
+  onToast?: (toast: Omit<JobToastState, 'id'>) => void
   onError: (cause: unknown) => void
 }
-
-const TONE_CLASS = {
-  ok: 'text-text-success',
-  wait: 'text-text-secondary',
-  bad: 'text-text-error',
-  off: 'text-text-tertiary',
-} as const
 
 /** What was sent to the candidate, what is planned with them, and the offers made to them. */
 function CandidateCommunications(props: CandidateCommunicationsProps): ReactElement {
   const [tab, setTab] = useState<CommsTab>(props.initialTab ?? 'emails')
+  // Writing an email brings the Emails tab forward.
+  const draftKey = props.draft ? `draft:${props.draft.replyTo ?? ''}` : null
+  const [seenDraft, setSeenDraft] = useState(draftKey)
+  if (draftKey !== seenDraft) {
+    setSeenDraft(draftKey)
+    if (draftKey) setTab('emails')
+  }
   const emails = useApplicationEmails(props.jobId, props.appId)
   const interviews = useApplicationInterviews(props.jobId, props.appId)
   const offers = useApplicationOffers(props.jobId, props.appId)
@@ -68,27 +106,18 @@ function CandidateCommunications(props: CandidateCommunicationsProps): ReactElem
 
   return (
     <div className="flex flex-col gap-[20px]">
-      <div
-        role="tablist"
+      {/* Figma 10670:730682: a Segmented Control, two options with Toggle On. */}
+      <SegmentedControl
         aria-label="Communications"
-        className="flex w-fit gap-[2px] rounded-sm-7 bg-bg-transparent-light p-[2px]"
-      >
-        {SUB_TABS.map((item) => (
-          <button
-            key={item.key}
-            type="button"
-            role="tab"
-            aria-selected={tab === item.key}
-            onClick={() => setTab(item.key)}
-            className={`rounded-sm-6 px-[10px] py-[3px] text-body-s leading-19_5 transition-colors ${tab === item.key ? 'bg-bg-primary font-medium text-text-primary shadow-sm' : 'text-text-secondary hover:text-text-primary'}`}
-          >
-            {item.label}
-            {counts[item.key] > 0 ? (
-              <span className="ml-[4px] text-text-secondary">{counts[item.key]}</span>
-            ) : null}
-          </button>
-        ))}
-      </div>
+        className="w-fit"
+        options={SUB_TABS.map((item) => ({
+          key: item.key,
+          label: item.label,
+          count: counts[item.key] > 0 ? counts[item.key] : undefined,
+        }))}
+        value={tab}
+        onValueChange={setTab}
+      />
       {tab === 'emails' ? (
         <EmailsPane {...props} messages={emails.data} failed={emails.isError} />
       ) : tab === 'events' ? (
@@ -100,6 +129,10 @@ function CandidateCommunications(props: CandidateCommunicationsProps): ReactElem
   )
 }
 
+/**
+ * Figma's first-time states (10670:730684, 10670:730763): a 24px icon, the
+ * title and a line in text/secondary, and a small blue Secondary button.
+ */
 function Empty({
   icon,
   title,
@@ -112,12 +145,14 @@ function Empty({
   action?: ReactElement
 }): ReactElement {
   return (
-    <div className="flex flex-col items-center gap-[6px] py-[48px] text-center">
-      <span className="text-text-secondary">
-        <DashboardIcon name={icon} size={22} />
+    <div className="flex min-h-[424px] flex-col items-center justify-center gap-[12px]">
+      <span className="inline-flex size-[24px] items-center justify-center text-text-secondary">
+        <DashboardIcon name={icon} size={24} />
       </span>
-      <p className="text-body-s font-medium text-text-secondary">{title}</p>
-      <p className="text-body-xs text-text-secondary">{text}</p>
+      <div className="flex w-full flex-col items-center gap-[10px] p-[10px] text-center text-text-secondary">
+        <p className="text-body-s leading-19_5 font-medium">{title}</p>
+        <p className="text-body-xs leading-19_2">{text}</p>
+      </div>
       {action}
     </div>
   )
@@ -131,12 +166,191 @@ function Failed({ what }: { what: string }): ReactElement {
   )
 }
 
+/**
+ * Figma's Status (Small) for where an email is: Neutral with check-circle for
+ * a sent one ("Delivered" in Figma; the API only knows it was sent) and Error
+ * for one that failed. The clock and the cross are the code's own.
+ */
+const STATUS_FOR = {
+  ok: { kind: 'neutral', icon: 'check-circle-solid' },
+  wait: { kind: 'neutral', icon: 'clock-solid' },
+  bad: { kind: 'error', icon: undefined },
+  off: { kind: 'neutral', icon: 'x-circle-solid' },
+} as const
+
+/**
+ * One email in a thread (Figma: Email, 10102:668017). Closed it is the
+ * header; open it shows the message, its files and what to do next. The
+ * fill shows on hover (Figma's Hover state).
+ */
+function EmailItem({
+  message,
+  open,
+  onToggle,
+  candidateName,
+  canAct,
+  replying,
+  onReply,
+  onSchedule,
+  onCancel,
+  cancelling,
+}: {
+  message: Message
+  open: boolean
+  onToggle: () => void
+  candidateName: string
+  canAct: boolean
+  replying: boolean
+  onReply: () => void
+  onSchedule: () => void
+  onCancel: () => void
+  cancelling: boolean
+}): ReactElement {
+  const me = useHiringMe()
+  const people = usePeople()
+  const sender = people.data?.find((person) => person.id === message.senderId)
+  const mine = message.senderId === '' || message.senderId === me.data?.user_id
+  const person = {
+    name: mine ? 'You' : sender?.name || 'Someone on your team',
+    colour: sender?.colour ?? colourFor(message.senderId || 'you'),
+    avatarUrl: sender?.avatarUrl,
+  }
+  const state = messageState(message)
+  const status = STATUS_FOR[state.tone]
+  const when =
+    message.status === 'scheduled'
+      ? `Goes ${formatDateTime(message.scheduledAt)}`
+      : formatDateTime(message.sentAt || message.createdAt)
+
+  return (
+    <li className="flex flex-col gap-[20px] rounded-lg-10 p-[12px] transition-colors duration-100 ease-figma-in hover:bg-bg-transparent-lighter">
+      <div className="flex w-full items-center gap-[10px]">
+        <PersonAvatar person={person} size={32} circular />
+        <div className="flex min-w-0 flex-1 flex-col justify-center gap-[2px] pt-[2px]">
+          <p className="flex min-h-[14px] items-center gap-[8px] text-body-s leading-19_5 font-semibold text-text-primary">
+            {person.name}
+          </p>
+          <div className="flex min-w-0 items-center gap-[4px] whitespace-nowrap">
+            <span className="text-body-xs leading-19_2 font-medium text-text-tertiary">To:</span>
+            <span className="flex min-h-[20px] min-w-0 items-center gap-[4px]">
+              <span className="truncate text-body-s leading-19_5 text-text-secondary">
+                {candidateName}
+              </span>
+              <span className="text-body-s leading-19_5 text-text-light">·</span>
+              <span className="truncate text-body-xs leading-19_2 text-text-light">{when}</span>
+            </span>
+            <Status status={status.kind} size="small" icon={status.icon}>
+              {state.label}
+            </Status>
+          </div>
+        </div>
+        <IconButton
+          variant="tertiary"
+          size="md"
+          aria-label={open ? `Close ${message.subject}` : `Open ${message.subject}`}
+          aria-expanded={open}
+          onClick={onToggle}
+          icon={<DashboardIcon name={open ? 'chev-down-solid' : 'chev-right-solid'} size={14} />}
+        />
+      </div>
+      {open ? (
+        <>
+          <div className="flex w-full flex-col items-center gap-[18px]">
+            <p className="w-full px-[2px] text-body-s leading-19_5 whitespace-pre-wrap text-text-primary">
+              {message.body}
+            </p>
+            {message.error ? (
+              <p className="w-full px-[2px] text-body-xs text-text-error">{message.error}</p>
+            ) : null}
+            {message.attachments.length > 0 ? (
+              // Not in the API yet: downloading a sent file (Figma has a download button).
+              <ul
+                aria-label="Attachments"
+                className="flex w-full flex-wrap items-center gap-[4px] py-[6px] pr-[16px] pl-[2px]"
+              >
+                {message.attachments.map((file) => (
+                  <li key={file.id} title={formatFileSize(file.sizeBytes)}>
+                    <FileUploadedItem fileName={file.filename} fileType={attachmentFormat(file)} />
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+          {canAct ? (
+            // Figma also has Forward and Add to Task, which the API can't do yet.
+            <div className="flex items-start gap-[7px] pt-[10px]">
+              <TextButton
+                size="md"
+                bold
+                wrapped
+                underline="never"
+                iconLeft={<DashboardIcon name="arrow-uturn-left-solid" size={11} />}
+                disabled={replying}
+                onClick={onReply}
+              >
+                Reply
+              </TextButton>
+              <Divider orientation="vertical" />
+              <TextButton
+                size="md"
+                bold
+                wrapped
+                underline="never"
+                iconLeft={<DashboardIcon name="calendar-solid" size={11} />}
+                onClick={onSchedule}
+              >
+                Create an event
+              </TextButton>
+              {message.status === 'scheduled' ? (
+                // Not in Figma: a scheduled email can still be stopped.
+                <TextButton
+                  size="md"
+                  bold
+                  wrapped
+                  underline="never"
+                  disabled={cancelling}
+                  onClick={onCancel}
+                >
+                  Cancel this email
+                </TextButton>
+              ) : null}
+            </div>
+          ) : null}
+        </>
+      ) : null}
+    </li>
+  )
+}
+
+/** The newest email in a thread starts open; the others are a click away. */
+function useOpenEmails(): [
+  (thread: EmailThread, id: string) => boolean,
+  (id: string, open: boolean) => void,
+] {
+  const [toggled, setToggled] = useState<Record<string, boolean>>({})
+  return [
+    (thread, id) => toggled[id] ?? id === thread.messages[thread.messages.length - 1]?.id,
+    (id, open) => setToggled((current) => ({ ...current, [id]: open })),
+  ]
+}
+
+/**
+ * Figma's Emails tab (10670:730604): threads on the left, a 21px gutter with a
+ * hairline, and the open thread or the email being written on the right.
+ */
 function EmailsPane({
   jobId,
   appId,
+  candidateName,
   canAct,
+  draft,
+  withCcAndBcc,
   onCompose,
+  onCloseDraft,
+  onSent,
+  onSchedule,
   onNotify,
+  onToast,
   onError,
   messages,
   failed,
@@ -145,19 +359,31 @@ function EmailsPane({
   failed: boolean
 }): ReactElement {
   const cancel = useCancelApplicationEmail(jobId, appId)
-  const [openId, setOpenId] = useState<string | null>(null)
+  const [query, setQuery] = useState('')
+  const [selectedKey, setSelectedKey] = useState<string | null>(null)
+  const [poppedOut, setPoppedOut] = useState(false)
+  const [isOpen, setOpen] = useOpenEmails()
 
   if (failed) return <Failed what="the emails" />
   if (!messages) return <p className="text-body-s text-text-secondary">Loading…</p>
-  if (messages.length === 0) {
+
+  const threads = emailThreads(messages)
+  const writingNew = draft !== null && draft.replyTo === undefined
+  if (threads.length === 0 && !writingNew) {
     return (
       <Empty
         icon="envelope-solid"
         title="No emails yet"
-        text="Emails you send to this candidate show here."
+        text="Emails you send and receive will show here."
         action={
           canAct ? (
-            <Button variant="secondary" size="sm" onClick={onCompose}>
+            <Button
+              variant="secondary"
+              accent="blue"
+              size="sm"
+              iconSuffix={<DashboardIcon name="paper-airplane-solid" size={14} />}
+              onClick={() => onCompose()}
+            >
               Send email
             </Button>
           ) : undefined
@@ -166,85 +392,155 @@ function EmailsPane({
     )
   }
 
+  const needle = query.trim().toLowerCase()
+  const shown = needle
+    ? threads.filter(
+        (thread) =>
+          thread.subject.toLowerCase().includes(needle) ||
+          thread.messages.some((message) => message.body.toLowerCase().includes(needle)),
+      )
+    : threads
+  const selected = threads.find((thread) => thread.key === selectedKey) ?? threads[0]
+  const docked = writingNew && !poppedOut
+
+  function composer(surface: 'plain' | 'card', replyTo?: string): ReactNode {
+    return (
+      <EmailComposer
+        jobId={jobId}
+        appId={appId}
+        candidateName={candidateName}
+        withCcAndBcc={withCcAndBcc}
+        surface={surface}
+        replyTo={replyTo}
+        poppedOut={replyTo === undefined ? poppedOut : undefined}
+        onPopOut={replyTo === undefined && threads.length > 0 ? setPoppedOut : undefined}
+        onSent={(message) => {
+          setPoppedOut(false)
+          onSent(message)
+        }}
+        onDiscard={() => {
+          setPoppedOut(false)
+          onCloseDraft()
+        }}
+        onToast={onToast}
+      />
+    )
+  }
+
   return (
-    <div className="flex flex-col gap-[12px]">
-      {canAct ? (
-        <Button variant="secondary" size="sm" className="w-fit" onClick={onCompose}>
-          New email
-        </Button>
-      ) : null}
-      <ul className="flex flex-col divide-y divide-border-transparent-light rounded-lg-10 outline-[0.5px] -outline-offset-[0.5px] outline-border-transparent-medium">
-        {messages.map((message) => {
-          const state = messageState(message)
-          const open = openId === message.id
-          return (
-            <li key={message.id} className="flex flex-col gap-[8px] p-[12px]">
-              <button
-                type="button"
-                aria-expanded={open}
-                onClick={() => setOpenId(open ? null : message.id)}
-                className="flex items-center justify-between gap-[12px] text-left"
-              >
-                <span className="flex min-w-0 flex-col gap-[2px]">
-                  <span className="truncate text-body-s font-medium text-text-primary">
-                    {message.subject}
-                  </span>
-                  <span className="text-caption-m text-text-secondary">
-                    You ·{' '}
-                    {message.status === 'scheduled'
-                      ? `goes ${formatDateTime(message.scheduledAt)}`
-                      : formatDateTime(message.sentAt || message.createdAt)}
-                  </span>
-                </span>
-                <span className={`shrink-0 text-body-xs ${TONE_CLASS[state.tone]}`}>
-                  {state.label}
-                </span>
-              </button>
-              {open ? (
-                <div className="flex flex-col gap-[10px]">
-                  <p className="text-body-s leading-19_5 whitespace-pre-wrap text-text-primary">
-                    {message.body}
-                  </p>
-                  {message.attachments.length > 0 ? (
-                    <ul className="flex flex-wrap gap-[6px]">
-                      {message.attachments.map((file) => (
-                        <li
-                          key={file.id}
-                          className="inline-flex items-center gap-[4px] rounded-sm-7 bg-bg-transparent-light px-[8px] py-[3px] text-body-xs text-text-primary"
-                        >
-                          <DashboardIcon name="paper-clip-solid" size={10} />
-                          {file.filename}
-                          <span className="text-text-secondary">
-                            {formatFileSize(file.sizeBytes)}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : null}
-                  {message.error ? (
-                    <p className="text-body-xs text-text-error">{message.error}</p>
-                  ) : null}
-                  {message.status === 'scheduled' && canAct ? (
-                    <TextButton
-                      size="sm"
-                      disabled={cancel.isPending}
-                      onClick={() =>
-                        cancel.mutate(message.id, {
-                          onSuccess: () => onNotify('Scheduled email cancelled'),
-                          onError: onError,
-                        })
-                      }
-                    >
-                      Cancel this email
-                    </TextButton>
-                  ) : null}
-                </div>
-              ) : null}
-            </li>
-          )
-        })}
-      </ul>
+    <div className="flex min-h-[424px] w-full items-stretch">
+      <div className="flex w-[202px] shrink-0 flex-col gap-[16px]">
+        <TextInput
+          size="sm"
+          showPrefixIcon
+          prefixIcon={<DashboardIcon name="magnifying-glass-solid" size={12} />}
+          placeholder="Search"
+          aria-label="Search emails"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+        />
+        <div className="flex flex-col gap-[8px]">
+          <ul aria-label="Email threads" className="flex flex-col gap-[2px]">
+            {/* Figma draws the email being written as a loading row. */}
+            {writingNew ? (
+              <li aria-label="New mail">
+                <SidebarItem loading />
+              </li>
+            ) : null}
+            {shown.map((thread) => (
+              <li key={thread.key}>
+                <SidebarItem
+                  label={thread.subject || '(No subject)'}
+                  active={!docked && thread.key === selected?.key}
+                  onClick={() => {
+                    setSelectedKey(thread.key)
+                    // Not in Figma: the draft moves out of the way, so the thread shows.
+                    if (writingNew) setPoppedOut(true)
+                  }}
+                />
+              </li>
+            ))}
+            {needle && shown.length === 0 ? (
+              <li className="px-[8px] py-[4px] text-body-xs text-text-tertiary">No matches</li>
+            ) : null}
+          </ul>
+          {canAct ? (
+            <TextButton
+              size="sm"
+              wrapped
+              underline="never"
+              className="w-fit"
+              iconRight={<DashboardIcon name="plus-solid" size={10} />}
+              disabled={writingNew}
+              onClick={() => onCompose()}
+            >
+              New email
+            </TextButton>
+          ) : null}
+        </div>
+      </div>
+      <div className="flex w-[21px] shrink-0 justify-center">
+        <Divider orientation="vertical" width="hairline" />
+      </div>
+      <div className="relative min-w-0 flex-1">
+        {docked ? (
+          composer(threads.length > 0 ? 'card' : 'plain')
+        ) : selected ? (
+          <div className="flex flex-col gap-[10px] pt-[6px]">
+            <h3 className="px-[14px] py-[3px] text-body-s leading-19_5 font-semibold text-text-primary">
+              {selected.subject || '(No subject)'}
+            </h3>
+            <ul
+              aria-label={`Emails about ${selected.subject || 'no subject'}`}
+              className="flex flex-col gap-[10px]"
+            >
+              {selected.messages.map((message) => (
+                <EmailRow key={message.id}>
+                  <EmailItem
+                    message={message}
+                    open={isOpen(selected, message.id)}
+                    onToggle={() => setOpen(message.id, !isOpen(selected, message.id))}
+                    candidateName={candidateName}
+                    canAct={canAct}
+                    replying={draft?.replyTo === selected.subject}
+                    onReply={() => onCompose(selected.subject)}
+                    onSchedule={() => onSchedule()}
+                    cancelling={cancel.isPending}
+                    onCancel={() =>
+                      cancel.mutate(message.id, {
+                        onSuccess: () => onNotify('Scheduled email cancelled'),
+                        onError,
+                      })
+                    }
+                  />
+                </EmailRow>
+              ))}
+            </ul>
+            {draft?.replyTo !== undefined && draft.replyTo === selected.subject
+              ? composer('card', selected.subject)
+              : null}
+          </div>
+        ) : null}
+        {writingNew && poppedOut ? (
+          // Figma's Pop-out (10670:731627): 544px, over the thread, 21px down.
+          <div className="absolute top-[21px] right-0 z-10 w-[544px] max-w-full">
+            {composer('card')}
+          </div>
+        ) : null}
+      </div>
     </div>
+  )
+}
+
+/** A hairline above each email, as Figma's thread has (10670:731052). */
+function EmailRow({ children }: { children: ReactNode }): ReactElement {
+  return (
+    <>
+      <li aria-hidden="true" className="flex">
+        <Divider width="hairline" />
+      </li>
+      {children}
+    </>
   )
 }
 
@@ -270,13 +566,13 @@ function EventsPane({
   if (items.length === 0) {
     return (
       <Empty
-        icon="calendar-solid"
-        title="No events yet"
-        text="Interviews you schedule with this candidate show here."
+        icon="calendar-days-solid"
+        title="No event yet"
+        text="Schedule calls and interview will show here."
         action={
           canAct ? (
-            <Button variant="secondary" size="sm" onClick={() => onSchedule()}>
-              Schedule interview
+            <Button variant="secondary" accent="blue" size="sm" onClick={() => onSchedule()}>
+              Create an event
             </Button>
           ) : undefined
         }

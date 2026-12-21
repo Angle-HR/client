@@ -45,10 +45,27 @@ let keptTags: string[] | null = null
 let interviews: unknown[] = []
 /** Added to every candidate's own record, e.g. links and answers. */
 let detailExtra: Record<string, unknown> = {}
+/**
+ * The person's mailbox (not in the API yet): null answers 404, as staging does,
+ * so nothing waits for a connection.
+ */
+let mailbox: Record<string, unknown> | null = null
+/** How connecting ends: connected, connected without the calendar, or refused. */
+let mailboxOutcome: 'ok' | 'partial' | 'fail' = 'ok'
+/** Every candidate's emails, as the API lists them. */
+let emails: unknown[] = []
+/** The workspace's email templates. */
+let templates: unknown[] = []
+/** The resume as the server read it (not in the API yet): null answers 404. */
+let parsedResume: Record<string, unknown> | null = null
+/** Added to the job, e.g. its skills. */
+let jobExtra: Record<string, unknown> = {}
 
 function reply(config: Call): unknown {
   const url = config.url
+  if (url === `/jobs/${JOB}`) return { ...(ROUTES[url] as object), ...jobExtra }
   if (url in ROUTES) return ROUTES[url]
+  if (url.endsWith('/parsed-resume')) return parsedResume
   if (config.method === 'put' && url.endsWith('/tags')) {
     const sent = sentJson<{ tag_ids: string[] }>(config).tag_ids
     const known = ROUTES['/hiring/tags'] as Array<{ id: string }>
@@ -63,6 +80,15 @@ function reply(config: Call): unknown {
   if (one) return { ...one, can_decide: true, tags: [], ...detailExtra }
   if (url.endsWith('/activity')) return { items: [] }
   if (url.endsWith('/interviews')) return interviews
+  if (url.endsWith('/emails')) {
+    if (config.method !== 'post') return emails
+    const sent = sentJson<{ subject: string; body: string }>(config)
+    return { id: 'm-new', ...sent, status: 'sent', sent_at: '2026-12-21T09:00:00Z' }
+  }
+  if (url === '/hiring/email-templates') {
+    if (config.method !== 'post') return templates
+    return { id: 'et-new', ...sentJson<Record<string, unknown>>(config) }
+  }
   return []
 }
 
@@ -109,6 +135,12 @@ async function openCandidate(name: string): Promise<HTMLElement> {
   return screen.findByRole('dialog', { name })
 }
 
+/** Writes in the message, which is an editable box with variables as chips. */
+function typeMessage(box: HTMLElement, text: string): void {
+  box.textContent = text
+  fireEvent.input(box)
+}
+
 function press(key: string, options: KeyboardEventInit = {}): void {
   fireEvent.keyDown(document.activeElement ?? document.body, { key, ...options })
 }
@@ -119,6 +151,12 @@ beforeEach(() => {
   keptTags = null
   interviews = []
   detailExtra = {}
+  mailbox = null
+  mailboxOutcome = 'ok'
+  emails = []
+  templates = []
+  parsedResume = null
+  jobExtra = {}
   window.localStorage.clear()
   fail = null
   waiting = []
@@ -128,6 +166,27 @@ beforeEach(() => {
     const held = write ? hold : holdRead
     if (held?.test(url)) await new Promise<void>((go) => waiting.push({ url, go }))
     if (write && fail?.test(url)) return json({ error: { message: 'Server error' } }, 500)
+    if (url.endsWith('/parsed-resume') && !parsedResume) {
+      return json({ error: { code: 'NOT_FOUND' } }, 404)
+    }
+    if (url === '/hiring/mailbox') {
+      if (request.method === 'get') {
+        return mailbox ? json({ data: mailbox }) : json({ error: { code: 'NOT_FOUND' } }, 404)
+      }
+      if (request.method === 'post') {
+        if (mailboxOutcome === 'fail') return json({ error: { message: 'Bad gateway' } }, 502)
+        const { provider } = sentJson<{ provider: string }>(request)
+        mailbox = {
+          provider,
+          email: 'me@example.com',
+          mail: true,
+          calendar: mailboxOutcome === 'ok',
+        }
+        return json({ data: mailbox })
+      }
+      mailbox = { provider: '', email: '', mail: false, calendar: false }
+      return json({ data: {} })
+    }
     return json({ data: reply(request) })
   })
 })
@@ -358,10 +417,54 @@ describe('changes show before the server answers', () => {
     holdRead = new RegExp(`/jobs/${JOB}/applications$`)
     fireEvent.click(screen.getByRole('button', { name: 'Move to' }))
     fireEvent.click(await screen.findByRole('option', { name: /Shortlisted/ }))
-    expect(await screen.findByText('Anna moved to Shortlisted')).toBeInTheDocument()
+    expect(await screen.findByText('Anna → Shortlisted')).toBeInTheDocument()
     // The lists are still reloading.
     expect(waiting.length).toBeGreaterThan(0)
     await release()
+  })
+
+  it('a move offers Undo when the stage it left can be gone back to, and Undo moves them back', async () => {
+    const stages = ROUTES[`/jobs/${JOB}/stages`] as unknown[]
+    stages.push({ id: 's3', key: 'interview', name: 'Interview', kind: 'interview' })
+    ROWS[1]!.stage_id = 's2'
+    try {
+      renderPage()
+      const panel = await openCandidate('Ben Cole')
+      await waitFor(() => expect(panel).toHaveTextContent('in Shortlisted Stage'))
+      fireEvent.click(screen.getByRole('button', { name: 'Move to' }))
+      fireEvent.click(await screen.findByRole('option', { name: /Interview/ }))
+      expect(await screen.findByText('Ben → Interview')).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+      expect(await screen.findByText('Ben → Shortlisted')).toBeInTheDocument()
+      const moves = calls.filter(
+        (call) => call.method !== 'get' && call.url === `/jobs/${JOB}/applications/a2/stage`,
+      )
+      expect(moves.map((call) => sentJson<{ stage_id: string }>(call).stage_id)).toEqual([
+        's3',
+        's2',
+      ])
+    } finally {
+      stages.pop()
+      ROWS[1]!.stage_id = 's1'
+    }
+  })
+
+  it('a move out of Applied has no Undo: Move to cannot go back there', async () => {
+    renderPage()
+    const panel = await openCandidate('Anna Bell')
+    await waitFor(() => expect(panel).toHaveTextContent('in Applied Stage'))
+    fireEvent.click(screen.getByRole('button', { name: 'Move to' }))
+    fireEvent.click(await screen.findByRole('option', { name: /Shortlisted/ }))
+    expect(await screen.findByText('Anna → Shortlisted')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
+  })
+
+  it('says “Following Anna” once the server takes the Follow', async () => {
+    renderPage()
+    await openCandidate('Anna Bell')
+    const [star] = await screen.findAllByRole('button', { name: 'Follow' })
+    fireEvent.click(star!)
+    expect(await screen.findByText('Following Anna')).toBeInTheDocument()
   })
 
   it('a Follow the server refuses goes back, and says so', async () => {
@@ -676,9 +779,470 @@ describe('candidate panel: laid out as Figma 10670:729527', () => {
     renderPage()
     const panel = await openCandidate('Anna Bell')
     fireEvent.click(await within(panel).findByRole('button', { name: 'anna@example.com' }))
+    // Figma 10670:730604: email is written in Communications → Emails, not a dialog.
+    expect(await within(panel).findByRole('region', { name: 'New mail' })).toBeInTheDocument()
+    expect(within(panel).getByRole('tab', { name: /Communications/ })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
+    expect(within(panel).getByRole('radio', { name: /Emails/ })).toBeChecked()
+  })
+})
+
+describe('contact details: Copy on hover (Figma List Item/Button 2336:64713)', () => {
+  it('copies the phone, email and website, and says so', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    detailExtra = {
+      links: [{ type: 'website', url: 'https://anna.dev' }],
+      answers: [
+        {
+          question_id: 'q-phone',
+          label: 'Phone',
+          section: 'profile',
+          type: 'phone_number',
+          value: '+44 7700 900000',
+        },
+      ],
+    }
+    renderPage()
+    const panel = await openCandidate('Anna Bell')
+    // The rows still open what they did: a call, the composer, the site.
+    expect(await within(panel).findByRole('link', { name: '+44 7700 900000' })).toHaveAttribute(
+      'href',
+      'tel:+447700900000',
+    )
+    expect(within(panel).getByRole('button', { name: 'anna@example.com' })).toBeInTheDocument()
+
+    // No tooltip on the Copy buttons: their tip stuck out past the panel and
+    // made it scroll sideways.
+    const copy = within(panel).getByRole('button', { name: 'Copy email address' })
+    expect(copy.querySelector('[role="tooltip"]')).toBeNull()
+    fireEvent.click(copy)
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith('anna@example.com'))
+    expect(await screen.findByText('Email address copied')).toBeInTheDocument()
+    // Copying doesn't also open the composer under it.
+    expect(within(panel).queryByRole('region', { name: 'New mail' })).toBeNull()
+
+    fireEvent.click(within(panel).getByRole('button', { name: 'Copy phone number' }))
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith('+44 7700 900000'))
+    fireEvent.click(within(panel).getByRole('button', { name: 'Copy link' }))
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith('https://anna.dev'))
+  })
+})
+
+describe('candidate panel while scrolled (Figma 10670:730369)', () => {
+  it('shows the name in the action bar once it has scrolled away', async () => {
+    const observers: Array<{ callback: IntersectionObserverCallback; targets: Element[] }> = []
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        targets: Element[] = []
+        constructor(public callback: IntersectionObserverCallback) {
+          observers.push(this)
+        }
+        observe(target: Element): void {
+          this.targets.push(target)
+        }
+        unobserve(): void {}
+        disconnect(): void {}
+        takeRecords(): IntersectionObserverEntry[] {
+          return []
+        }
+      },
+    )
+    renderPage()
+    const panel = await openCandidate('Anna Bell')
+    expect(within(panel).queryByTestId('panel-bar-name')).toBeNull()
+    const watcher = observers.find((item) => item.targets.some((t) => t.tagName === 'H2'))!
+    const scrolled = (top: number, isIntersecting: boolean) =>
+      act(() =>
+        watcher.callback(
+          [
+            {
+              isIntersecting,
+              boundingClientRect: { top } as DOMRectReadOnly,
+              rootBounds: { top: 100 } as DOMRectReadOnly,
+            } as IntersectionObserverEntry,
+          ],
+          {} as IntersectionObserver,
+        ),
+      )
+    scrolled(40, false)
+    expect(within(panel).getByTestId('panel-bar-name')).toHaveTextContent('Anna Bell')
+    scrolled(140, true)
+    expect(within(panel).queryByTestId('panel-bar-name')).toBeNull()
+  })
+})
+
+describe('the Parsed resume (Figma 10670:730212, mocked: not in the API yet)', () => {
+  const pdf = { files: [{ id: 'f1', filename: 'CV.pdf', content_type: 'application/pdf' }] }
+
+  async function openParsed(): Promise<HTMLElement> {
+    renderPage()
+    const panel = await openCandidate('Anna Bell')
+    fireEvent.click(await within(panel).findByRole('radio', { name: 'Parsed' }))
+    return panel
+  }
+
+  it('reads out the summary, roles, tenure, education and skills', async () => {
+    detailExtra = pdf
+    jobExtra = { skills: [{ name: 'Prototyping' }, { name: 'user research' }, { name: 'SQL' }] }
+    parsedResume = {
+      summary: 'Product designer who likes research.',
+      experience: [
+        {
+          title: 'Product Designer',
+          company: 'Ingoude Company',
+          company_url: 'https://ingoude.example.test',
+          start: '2022-01',
+          end: '2024-06',
+          highlights: ['Designed things', 'Ran tests'],
+        },
+        { title: 'UI/UX Designer', company: 'Paucek & Lage', start: '2020-01', end: '2022-01' },
+      ],
+      education: [
+        {
+          degree: 'Bachelor of Design',
+          school: 'Really Great College',
+          start_year: 2016,
+          end_year: 2020,
+          details: ['Grade: 4.5/5'],
+        },
+      ],
+      skills: ['Creative', 'User research', 'Prototyping', 'A', 'B', 'C', 'D', 'E', 'F'],
+      languages: ['English'],
+    }
+    const panel = await openParsed()
+    expect(await within(panel).findByText('Product designer who likes research.')).toBeVisible()
+    expect(within(panel).getByText('Jan 2022 - Jun 2024 (2 years 5 months)')).toBeInTheDocument()
+    expect(within(panel).getByRole('link', { name: 'Ingoude Company' })).toHaveAttribute(
+      'href',
+      'https://ingoude.example.test',
+    )
+    // Without a link the place is plain text.
+    expect(within(panel).getByText('Paucek & Lage').closest('a, button')).toBeNull()
+    // Two roles of 29 and 24 months, back to back.
+    expect(within(panel).getByText('Average tenure').nextElementSibling).toHaveTextContent(
+      '2 yrs 3 mos',
+    )
+    expect(within(panel).getByText('Current tenure').nextElementSibling).toHaveTextContent('—')
+    expect(within(panel).getByText('Total experience').nextElementSibling).toHaveTextContent(
+      '4 yrs 5 mos',
+    )
+    expect(within(panel).getByText('2016 - 2020')).toBeInTheDocument()
+    expect(within(panel).getByText('Grade: 4.5/5')).toBeInTheDocument()
+    expect(within(panel).getByText('(2 of 3 job Keyword matched)')).toBeInTheDocument()
+    expect(within(panel).getByLabelText('User research, matches the job')).toBeInTheDocument()
+    expect(within(panel).queryByLabelText('Creative, matches the job')).toBeNull()
+    // Seven show; the rest wait behind "+2 more…".
+    expect(within(panel).queryByText('E')).toBeNull()
+    fireEvent.click(within(panel).getByRole('button', { name: '+2 more…' }))
+    expect(within(panel).getByText('F')).toBeInTheDocument()
+    expect(within(panel).getByText('(1)')).toBeInTheDocument()
+  })
+
+  it("says there's no parsed version where the API has none", async () => {
+    detailExtra = pdf
+    const panel = await openParsed()
     expect(
-      await screen.findByRole('dialog', { name: /send mail to anna bell/i }),
+      await within(panel).findByText("There's no parsed version of this resume yet."),
     ).toBeInTheDocument()
+  })
+})
+
+describe('the Emails tab (Figma 10670:730604)', () => {
+  const email = (id: string, subject: string, sentAt: string, extra = {}) => ({
+    id,
+    subject,
+    body: `Body of ${id}`,
+    status: 'sent',
+    sender_id: 'u1',
+    sent_at: sentAt,
+    created_at: sentAt,
+    attachments: [],
+    ...extra,
+  })
+
+  async function openEmails(): Promise<HTMLElement> {
+    const panel = await openCandidate('Anna Bell')
+    fireEvent.click(within(panel).getByRole('tab', { name: /Communications/ }))
+    return panel
+  }
+
+  it("starts with Figma's first-time state, and Send email writes in the tab", async () => {
+    renderPage()
+    const panel = await openEmails()
+    expect(await within(panel).findByText('No emails yet')).toBeInTheDocument()
+    expect(
+      within(panel).getByText('Emails you send and receive will show here.'),
+    ).toBeInTheDocument()
+    fireEvent.click(within(panel).getByRole('button', { name: 'Send email' }))
+    const composer = await within(panel).findByRole('region', { name: 'New mail' })
+    // The email being written is a loading row in the thread list, as Figma draws it.
+    expect(within(panel).getByRole('listitem', { name: 'New mail' })).toBeInTheDocument()
+    expect(within(composer).getByText('Anna Bell')).toBeInTheDocument()
+  })
+
+  it('sends what is written and closes the draft', async () => {
+    renderPage()
+    const panel = await openEmails()
+    fireEvent.click(await within(panel).findByRole('button', { name: 'Send email' }))
+    const composer = await within(panel).findByRole('region', { name: 'New mail' })
+    const send = within(composer).getByRole('button', { name: 'Send' })
+    expect(send).toBeDisabled()
+    fireEvent.change(within(composer).getByRole('textbox', { name: 'Subject' }), {
+      target: { value: 'Hello' },
+    })
+    typeMessage(within(composer).getByRole('textbox', { name: 'Message' }), 'Hi Anna')
+    fireEvent.click(send)
+    expect(await screen.findByText('Email to Anna Bell is on its way')).toBeInTheDocument()
+    const posted = calls.find((call) => call.method === 'post' && call.url.endsWith('/emails'))
+    expect(sentJson(posted!)).toEqual({ subject: 'Hello', body: 'Hi Anna' })
+    await waitFor(() =>
+      expect(within(panel).queryByRole('region', { name: 'New mail' })).toBeNull(),
+    )
+  })
+
+  it('starts from one of the first four templates, with an Undo', async () => {
+    templates = [
+      {
+        id: 'et1',
+        name: 'Interview invite',
+        subject: 'Interview for {{job_title}}',
+        body: 'Hi {{first_name}}',
+      },
+    ]
+    renderPage()
+    const panel = await openEmails()
+    fireEvent.click(await within(panel).findByRole('button', { name: 'Send email' }))
+    const composer = await within(panel).findByRole('region', { name: 'New mail' })
+    fireEvent.click(await within(composer).findByRole('button', { name: 'Interview invite' }))
+    // The subject is a plain field: what is known is filled in.
+    expect(within(composer).getByRole('textbox', { name: 'Subject' })).toHaveValue(
+      'Interview for Designer',
+    )
+    // The message keeps the variable, drawn as Figma's Resolved chip.
+    const message = within(composer).getByRole('textbox', { name: 'Message' })
+    expect(message).toHaveTextContent('Hi Anna')
+    expect(message.querySelector('[data-token="{{first_name}}"]')).toHaveAttribute(
+      'data-status',
+      'resolved',
+    )
+    expect(await screen.findByText('Template applied')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    await waitFor(() => expect(message).toHaveTextContent(''))
+    expect(within(composer).getByRole('textbox', { name: 'Subject' })).toHaveValue('')
+  })
+
+  it('stops sending until a variable that needs input has one (Figma 10670:731847)', async () => {
+    templates = [
+      {
+        id: 'et1',
+        name: 'Interview invite',
+        subject: 'Interview',
+        body: 'Hi {{first_name}}, pick a time: {{booking_link}}\n{{sender_title}}',
+      },
+    ]
+    renderPage()
+    const panel = await openEmails()
+    fireEvent.click(await within(panel).findByRole('button', { name: 'Send email' }))
+    const composer = await within(panel).findByRole('region', { name: 'New mail' })
+    fireEvent.click(await within(composer).findByRole('button', { name: 'Interview invite' }))
+    const send = within(composer).getByRole('button', { name: 'Send' })
+    expect(send).toBeDisabled()
+    expect(within(composer).getByRole('alert')).toHaveTextContent(
+      'Add a booking link so the candidate can pick a time.',
+    )
+
+    const message = within(composer).getByRole('textbox', { name: 'Message' })
+    const chip = message.querySelector<HTMLElement>('[data-token="{{booking_link}}"]')!
+    expect(chip).toHaveAttribute('data-status', 'input')
+    fireEvent.click(chip)
+    const popover = await screen.findByRole('dialog', { name: 'Add input for booking_link' })
+    fireEvent.change(within(popover).getByRole('textbox', { name: 'Add input' }), {
+      target: { value: 'https://cal.com/anna' },
+    })
+    fireEvent.click(within(popover).getByRole('button', { name: 'Save' }))
+
+    // What is left is the sender's job title, which is just left out.
+    await waitFor(() => expect(send).toBeEnabled())
+    expect(within(composer).getByRole('status')).toHaveTextContent(
+      'Your job title is missing. It will be left out.',
+    )
+    fireEvent.click(send)
+    await screen.findByText('Email to Anna Bell is on its way')
+    const posted = calls.find((call) => call.method === 'post' && call.url.endsWith('/emails'))
+    expect(sentJson(posted!)).toEqual({
+      subject: 'Interview',
+      body: 'Hi Anna, pick a time: https://cal.com/anna',
+      template_id: 'et1',
+    })
+  })
+
+  it("asks for a template's name and stages before saving it (Figma 10670:733053)", async () => {
+    renderPage()
+    const panel = await openEmails()
+    fireEvent.click(await within(panel).findByRole('button', { name: 'Send email' }))
+    const composer = await within(panel).findByRole('region', { name: 'New mail' })
+    typeMessage(within(composer).getByRole('textbox', { name: 'Message' }), 'Hello there')
+    fireEvent.click(within(composer).getByRole('button', { name: 'Templates' }))
+    fireEvent.click(await screen.findByRole('option', { name: /Save as template/ }))
+    const dialog = await screen.findByRole('dialog', { name: 'Save as template' })
+    expect(
+      within(dialog).getByText('Saves subject and body. Signature isn’t included.'),
+    ).toBeVisible()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save template' }))
+    expect(within(dialog).getByText('Enter a template name')).toBeInTheDocument()
+    expect(within(dialog).getByText('Select stages where this template can be used')).toBeVisible()
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Template name' }), {
+      target: { value: 'x'.repeat(51) },
+    })
+    expect(within(dialog).getByText('Character limit exceeded')).toBeInTheDocument()
+
+    // Leaving with something filled in asks first.
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    const discard = await screen.findByRole('dialog', { name: 'Discard template?' })
+    fireEvent.click(within(discard).getByRole('button', { name: 'Discard' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: /template/i })).toBeNull())
+    expect(
+      calls.some((call) => call.method === 'post' && call.url === '/hiring/email-templates'),
+    ).toBe(false)
+  })
+
+  it('lists one thread per subject, newest first, with its newest email open', async () => {
+    emails = [
+      email('m1', 'Follow up mail', '2026-12-01T09:00:00Z'),
+      email('m2', 'Case study update', '2026-12-02T09:00:00Z'),
+      email('m3', 'Re: Follow up mail', '2026-12-03T09:00:00Z'),
+    ]
+    renderPage()
+    const panel = await openEmails()
+    const list = await within(panel).findByRole('list', { name: 'Email threads' })
+    expect(
+      within(list)
+        .getAllByRole('button')
+        .map((item) => item.textContent),
+    ).toEqual(['Follow up mail', 'Case study update'])
+    const thread = within(panel).getByRole('list', { name: 'Emails about Follow up mail' })
+    expect(within(thread).getByText('Body of m3')).toBeInTheDocument()
+    expect(within(thread).queryByText('Body of m1')).toBeNull()
+    fireEvent.click(within(list).getByRole('button', { name: 'Case study update' }))
+    expect(within(panel).getByText('Body of m2')).toBeInTheDocument()
+  })
+
+  it('replies under the thread with "Re:" and no subject field', async () => {
+    emails = [email('m1', 'Follow up mail', '2026-12-01T09:00:00Z')]
+    renderPage()
+    const panel = await openEmails()
+    fireEvent.click(await within(panel).findByRole('button', { name: 'Reply' }))
+    const composer = await within(panel).findByRole('region', { name: 'Reply' })
+    expect(within(composer).queryByRole('textbox', { name: 'Subject' })).toBeNull()
+    typeMessage(within(composer).getByRole('textbox', { name: 'Message' }), 'Thanks')
+    fireEvent.click(within(composer).getByRole('button', { name: 'Send' }))
+    await screen.findByText('Email to Anna Bell is on its way')
+    const posted = calls.find((call) => call.method === 'post' && call.url.endsWith('/emails'))
+    expect(sentJson(posted!)).toEqual({ subject: 'Re: Follow up mail', body: 'Thanks' })
+  })
+
+  it("shows a failed email as Figma's Error status", async () => {
+    emails = [email('m1', 'Follow up mail', '2026-12-01T09:00:00Z', { status: 'failed' })]
+    renderPage()
+    const panel = await openEmails()
+    expect(await within(panel).findByText('Could not be sent')).toBeInTheDocument()
+  })
+})
+
+describe('connecting a mailbox first (Figma 11311:249555, mocked: not in the API yet)', () => {
+  const notConnected = { provider: '', email: '', mail: false, calendar: false }
+
+  it('asks to connect before the first email, then opens the email with "Google connected"', async () => {
+    mailbox = { ...notConnected }
+    renderPage()
+    const panel = await openCandidate('Anna Bell')
+    fireEvent.click(await within(panel).findByRole('button', { name: 'Mail' }))
+    const connect = await screen.findByRole('dialog', { name: 'Connect email and calendar' })
+    expect(within(connect).getByText('OpenHR never read your inbox.')).toBeInTheDocument()
+    fireEvent.click(within(connect).getByRole('button', { name: 'Connect Google' }))
+
+    const composer = await within(panel).findByRole('region', { name: 'New mail' })
+    // Their own mailbox can copy people in (Figma's "with CC and Bcc").
+    expect(within(composer).getByRole('textbox', { name: 'Cc recipients' })).toBeInTheDocument()
+    expect(within(composer).getByRole('textbox', { name: 'Bcc recipients' })).toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: 'Connect email and calendar' })).toBeNull()
+    expect(await screen.findByText('Google connected')).toBeInTheDocument()
+    expect(screen.getByText('Connected as me@example.com')).toBeInTheDocument()
+    const posted = calls.find((call) => call.method === 'post' && call.url === '/hiring/mailbox')
+    expect(sentJson(posted!)).toEqual({ provider: 'google' })
+  })
+
+  it('keeps the dialog open to try again when the connection fails', async () => {
+    mailbox = { ...notConnected }
+    mailboxOutcome = 'fail'
+    renderPage()
+    const panel = await openCandidate('Anna Bell')
+    fireEvent.click(await within(panel).findByRole('button', { name: 'Mail' }))
+    const connect = await screen.findByRole('dialog', { name: 'Connect email and calendar' })
+    fireEvent.click(within(connect).getByRole('button', { name: 'Connect Microsoft' }))
+
+    expect(await screen.findByText('Couldn’t connect to Microsoft.')).toBeInTheDocument()
+    expect(
+      screen.getByText('Try again to email candidates and schedule interviews.'),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Connect email and calendar' })).toBeInTheDocument()
+  })
+
+  it('says when calendar access was not granted, with Undo and Try again', async () => {
+    mailbox = { ...notConnected }
+    mailboxOutcome = 'partial'
+    renderPage()
+    const panel = await openCandidate('Anna Bell')
+    fireEvent.click(await within(panel).findByRole('button', { name: 'Schedule event' }))
+    const connect = await screen.findByRole('dialog', { name: 'Connect email and calendar' })
+    fireEvent.click(within(connect).getByRole('button', { name: 'Connect Google' }))
+
+    expect(await screen.findByText('Calendar access wasn’t granted.')).toBeInTheDocument()
+    expect(screen.getByText('Reconnect to schedule interviews.')).toBeInTheDocument()
+    // No interview can be planned without the calendar, so nothing else opens.
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Connect email and calendar' })).toBeNull(),
+    )
+    mailboxOutcome = 'ok'
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByText('Google connected')).toBeInTheDocument()
+    expect(
+      calls.filter((call) => call.method === 'post' && call.url === '/hiring/mailbox'),
+    ).toHaveLength(2)
+  })
+
+  it('takes the connection back with Undo', async () => {
+    mailbox = { ...notConnected }
+    renderPage()
+    const panel = await openCandidate('Anna Bell')
+    fireEvent.click(await within(panel).findByRole('button', { name: 'Mail' }))
+    fireEvent.click(
+      within(await screen.findByRole('dialog', { name: 'Connect email and calendar' })).getByRole(
+        'button',
+        { name: 'Connect Google' },
+      ),
+    )
+    await screen.findByText('Google connected')
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    await waitFor(() =>
+      expect(calls.some((call) => call.method === 'delete' && call.url === '/hiring/mailbox')).toBe(
+        true,
+      ),
+    )
+  })
+
+  it('writes straight away where the API has no mailboxes yet (staging)', async () => {
+    renderPage()
+    const panel = await openCandidate('Anna Bell')
+    fireEvent.click(await within(panel).findByRole('button', { name: 'Mail' }))
+    const composer = await within(panel).findByRole('region', { name: 'New mail' })
+    expect(screen.queryByRole('dialog', { name: 'Connect email and calendar' })).toBeNull()
+    // Open HR's own sending has one recipient, so there is nobody to copy in.
+    expect(within(composer).queryByRole('textbox', { name: 'Cc recipients' })).toBeNull()
   })
 })
 
