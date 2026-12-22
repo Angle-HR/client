@@ -16,6 +16,9 @@ import {
   type TextareaHTMLAttributes,
 } from 'react'
 
+import { safeHtml } from '@/lib/safe-html'
+import { useSafeHtml } from '@/lib/use-safe-html'
+
 import { IconButton } from '../button/icon-button'
 import { MaskIcon } from '../icons/mask-icon'
 import { HIDE_NATIVE, Scrollbar } from '../list/scrollbar'
@@ -61,6 +64,11 @@ interface TextareaFieldProps extends Omit<TextareaHTMLAttributes<HTMLTextAreaEle
   richText?: boolean
   /** Toolbar buttons in place of the two lists, as in the Signatures dialog. Rich text only. */
   tools?: ReadonlyArray<ToolbarTool>
+  /**
+   * Cleans the HTML the field is given, which someone else may have saved. By
+   * default text and formatting stay (lib/safe-html.ts), and pictures don't.
+   */
+  cleanHtml?: (html: string) => string
   /** The tallest the whole field gets, in px, in place of the modal's 200. */
   maxHeight?: number
   'aria-invalid'?: boolean | 'true' | 'false'
@@ -195,6 +203,7 @@ const TextareaField = forwardRef<HTMLTextAreaElement, TextareaFieldProps>(functi
     action,
     richText = false,
     tools,
+    cleanHtml = safeHtml,
     maxHeight,
     editorHeight,
     disabled,
@@ -234,14 +243,17 @@ const TextareaField = forwardRef<HTMLTextAreaElement, TextareaFieldProps>(functi
   // The editor's HTML is written once on mount; React never re-renders it, or
   // the cursor would jump. A value set from outside (a reset, a template) is
   // written in here; one that only echoes what was typed is already there.
-  const [initialHtml] = useState(() => ({ __html: String(value ?? defaultValue ?? '') }))
+  // Either may be HTML saved by someone else, so it is cleaned first.
+  const [startHtml] = useState(() => String(value ?? defaultValue ?? ''))
+  const initialHtml = useSafeHtml(startHtml, cleanHtml)
   useEffect(() => {
     const editor = editorRef.current
     if (!editor || value === undefined || String(value) === editor.innerHTML) return
     // An empty rich-text editor keeps an empty paragraph to type into.
     if (isBlank(String(value)) && isBlank(editor.innerHTML)) return
-    editor.innerHTML = String(value)
-  }, [value])
+    const html = cleanHtml(String(value))
+    if (html !== editor.innerHTML) editor.innerHTML = html
+  }, [value, cleanHtml])
 
   // The toolbar shows the formats at the cursor, as the cursor moves.
   useEffect(() => {

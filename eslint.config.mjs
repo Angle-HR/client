@@ -30,6 +30,42 @@ const eslintConfig = defineConfig([
       ],
     },
   },
+  {
+    name: 'angle-hr/no-raw-html',
+    ignores: ['**/__tests__/**', '**/*.test.*'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...[
+          "JSXAttribute[name.name='dangerouslySetInnerHTML']",
+          "JSXAttribute[name.name='srcDoc']",
+          "Property[key.name='dangerouslySetInnerHTML']",
+          "Property[key.value='dangerouslySetInnerHTML']",
+          'AssignmentExpression[left.property.name=/^(inner|outer)HTML$/]',
+          'AssignmentExpression[left.property.value=/^(inner|outer)HTML$/]',
+          'CallExpression[callee.property.name=/^(insertAdjacentHTML|setHTMLUnsafe|createContextualFragment)$/]',
+          "CallExpression[callee.object.name='document'][callee.property.name=/^write(ln)?$/]",
+        ].map((selector) => ({
+          selector,
+          message: 'HTML can carry scripts. Show it with <SafeHtml> (components/safe-html.tsx).',
+        })),
+      ],
+    },
+  },
+  {
+    // The cleaner and its component, the editor (which cleans what it is given),
+    // signatures (cleaned by cleanSignature as they arrive), and two that insert only HTML from this repository.
+    name: 'angle-hr/raw-html-allowed',
+    files: [
+      'lib/safe-html.ts',
+      'components/safe-html.tsx',
+      'components/ui/textarea/textarea-field.tsx',
+      'components/applications/signatures/signature-view.tsx',
+      'app/layout.tsx',
+      'docs/components/example-frame.tsx',
+    ],
+    rules: { 'no-restricted-syntax': 'off' },
+  },
   eslintConfigPrettier,
   globalIgnores([
     '.next/**',

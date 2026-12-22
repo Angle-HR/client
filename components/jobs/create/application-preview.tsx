@@ -1,6 +1,7 @@
 'use client'
 
 import { QuestionControl } from '@/components/careers/question-field'
+import { SafeHtml } from '@/components/safe-html'
 import { Button, getInitials, Tabs } from '@/components/ui'
 
 import type { FormQuestion } from '@/lib/jobs/application-form'
@@ -136,10 +137,9 @@ function OverviewTab({ job }: { job: PreviewJob }): ReactElement {
       <h3 className="text-[12px] leading-[19.2px] font-semibold text-text-primary">
         About the job
       </h3>
-      {/* Job descriptions are written in the app's own rich text editor by the hiring team. */}
-      <div
+      <SafeHtml
         className="text-[11px] leading-[17px] text-text-secondary"
-        dangerouslySetInnerHTML={{ __html: job.descriptionHtml }}
+        html={job.descriptionHtml}
       />
       <Button type="button" variant="primary" accent="blue" size="md" className="w-full">
         Apply for the job
