@@ -1,4 +1,4 @@
-import { apiClient, sendRequest } from '@/config/api-client'
+import { apiClient, sendRequest, timeoutFor } from '@/config/api-client'
 
 import { apiStatus } from './api-error'
 import { applicationListParams, toApplicant, toApplicantDetail } from './applications/api'
@@ -16,6 +16,7 @@ import { toPublicOffer } from './applications/offers'
 import { toActivity, toNote, toReason, toStage, toTag } from './applications/pipeline'
 import { toParsedResume } from './applications/resume'
 import { toApplicationBody, toCareersJobPage, toUploadBody } from './careers/api'
+import { newRequest, repeatOf } from './careers/attempt'
 import { ENDPOINTS } from './endpoints'
 import { countsByStatus, jobListParams, toJob, toManager, toTemplate } from './jobs/api'
 
@@ -65,6 +66,7 @@ import type {
 import type { ApiParsedResume, ParsedResume } from './applications/resume'
 import type { ApiApplicationReceipt, ApiPublicJobData, ApiUploadTarget } from './careers/api-types'
 import type { ApplicationAnswers } from './careers/application'
+import type { ApplicationAttempt } from './careers/attempt'
 import type { CareersJob, CareersJobPage, CareersPage } from './careers/types'
 import type {
   ApiGate,
@@ -332,8 +334,8 @@ const requests = {
 
   /**
    * Sends a candidate's answers. Each picked file is sent to its own one-time
-   * URL first, and its token stands in for the file in the application. The
-   * idempotency key keeps a retry from filing the application twice.
+   * URL first, and its token stands in for the file in the application. Passing
+   * the same `attempt` again makes a retry the same request (careers/attempt.ts).
    */
   submitApplication: async (
     job: CareersJob,
@@ -341,35 +343,38 @@ const requests = {
     declaration: { country?: string; privacyAcknowledged: boolean; consent: boolean },
     source?: string,
     market?: string,
+    attempt: ApplicationAttempt = {},
   ): Promise<void> => {
-    const uploads: Record<string, string[]> = {}
-    for (const question of job.questions) {
-      const files = answers[question.key]
-      if (!Array.isArray(files) || !files.every((item): item is File => item instanceof File))
-        continue
-      const tokens: string[] = []
-      uploads[question.key] = tokens
-      for (const file of files) {
-        const { data } = await apiClient.post<ApiResponse<ApiUploadTarget>>(
-          ENDPOINTS.public.uploads(job.id),
-          toUploadBody(question, file),
-        )
-        const target = data.data
-        // Never send the file anywhere but where the API said.
-        if (!target.url) throw new Error('The upload target has no URL')
-        // The target is a pre-signed URL: it takes exactly the returned headers and no sign-in.
-        await sendRequest({
-          url: target.url,
-          method: target.method ?? 'PUT',
-          headers: target.headers,
-          body: file,
-        })
-        if (target.token) tokens.push(target.token)
+    const rest = { declaration, source, market }
+    let request = repeatOf(attempt, answers, rest)
+    if (!request) {
+      const uploads: Record<string, string[]> = {}
+      for (const question of job.questions) {
+        const files = answers[question.key]
+        if (!Array.isArray(files) || !files.every((item): item is File => item instanceof File))
+          continue
+        const tokens: string[] = []
+        uploads[question.key] = tokens
+        for (const file of files) {
+          const { data } = await apiClient.post<ApiResponse<ApiUploadTarget>>(
+            ENDPOINTS.public.uploads(job.id),
+            toUploadBody(question, file),
+          )
+          const target = data.data
+          // Never send the file anywhere but where the API said.
+          if (!target.url) throw new Error('The upload target has no URL')
+          // The target is a pre-signed URL: it takes exactly the returned headers and no sign-in.
+          await sendRequest({
+            url: target.url,
+            method: target.method ?? 'PUT',
+            headers: target.headers,
+            body: file,
+            timeout: timeoutFor(file),
+          })
+          if (target.token) tokens.push(target.token)
+        }
       }
-    }
-    await apiClient.post<ApiResponse<ApiApplicationReceipt>>(
-      ENDPOINTS.public.applications(job.id),
-      toApplicationBody({
+      const body = toApplicationBody({
         questions: job.questions,
         answers,
         uploads,
@@ -377,9 +382,20 @@ const requests = {
         market,
         source,
         ...declaration,
-      }),
-      { headers: { 'Idempotency-Key': crypto.randomUUID() } },
-    )
+      })
+      request = newRequest(attempt, answers, rest, body)
+    }
+    try {
+      await apiClient.post<ApiResponse<ApiApplicationReceipt>>(
+        ENDPOINTS.public.applications(job.id),
+        request.body,
+        { headers: { 'Idempotency-Key': request.key } },
+      )
+    } catch (error) {
+      // Refused for what it held, which can be a file ("upload it again"): send the files afresh.
+      if (apiStatus(error) === 400) attempt.last = undefined
+      throw error
+    }
   },
 
   /** One page of a job's applications, newest first, with the job's counts per status. */
