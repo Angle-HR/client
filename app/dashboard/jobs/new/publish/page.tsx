@@ -54,7 +54,8 @@ function PublishPage() {
     : '/dashboard/jobs/new/permissions'
 
   const job = useJob(jobId).data
-  const check = usePublishCheck(jobId).data
+  const checkQuery = usePublishCheck(jobId)
+  const check = checkQuery.data
   const gates = useComplianceGates(jobId).data ?? NO_GATES
   const confirmGate = useConfirmGate(jobId ?? '')
   const people = usePeople().data ?? NO_PEOPLE
@@ -137,6 +138,8 @@ function PublishPage() {
           <PublishStep
             backHref={backHref}
             view={view}
+            checking={!jobId || check ? undefined : checkQuery.isError ? 'failed' : 'loading'}
+            onRetryCheck={() => void checkQuery.refetch()}
             gates={
               <ComplianceGates
                 gates={gates}

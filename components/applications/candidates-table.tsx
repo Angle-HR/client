@@ -10,17 +10,11 @@ import { Checkbox, TableLeadCell, TableRow, TableTitle, Tag } from '@/components
 import { useLinkedScroll } from '@/components/ui/shared/use-linked-scroll'
 import { HoverTooltip } from '@/components/ui/tooltip'
 import { findStage } from '@/lib/applications/stages'
+import { formatDate } from '@/lib/dates'
 import { marketName } from '@/lib/markets'
 
 import type { Applicant } from '@/lib/applications/api'
 import type { PipelineStage } from '@/lib/applications/pipeline'
-
-const DATE = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
-
-function formatDate(value: string): string {
-  const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? '' : DATE.format(date)
-}
 
 const cellText = 'text-body-xs leading-19_2 font-medium text-text-secondary'
 

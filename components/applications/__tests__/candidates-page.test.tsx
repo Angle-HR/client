@@ -305,20 +305,20 @@ describe('Next up', () => {
     renderPage()
     const panel = await openCandidate('Anna Bell')
     const next = await within(panel).findByRole('button', {
-      name: 'Call on 12/12/99 at 11:00 - 11:30 AM.',
+      name: 'Call on 12 Dec 2099 at 11:00 – 11:30.',
     })
     // Figma: a 32px list item with the 14px calendar.
     expect(next).toHaveClass('h-[32px]', 'px-[6px]', 'gap-[8px]')
     expect(next.querySelector('[style*="calendar-solid"]')).not.toBeNull()
   })
 
-  it('keeps AM and PM on both ends when the call crosses noon, and names a video call', async () => {
+  it('writes a call across noon on the 24-hour clock, and names a video call', async () => {
     interviews = [interview({ kind: 'video', starts_at: at(12, 11, 45), ends_at: at(12, 12, 15) })]
     renderPage()
     const panel = await openCandidate('Anna Bell')
     expect(
       await within(panel).findByRole('button', {
-        name: 'Video call on 12/12/99 at 11:45 AM - 12:15 PM.',
+        name: 'Video call on 12 Dec 2099 at 11:45 – 12:15.',
       }),
     ).toBeInTheDocument()
   })
@@ -426,7 +426,7 @@ describe('changes show before the server answers', () => {
     holdRead = new RegExp(`/jobs/${JOB}/applications$`)
     fireEvent.click(screen.getByRole('button', { name: 'Move to' }))
     fireEvent.click(await screen.findByRole('option', { name: /Shortlisted/ }))
-    expect(await screen.findByText('Anna → Shortlisted')).toBeInTheDocument()
+    expect(await screen.findByText('Anna moved to Shortlisted')).toBeInTheDocument()
     // The lists are still reloading.
     expect(waiting.length).toBeGreaterThan(0)
     await release()
@@ -442,9 +442,9 @@ describe('changes show before the server answers', () => {
       await waitFor(() => expect(panel).toHaveTextContent('in Shortlisted Stage'))
       fireEvent.click(screen.getByRole('button', { name: 'Move to' }))
       fireEvent.click(await screen.findByRole('option', { name: /Interview/ }))
-      expect(await screen.findByText('Ben → Interview')).toBeInTheDocument()
+      expect(await screen.findByText('Ben moved to Interview')).toBeInTheDocument()
       fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
-      expect(await screen.findByText('Ben → Shortlisted')).toBeInTheDocument()
+      expect(await screen.findByText('Ben moved back to Shortlisted')).toBeInTheDocument()
       const moves = calls.filter(
         (call) => call.method !== 'get' && call.url === `/jobs/${JOB}/applications/a2/stage`,
       )
@@ -464,7 +464,7 @@ describe('changes show before the server answers', () => {
     await waitFor(() => expect(panel).toHaveTextContent('in Applied Stage'))
     fireEvent.click(screen.getByRole('button', { name: 'Move to' }))
     fireEvent.click(await screen.findByRole('option', { name: /Shortlisted/ }))
-    expect(await screen.findByText('Anna → Shortlisted')).toBeInTheDocument()
+    expect(await screen.findByText('Anna moved to Shortlisted')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
   })
 

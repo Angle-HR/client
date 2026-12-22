@@ -15,31 +15,13 @@ import { DashboardIcon } from '@/components/dashboard/nav-config'
 import { Divider, IconButton, ListItemButton, ListItemDefault, TextButton } from '@/components/ui'
 import { Status } from '@/components/ui/status'
 import { contactFromAnswers, type CandidateLink } from '@/lib/applications/contact'
+import { formatDate, formatDateTime, formatTime } from '@/lib/dates'
 import { marketName } from '@/lib/markets'
 import { useApplicationInterviews, usePeople } from '@/lib/queries'
 
 import type { ApplicantDetail, ApplicantLink } from '@/lib/applications/api'
 import type { Interview } from '@/lib/applications/communications'
 
-const DATE_PART = new Intl.DateTimeFormat('en-US', {
-  month: 'short',
-  day: 'numeric',
-  year: 'numeric',
-})
-const TIME_PART = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' })
-
-/** "Oct 16, 2026 9:34 AM", as the panel's header and the submission line show it. */
-function formatDateTime(value: string): string {
-  const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? '' : `${DATE_PART.format(date)} ${TIME_PART.format(date)}`
-}
-
-const SHORT_DATE = new Intl.DateTimeFormat('en-US', {
-  month: '2-digit',
-  day: '2-digit',
-  year: '2-digit',
-})
-const CLOCK = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' })
 const NEXT_UP_KIND: Record<Interview['kind'], string> = {
   phone: 'Call',
   // Not in Figma, which only draws a call.
@@ -48,8 +30,9 @@ const NEXT_UP_KIND: Record<Interview['kind'], string> = {
 }
 
 /**
- * Figma's Next up line: "Call on 12/12/25 at 11:00 - 11:30 AM." The start
- * drops its AM or PM when the end has the same one. (Figma has two spaces
+ * Figma's Next up line, "Call on 12/12/25 at 11:00 - 11:30 AM.", written the
+ * app's one way (lib/dates): "Call on 31 Dec 2026 at 10:30 – 11:30." Not in
+ * Figma: its US date and 12-hour clock (22 Dec). (Figma also has two spaces
  * after "on"; this has one.)
  */
 function nextUpText(interview: Interview): string {
@@ -58,11 +41,8 @@ function nextUpText(interview: Interview): string {
   const end = new Date(
     interview.endsAt || start.getTime() + (interview.durationMinutes || 30) * 60_000,
   )
-  const from = CLOCK.format(start)
-  const to = CLOCK.format(end)
-  const samePeriod = from.slice(-2) === to.slice(-2)
-  const time = `${samePeriod ? from.slice(0, -3) : from} - ${to}`
-  return `${NEXT_UP_KIND[interview.kind] ?? 'Interview'} on ${SHORT_DATE.format(start)} at ${time}.`
+  const time = `${formatTime(start)} – ${formatTime(end)}`
+  return `${NEXT_UP_KIND[interview.kind] ?? 'Interview'} on ${formatDate(start)} at ${time}.`
 }
 
 /** The soonest interview still to come, or none. */
@@ -360,7 +340,8 @@ function CandidateOverview({
               ) : null}
               {contact.authorizedToWork ? (
                 <div className="px-[5.5px]">
-                  <Status status="success">Authorized to work</Status>
+                  {/* UK spelling. Not in Figma, which has "Authorized" (22 Dec). */}
+                  <Status status="success">Authorised to work</Status>
                 </div>
               ) : null}
             </Block>
@@ -393,5 +374,5 @@ function CandidateOverview({
   )
 }
 
-export { CandidateOverview, formatDateTime }
+export { CandidateOverview }
 export type { CandidateOverviewProps }

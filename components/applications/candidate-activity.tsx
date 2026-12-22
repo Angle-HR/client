@@ -2,9 +2,9 @@
 
 import { type ReactElement } from 'react'
 
-import { formatDateTime } from '@/components/applications/candidate-overview'
 import { Button } from '@/components/ui'
 import { describeActivity, visibleActivity } from '@/lib/applications/pipeline'
+import { formatDateTime } from '@/lib/dates'
 import { useApplicationActivity } from '@/lib/queries'
 
 interface CandidateActivityProps {

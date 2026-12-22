@@ -4,7 +4,7 @@
 // 🔵 Info | ⚪ Neutral × Size Medium | Small (Small has no subtext variants),
 // plus the text properties "✏️ Title" and "📝 SubText". No hover, no
 // prototype: it's a label.
-// In use: "Authorized to work" on the candidate profile (Success, Medium),
+// In use: "Authorised to work" on the candidate profile (Success, Medium),
 // the Publish step's compliance result (9270:394633: Compliant, Not
 // Compliant, Company account is still unverified, each with bullets), and
 // the email templates ("Invalid email address", Error Small; "Sending" and

@@ -367,6 +367,23 @@ function TemplatesPanel({ view, search }: TemplatesPanelProps) {
   }
 
   const menuTemplate = menu ? templates.find((t) => t.id === menu.id) : undefined
+  // Opened on a row that is part of a multi-selection, the menu acts on the
+  // whole selection, as dragging does, and drops the one-template actions
+  // (Use, Edit, Rename). Not in Figma: the user's call (22 Dec).
+  const menuIds =
+    menu && selectedIds.has(menu.id) && selectedIds.size > 1 ? selectedList : menu ? [menu.id] : []
+  const menuIsBulk = menuIds.length > 1
+  const menuPin = menuIsBulk
+    ? pinAction(selected)
+    : menuTemplate
+      ? menuTemplate.pinned
+        ? 'unpin'
+        : 'pin'
+      : null
+  // Like the selection bar, a bulk Pin, Unpin or Duplicate ends the selection.
+  const endBulk = () => {
+    if (menuIsBulk) clearSelection()
+  }
   const renameTemplate =
     dialog?.type === 'rename' ? templates.find((t) => t.id === dialog.id) : undefined
   const openMenu = (id: string, anchor: DOMRect, atPoint?: boolean) =>
@@ -429,7 +446,11 @@ function TemplatesPanel({ view, search }: TemplatesPanelProps) {
 
       {menu && menuTemplate ? (
         <FloatingMenu
-          label={`Actions for ${menuTemplate.title}`}
+          label={
+            menuIsBulk
+              ? `Actions for ${menuIds.length} templates`
+              : `Actions for ${menuTemplate.title}`
+          }
           anchor={menu.anchor}
           onClose={() => setMenu(null)}
           // From the ··· button it opens to the left of it, top-aligned; from a
@@ -443,55 +464,64 @@ function TemplatesPanel({ view, search }: TemplatesPanelProps) {
           width={190}
         >
           <FloatingInputSection>
-            <MenuRow
-              icon="arrow-right-solid"
-              label="Use"
-              onClick={() => {
-                setMenu(null)
-                router.push(`/dashboard/jobs/new?template=${toShortId(menuTemplate.id)}`)
-              }}
-            />
-            <MenuRow
-              icon="pencil-square-solid"
-              label="Edit"
-              onClick={() => {
-                setMenu(null)
-                openTemplate(menuTemplate.id)
-              }}
-            />
-            {/* Renaming, like deleting, is for the template's creator. */}
-            {menuTemplate.ownedByMe ? (
-              <MenuRow
-                icon="pencil-edit-solid"
-                label="Rename"
-                onClick={() => {
-                  setMenu(null)
-                  setDialog({ type: 'rename', id: menuTemplate.id })
-                }}
-              />
-            ) : null}
+            {menuIsBulk ? null : (
+              <>
+                <MenuRow
+                  icon="arrow-right-solid"
+                  label="Use"
+                  onClick={() => {
+                    setMenu(null)
+                    router.push(`/dashboard/jobs/new?template=${toShortId(menuTemplate.id)}`)
+                  }}
+                />
+                <MenuRow
+                  icon="pencil-square-solid"
+                  label="Edit"
+                  onClick={() => {
+                    setMenu(null)
+                    openTemplate(menuTemplate.id)
+                  }}
+                />
+                {/* Renaming, like deleting, is for the template's creator. */}
+                {menuTemplate.ownedByMe ? (
+                  <MenuRow
+                    icon="pencil-edit-solid"
+                    label="Rename"
+                    onClick={() => {
+                      setMenu(null)
+                      setDialog({ type: 'rename', id: menuTemplate.id })
+                    }}
+                  />
+                ) : null}
+              </>
+            )}
             <MenuRow
               icon="document-duplicate-solid"
               label="Duplicate"
               onClick={() => {
                 setMenu(null)
-                void duplicate([menuTemplate.id])
+                void duplicate(menuIds)
+                endBulk()
               }}
             />
-            <MenuRow
-              icon={menuTemplate.pinned ? 'unpin-solid' : 'pin-solid'}
-              label={menuTemplate.pinned ? 'Unpin' : 'Pin'}
-              onClick={() => {
-                setMenu(null)
-                setPinned([menuTemplate.id], !menuTemplate.pinned)
-              }}
-            />
+            {/* A mixed selection has no single Pin or Unpin, as on the selection bar. */}
+            {menuPin ? (
+              <MenuRow
+                icon={menuPin === 'unpin' ? 'unpin-solid' : 'pin-solid'}
+                label={menuPin === 'unpin' ? 'Unpin' : 'Pin'}
+                onClick={() => {
+                  setMenu(null)
+                  setPinned(menuIds, menuPin === 'pin')
+                  endBulk()
+                }}
+              />
+            ) : null}
             <MenuRow
               icon="arrow-up-tray-solid"
               label="Export"
               onClick={() => {
                 setMenu(null)
-                setDialog({ type: 'export', ids: [menuTemplate.id] })
+                setDialog({ type: 'export', ids: menuIds })
               }}
             />
           </FloatingInputSection>
@@ -502,7 +532,7 @@ function TemplatesPanel({ view, search }: TemplatesPanelProps) {
               danger
               onClick={() => {
                 setMenu(null)
-                setDialog({ type: 'delete', ids: [menuTemplate.id] })
+                setDialog({ type: 'delete', ids: menuIds })
               }}
             />
           </FloatingInputSection>

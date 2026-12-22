@@ -23,10 +23,25 @@ interface WelcomeEmptyStateProps {
   verification: VerificationState
   /** Not in Figma: verification isn't known yet, so its sentence is two placeholder lines. */
   loading?: boolean
+  /**
+   * How many jobs the workspace has; unknown while they load. Figma only
+   * draws a new workspace (7725:262577). With jobs already there, its "create
+   * your first Job" would be wrong, so the sentence counts them and the
+   * button opens them instead. Not in Figma (22 Dec).
+   */
+  jobCount?: number
   onCreateJob: () => void
 }
 
-function WelcomeEmptyState({ verification, loading = false, onCreateJob }: WelcomeEmptyStateProps) {
+const plural = (count: number) => `${count} ${count === 1 ? 'job' : 'jobs'}`
+
+function WelcomeEmptyState({
+  verification,
+  loading = false,
+  jobCount,
+  onCreateJob,
+}: WelcomeEmptyStateProps) {
+  const hasJobs = jobCount !== undefined && jobCount > 0
   return (
     <div className="relative flex-1">
       <WelcomeWatermark />
@@ -52,7 +67,15 @@ function WelcomeEmptyState({ verification, loading = false, onCreateJob }: Welco
                 <>
                   We’re reviewing your account and will follow up shortly.
                   <br />
-                  In the meantime, you can create and manage Jobs.
+                  {hasJobs
+                    ? `In the meantime, you can manage your ${plural(jobCount)}.`
+                    : 'In the meantime, you can create and manage Jobs.'}
+                </>
+              ) : hasJobs ? (
+                <>
+                  Your HR workspace is ready.
+                  <br />
+                  You have {plural(jobCount)} so far.
                 </>
               ) : (
                 <>
@@ -69,10 +92,16 @@ function WelcomeEmptyState({ verification, loading = false, onCreateJob }: Welco
           variant="primary"
           accent="blue"
           size="sm"
-          iconSuffix={<DashboardIcon name="menu-plus" size={14} />}
+          iconSuffix={
+            <DashboardIcon name={hasJobs ? 'arrow-right-solid' : 'menu-plus'} size={14} />
+          }
           onClick={onCreateJob}
+          // Kept in place but unseen until the count is known, so its words don't change under the pointer.
+          className={loading ? 'invisible' : ''}
+          aria-hidden={loading || undefined}
+          tabIndex={loading ? -1 : undefined}
         >
-          Create my first job
+          {hasJobs ? 'Go to jobs' : 'Create my first job'}
         </Button>
       </div>
     </div>

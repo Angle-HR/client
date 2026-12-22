@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { headingInto } from '../floating'
+import { headingInto, sideListSide } from '../floating'
 import { ColumnMenu, JobRowMenu } from '../job-menus'
 
 import type { Job } from '@/lib/jobs/types'
@@ -291,5 +291,26 @@ describe('headingInto: is the pointer on its way into a side list?', () => {
     const right = { left: 400, right: 578, top: 200, bottom: 340 }
     expect(headingInto({ x: 300, y: 260 }, { x: 310, y: 262 }, right)).toBe(true)
     expect(headingInto({ x: 300, y: 260 }, { x: 290, y: 262 }, right)).toBe(false)
+  })
+})
+
+describe('sideListSide: where Change status and Move to stage open', () => {
+  // A 220px menu, the list 178px wide, in a 1280px window.
+  it('in front, on the right, when there is room', () => {
+    expect(sideListSide({ left: 548, right: 768 }, 178, 1280)).toBe('right')
+  })
+
+  it('on the left when the menu is near the right edge', () => {
+    expect(sideListSide({ left: 1000, right: 1220 }, 178, 1280)).toBe('left')
+  })
+
+  it('keeps 8px clear of the edge: 178px of room plus 8 is just enough', () => {
+    expect(sideListSide({ left: 874, right: 1094 }, 178, 1280)).toBe('right')
+    expect(sideListSide({ left: 875, right: 1095 }, 178, 1280)).toBe('left')
+  })
+
+  it('where there is more room when neither side fits', () => {
+    expect(sideListSide({ left: 100, right: 300 }, 400, 600)).toBe('right')
+    expect(sideListSide({ left: 300, right: 500 }, 400, 600)).toBe('left')
   })
 })

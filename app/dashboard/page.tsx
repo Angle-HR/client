@@ -3,12 +3,14 @@
 import { useRouter } from 'next/navigation'
 
 import { DashboardErrorState, WelcomeEmptyState } from '@/components/dashboard/dashboard-states'
-import { useKyb, useMe } from '@/lib/queries'
+import { useJobs, useKyb, useMe } from '@/lib/queries'
 
 function DashboardPage() {
   const router = useRouter()
   const me = useMe()
   const kyb = useKyb()
+  // The same list the Jobs page reads, so going there next is instant.
+  const jobs = useJobs()
 
   if (me.isError) {
     // Offline is its own state in the design; anything else is the generic
@@ -35,7 +37,9 @@ function DashboardPage() {
   return (
     <WelcomeEmptyState
       verification={verification}
-      loading={me.isPending}
+      // A failed jobs request falls back to the new-workspace welcome.
+      loading={me.isPending || jobs.isPending}
+      jobCount={jobs.data?.length}
       onCreateJob={() => router.push('/dashboard/jobs')}
     />
   )

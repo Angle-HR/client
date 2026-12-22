@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import JobDetailsRoute from '@/app/dashboard/jobs/new/page'
@@ -14,11 +14,18 @@ vi.mock('next/navigation', () => ({
 }))
 
 let status = 'draft'
+// Holds the job's answer back until a test lets it through.
+let jobArrives: Promise<void> = Promise.resolve()
+let jobFails = false
 
 beforeEach(() => {
   status = 'draft'
+  jobArrives = Promise.resolve()
+  jobFails = false
   fakeFetch(async ({ url }) => {
     if (url.endsWith(`/jobs/${JOB}`)) {
+      await jobArrives
+      if (jobFails) return json({ error: { message: 'Down' } }, 500)
       return json({ data: { id: JOB, title: 'Designer', status, revision: 1 } })
     }
     if (/departments|templates|people|timezones|skills/.test(url)) return json({ data: [] })
@@ -48,7 +55,32 @@ describe('the job details step, opened to edit', () => {
   it('a job past draft only saves its changes', async () => {
     status = 'open'
     renderPage()
-    expect(await screen.findAllByRole('button', { name: 'Save Changes' })).toHaveLength(2)
+    await screen.findByDisplayValue('Designer')
+    expect(screen.getAllByRole('button', { name: 'Save Changes' })).toHaveLength(2)
     expect(screen.queryByRole('button', { name: 'Save & continue' })).toBeNull()
+  })
+})
+
+describe('the job details step while the draft loads', () => {
+  it('shows the loading view, not an empty form anyone could type over, then the draft', async () => {
+    let arrive = () => {}
+    jobArrives = new Promise((resolve) => (arrive = resolve))
+    renderPage()
+    expect(await screen.findByRole('status', { name: 'Loading job details' })).toBeTruthy()
+    expect(screen.queryByPlaceholderText('e.g. Product designer')).toBeNull()
+    // The top bar's save can't save the empty form either.
+    expect(screen.getByRole('button', { name: 'Save Changes' })).toBeDisabled()
+
+    await act(async () => arrive())
+    expect(await screen.findByDisplayValue('Designer')).toBeTruthy()
+    expect(screen.queryByRole('status', { name: 'Loading job details' })).toBeNull()
+  })
+
+  it('says so when the draft can’t be loaded, instead of an empty form', async () => {
+    jobFails = true
+    renderPage()
+    expect(await screen.findByText('Something went wrong')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy()
+    expect(screen.queryByPlaceholderText('e.g. Product designer')).toBeNull()
   })
 })
