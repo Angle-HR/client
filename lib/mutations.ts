@@ -27,6 +27,7 @@ import type { ApplicationAnswers } from './careers/application'
 import type { ApplicationAttempt } from './careers/attempt'
 import type { CareersJob } from './careers/types'
 import type { ApiRulesBody } from './compliance/api-types'
+import type { ApiJobView } from './jobs/api-types'
 import type { ApiCompanySetup, ApiKybState } from './organization/api-types'
 import type { OnboardingProgressSummary, ProductOnboardingStatusData } from './types'
 
@@ -765,7 +766,12 @@ function useCreateTag() {
   })
 }
 
-/** Confirms or withdraws one compliance gate, then reloads the gates and the publish check. */
+/**
+ * Confirms or withdraws one compliance gate on the revision the page shows, then reloads the job,
+ * its gates and the publish check. A refused one reloads them too: the job has changed, so the
+ * gate has to be read, and ticked, again. The page takes no other tick until this is done, or
+ * someone could confirm wording they haven't seen.
+ */
 function useConfirmGate(jobId: string) {
   const queryClient = useQueryClient()
   return useMutation({
@@ -778,10 +784,15 @@ function useConfirmGate(jobId: string) {
       confirmed: boolean
       revision?: number
     }) => requests.confirmComplianceGate(jobId, gateId, confirmed, revision),
-    onSuccess: async () => {
-      // Every gate write bumps the job's revision, and the next write needs the new one.
+    onSettled: async () => {
+      const shown = queryClient.getQueryData<ApiJobView>(queryKeys.job(jobId))
+      // The job first: gates read after it can only be newer, and a tick on those is refused.
       await queryClient.invalidateQueries({ queryKey: queryKeys.job(jobId) })
       await queryClient.invalidateQueries({ queryKey: queryKeys.compliance(jobId) })
+      // Still the old gates, so they keep the old revision: a tick is refused, and reloads again.
+      if (queryClient.getQueryState(queryKeys.compliance(jobId))?.status === 'error') {
+        queryClient.setQueryData(queryKeys.job(jobId), shown)
+      }
       await queryClient.invalidateQueries({ queryKey: queryKeys.publishCheck(jobId) })
     },
   })

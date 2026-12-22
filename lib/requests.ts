@@ -1,6 +1,6 @@
 import { apiClient, sendRequest, timeoutFor } from '@/config/api-client'
 
-import { apiStatus } from './api-error'
+import { apiStatus, getApiErrorDetails } from './api-error'
 import { applicationListParams, toApplicant, toApplicantDetail } from './applications/api'
 import {
   toAttachment,
@@ -21,6 +21,7 @@ import { toApplicationBody, toCareersJobPage, toUploadBody } from './careers/api
 import { newRequest, repeatOf } from './careers/attempt'
 import { ENDPOINTS } from './endpoints'
 import { countsByStatus, jobListParams, toJob, toManager, toTemplate } from './jobs/api'
+import { currentRevision, forgetRevisions, recordRevision } from './jobs/revisions'
 
 import type { Applicant, ApplicantDetail, ApplicationStatus } from './applications/api'
 import type {
@@ -215,17 +216,38 @@ interface CursorMeta {
   meta?: { has_more?: boolean; next_cursor?: string }
 }
 
-/** The revision the client loaded, so the API can refuse to overwrite a newer one. */
+/** What a job write may answer with. The members and the gates carry no revision. */
+interface RevisedAnswer {
+  revision?: number
+  job_revision?: number
+  job?: { revision?: number }
+}
+
 /**
- * The header every job write carries. A caller that never loaded the job, such as an undo, has no
- * revision, so the job's current one is read; the write is then not checked against anything older.
+ * Sends a change to a job with the revision it is based on, so the API can refuse to overwrite a
+ * newer one, and keeps the revision it answers with (lib/jobs/revisions.ts). Every job write goes
+ * through here. A caller that never loaded the job, such as an undo, has no revision, so the job's
+ * current one is read; the write is then not checked against anything older.
  */
-const ifMatch = async (jobId: string, revision?: number): Promise<Record<string, string>> => {
-  const current =
-    revision ??
-    (await apiClient.get<ApiResponse<{ revision?: number }>>(ENDPOINTS.jobs.one(jobId))).data.data
-      .revision
-  return { 'If-Match': String(current ?? 0) }
+async function changeJob<T>(
+  jobId: string,
+  held: number | undefined,
+  send: (config: { headers: Record<string, string> }) => Promise<{ data: ApiResponse<T> }>,
+): Promise<T> {
+  const sent =
+    held === undefined
+      ? ((await apiClient.get<ApiResponse<{ revision?: number }>>(ENDPOINTS.jobs.one(jobId))).data
+          .data.revision ?? 0)
+      : currentRevision(jobId, held)
+  try {
+    const { data } = await send({ headers: { 'If-Match': String(sent) } })
+    const answer = data?.data as RevisedAnswer | null | undefined
+    recordRevision(jobId, sent, answer?.revision ?? answer?.job_revision ?? answer?.job?.revision)
+    return data?.data
+  } catch (error) {
+    if (getApiErrorDetails(error)?.current_revision !== undefined) forgetRevisions(jobId)
+    throw error
+  }
 }
 
 /** A note as the API takes it: only its text for now, and all of it where the server keeps the rest. */
@@ -1132,12 +1154,10 @@ const requests = {
     confirmed: boolean,
     revision?: number,
   ): Promise<ApiGate[]> => {
-    const { data } = await apiClient.put<ApiResponse<ApiGate[]>>(
-      ENDPOINTS.jobs.complianceGate(jobId, gateId),
-      { confirmed },
-      { headers: await ifMatch(jobId, revision) },
+    const gates = await changeJob<ApiGate[]>(jobId, revision, (config) =>
+      apiClient.put(ENDPOINTS.jobs.complianceGate(jobId, gateId), { confirmed }, config),
     )
-    return data.data ?? []
+    return gates ?? []
   },
 
   /** The job's screening rules. A rule flags a candidate for a person to review; it never rejects. */
@@ -1154,12 +1174,9 @@ const requests = {
     body: ApiRulesBody,
     revision?: number,
   ): Promise<ApiRulesView> => {
-    const { data } = await apiClient.put<ApiResponse<ApiRulesView>>(
-      ENDPOINTS.jobs.disqualificationRules(jobId),
-      body,
-      { headers: await ifMatch(jobId, revision) },
+    return changeJob<ApiRulesView>(jobId, revision, (config) =>
+      apiClient.put(ENDPOINTS.jobs.disqualificationRules(jobId), body, config),
     )
-    return data.data
   },
 
   /** Replaces the places the job is open to. Returns the job, carrying the market warnings. */
@@ -1168,12 +1185,9 @@ const requests = {
     body: ApiMarketsBody,
     revision?: number,
   ): Promise<ApiJobView> => {
-    const { data } = await apiClient.put<ApiResponse<ApiJobView>>(
-      ENDPOINTS.jobs.markets(jobId),
-      body,
-      { headers: await ifMatch(jobId, revision) },
+    return changeJob<ApiJobView>(jobId, revision, (config) =>
+      apiClient.put(ENDPOINTS.jobs.markets(jobId), body, config),
     )
-    return data.data
   },
 
   /** The public link and the share links of a published job. */
@@ -1362,9 +1376,13 @@ const requests = {
 
   /** A single-job status change: pause, resume, close, reopen, archive, to-draft or publish. */
   transitionJob: async (id: string, action: string, revision?: number): Promise<void> => {
-    await apiClient.post(ENDPOINTS.jobs.transition(id, action), undefined, {
-      headers: await ifMatch(id, revision),
-    })
+    await changeJob(id, revision, (config) =>
+      apiClient.post<ApiResponse<unknown>>(
+        ENDPOINTS.jobs.transition(id, action),
+        undefined,
+        config,
+      ),
+    )
   },
 
   /** Pause, resume, close, reopen, archive or move to draft for up to 100 jobs; not all-or-nothing. */
@@ -1399,16 +1417,19 @@ const requests = {
     members: { userId: string; role: JobMemberRole }[],
     revision?: number,
   ): Promise<void> => {
-    await apiClient.put(
-      ENDPOINTS.jobs.members(id),
-      { members: members.map((member) => ({ user_id: member.userId, role: member.role })) },
-      { headers: await ifMatch(id, revision) },
+    const body = {
+      members: members.map((member) => ({ user_id: member.userId, role: member.role })),
+    }
+    await changeJob(id, revision, (config) =>
+      apiClient.put<ApiResponse<unknown>>(ENDPOINTS.jobs.members(id), body, config),
     )
   },
 
   /** Only drafts can be deleted; the API answers 409 for anything else. */
   deleteJob: async (id: string, revision?: number): Promise<void> => {
-    await apiClient.delete(ENDPOINTS.jobs.one(id), { headers: await ifMatch(id, revision) })
+    await changeJob(id, revision, (config) =>
+      apiClient.delete<ApiResponse<unknown>>(ENDPOINTS.jobs.one(id), config),
+    )
   },
 
   /** The compliance check for a job: what would stop it publishing, and what to look at. Writes nothing. */
@@ -1421,12 +1442,10 @@ const requests = {
 
   /** Publishes the job. The API refuses a blocked job with 422 and every issue in the error. */
   publishJob: async (id: string, revision?: number): Promise<ApiPublishResult> => {
-    const { data } = await apiClient.post<ApiResponse<ApiPublishResult>>(
-      ENDPOINTS.jobs.publish(id),
-      undefined,
-      { headers: await ifMatch(id, revision) },
+    const result = await changeJob<ApiPublishResult>(id, revision, (config) =>
+      apiClient.post(ENDPOINTS.jobs.publish(id), undefined, config),
     )
-    return data.data ?? {}
+    return result ?? {}
   },
 
   getJob: async (id: string): Promise<ApiJobView> => {
@@ -1442,10 +1461,9 @@ const requests = {
 
   /** Saves whichever fields are sent; nothing is required of a draft. */
   updateJob: async (id: string, body: ApiJobBody, revision?: number): Promise<ApiJobView> => {
-    const { data } = await apiClient.patch<ApiResponse<ApiJobView>>(ENDPOINTS.jobs.one(id), body, {
-      headers: await ifMatch(id, revision),
-    })
-    return data.data
+    return changeJob<ApiJobView>(id, revision, (config) =>
+      apiClient.patch(ENDPOINTS.jobs.one(id), body, config),
+    )
   },
 
   /** Saves the details step as finished, which is when the API checks it is complete. */
@@ -1454,20 +1472,19 @@ const requests = {
     body: ApiJobBody,
     revision?: number,
   ): Promise<ApiJobView> => {
-    const { data } = await apiClient.put<ApiResponse<ApiJobView>>(
-      ENDPOINTS.jobs.details(id),
-      body,
-      { headers: await ifMatch(id, revision) },
+    return changeJob<ApiJobView>(id, revision, (config) =>
+      apiClient.put(ENDPOINTS.jobs.details(id), body, config),
     )
-    return data.data
   },
 
   /** An empty date clears it; a past date is refused. */
   setJobClosingDate: async (id: string, closingDate: string, revision?: number): Promise<void> => {
-    await apiClient.patch(
-      ENDPOINTS.jobs.one(id),
-      { closing_date: closingDate },
-      { headers: await ifMatch(id, revision) },
+    await changeJob(id, revision, (config) =>
+      apiClient.patch<ApiResponse<unknown>>(
+        ENDPOINTS.jobs.one(id),
+        { closing_date: closingDate },
+        config,
+      ),
     )
   },
 
@@ -1527,12 +1544,9 @@ const requests = {
     body: ApiApplicationFormBody,
     revision?: number,
   ): Promise<ApiApplicationForm> => {
-    const { data } = await apiClient.put<ApiResponse<ApiApplicationForm>>(
-      ENDPOINTS.jobs.applicationForm(id),
-      body,
-      { headers: await ifMatch(id, revision) },
+    return changeJob<ApiApplicationForm>(id, revision, (config) =>
+      apiClient.put(ENDPOINTS.jobs.applicationForm(id), body, config),
     )
-    return data.data
   },
 
   /** A company template made from an existing job. */
