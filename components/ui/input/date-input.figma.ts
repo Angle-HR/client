@@ -26,7 +26,11 @@ const DATE_SEGMENTS = {
   placeholders: ['DD', 'MM', 'YYYY'],
 } as const
 
-/** The calendar button: Tertiary IconButton at Rest in every state, 14px icon. */
+/**
+ * The calendar button: Tertiary IconButton at Rest in every state, 14px icon. In
+ * the code it keeps its hover look while open, as every menu button does (the
+ * user's call, 22 Dec).
+ */
 const DATE_BUTTON = { variant: 'tertiary', iconSize: 14, radius: 7 } as const
 
 /**

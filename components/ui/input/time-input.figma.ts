@@ -37,7 +37,11 @@ const TIME_SEGMENTS = {
   placeholders: ['00', '00', 'AM'],
 } as const
 
-/** The clock button: Tertiary IconButton (32px) at Rest in every state, 14px icon in text/input/icon-suffix. */
+/**
+ * The clock button: Tertiary IconButton (32px) at Rest in every state, 14px icon
+ * in text/input/icon-suffix. In the code it keeps its hover look while open, as
+ * every menu button does (the user's call, 22 Dec).
+ */
 const TIME_BUTTON = { variant: 'tertiary', size: 'md', iconSize: 14 } as const
 
 /** Open: the field takes the Hover look, as the Date Picker. */
