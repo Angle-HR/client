@@ -78,6 +78,31 @@ function isApiError(error: unknown): error is ApiError {
   return error instanceof ApiError
 }
 
+/**
+ * How long the API gets to answer. Its gateway gives up on a request after 30 s
+ * (UPSTREAM_TIMEOUT in Angle-HR/server), so past this the connection has most
+ * likely stalled.
+ */
+const API_TIMEOUT_MS = 45_000
+/** A slow phone connection, about 256 kbit/s: a file gets this long on top to be sent. */
+const SLOWEST_BYTES_PER_MS = 32
+
+function bodySize(body: unknown): number {
+  if (body instanceof Blob) return body.size
+  if (body instanceof FormData) {
+    return [...body.values()].reduce(
+      (total, value) => total + (typeof value === 'string' ? 0 : value.size),
+      0,
+    )
+  }
+  return 0
+}
+
+/** The time to give a request, by how much it has to send. */
+function timeoutFor(body: unknown): number {
+  return API_TIMEOUT_MS + Math.ceil(bodySize(body) / SLOWEST_BYTES_PER_MS)
+}
+
 /** axios's encoding for query strings. */
 function encode(value: string): string {
   return encodeURIComponent(value)
@@ -274,6 +299,7 @@ async function apiRequest<T>(
       headers,
       baseURL: API_BASE_URL,
       credentials: true,
+      timeout: timeoutFor(body),
     })
     const fresh = (response.data as ApiResponse<{ csrf_token?: unknown }> | undefined)?.data
       ?.csrf_token
@@ -324,5 +350,15 @@ const apiClient = {
     apiRequest<T>('PATCH', url, body, options),
 }
 
-export { API_BASE_URL, ApiError, apiClient, buildUrl, endsSession, isApiError, sendRequest }
+export {
+  API_BASE_URL,
+  API_TIMEOUT_MS,
+  ApiError,
+  apiClient,
+  buildUrl,
+  endsSession,
+  isApiError,
+  sendRequest,
+  timeoutFor,
+}
 export type { ClientResponse, Params, RequestOptions }

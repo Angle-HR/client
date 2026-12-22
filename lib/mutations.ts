@@ -1,6 +1,7 @@
 'use client'
 
 import { useMutation, useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query'
+import { useRef } from 'react'
 
 import { toStatus } from './applications/api'
 import { changeInList, shiftStageCount } from './applications/optimistic'
@@ -21,13 +22,18 @@ import type { PublicOffer } from './applications/offers'
 import type { ApplicantPages, ListFilters } from './applications/optimistic'
 import type { Tag } from './applications/pipeline'
 import type { ApplicationAnswers } from './careers/application'
+import type { ApplicationAttempt } from './careers/attempt'
 import type { CareersJob } from './careers/types'
 import type { ApiRulesBody } from './compliance/api-types'
 import type { ApiCompanySetup, ApiKybState } from './organization/api-types'
 import type { OnboardingProgressSummary, ProductOnboardingStatusData } from './types'
 
-/** Sends a candidate's application for one job. `source` is the `src` of the link they came from. */
+/**
+ * Sends a candidate's application for one job. `source` is the `src` of the link they came from.
+ * One form is one attempt, however many times Submit is pressed.
+ */
 function useSubmitApplication(job: CareersJob, source?: string) {
+  const attempt = useRef<ApplicationAttempt>({})
   return useMutation({
     mutationFn: ({
       answers,
@@ -37,7 +43,7 @@ function useSubmitApplication(job: CareersJob, source?: string) {
       answers: ApplicationAnswers
       market?: string
       declaration: { country?: string; privacyAcknowledged: boolean; consent: boolean }
-    }) => requests.submitApplication(job, answers, declaration, source, market),
+    }) => requests.submitApplication(job, answers, declaration, source, market, attempt.current),
   })
 }
 
