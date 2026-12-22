@@ -1,12 +1,17 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
+import { NO_FILTERS } from '@/lib/applications/filters'
+import { DEFAULT_SORT } from '@/lib/applications/sort'
+
 import { CandidatesToolbar } from '../candidates-toolbar'
+
+import type { CandidateSort } from '@/lib/applications/sort'
 
 // Figma Candidate-table-title (12542:399454).
 function renderToolbar(
   canManage = true,
-  onSortChange: (oldestFirst: boolean) => void = vi.fn(),
+  onSortChange: (sort: CandidateSort) => void = vi.fn(),
 ): void {
   render(
     <CandidatesToolbar
@@ -18,11 +23,11 @@ function renderToolbar(
       ]}
       onAddStage={canManage ? vi.fn() : undefined}
       tags={[]}
-      filters={{ tag: '', followed: false }}
+      filters={NO_FILTERS}
       onFiltersChange={vi.fn()}
       search=""
       onSearchChange={vi.fn()}
-      oldestFirst={false}
+      sort={DEFAULT_SORT}
       onSortChange={onSortChange}
       view="list"
       onViewChange={vi.fn()}
@@ -143,11 +148,11 @@ describe('Candidates toolbar view switch', () => {
         onTabChange={vi.fn()}
         tabs={[{ key: 'all', label: 'All Applicants', count: 0 }]}
         tags={[]}
-        filters={{ tag: '', followed: false }}
+        filters={NO_FILTERS}
         onFiltersChange={vi.fn()}
         search=""
         onSearchChange={vi.fn()}
-        oldestFirst={false}
+        sort={DEFAULT_SORT}
         onSortChange={vi.fn()}
         view="list"
         onViewChange={onViewChange}
@@ -163,11 +168,11 @@ describe('Candidates toolbar view switch', () => {
         onTabChange={vi.fn()}
         tabs={[{ key: 'all', label: 'All Applicants', count: 0 }]}
         tags={[]}
-        filters={{ tag: '', followed: false }}
+        filters={NO_FILTERS}
         onFiltersChange={vi.fn()}
         search=""
         onSearchChange={vi.fn()}
-        oldestFirst={false}
+        sort={DEFAULT_SORT}
         onSortChange={vi.fn()}
         view="grid"
         onViewChange={onViewChange}
@@ -183,16 +188,16 @@ describe('Candidates toolbar menus', () => {
     renderToolbar()
     const filter = screen.getByRole('button', { name: 'Filter' })
     fireEvent.click(filter)
-    const panel = screen.getByRole('dialog', { name: 'Filter candidates' })
+    const panel = screen.getByRole('listbox', { name: 'Filter by' })
     const bar = screen.getByRole('tablist').closest('div.overflow-clip') as HTMLElement
     expect(bar.contains(panel)).toBe(false)
-    expect(classes(panel.parentElement!)).toContain('fixed')
+    expect(panel.closest('.fixed')).not.toBeNull()
     expect(filter).toHaveAttribute('aria-expanded', 'true')
     // The trigger counts as inside, so a press on it toggles instead of
     // closing and opening again.
     fireEvent.pointerDown(filter)
     fireEvent.click(filter)
-    expect(screen.queryByRole('dialog', { name: 'Filter candidates' })).toBeNull()
+    expect(screen.queryByRole('listbox', { name: 'Filter by' })).toBeNull()
     expect(filter).toHaveAttribute('aria-expanded', 'false')
   })
 
@@ -200,7 +205,7 @@ describe('Candidates toolbar menus', () => {
     renderToolbar()
     fireEvent.click(screen.getByRole('button', { name: 'Filter' }))
     fireEvent.keyDown(document, { key: 'Escape' })
-    expect(screen.queryByRole('dialog', { name: 'Filter candidates' })).toBeNull()
+    expect(screen.queryByRole('listbox', { name: 'Filter by' })).toBeNull()
   })
 
   it('opens a "Sort by" menu with the order shown and picks a new one', () => {
@@ -224,6 +229,11 @@ describe('Candidates toolbar menus', () => {
       'false',
     )
     fireEvent.click(screen.getByRole('option', { name: 'Ascending Order' }))
-    expect(onSortChange).toHaveBeenCalledWith(true)
+    expect(onSortChange).toHaveBeenLastCalledWith({ field: 'date', direction: 'asc' })
+    // Each field starts its own way round: most experienced, first stage.
+    fireEvent.click(screen.getByRole('option', { name: 'Years of experience' }))
+    expect(onSortChange).toHaveBeenLastCalledWith({ field: 'experience', direction: 'desc' })
+    fireEvent.click(screen.getByRole('option', { name: 'Stage' }))
+    expect(onSortChange).toHaveBeenLastCalledWith({ field: 'stage', direction: 'asc' })
   })
 })

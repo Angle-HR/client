@@ -2,16 +2,17 @@
 
 import { useState, type ReactElement } from 'react'
 
-import { DashboardIcon } from '@/components/dashboard/nav-config'
 import {
-  Button,
-  InputSelection,
-  Modal,
-  ModalActions,
-  RadioButton,
-  TextInput,
-  Textarea,
-} from '@/components/ui'
+  ComposerWindow,
+  NAME_LABELS,
+  filledEmail,
+  nameVariables,
+  textBlocked,
+  useSharedVariables,
+  type EmailText,
+} from '@/components/applications/email-composer'
+import { DashboardIcon } from '@/components/dashboard/nav-config'
+import { Button, InputSelection, Modal, ModalActions, RadioButton, Textarea } from '@/components/ui'
 import { reasonNeedsNote, type DisqualifyReason } from '@/lib/applications/pipeline'
 import { disqualifyNote } from '@/lib/applications/stages'
 
@@ -71,6 +72,12 @@ function NoteField({ value, onChange, required }: NoteFieldProps): ReactElement 
   )
 }
 
+interface DisqualifyDecision {
+  reason: string
+  note: string
+  messages?: ReadonlyMap<string, MessageBody>
+}
+
 type Notify = 'standard' | 'own'
 
 /**
@@ -107,14 +114,27 @@ function NotifyChoice({
   )
 }
 
+interface DisqualifyRecipient {
+  id: string
+  name: string
+}
+
 interface DisqualifyDialogProps {
+  jobId: string
+  /** Who is disqualified: one candidate, or every ticked one. */
+  recipients: ReadonlyArray<DisqualifyRecipient>
+  /** For several: the ✕ on a name leaves them out, so they aren't disqualified either. */
+  onRemove?: (id: string) => void
   name: string
   reasons: ReadonlyArray<DisqualifyReason>
   sendEmails: boolean | undefined
   pending: boolean
   onCancel: () => void
-  /** Called with the reason's code and the optional note. */
-  onConfirm: (decision: { reason: string; note: string; message?: MessageBody }) => void
+  /**
+   * Called with the reason's code, the optional note and, when they wrote one,
+   * each candidate's own email by application.
+   */
+  onConfirm: (decision: DisqualifyDecision) => void
 }
 
 /**
@@ -122,6 +142,9 @@ interface DisqualifyDialogProps {
  * "Disqualify" variant: the composer behind "Review email" cannot be built.
  */
 function DisqualifyDialog({
+  jobId,
+  recipients,
+  onRemove,
   name,
   reasons,
   sendEmails,
@@ -132,12 +155,13 @@ function DisqualifyDialog({
   const [reason, setReason] = useState('')
   const [note, setNote] = useState('')
   const [notify, setNotify] = useState<Notify>('standard')
-  const [subject, setSubject] = useState('')
-  const [message, setMessage] = useState('')
+  const [email, setEmail] = useState<EmailText>({ subject: '', body: '' })
+  const shared = useSharedVariables(jobId)
+  const dataFor = (name: string) => ({ ...shared, ...nameVariables(name) })
+  const checks = recipients.map((person) => dataFor(person.name))
   const needsNote = reasonNeedsNote(reason)
   const own = notify === 'own'
-  const blocked =
-    !reason || (needsNote && !note.trim()) || (own && (!subject.trim() || !message.trim()))
+  const blocked = !reason || (needsNote && !note.trim()) || (own && textBlocked(email, checks))
 
   return (
     <Modal
@@ -145,29 +169,32 @@ function DisqualifyDialog({
       title={`Disqualify ${name}`}
       icon={<DashboardIcon name="minus-circle-solid" size={14} />}
       onClose={onCancel}
-      width={500}
+      // Figma's popped-out composer is 544px; the card's padding makes 584 of it.
+      width={own ? 584 : 500}
       gap={24}
     >
-      <ReasonField value={reason} reasons={reasons} onChange={setReason} />
-      <NoteField value={note} onChange={setNote} required={needsNote} />
-      <NotifyChoice sendEmails={sendEmails} value={notify} onChange={setNotify} />
-      {own ? (
-        <>
-          <TextInput
-            label="Subject"
-            value={subject}
-            onChange={(event) => setSubject(event.target.value)}
+      {/* On a short window the fields scroll and the title and buttons stay:
+          175px is those, the card's padding and the 16px round the dialog. The
+          18px out and back in keeps the fields' edges from being cut. */}
+      <div className="-mx-[18px] flex max-h-[calc(100dvh-175px)] flex-col gap-[24px] overflow-y-auto px-[18px] *:shrink-0">
+        <ReasonField value={reason} reasons={reasons} onChange={setReason} />
+        <NoteField value={note} onChange={setNote} required={needsNote} />
+        <NotifyChoice sendEmails={sendEmails} value={notify} onChange={setNotify} />
+        {own ? (
+          // The designed composer, without the buttons Disqualify stands in for.
+          <ComposerWindow
+            jobId={jobId}
+            recipients={recipients.map((person) => person.name)}
+            onRemoveRecipient={onRemove && ((index) => onRemove(recipients[index]!.id))}
+            data={recipients.length > 1 ? { ...shared, ...NAME_LABELS } : checks[0]!}
+            subjectData={recipients.length > 1 ? shared : undefined}
+            checks={checks}
+            surface="card"
+            value={email}
+            onValueChange={setEmail}
           />
-          <Textarea
-            label="Message"
-            helperText="Variables: {{candidate_name}} {{job_title}} {{company}} {{sender_name}}"
-            showToolbar={false}
-            rows={5}
-            value={message}
-            onChange={(event) => setMessage(event.target.value)}
-          />
-        </>
-      ) : null}
+        ) : null}
+      </div>
       <ModalActions>
         <Button variant="primary" accent="default" size="md" onClick={onCancel}>
           Cancel
@@ -182,7 +209,14 @@ function DisqualifyDialog({
             onConfirm({
               reason,
               note: disqualifyNote(note),
-              message: own ? { subject: subject.trim(), body: message.trim() } : undefined,
+              messages: own
+                ? new Map(
+                    recipients.map((person) => [
+                      person.id,
+                      filledEmail(email, dataFor(person.name)),
+                    ]),
+                  )
+                : undefined,
             })
           }
         >
@@ -194,4 +228,4 @@ function DisqualifyDialog({
 }
 
 export { DisqualifyDialog, NoteField, ReasonField }
-export type { DisqualifyDialogProps }
+export type { DisqualifyDecision, DisqualifyDialogProps }

@@ -14,6 +14,8 @@
  * in the field's own type and colours.
  */
 
+import { SAFE_HREF } from '@/lib/safe-html'
+
 type Format = 'b' | 'i' | 'u' | 's'
 
 interface Context {
@@ -41,7 +43,6 @@ const LINE = /^(DIV|TR|DT|DD|CAPTION|FIGCAPTION|LEGEND|SUMMARY)$/
 const BLOCKISH = new RegExp(
   `^(P|H[1-6]|UL|OL|LI|PRE|HR|${CONTAINER.source.slice(2, -2)}|${LINE.source.slice(2, -2)})$`,
 )
-const SAFE_HREF = /^(https?:|mailto:|tel:)/i
 const ROOT: Context = { formats: new Set(), pre: false, heading: false }
 
 const escapeText = (text: string) =>

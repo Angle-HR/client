@@ -109,10 +109,15 @@ function SectionRule({ dashed = false }: { dashed?: boolean }) {
  * description editor resizes). Its place and width are in rem (676px =
  * 42.25rem, 277px = 17.3125rem), so from 1600px wide it moves with the page's
  * grown spacing.
+ * Not in Figma, which draws every tip at once (the user's call, 22 Dec): a tip
+ * shows only while the pointer is on its section (TIP_SECTION). Screens with no
+ * hover, such as a tablet, keep them showing, and screen readers always read them.
+ * It only fades, slowly, and after a short wait, so passing over a section on
+ * the way to another doesn't flash its tip.
  */
 function Tips({ children }: { children: ReactNode }) {
   return (
-    <aside className="absolute top-1/2 left-[42.25rem] hidden w-[17.3125rem] -translate-y-1/2 flex-col gap-[14px] p-[10px] min-[1240px]:flex">
+    <aside className="absolute top-1/2 left-[42.25rem] hidden w-[17.3125rem] -translate-y-1/2 flex-col gap-[14px] p-[10px] pointer-events-none opacity-0 transition-opacity duration-200 ease-[ease] group-hover/tips:opacity-100 group-hover/tips:delay-100 group-hover/tips:duration-300 min-[1240px]:flex [@media(hover:none)]:opacity-100">
       <span className="flex h-[10px] items-center gap-[4px] text-body-xs leading-none font-medium-550 text-text-secondary">
         <DashboardIcon name="light-bulb-outline" size={10} />
         Tips
@@ -121,6 +126,14 @@ function Tips({ children }: { children: ReactNode }) {
     </aside>
   )
 }
+
+/**
+ * A section with a tip. Where tips show (1240px up), it reaches out to the rules
+ * above and below, over the form's 44px gaps, so the whole section is the hover
+ * area and the layout stays the same.
+ */
+const TIP_SECTION =
+  'group/tips relative flex flex-col gap-24 min-[1240px]:-my-44 min-[1240px]:py-44'
 
 /** A labelled group of controls that is not a single input. */
 function Group({
@@ -263,7 +276,7 @@ function JobDetailsForm({ draft, errors, onChange, ai, onToast }: JobDetailsForm
           onClose={() => setCreatingTeam(false)}
         />
       ) : null}
-      <section className="relative flex flex-col gap-24">
+      <section className={TIP_SECTION}>
         <SectionTitle>Job title &amp; Department</SectionTitle>
         <div className="relative flex flex-col">
           <div className="flex flex-col gap-24">
@@ -320,7 +333,7 @@ function JobDetailsForm({ draft, errors, onChange, ai, onToast }: JobDetailsForm
 
       <SectionRule />
 
-      <section className="relative flex flex-col gap-24">
+      <section className={TIP_SECTION}>
         <SectionTitle>Location &amp; Workspace</SectionTitle>
         <div className="relative flex flex-col">
           <div className="flex flex-col gap-24">
@@ -474,7 +487,7 @@ function JobDetailsForm({ draft, errors, onChange, ai, onToast }: JobDetailsForm
 
       <SectionRule />
 
-      <section className="relative flex flex-col gap-24">
+      <section className={TIP_SECTION}>
         <SectionTitle>Description</SectionTitle>
         <div className="relative flex flex-col">
           <DescriptionField
@@ -497,7 +510,7 @@ function JobDetailsForm({ draft, errors, onChange, ai, onToast }: JobDetailsForm
 
       <SectionRule />
 
-      <section className="relative flex flex-col gap-24">
+      <section className={TIP_SECTION}>
         <SectionTitle>Employment details</SectionTitle>
         <div className="relative flex flex-col">
           <div className="flex flex-col gap-24">
@@ -571,53 +584,25 @@ function JobDetailsForm({ draft, errors, onChange, ai, onToast }: JobDetailsForm
       <section className="flex flex-col gap-24">
         <SectionTitle>Compensation</SectionTitle>
         <div className="flex flex-col gap-24">
-          <div role="radiogroup" aria-label="Pay type" className="flex flex-wrap gap-[8px]">
-            <RadioButton
-              name="pay-type"
-              label="Exact Amount"
-              checked={draft.payType === 'exact'}
-              onChange={() => onChange({ payType: 'exact' })}
-            />
-            <RadioButton
-              name="pay-type"
-              label="Pay range"
-              checked={draft.payType === 'range'}
-              onChange={() => onChange({ payType: 'range' })}
-            />
-          </div>
-          <div className="flex flex-col gap-[14px]">
-            <div className={WRAP_ROW}>
-              <div className={PAY_FIELD}>
-                <InputSelection
-                  label="Currency"
-                  placeholder="Select Currency"
-                  options={currencyOptions}
-                  searchable
-                  value={draft.currency}
-                  onChange={(value) => onChange({ currency: single(value) })}
-                />
-              </div>
-              <div className={PAY_FIELD}>
-                <TextInput
-                  label={draft.payType === 'range' ? 'Minimum' : 'Pay amount'}
-                  placeholder="0"
-                  value={draft.payMin}
-                  onChange={(event) => onChange({ payMin: formatAmount(event.target.value) })}
-                  errorText={errors.pay}
-                />
-              </div>
-              {/* An exact amount has no maximum: the field stays, switched off. */}
-              <div className={PAY_FIELD}>
-                <TextInput
-                  label="Maximum"
-                  placeholder={draft.payType === 'range' ? '0' : '-'}
-                  value={draft.payType === 'range' ? draft.payMax : ''}
-                  disabled={draft.payType !== 'range'}
-                  onChange={(event) => onChange({ payMax: formatAmount(event.target.value) })}
-                />
-              </div>
+          {/* The pay period sits in the pay type's row, as Employment type sits by
+              Industry. Not in Figma, which has it under the amounts: the user's
+              call, 21 Dec. It ends at the right, over the last amount (22 Dec). */}
+          <div className="flex flex-wrap items-center justify-between gap-x-16 gap-y-[14px]">
+            <div role="radiogroup" aria-label="Pay type" className="flex flex-wrap gap-[8px]">
+              <RadioButton
+                name="pay-type"
+                label="Exact Amount"
+                checked={draft.payType === 'exact'}
+                onChange={() => onChange({ payType: 'exact' })}
+              />
+              <RadioButton
+                name="pay-type"
+                label="Pay range"
+                checked={draft.payType === 'range'}
+                onChange={() => onChange({ payType: 'range' })}
+              />
             </div>
-            <div className="flex flex-wrap gap-[6px]">
+            <div role="group" aria-label="Pay period" className="flex flex-wrap gap-[6px]">
               {PAY_PERIODS.map((period) => (
                 <LabelButton
                   key={period.value}
@@ -628,6 +613,37 @@ function JobDetailsForm({ draft, errors, onChange, ai, onToast }: JobDetailsForm
                   {period.label}
                 </LabelButton>
               ))}
+            </div>
+          </div>
+          <div className={WRAP_ROW}>
+            <div className={PAY_FIELD}>
+              <InputSelection
+                label="Currency"
+                placeholder="Select Currency"
+                options={currencyOptions}
+                searchable
+                value={draft.currency}
+                onChange={(value) => onChange({ currency: single(value) })}
+              />
+            </div>
+            <div className={PAY_FIELD}>
+              <TextInput
+                label={draft.payType === 'range' ? 'Minimum' : 'Pay amount'}
+                placeholder="0"
+                value={draft.payMin}
+                onChange={(event) => onChange({ payMin: formatAmount(event.target.value) })}
+                errorText={errors.pay}
+              />
+            </div>
+            {/* An exact amount has no maximum: the field stays, switched off. */}
+            <div className={PAY_FIELD}>
+              <TextInput
+                label="Maximum"
+                placeholder={draft.payType === 'range' ? '0' : '-'}
+                value={draft.payType === 'range' ? draft.payMax : ''}
+                disabled={draft.payType !== 'range'}
+                onChange={(event) => onChange({ payMax: formatAmount(event.target.value) })}
+              />
             </div>
           </div>
           <Checkbox

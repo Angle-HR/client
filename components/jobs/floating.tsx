@@ -1,6 +1,7 @@
 'use client'
 
 import {
+  useCallback,
   useEffect,
   useEffectEvent,
   useLayoutEffect,
@@ -58,6 +59,16 @@ interface FloatingProps {
 const NO_REFS: ReadonlyArray<RefObject<HTMLElement | null>> = []
 const ITEMS = '[role="menuitem"], [role="option"], [role="menuitemcheckbox"]'
 const PANEL_LIST = '[data-floating-panel] [role="listbox"][tabindex="0"]'
+
+/**
+ * The items the arrow keys can land on. A disabled button can't take focus,
+ * so counting one left the arrows stuck on the item before it.
+ */
+function focusableItems(root: HTMLElement | null): HTMLElement[] {
+  return [...(root?.querySelectorAll<HTMLElement>(ITEMS) ?? [])].filter(
+    (item) => !item.matches(':disabled') && item.getAttribute('aria-disabled') !== 'true',
+  )
+}
 
 function toAnchor(rect: DOMRect): AnchorRect {
   return { top: rect.top, left: rect.left, right: rect.right, bottom: rect.bottom }
@@ -134,7 +145,7 @@ function Floating({
     if (!placed || !focusFirstItem) return
     // A FloatingInput's list takes focus itself and highlights its rows.
     const list = ref.current?.querySelector<HTMLElement>(PANEL_LIST)
-    ;(list ?? ref.current?.querySelector<HTMLElement>(ITEMS))?.focus({ preventScroll: true })
+    ;(list ?? focusableItems(ref.current)[0])?.focus({ preventScroll: true })
   }, [placed, focusFirstItem])
 
   // Escape or a press outside closes it; focus then goes back (above).
@@ -145,7 +156,7 @@ function Floating({
       if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
       // A FloatingInput moves its own highlight.
       if (ref.current?.querySelector('[data-floating-panel]')) return
-      const items = [...(ref.current?.querySelectorAll<HTMLElement>(ITEMS) ?? [])]
+      const items = focusableItems(ref.current)
       if (items.length === 0) return
       const index = items.indexOf(document.activeElement as HTMLElement)
       const next = event.key === 'ArrowDown' ? index + 1 : index - 1
@@ -176,5 +187,77 @@ function Floating({
   )
 }
 
-export { Floating, atPointer, clampLeft, toAnchor }
+interface Point {
+  x: number
+  y: number
+}
+
+/**
+ * How long a side list (the Filter's fields, a menu's Change status) stays
+ * open while the pointer, on another row, is heading into it. Without that
+ * aim the next row's list opens at once.
+ */
+const FLYOUT_AIM_MS = 300
+
+/**
+ * Which side of an open menu a side list (Change status, Move to stage)
+ * opens on: in front, to the right, unless the window has no room for it
+ * there; then on the left, or wherever there is more room if neither fits
+ * (the user's call, 22 Dec). 8px is kept clear of the window's edge.
+ */
+function sideListSide(
+  panel: { left: number; right: number },
+  listWidth: number,
+  windowWidth = typeof window === 'undefined' ? Infinity : window.innerWidth,
+): 'left' | 'right' {
+  const roomRight = windowWidth - 8 - panel.right
+  const roomLeft = panel.left - 8
+  if (roomRight >= listWidth) return 'right'
+  if (roomLeft >= listWidth) return 'left'
+  return roomRight >= roomLeft ? 'right' : 'left'
+}
+
+/**
+ * Whether a pointer moving `from` → `to` is heading into `list` (a side list
+ * beside the menu), as macOS and Linear menus tell: carried on in a straight
+ * line it would reach the list's near edge within its height. Moving straight
+ * up or down the menu, or away from the list, is not.
+ */
+function headingInto(from: Point, to: Point, list: AnchorRect, slack = 8): boolean {
+  const edge = list.right <= to.x ? list.right : list.left >= to.x ? list.left : null
+  // Already over it, side to side.
+  if (edge === null) return true
+  const dx = to.x - from.x
+  if (dx === 0 || Math.sign(edge - to.x) !== Math.sign(dx)) return false
+  const y = to.y + ((edge - to.x) * (to.y - from.y)) / dx
+  return y >= list.top - slack && y <= list.bottom + slack
+}
+
+/**
+ * The pointer's last few positions: the direction from the oldest smooths
+ * out a single pointermove that only went straight down.
+ */
+function usePointerTrail(): (event: { clientX: number; clientY: number }) => {
+  from: Point
+  to: Point
+} {
+  const trail = useRef<Point[]>([])
+  return useCallback((event) => {
+    const to = { x: event.clientX, y: event.clientY }
+    trail.current.push(to)
+    if (trail.current.length > 4) trail.current.shift()
+    return { from: trail.current[0] ?? to, to }
+  }, [])
+}
+
+export {
+  FLYOUT_AIM_MS,
+  Floating,
+  atPointer,
+  clampLeft,
+  headingInto,
+  sideListSide,
+  toAnchor,
+  usePointerTrail,
+}
 export type { AnchorRect, FloatingProps }

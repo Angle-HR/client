@@ -57,7 +57,9 @@ With `multiple` and `withSelection`, chosen values show as green tags inside the
 
 - `searchable`: the field becomes a text box that filters the list (16px text on small screens, so iOS doesn't zoom).
 - A leading visual, such as a flag, before the chosen value.
-- Chips instead of tags (`selectionStyle="chip"`), a search box at the top of the list, and a footer action.
+- Chips instead of tags (`selectionStyle="chip"`).
+- With `listSearchPlaceholder`, the list is the [Floating Input](/docs/components/floating-input) as in Figma's Assign Job modal (7964:213037): its search at the top, a section per group of options, and the footer action in a section under its own title (`footerAction.section`), 2px under the field and as wide as it. That modal isn't on this page's Figma component.
+- Chips that don't fit scroll sideways inside the field, with no scrollbar: a trackpad swipes them, a mouse wheel's up and down move them left and right until the end, and adding one shows it. Figma clips them at the edge.
 - How the list opens: it fades in and grows from 96% over 150ms on a strong ease-out curve (cubic-bezier(0.23, 1, 0.32, 1)), from the edge next to the field, and closes over 100ms. Opened or closed from the keyboard (Enter, Space, the arrow keys, typing, Escape) it appears and goes at once. With reduced motion it only fades.
 - The scrollbar thumb moves with a transform, so scrolling a long list doesn't re-lay out the page.
 

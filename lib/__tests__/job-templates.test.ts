@@ -5,6 +5,7 @@ import {
   validateTemplateDetails,
   exportTemplates,
   groupTemplates,
+  pinAction,
   searchTemplates,
   sortTemplates,
 } from '../jobs/templates'
@@ -37,6 +38,42 @@ describe('groupTemplates', () => {
       ['others', ['a']],
     ])
     expect(groupTemplates([template({})]).map((g) => g.key)).toEqual(['others'])
+  })
+
+  it('keeps the order given within each group', () => {
+    const groups = groupTemplates([
+      template({ id: 'a' }),
+      template({ id: 'b', pinned: true }),
+      template({ id: 'c' }),
+    ])
+    expect(groups.map((g) => g.templates.map((t) => t.id))).toEqual([['b'], ['a', 'c']])
+  })
+
+  // Figma: a copy goes under its original (8928:542888); copies of several go
+  // under the last of them, in their order (8928:570848).
+  it('puts copies made this visit under their originals', () => {
+    const list = ['fd', 'cs', 'se', 'fd2', 'cs2'].map((id) => template({ id }))
+    const ids = (placements: Parameters<typeof groupTemplates>[1]) =>
+      groupTemplates(list, placements)[0]!.templates.map((t) => t.id)
+    expect(ids([{ after: 'fd', ids: ['fd2'] }])).toEqual(['fd', 'fd2', 'cs', 'se', 'cs2'])
+    expect(ids([{ after: 'cs', ids: ['fd2', 'cs2'] }])).toEqual(['fd', 'cs', 'fd2', 'cs2', 'se'])
+  })
+
+  it('leaves a copy in its own place when its original is in the other group', () => {
+    const groups = groupTemplates(
+      [template({ id: 'p', pinned: true }), template({ id: 'x' }), template({ id: 'copy' })],
+      [{ after: 'p', ids: ['copy'] }],
+    )
+    expect(groups.map((g) => g.templates.map((t) => t.id))).toEqual([['p'], ['x', 'copy']])
+  })
+})
+
+describe('pinAction (Figma Template Multi Actions, 8928:567794)', () => {
+  it('is Pin when none is pinned, Unpin when all are, and neither for a mix', () => {
+    expect(pinAction([template({}), template({})])).toBe('pin')
+    expect(pinAction([template({ pinned: true })])).toBe('unpin')
+    expect(pinAction([template({ pinned: true }), template({})])).toBeNull()
+    expect(pinAction([])).toBeNull()
   })
 })
 

@@ -71,6 +71,10 @@ input:-webkit-autofill:active {
      dropdown), so it moves straight away and settles softly. */
   --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
 
+  /* Not in Figma: the iOS sheet's curve, for a panel sliding in from the edge
+     of the screen (the candidate panel). */
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+
   /* Not in Figma: a highlight sweeping across a loading Skeleton (and Chip). */
   --animate-shimmer: shimmer 1.4s ease-in-out infinite;
 
@@ -381,6 +385,7 @@ input:-webkit-autofill:active {
   --color-bg-notification: var(--bg-notification);
   --color-bg-logo: var(--bg-logo);
   --color-bg-danger: var(--bg-danger);
+  --color-bg-warning: var(--bg-warning);
   --color-bg-light: var(--bg-light);
   --color-bg-black: var(--bg-black);
 
@@ -937,4 +942,69 @@ body {
   overflow-y: visible;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/*
+ * Linked sideways scroll (components/ui/shared/use-linked-scroll.ts): a pinned
+ * head that moves with the content under it. The browser scrolls the content
+ * off the main thread, so a head moved by script is always a frame or more
+ * behind. Here the head's row is tied to the content's scroll position itself,
+ * and both move in the same frame. Browsers without scroll timelines keep the
+ * script. It's a position, not motion, so reduced motion keeps it.
+ *
+ * `linked-scroll` goes on a parent of both, `-head` on the pinned box, `-row`
+ * on what moves inside it, `-content` on the scroller. `-pinned` holds a first
+ * cell still in the row; it needs `--linked-scroll-width`, the row's least width.
+ */
+@keyframes linked-scroll-row {
+  to {
+    translate: calc(100cqw - 100%) 0;
+  }
+}
+
+@keyframes linked-scroll-pinned {
+  to {
+    translate: calc(var(--linked-scroll-width) - 100cqw) 0;
+  }
+}
+
+@utility linked-scroll {
+  @supports (animation-timeline: scroll()) and (timeline-scope: --x) {
+    timeline-scope: --linked-scroll;
+  }
+}
+
+@utility linked-scroll-content {
+  @supports (animation-timeline: scroll()) and (timeline-scope: --x) {
+    scroll-timeline-name: --linked-scroll;
+    scroll-timeline-axis: inline;
+  }
+}
+
+@utility linked-scroll-head {
+  @supports (animation-timeline: scroll()) and (timeline-scope: --x) {
+    overflow-x: clip !important;
+    container-type: inline-size;
+    touch-action: pan-y pinch-zoom;
+  }
+}
+
+@utility linked-scroll-row {
+  @supports (animation-timeline: scroll()) and (timeline-scope: --x) {
+    animation-name: linked-scroll-row;
+    animation-duration: auto;
+    animation-timing-function: linear;
+    animation-fill-mode: both;
+    animation-timeline: --linked-scroll;
+  }
+}
+
+@utility linked-scroll-pinned {
+  @supports (animation-timeline: scroll()) and (timeline-scope: --x) {
+    animation-name: linked-scroll-pinned;
+    animation-duration: auto;
+    animation-timing-function: linear;
+    animation-fill-mode: both;
+    animation-timeline: --linked-scroll;
+  }
 }

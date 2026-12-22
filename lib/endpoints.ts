@@ -74,6 +74,15 @@ const ENDPOINTS = {
       `/jobs/${seg(id)}/applications/${seg(appId)}/notes`,
     applicationNote: (id: string, appId: string, noteId: string) =>
       `/jobs/${seg(id)}/applications/${seg(appId)}/notes/${seg(noteId)}`,
+    /** Not in the API yet, down to applicationNoteFile (mock only). */
+    applicationNoteRestore: (id: string, appId: string, noteId: string) =>
+      `/jobs/${seg(id)}/applications/${seg(appId)}/notes/${seg(noteId)}/restore`,
+    applicationNotesRead: (id: string, appId: string) =>
+      `/jobs/${seg(id)}/applications/${seg(appId)}/notes/read`,
+    applicationNoteFiles: (id: string, appId: string) =>
+      `/jobs/${seg(id)}/applications/${seg(appId)}/note-attachments`,
+    applicationNoteFile: (id: string, appId: string, fileId: string) =>
+      `/jobs/${seg(id)}/applications/${seg(appId)}/note-attachments/${seg(fileId)}`,
     applicationTags: (id: string, appId: string) =>
       `/jobs/${seg(id)}/applications/${seg(appId)}/tags`,
     applicationFollow: (id: string, appId: string) =>
@@ -90,10 +99,18 @@ const ENDPOINTS = {
       `/jobs/${seg(id)}/applications/${seg(appId)}/email-attachments`,
     applicationAttachment: (id: string, appId: string, attachmentId: string) =>
       `/jobs/${seg(id)}/applications/${seg(appId)}/email-attachments/${seg(attachmentId)}`,
+    /** Not in the API yet: the resume as the server reads it (mock only). */
+    applicationParsedResume: (id: string, appId: string) =>
+      `/jobs/${seg(id)}/applications/${seg(appId)}/parsed-resume`,
     applicationInterviews: (id: string, appId: string) =>
       `/jobs/${seg(id)}/applications/${seg(appId)}/interviews`,
     applicationInterview: (id: string, appId: string, interviewId: string) =>
       `/jobs/${seg(id)}/applications/${seg(appId)}/interviews/${seg(interviewId)}`,
+    /** Not in the API yet: booking links sent to this candidate (mock only). */
+    applicationBookingLinks: (id: string, appId: string) =>
+      `/jobs/${seg(id)}/applications/${seg(appId)}/booking-links`,
+    applicationBookingLink: (id: string, appId: string, sentId: string) =>
+      `/jobs/${seg(id)}/applications/${seg(appId)}/booking-links/${seg(sentId)}`,
     applicationOffers: (id: string, appId: string) =>
       `/jobs/${seg(id)}/applications/${seg(appId)}/offers`,
     applicationOffer: (id: string, appId: string, offerId: string) =>
@@ -127,8 +144,18 @@ const ENDPOINTS = {
     tag: (id: string) => `/hiring/tags/${seg(id)}`,
     disqualificationReasons: () => '/hiring/disqualification-reasons',
     emailTemplates: () => '/hiring/email-templates',
+    /** Not in the API yet: the person's email signatures (mock only). */
+    signatures: () => '/hiring/signatures',
+    signature: (id: string) => `/hiring/signatures/${seg(id)}`,
+    signatureRestore: (id: string) => `/hiring/signatures/${seg(id)}/restore`,
     emailTemplate: (id: string) => `/hiring/email-templates/${seg(id)}`,
     emailSettings: () => '/hiring/email-settings',
+    /** Not in the API yet: only the local mock API answers it (lib/applications/mailbox.ts). */
+    mailbox: () => '/hiring/mailbox',
+    /** Not in the API yet: the person's booking links and hours (lib/applications/events.ts). */
+    bookingLinks: () => '/hiring/booking-links',
+    bookingLink: (id: string) => `/hiring/booking-links/${seg(id)}`,
+    availability: () => '/hiring/availability',
     offerTemplates: () => '/hiring/offer-templates',
     offerTemplate: (id: string) => `/hiring/offer-templates/${seg(id)}`,
     myInterviews: () => '/hiring/interviews/mine',

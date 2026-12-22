@@ -45,10 +45,32 @@ let keptTags: string[] | null = null
 let interviews: unknown[] = []
 /** Added to every candidate's own record, e.g. links and answers. */
 let detailExtra: Record<string, unknown> = {}
+/**
+ * The person's mailbox (not in the API yet): null answers 404, as staging does,
+ * so nothing waits for a connection.
+ */
+let mailbox: Record<string, unknown> | null = null
+/** How connecting ends: connected, connected without the calendar, or refused. */
+let mailboxOutcome: 'ok' | 'partial' | 'fail' = 'ok'
+/** Every candidate's emails, as the API lists them. */
+let emails: unknown[] = []
+/** The workspace's email templates. */
+let templates: unknown[] = []
+/** The resume as the server read it (not in the API yet): null answers 404. */
+let parsedResume: Record<string, unknown> | null = null
+/** Added to the job, e.g. its skills. */
+let jobExtra: Record<string, unknown> = {}
+
+/** Sends the list one candidate a page. */
+let paged = false
+/** Candidates nobody has opened; reading a record opens it. */
+const unopened = new Set<string>()
 
 function reply(config: Call): unknown {
   const url = config.url
+  if (url === `/jobs/${JOB}`) return { ...(ROUTES[url] as object), ...jobExtra }
   if (url in ROUTES) return ROUTES[url]
+  if (url.endsWith('/parsed-resume')) return parsedResume
   if (config.method === 'put' && url.endsWith('/tags')) {
     const sent = sentJson<{ tag_ids: string[] }>(config).tag_ids
     const known = ROUTES['/hiring/tags'] as Array<{ id: string }>
@@ -57,12 +79,28 @@ function reply(config: Call): unknown {
   if (url === `/jobs/${JOB}/applications`) {
     const q = (config.params.q ?? '').toLowerCase()
     const items = ROWS.filter((row) => row.name.toLowerCase().includes(q))
+      .map((row) => (unopened.has(row.id) ? { ...row, opened: false } : row))
+      .filter((row) => config.params.new !== 'true' || unopened.has(row.id))
+    if (paged) {
+      const at = Number(config.params.cursor ?? 0)
+      return { items: items.slice(at, at + 1), next_cursor: items[at + 1] ? String(at + 1) : '' }
+    }
     return { items, counts: { received: items.length }, stage_counts: { s1: items.length } }
   }
   const one = ROWS.find((row) => url === `/jobs/${JOB}/applications/${row.id}`)
+  if (one) unopened.delete(one.id)
   if (one) return { ...one, can_decide: true, tags: [], ...detailExtra }
   if (url.endsWith('/activity')) return { items: [] }
   if (url.endsWith('/interviews')) return interviews
+  if (url.endsWith('/emails')) {
+    if (config.method !== 'post') return emails
+    const sent = sentJson<{ subject: string; body: string }>(config)
+    return { id: 'm-new', ...sent, status: 'sent', sent_at: '2026-12-21T09:00:00Z' }
+  }
+  if (url === '/hiring/email-templates') {
+    if (config.method !== 'post') return templates
+    return { id: 'et-new', ...sentJson<Record<string, unknown>>(config) }
+  }
   return []
 }
 
@@ -94,13 +132,14 @@ function listRequests(): Call[] {
   return calls.filter((call) => call.url === `/jobs/${JOB}/applications`)
 }
 
-function renderPage(): void {
+function renderPage(): QueryClient {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={client}>
       <ApplicationsView jobId={JOB} />
     </QueryClientProvider>,
   )
+  return client
 }
 
 async function openCandidate(name: string): Promise<HTMLElement> {
@@ -108,16 +147,31 @@ async function openCandidate(name: string): Promise<HTMLElement> {
   return screen.findByRole('dialog', { name })
 }
 
+/** Writes in the message, which is an editable box with variables as chips. */
+function typeMessage(box: HTMLElement, text: string): void {
+  box.textContent = text
+  fireEvent.input(box)
+}
+
 function press(key: string, options: KeyboardEventInit = {}): void {
   fireEvent.keyDown(document.activeElement ?? document.body, { key, ...options })
 }
 
 beforeEach(() => {
+  window.sessionStorage.clear()
+  paged = false
+  unopened.clear()
   hold = null
   holdRead = null
   keptTags = null
   interviews = []
   detailExtra = {}
+  mailbox = null
+  mailboxOutcome = 'ok'
+  emails = []
+  templates = []
+  parsedResume = null
+  jobExtra = {}
   window.localStorage.clear()
   fail = null
   waiting = []
@@ -127,6 +181,29 @@ beforeEach(() => {
     const held = write ? hold : holdRead
     if (held?.test(url)) await new Promise<void>((go) => waiting.push({ url, go }))
     if (write && fail?.test(url)) return json({ error: { message: 'Server error' } }, 500)
+    if (url.endsWith('/parsed-resume') && !parsedResume) {
+      return json({ error: { code: 'NOT_FOUND' } }, 404)
+    }
+    // Not in the API yet, so staging has none.
+    if (url === '/hiring/signatures') return json({ error: { code: 'NOT_FOUND' } }, 404)
+    if (url === '/hiring/mailbox') {
+      if (request.method === 'get') {
+        return mailbox ? json({ data: mailbox }) : json({ error: { code: 'NOT_FOUND' } }, 404)
+      }
+      if (request.method === 'post') {
+        if (mailboxOutcome === 'fail') return json({ error: { message: 'Bad gateway' } }, 502)
+        const { provider } = sentJson<{ provider: string }>(request)
+        mailbox = {
+          provider,
+          email: 'me@example.com',
+          mail: true,
+          calendar: mailboxOutcome === 'ok',
+        }
+        return json({ data: mailbox })
+      }
+      mailbox = { provider: '', email: '', mail: false, calendar: false }
+      return json({ data: {} })
+    }
     return json({ data: reply(request) })
   })
 })
@@ -155,6 +232,65 @@ describe('candidates page requests', () => {
   })
 })
 
+describe('candidates page filters', () => {
+  const pick = (name: string): void => {
+    if (!screen.queryByRole('listbox', { name: 'Filter by' }))
+      fireEvent.click(screen.getByRole('button', { name: /^Filter/ }))
+    fireEvent.click(screen.getByRole('option', { name }))
+  }
+
+  it('asks the server for the applications nobody has opened', async () => {
+    renderPage()
+    await screen.findByRole('button', { name: 'Anna Bell' })
+    pick('New applicants')
+    await waitFor(() => expect(listRequests().at(-1)?.params.new).toBe('true'))
+  })
+
+  it('drops a New candidate from the filter once they were opened and closed', async () => {
+    for (const { id } of ROWS) unopened.add(id)
+    renderPage()
+    await screen.findByRole('button', { name: 'Anna Bell' })
+    pick('New applicants')
+    await waitFor(() => expect(listRequests().at(-1)?.params.new).toBe('true'))
+    press('Escape')
+    const panel = await openCandidate('Anna Bell')
+    await waitFor(() => expect(unopened.size).toBe(ROWS.length - 1))
+    await within(panel).findByRole('button', { name: 'Star' })
+    // Still listed while open, for the panel's arrows.
+    expect(screen.getByRole('button', { name: 'Anna Bell' })).toBeInTheDocument()
+    press('Escape')
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Anna Bell' })).toBeNull())
+    expect(screen.getByRole('button', { name: 'Ben Cole' })).toBeInTheDocument()
+  })
+
+  it('loads every page before it sorts by anything but newest first', async () => {
+    paged = true
+    renderPage()
+    await screen.findByRole('button', { name: 'Load more' })
+    expect(screen.queryByRole('button', { name: 'Ben Cole' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Sort' }))
+    fireEvent.click(screen.getByRole('option', { name: 'Stage' }))
+    expect(await screen.findByRole('button', { name: 'Ben Cole' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull())
+  })
+
+  it('finds a starred candidate on a page that was not loaded yet', async () => {
+    paged = true
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: 'Load more' }))
+    const ben = await screen.findByRole('button', { name: 'Ben Cole' })
+    fireEvent.click(ben)
+    fireEvent.click(await screen.findByRole('button', { name: 'Star' }))
+    cleanup()
+    renderPage()
+    await screen.findByRole('button', { name: 'Anna Bell' })
+    expect(screen.queryByRole('button', { name: 'Ben Cole' })).toBeNull()
+    pick('Starred')
+    expect(await screen.findByRole('button', { name: 'Ben Cole' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Anna Bell' })).toBeNull()
+  })
+})
+
 describe('candidates page layout', () => {
   // The list's own box: the one after the pinned toolbar (its 20px top gap
   // now ends the toolbar, so the toolbar stays the same height when pinned).
@@ -168,13 +304,17 @@ describe('candidates page layout', () => {
     expect(sides.some((name) => /^p[xl]-/.test(name))).toBe(false)
   })
 
-  it('starts the empty message 32px in, on the title line', async () => {
+  it('shows the jobs page’s "nothing matches" when a search or filter hides everyone, and clears both', async () => {
     renderPage()
     await screen.findByRole('button', { name: 'Anna Bell' })
-    fireEvent.change(screen.getByPlaceholderText('Search'), { target: { value: 'nobody' } })
-    const message = await screen.findByText(/No candidates match/)
-    expect(message).toHaveClass('px-[32px]')
-    expect(listWrapper(message).some((name) => /^p[xl]-/.test(name))).toBe(false)
+    const search = screen.getByPlaceholderText('Search')
+    fireEvent.change(search, { target: { value: 'nobody' } })
+    expect(await screen.findByText('No candidate matching the filters set')).toBeInTheDocument()
+    expect(screen.getByText(/^\d+ candidates? hidden by filters$/)).toBeInTheDocument()
+    expect(screen.queryByRole('table', { name: 'Candidates' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Clear Filters' }))
+    expect(await screen.findByRole('button', { name: 'Anna Bell' })).toBeInTheDocument()
+    expect(search).toHaveValue('')
   })
 })
 
@@ -245,20 +385,20 @@ describe('Next up', () => {
     renderPage()
     const panel = await openCandidate('Anna Bell')
     const next = await within(panel).findByRole('button', {
-      name: 'Call on 12/12/99 at 11:00 - 11:30 AM.',
+      name: 'Call on 12 Dec 2099 at 11:00 – 11:30.',
     })
     // Figma: a 32px list item with the 14px calendar.
     expect(next).toHaveClass('h-[32px]', 'px-[6px]', 'gap-[8px]')
     expect(next.querySelector('[style*="calendar-solid"]')).not.toBeNull()
   })
 
-  it('keeps AM and PM on both ends when the call crosses noon, and names a video call', async () => {
+  it('writes a call across noon on the 24-hour clock, and names a video call', async () => {
     interviews = [interview({ kind: 'video', starts_at: at(12, 11, 45), ends_at: at(12, 12, 15) })]
     renderPage()
     const panel = await openCandidate('Anna Bell')
     expect(
       await within(panel).findByRole('button', {
-        name: 'Video call on 12/12/99 at 11:45 AM - 12:15 PM.',
+        name: 'Video call on 12 Dec 2099 at 11:45 – 12:15.',
       }),
     ).toBeInTheDocument()
   })
@@ -274,10 +414,19 @@ describe('Next up', () => {
     )
   })
 
-  it('stays empty with no interview to come', async () => {
+  it('is not there with no interview to come', async () => {
+    interviews = [
+      interview({
+        id: 'past',
+        starts_at: '2020-01-01T09:00:00Z',
+        ends_at: '2020-01-01T09:30:00Z',
+      }),
+    ]
     renderPage()
     const panel = await openCandidate('Anna Bell')
-    await within(panel).findByText('Next up')
+    // Contact details is the first block then.
+    await within(panel).findByText('Contact details')
+    expect(within(panel).queryByText('Next up')).toBeNull()
     expect(within(panel).queryByRole('button', { name: /on \d\d\/\d\d\/\d\d at/ })).toBeNull()
   })
 })
@@ -361,6 +510,50 @@ describe('changes show before the server answers', () => {
     // The lists are still reloading.
     expect(waiting.length).toBeGreaterThan(0)
     await release()
+  })
+
+  it('a move offers Undo when the stage it left can be gone back to, and Undo moves them back', async () => {
+    const stages = ROUTES[`/jobs/${JOB}/stages`] as unknown[]
+    stages.push({ id: 's3', key: 'interview', name: 'Interview', kind: 'interview' })
+    ROWS[1]!.stage_id = 's2'
+    try {
+      renderPage()
+      const panel = await openCandidate('Ben Cole')
+      await waitFor(() => expect(panel).toHaveTextContent('in Shortlisted Stage'))
+      fireEvent.click(screen.getByRole('button', { name: 'Move to' }))
+      fireEvent.click(await screen.findByRole('option', { name: /Interview/ }))
+      expect(await screen.findByText('Ben moved to Interview')).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+      expect(await screen.findByText('Ben moved back to Shortlisted')).toBeInTheDocument()
+      const moves = calls.filter(
+        (call) => call.method !== 'get' && call.url === `/jobs/${JOB}/applications/a2/stage`,
+      )
+      expect(moves.map((call) => sentJson<{ stage_id: string }>(call).stage_id)).toEqual([
+        's3',
+        's2',
+      ])
+    } finally {
+      stages.pop()
+      ROWS[1]!.stage_id = 's1'
+    }
+  })
+
+  it('a move out of Applied has no Undo: Move to cannot go back there', async () => {
+    renderPage()
+    const panel = await openCandidate('Anna Bell')
+    await waitFor(() => expect(panel).toHaveTextContent('in Applied Stage'))
+    fireEvent.click(screen.getByRole('button', { name: 'Move to' }))
+    fireEvent.click(await screen.findByRole('option', { name: /Shortlisted/ }))
+    expect(await screen.findByText('Anna moved to Shortlisted')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
+  })
+
+  it('says “Following Anna” once the server takes the Follow', async () => {
+    renderPage()
+    await openCandidate('Anna Bell')
+    const [star] = await screen.findAllByRole('button', { name: 'Follow' })
+    fireEvent.click(star!)
+    expect(await screen.findByText('Following Anna')).toBeInTheDocument()
   })
 
   it('a Follow the server refuses goes back, and says so', async () => {
@@ -469,7 +662,8 @@ describe('candidate panel keyboard', () => {
     renderPage()
     const panel = await openCandidate('Anna Bell')
     fireEvent.click(screen.getByRole('tab', { name: 'Notes' }))
-    const note = await screen.findByPlaceholderText('Add context for your team')
+    fireEvent.click(await screen.findByRole('button', { name: 'Write a note' }))
+    const note = screen.getByPlaceholderText('Add context for your team')
     note.focus()
 
     act(() => press('Escape'))
@@ -478,6 +672,24 @@ describe('candidate panel keyboard', () => {
     note.blur()
     act(() => press('Escape'))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it('asks before leaving a note unposted, and Undo brings it back', async () => {
+    renderPage()
+    await openCandidate('Anna Bell')
+    fireEvent.click(screen.getByRole('tab', { name: 'Notes' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Write a note' }))
+    fireEvent.change(screen.getByPlaceholderText('Add context for your team'), {
+      target: { value: 'Half a thought' },
+    })
+    // Another tab keeps it.
+    fireEvent.click(screen.getByRole('tab', { name: 'Overview' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Next candidate' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Discard' }))
+    expect(await screen.findByRole('dialog', { name: 'Ben Cole' })).toBeInTheDocument()
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }))
+    await screen.findByRole('dialog', { name: 'Anna Bell' })
+    expect(await screen.findByDisplayValue('Half a thought')).toBeInTheDocument()
   })
 
   it('the arrow used to walk to the next candidate keeps focus', async () => {
@@ -489,6 +701,52 @@ describe('candidate panel keyboard', () => {
 
     const panel = await screen.findByRole('dialog', { name: 'Ben Cole' })
     expect(document.activeElement).toBe(panel.querySelector('[aria-label="Next candidate"]'))
+  })
+})
+
+describe('the tab the panel was left on', () => {
+  const on = (name: string) => screen.getByRole('tab', { name }).getAttribute('aria-selected')
+
+  it('stays the same from one candidate to the next, Communications’ own tabs too', async () => {
+    renderPage()
+    await openCandidate('Anna Bell')
+    fireEvent.click(screen.getByRole('tab', { name: 'Communications' }))
+    fireEvent.click(await screen.findByRole('radio', { name: /Events/ }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Next candidate' }))
+    await screen.findByRole('dialog', { name: 'Ben Cole' })
+    expect(on('Communications')).toBe('true')
+    expect(screen.getByRole('radio', { name: /Events/ })).toBeChecked()
+  })
+
+  it('is there again when the panel is opened later', async () => {
+    renderPage()
+    await openCandidate('Anna Bell')
+    fireEvent.click(screen.getByRole('tab', { name: 'Activity log' }))
+    act(() => press('Escape'))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await openCandidate('Ben Cole')
+    expect(on('Activity log')).toBe('true')
+  })
+})
+
+describe('full view', () => {
+  it('fills the window and back, and stays that way for the next candidate and later', async () => {
+    renderPage()
+    const panel = await openCandidate('Anna Bell')
+    expect(panel.parentElement).not.toHaveClass('w-full')
+    fireEvent.click(screen.getByRole('button', { name: 'Full view' }))
+    expect(panel.parentElement).toHaveClass('w-full')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Next candidate' }))
+    const next = await screen.findByRole('dialog', { name: 'Ben Cole' })
+    expect(next.parentElement).toHaveClass('w-full')
+
+    act(() => press('Escape'))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    const again = await openCandidate('Anna Bell')
+    expect(again.parentElement).toHaveClass('w-full')
+    fireEvent.click(screen.getByRole('button', { name: 'Exit full view' }))
+    expect(again.parentElement).not.toHaveClass('w-full')
   })
 })
 
@@ -577,7 +835,7 @@ describe('stage bar and search while scrolling', () => {
     expect(list.className).not.toMatch(/(^|\s)(pt|py|p)-/)
   })
 
-  it('pin the grid column titles just under that block, at its measured height', async () => {
+  it('pin the grid column titles just under that block, at its measured height rounded down', async () => {
     // jsdom lays nothing out: report a size for the pinned block alone.
     const observed = new Map<Element, () => void>()
     vi.stubGlobal(
@@ -603,7 +861,7 @@ describe('stage bar and search while scrolling', () => {
     const title = document.getElementById(applied.getAttribute('aria-describedby') ?? '')
     const titles = title?.parentElement?.parentElement as HTMLElement
     expect(titles.className).toMatch(/\bsticky\b/)
-    expect(titles.style.top).toBe('101.5px')
+    expect(titles.style.top).toBe('101px')
   })
 })
 
@@ -675,8 +933,553 @@ describe('candidate panel: laid out as Figma 10670:729527', () => {
     renderPage()
     const panel = await openCandidate('Anna Bell')
     fireEvent.click(await within(panel).findByRole('button', { name: 'anna@example.com' }))
+    // Figma 10670:730604: email is written in Communications → Emails, not a dialog.
+    expect(await within(panel).findByRole('region', { name: 'New mail' })).toBeInTheDocument()
+    expect(within(panel).getByRole('tab', { name: /Communications/ })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
+    expect(within(panel).getByRole('radio', { name: /Emails/ })).toBeChecked()
+  })
+})
+
+describe('contact details: Copy on hover (Figma List Item/Button 2336:64713)', () => {
+  it('copies the phone, email and website, and says so', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    detailExtra = {
+      links: [{ type: 'website', url: 'https://anna.dev' }],
+      answers: [
+        {
+          question_id: 'q-phone',
+          label: 'Phone',
+          section: 'profile',
+          type: 'phone_number',
+          value: '+44 7700 900000',
+        },
+      ],
+    }
+    renderPage()
+    const panel = await openCandidate('Anna Bell')
+    // The rows still open what they did: a call, the composer, the site.
+    expect(await within(panel).findByRole('link', { name: '+44 7700 900000' })).toHaveAttribute(
+      'href',
+      'tel:+447700900000',
+    )
+    expect(within(panel).getByRole('button', { name: 'anna@example.com' })).toBeInTheDocument()
+
+    // No tooltip on the Copy buttons: their tip stuck out past the panel and
+    // made it scroll sideways.
+    const copy = within(panel).getByRole('button', { name: 'Copy email address' })
+    expect(copy.querySelector('[role="tooltip"]')).toBeNull()
+    expect(copy.querySelector('[data-copied="false"]')).not.toBeNull()
+    fireEvent.click(copy)
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith('anna@example.com'))
+    expect(await screen.findByText('Email address copied')).toBeInTheDocument()
+    // The icon turns into a tick, then back.
+    expect(copy.querySelector('[data-copied="true"]')).not.toBeNull()
+    await waitFor(() => expect(copy.querySelector('[data-copied="false"]')).not.toBeNull(), {
+      timeout: 2500,
+    })
+    // Copying doesn't also open the composer under it.
+    expect(within(panel).queryByRole('region', { name: 'New mail' })).toBeNull()
+
+    fireEvent.click(within(panel).getByRole('button', { name: 'Copy phone number' }))
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith('+44 7700 900000'))
+    fireEvent.click(within(panel).getByRole('button', { name: 'Copy link' }))
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith('https://anna.dev'))
+  })
+})
+
+describe('candidate panel while scrolled (Figma 10670:730369)', () => {
+  it('shows the name in the action bar once it has scrolled away', async () => {
+    const observers: Array<{ callback: IntersectionObserverCallback; targets: Element[] }> = []
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        targets: Element[] = []
+        constructor(public callback: IntersectionObserverCallback) {
+          observers.push(this)
+        }
+        observe(target: Element): void {
+          this.targets.push(target)
+        }
+        unobserve(): void {}
+        disconnect(): void {}
+        takeRecords(): IntersectionObserverEntry[] {
+          return []
+        }
+      },
+    )
+    renderPage()
+    const panel = await openCandidate('Anna Bell')
+    expect(within(panel).queryByTestId('panel-bar-name')).toBeNull()
+    const watcher = observers.find((item) => item.targets.some((t) => t.tagName === 'H2'))!
+    const scrolled = (top: number, isIntersecting: boolean) =>
+      act(() =>
+        watcher.callback(
+          [
+            {
+              isIntersecting,
+              boundingClientRect: { top } as DOMRectReadOnly,
+              rootBounds: { top: 100 } as DOMRectReadOnly,
+            } as IntersectionObserverEntry,
+          ],
+          {} as IntersectionObserver,
+        ),
+      )
+    scrolled(40, false)
+    expect(within(panel).getByTestId('panel-bar-name')).toHaveTextContent('Anna Bell')
+    scrolled(140, true)
+    expect(within(panel).queryByTestId('panel-bar-name')).toBeNull()
+  })
+})
+
+describe('the Parsed resume (Figma 10670:730212, mocked: not in the API yet)', () => {
+  const pdf = { files: [{ id: 'f1', filename: 'CV.pdf', content_type: 'application/pdf' }] }
+
+  async function openParsed(): Promise<HTMLElement> {
+    renderPage()
+    const panel = await openCandidate('Anna Bell')
+    fireEvent.click(await within(panel).findByRole('radio', { name: 'Parsed' }))
+    return panel
+  }
+
+  it('reads out the summary, roles, tenure, education and skills', async () => {
+    detailExtra = pdf
+    jobExtra = { skills: [{ name: 'Prototyping' }, { name: 'user research' }, { name: 'SQL' }] }
+    parsedResume = {
+      summary: 'Product designer who likes research.',
+      experience: [
+        {
+          title: 'Product Designer',
+          company: 'Ingoude Company',
+          company_url: 'https://ingoude.example.test',
+          start: '2022-01',
+          end: '2024-06',
+          highlights: ['Designed things', 'Ran tests'],
+        },
+        { title: 'UI/UX Designer', company: 'Paucek & Lage', start: '2020-01', end: '2022-01' },
+      ],
+      education: [
+        {
+          degree: 'Bachelor of Design',
+          school: 'Really Great College',
+          start_year: 2016,
+          end_year: 2020,
+          details: ['Grade: 4.5/5'],
+        },
+      ],
+      skills: ['Creative', 'User research', 'Prototyping', 'A', 'B', 'C', 'D', 'E', 'F'],
+      languages: ['English'],
+    }
+    const panel = await openParsed()
+    expect(await within(panel).findByText('Product designer who likes research.')).toBeVisible()
+    expect(within(panel).getByText('Jan 2022 - Jun 2024 (2 years 5 months)')).toBeInTheDocument()
+    expect(within(panel).getByRole('link', { name: 'Ingoude Company' })).toHaveAttribute(
+      'href',
+      'https://ingoude.example.test',
+    )
+    // Without a link the place is plain text.
+    expect(within(panel).getByText('Paucek & Lage').closest('a, button')).toBeNull()
+    // Two roles of 29 and 24 months, back to back.
+    expect(within(panel).getByText('Average tenure').nextElementSibling).toHaveTextContent(
+      '2 yrs 3 mos',
+    )
+    expect(within(panel).getByText('Current tenure').nextElementSibling).toHaveTextContent('—')
+    expect(within(panel).getByText('Total experience').nextElementSibling).toHaveTextContent(
+      '4 yrs 5 mos',
+    )
+    expect(within(panel).getByText('2016 - 2020')).toBeInTheDocument()
+    expect(within(panel).getByText('Grade: 4.5/5')).toBeInTheDocument()
+    expect(within(panel).getByText('(2 of 3 job Keyword matched)')).toBeInTheDocument()
+    expect(within(panel).getByLabelText('User research, matches the job')).toBeInTheDocument()
+    expect(within(panel).queryByLabelText('Creative, matches the job')).toBeNull()
+    // Seven show; the rest wait behind "+2 more…".
+    expect(within(panel).queryByText('E')).toBeNull()
+    fireEvent.click(within(panel).getByRole('button', { name: '+2 more…' }))
+    expect(within(panel).getByText('F')).toBeInTheDocument()
+    expect(within(panel).getByText('(1)')).toBeInTheDocument()
+  })
+
+  it("says there's no parsed version where the API has none", async () => {
+    detailExtra = pdf
+    const panel = await openParsed()
     expect(
-      await screen.findByRole('dialog', { name: /send mail to anna bell/i }),
+      await within(panel).findByText("There's no parsed version of this resume yet."),
     ).toBeInTheDocument()
+  })
+})
+
+describe('the Emails tab (Figma 10670:730604)', () => {
+  const email = (id: string, subject: string, sentAt: string, extra = {}) => ({
+    id,
+    subject,
+    body: `Body of ${id}`,
+    status: 'sent',
+    sender_id: 'u1',
+    sent_at: sentAt,
+    created_at: sentAt,
+    attachments: [],
+    ...extra,
+  })
+
+  async function openEmails(): Promise<HTMLElement> {
+    const panel = await openCandidate('Anna Bell')
+    fireEvent.click(within(panel).getByRole('tab', { name: /Communications/ }))
+    return panel
+  }
+
+  it("starts with Figma's first-time state, and Send email writes in the tab", async () => {
+    renderPage()
+    const panel = await openEmails()
+    expect(await within(panel).findByText('No emails yet')).toBeInTheDocument()
+    expect(
+      within(panel).getByText('Emails you send and receive will show here.'),
+    ).toBeInTheDocument()
+    fireEvent.click(within(panel).getByRole('button', { name: 'Send email' }))
+    const composer = await within(panel).findByRole('region', { name: 'New mail' })
+    // The email being written is a loading row in the thread list, as Figma draws it.
+    expect(within(panel).getByRole('listitem', { name: 'New mail' })).toBeInTheDocument()
+    expect(within(composer).getByText('Anna Bell')).toBeInTheDocument()
+  })
+
+  it('sends what is written and closes the draft', async () => {
+    renderPage()
+    const panel = await openEmails()
+    fireEvent.click(await within(panel).findByRole('button', { name: 'Send email' }))
+    const composer = await within(panel).findByRole('region', { name: 'New mail' })
+    const send = within(composer).getByRole('button', { name: 'Send' })
+    expect(send).toBeDisabled()
+    fireEvent.change(within(composer).getByRole('textbox', { name: 'Subject' }), {
+      target: { value: 'Hello' },
+    })
+    typeMessage(within(composer).getByRole('textbox', { name: 'Message' }), 'Hi Anna')
+    fireEvent.click(send)
+    expect(await screen.findByText('Email to Anna Bell is on its way')).toBeInTheDocument()
+    const posted = calls.find((call) => call.method === 'post' && call.url.endsWith('/emails'))
+    expect(sentJson(posted!)).toEqual({ subject: 'Hello', body: 'Hi Anna' })
+    await waitFor(() =>
+      expect(within(panel).queryByRole('region', { name: 'New mail' })).toBeNull(),
+    )
+  })
+
+  it("has Figma's header buttons, subject placeholder and Signature (12807:184134)", async () => {
+    renderPage()
+    const panel = await openEmails()
+    fireEvent.click(await within(panel).findByRole('button', { name: 'Send email' }))
+    const composer = await within(panel).findByRole('region', { name: 'New mail' })
+    // First time: Pop out and Minimise, even with no thread to cover.
+    expect(within(composer).getByRole('button', { name: 'Pop out' })).toBeInTheDocument()
+    expect(within(composer).getByRole('button', { name: 'Minimise' })).toBeInTheDocument()
+    // Empty, the field says "Subject…"; the label is written in once there is a subject.
+    const subject = within(composer).getByRole('textbox', { name: 'Subject' })
+    expect(subject).toHaveAttribute('placeholder', 'Subject…')
+    expect(within(composer).queryByText('Subject:')).toBeNull()
+    fireEvent.change(subject, { target: { value: 'Hello' } })
+    expect(within(composer).getByText('Subject:')).toBeInTheDocument()
+    // With no signatures in the API (staging), it adds the templates' sign-off, once.
+    const signatures = within(composer).getByRole('button', { name: 'Signature' })
+    expect(signatures).toBeEnabled()
+    fireEvent.click(signatures)
+    fireEvent.click(signatures)
+    const message = within(composer).getByRole('textbox', { name: 'Message' })
+    expect(message.querySelectorAll('[data-token="{{sender_name}}"]')).toHaveLength(1)
+    expect(message).toHaveTextContent('Best,')
+  })
+
+  it("closed, it has Figma's Open and Close, and Close drops the draft", async () => {
+    renderPage()
+    const panel = await openEmails()
+    fireEvent.click(await within(panel).findByRole('button', { name: 'Send email' }))
+    const composer = await within(panel).findByRole('region', { name: 'New mail' })
+    fireEvent.click(within(composer).getByRole('button', { name: 'Minimise' }))
+    expect(within(composer).queryByRole('button', { name: 'Minimise' })).toBeNull()
+    fireEvent.click(within(composer).getByRole('button', { name: 'Open new mail' }))
+    fireEvent.click(within(composer).getByRole('button', { name: 'Minimise' }))
+    fireEvent.click(within(composer).getByRole('button', { name: 'Close new mail' }))
+    await waitFor(() =>
+      expect(within(panel).queryByRole('region', { name: 'New mail' })).toBeNull(),
+    )
+  })
+
+  it('starts from one of the first four templates, with an Undo', async () => {
+    templates = [
+      {
+        id: 'et1',
+        name: 'Interview invite',
+        subject: 'Interview for {{job_title}}',
+        body: 'Hi {{first_name}}',
+      },
+    ]
+    renderPage()
+    const panel = await openEmails()
+    fireEvent.click(await within(panel).findByRole('button', { name: 'Send email' }))
+    const composer = await within(panel).findByRole('region', { name: 'New mail' })
+    fireEvent.click(await within(composer).findByRole('button', { name: 'Interview invite' }))
+    // The subject is a plain field: what is known is filled in.
+    expect(within(composer).getByRole('textbox', { name: 'Subject' })).toHaveValue(
+      'Interview for Designer',
+    )
+    // The message keeps the variable, drawn as Figma's Resolved chip.
+    const message = within(composer).getByRole('textbox', { name: 'Message' })
+    expect(message).toHaveTextContent('Hi Anna')
+    expect(message.querySelector('[data-token="{{first_name}}"]')).toHaveAttribute(
+      'data-status',
+      'resolved',
+    )
+    expect(await screen.findByText('Template applied')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    await waitFor(() => expect(message).toHaveTextContent(''))
+    expect(within(composer).getByRole('textbox', { name: 'Subject' })).toHaveValue('')
+  })
+
+  it('stops sending until a variable that needs input has one (Figma 10670:731847)', async () => {
+    templates = [
+      {
+        id: 'et1',
+        name: 'Interview invite',
+        subject: 'Interview',
+        body: 'Hi {{first_name}}, pick a time: {{booking_link}}\n{{sender_title}}',
+      },
+    ]
+    renderPage()
+    const panel = await openEmails()
+    fireEvent.click(await within(panel).findByRole('button', { name: 'Send email' }))
+    const composer = await within(panel).findByRole('region', { name: 'New mail' })
+    fireEvent.click(await within(composer).findByRole('button', { name: 'Interview invite' }))
+    const send = within(composer).getByRole('button', { name: 'Send' })
+    expect(send).toBeDisabled()
+    expect(within(composer).getByRole('alert')).toHaveTextContent(
+      'Add a booking link so the candidate can pick a time.',
+    )
+
+    const message = within(composer).getByRole('textbox', { name: 'Message' })
+    const chip = message.querySelector<HTMLElement>('[data-token="{{booking_link}}"]')!
+    expect(chip).toHaveAttribute('data-status', 'input')
+    fireEvent.click(chip)
+    const popover = await screen.findByRole('dialog', { name: 'Add input for booking_link' })
+    fireEvent.change(within(popover).getByRole('textbox', { name: 'Add input' }), {
+      target: { value: 'https://cal.com/anna' },
+    })
+    fireEvent.click(within(popover).getByRole('button', { name: 'Save' }))
+
+    // What is left is the sender's job title, which is just left out.
+    await waitFor(() => expect(send).toBeEnabled())
+    expect(within(composer).getByRole('status')).toHaveTextContent(
+      'Your job title is missing. It will be left out.',
+    )
+    fireEvent.click(send)
+    await screen.findByText('Email to Anna Bell is on its way')
+    const posted = calls.find((call) => call.method === 'post' && call.url.endsWith('/emails'))
+    expect(sentJson(posted!)).toEqual({
+      subject: 'Interview',
+      body: 'Hi Anna, pick a time: https://cal.com/anna',
+      template_id: 'et1',
+    })
+  })
+
+  it("asks for a template's name and stages before saving it (Figma 10670:733053)", async () => {
+    renderPage()
+    const panel = await openEmails()
+    fireEvent.click(await within(panel).findByRole('button', { name: 'Send email' }))
+    const composer = await within(panel).findByRole('region', { name: 'New mail' })
+    typeMessage(within(composer).getByRole('textbox', { name: 'Message' }), 'Hello there')
+    fireEvent.click(within(composer).getByRole('button', { name: 'Templates' }))
+    fireEvent.click(await screen.findByRole('option', { name: /Save as template/ }))
+    const dialog = await screen.findByRole('dialog', { name: 'Save as template' })
+    expect(
+      within(dialog).getByText('Saves subject and body. Signature isn’t included.'),
+    ).toBeVisible()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save template' }))
+    expect(within(dialog).getByText('Enter a template name')).toBeInTheDocument()
+    expect(within(dialog).getByText('Select stages where this template can be used')).toBeVisible()
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Template name' }), {
+      target: { value: 'x'.repeat(51) },
+    })
+    expect(within(dialog).getByText('Character limit exceeded')).toBeInTheDocument()
+
+    // Leaving with something filled in asks first.
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    const discard = await screen.findByRole('dialog', { name: 'Discard template?' })
+    fireEvent.click(within(discard).getByRole('button', { name: 'Discard' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: /template/i })).toBeNull())
+    expect(
+      calls.some((call) => call.method === 'post' && call.url === '/hiring/email-templates'),
+    ).toBe(false)
+  })
+
+  it('lists one thread per subject, newest first, with its newest email open', async () => {
+    emails = [
+      email('m1', 'Follow up mail', '2026-12-01T09:00:00Z'),
+      email('m2', 'Case study update', '2026-12-02T09:00:00Z'),
+      email('m3', 'Re: Follow up mail', '2026-12-03T09:00:00Z'),
+    ]
+    renderPage()
+    const panel = await openEmails()
+    const list = await within(panel).findByRole('list', { name: 'Email threads' })
+    expect(
+      within(list)
+        .getAllByRole('button')
+        .map((item) => item.textContent),
+    ).toEqual(['Follow up mail', 'Case study update'])
+    const thread = within(panel).getByRole('list', { name: 'Emails about Follow up mail' })
+    expect(within(thread).getByText('Body of m3')).toBeInTheDocument()
+    expect(within(thread).queryByText('Body of m1')).toBeNull()
+    fireEvent.click(within(list).getByRole('button', { name: 'Case study update' }))
+    expect(within(panel).getByText('Body of m2')).toBeInTheDocument()
+  })
+
+  it('opens and closes an email from anywhere on its header, or its arrow', async () => {
+    emails = [email('m1', 'Follow up mail', '2026-12-01T09:00:00Z')]
+    renderPage()
+    const panel = await openEmails()
+    const thread = await within(panel).findByRole('list', { name: 'Emails about Follow up mail' })
+    expect(within(thread).getByText('Body of m1')).toBeInTheDocument()
+    fireEvent.click(within(thread).getByText('To:'))
+    expect(within(thread).queryByText('Body of m1')).toBeNull()
+    // The arrow sits inside the header: one click must still toggle once.
+    fireEvent.click(within(thread).getByRole('button', { name: 'Open Follow up mail' }))
+    expect(within(thread).getByText('Body of m1')).toBeInTheDocument()
+    // Reading the message doesn't close it.
+    fireEvent.click(within(thread).getByText('Body of m1'))
+    expect(within(thread).getByText('Body of m1')).toBeInTheDocument()
+  })
+
+  it('replies under the thread with "Re:" and no subject field', async () => {
+    emails = [email('m1', 'Follow up mail', '2026-12-01T09:00:00Z')]
+    renderPage()
+    const panel = await openEmails()
+    fireEvent.click(await within(panel).findByRole('button', { name: 'Reply' }))
+    const composer = await within(panel).findByRole('region', { name: 'Reply' })
+    expect(within(composer).queryByRole('textbox', { name: 'Subject' })).toBeNull()
+    typeMessage(within(composer).getByRole('textbox', { name: 'Message' }), 'Thanks')
+    fireEvent.click(within(composer).getByRole('button', { name: 'Send' }))
+    await screen.findByText('Email to Anna Bell is on its way')
+    const posted = calls.find((call) => call.method === 'post' && call.url.endsWith('/emails'))
+    expect(sentJson(posted!)).toEqual({ subject: 'Re: Follow up mail', body: 'Thanks' })
+  })
+
+  it("shows a failed email as Figma's Error status", async () => {
+    emails = [email('m1', 'Follow up mail', '2026-12-01T09:00:00Z', { status: 'failed' })]
+    renderPage()
+    const panel = await openEmails()
+    expect(await within(panel).findByText('Could not be sent')).toBeInTheDocument()
+  })
+})
+
+describe('connecting a mailbox first (Figma 11311:249555, mocked: not in the API yet)', () => {
+  const notConnected = { provider: '', email: '', mail: false, calendar: false }
+
+  it('asks to connect before the first email, then opens the email with "Google connected"', async () => {
+    mailbox = { ...notConnected }
+    renderPage()
+    const panel = await openCandidate('Anna Bell')
+    fireEvent.click(await within(panel).findByRole('button', { name: 'Mail' }))
+    const connect = await screen.findByRole('dialog', { name: 'Connect email and calendar' })
+    expect(within(connect).getByText('OpenHR never read your inbox.')).toBeInTheDocument()
+    fireEvent.click(within(connect).getByRole('button', { name: 'Connect Google' }))
+
+    const composer = await within(panel).findByRole('region', { name: 'New mail' })
+    // Their own mailbox can copy people in (Figma's "with CC and Bcc").
+    expect(within(composer).getByRole('textbox', { name: 'Cc recipients' })).toBeInTheDocument()
+    expect(within(composer).getByRole('textbox', { name: 'Bcc recipients' })).toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: 'Connect email and calendar' })).toBeNull()
+    expect(await screen.findByText('Google connected')).toBeInTheDocument()
+    expect(screen.getByText('Connected as me@example.com')).toBeInTheDocument()
+    const posted = calls.find((call) => call.method === 'post' && call.url === '/hiring/mailbox')
+    expect(sentJson(posted!)).toEqual({ provider: 'google' })
+  })
+
+  it('keeps the dialog open to try again when the connection fails', async () => {
+    mailbox = { ...notConnected }
+    mailboxOutcome = 'fail'
+    renderPage()
+    const panel = await openCandidate('Anna Bell')
+    fireEvent.click(await within(panel).findByRole('button', { name: 'Mail' }))
+    const connect = await screen.findByRole('dialog', { name: 'Connect email and calendar' })
+    fireEvent.click(within(connect).getByRole('button', { name: 'Connect Microsoft' }))
+
+    expect(await screen.findByText('Couldn’t connect to Microsoft.')).toBeInTheDocument()
+    expect(
+      screen.getByText('Try again to email candidates and schedule interviews.'),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Connect email and calendar' })).toBeInTheDocument()
+  })
+
+  it('says when calendar access was not granted, with Undo and Try again', async () => {
+    mailbox = { ...notConnected }
+    mailboxOutcome = 'partial'
+    renderPage()
+    const panel = await openCandidate('Anna Bell')
+    fireEvent.click(await within(panel).findByRole('button', { name: 'Schedule event' }))
+    const connect = await screen.findByRole('dialog', { name: 'Connect email and calendar' })
+    fireEvent.click(within(connect).getByRole('button', { name: 'Connect Google' }))
+
+    expect(await screen.findByText('Calendar access wasn’t granted.')).toBeInTheDocument()
+    expect(screen.getByText('Reconnect to schedule interviews.')).toBeInTheDocument()
+    // No interview can be planned without the calendar, so nothing else opens.
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Connect email and calendar' })).toBeNull(),
+    )
+    mailboxOutcome = 'ok'
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByText('Google connected')).toBeInTheDocument()
+    expect(
+      calls.filter((call) => call.method === 'post' && call.url === '/hiring/mailbox'),
+    ).toHaveLength(2)
+  })
+
+  it('takes the connection back with Undo', async () => {
+    mailbox = { ...notConnected }
+    renderPage()
+    const panel = await openCandidate('Anna Bell')
+    fireEvent.click(await within(panel).findByRole('button', { name: 'Mail' }))
+    fireEvent.click(
+      within(await screen.findByRole('dialog', { name: 'Connect email and calendar' })).getByRole(
+        'button',
+        { name: 'Connect Google' },
+      ),
+    )
+    await screen.findByText('Google connected')
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    await waitFor(() =>
+      expect(calls.some((call) => call.method === 'delete' && call.url === '/hiring/mailbox')).toBe(
+        true,
+      ),
+    )
+  })
+
+  it('writes straight away where the API has no mailboxes yet (staging)', async () => {
+    renderPage()
+    const panel = await openCandidate('Anna Bell')
+    fireEvent.click(await within(panel).findByRole('button', { name: 'Mail' }))
+    const composer = await within(panel).findByRole('region', { name: 'New mail' })
+    expect(screen.queryByRole('dialog', { name: 'Connect email and calendar' })).toBeNull()
+    // Open HR's own sending has one recipient, so there is nobody to copy in.
+    expect(within(composer).queryByRole('textbox', { name: 'Cc recipients' })).toBeNull()
+  })
+})
+
+describe('the Team picker', () => {
+  afterEach(() => {
+    ROUTES['/hiring/people'] = []
+  })
+
+  it('saves the team, and the jobs lists fetch again, since they show it as Managed by', async () => {
+    ROUTES['/hiring/people'] = [{ user_id: 'u2', name: 'Bob Okafor' }]
+    const client = renderPage()
+    // A jobs list already in the cache, as after visiting the jobs page.
+    client.setQueryData(['jobs', 'list', {}], [])
+    fireEvent.click(await screen.findByRole('button', { name: /^Team: .*Change team$/ }))
+    fireEvent.click(await screen.findByRole('option', { name: /Bob Okafor/ }))
+    await waitFor(() =>
+      expect(
+        calls.some((call) => call.method === 'put' && call.url === `/jobs/${JOB}/members`),
+      ).toBe(true),
+    )
+    await waitFor(() =>
+      expect(client.getQueryState(['jobs', 'list', {}])?.isInvalidated).toBe(true),
+    )
   })
 })

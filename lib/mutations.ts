@@ -1,6 +1,7 @@
 'use client'
 
 import { useMutation, useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query'
+import { useRef } from 'react'
 
 import { toStatus } from './applications/api'
 import { changeInList, shiftStageCount } from './applications/optimistic'
@@ -10,18 +11,32 @@ import { requests } from './requests'
 
 import type { Applicant, ApplicantDetail, ApplicationStatus } from './applications/api'
 import type { ApplicationDecision } from './applications/api-types'
-import type { InterviewBody, MessageBody, OfferBody } from './applications/communications'
+import type {
+  EmailTemplateBody,
+  InterviewBody,
+  MessageBody,
+  OfferBody,
+} from './applications/communications'
+import type { Availability, BookingLinkBody } from './applications/events'
+import type { MailboxProvider } from './applications/mailbox'
 import type { PublicOffer } from './applications/offers'
 import type { ApplicantPages, ListFilters } from './applications/optimistic'
-import type { Tag } from './applications/pipeline'
+import type { NoteBody, Tag } from './applications/pipeline'
+import type { SignatureBody } from './applications/signatures'
 import type { ApplicationAnswers } from './careers/application'
+import type { ApplicationAttempt } from './careers/attempt'
 import type { CareersJob } from './careers/types'
 import type { ApiRulesBody } from './compliance/api-types'
+import type { ApiJobView } from './jobs/api-types'
 import type { ApiCompanySetup, ApiKybState } from './organization/api-types'
 import type { OnboardingProgressSummary, ProductOnboardingStatusData } from './types'
 
-/** Sends a candidate's application for one job. `source` is the `src` of the link they came from. */
+/**
+ * Sends a candidate's application for one job. `source` is the `src` of the link they came from.
+ * One form is one attempt, however many times Submit is pressed.
+ */
 function useSubmitApplication(job: CareersJob, source?: string) {
+  const attempt = useRef<ApplicationAttempt>({})
   return useMutation({
     mutationFn: ({
       answers,
@@ -30,8 +45,8 @@ function useSubmitApplication(job: CareersJob, source?: string) {
     }: {
       answers: ApplicationAnswers
       market?: string
-      declaration?: { country?: string; privacyAcknowledged?: boolean; consent?: boolean }
-    }) => requests.submitApplication(job, answers, source, market, declaration),
+      declaration: { country?: string; privacyAcknowledged: boolean; consent: boolean }
+    }) => requests.submitApplication(job, answers, declaration, source, market, attempt.current),
   })
 }
 
@@ -90,6 +105,60 @@ function useSendApplicationEmail(jobId: string, appId: string) {
   })
 }
 
+/** How many of a group's requests are in the air at once, where the API has none for a group. */
+const AT_ONCE = 5
+
+/** Runs `task` for every item, a few at a time, and answers in the same order. */
+async function inBatches<Item, Result>(
+  items: ReadonlyArray<Item>,
+  task: (item: Item) => Promise<Result>,
+): Promise<Result[]> {
+  const results: Result[] = []
+  for (let start = 0; start < items.length; start += AT_ONCE)
+    results.push(...(await Promise.all(items.slice(start, start + AT_ONCE).map(task))))
+  return results
+}
+
+/**
+ * One email per candidate (the API has no group email). A file is uploaded to
+ * each candidate's application first, and taken off again if their email then
+ * fails. Answers with the applications whose email failed; one failing
+ * doesn't stop the rest.
+ */
+function useSendBulkEmail(jobId: string) {
+  const refresh = useApplicationRefresh(jobId)
+  return useMutation({
+    mutationFn: async ({
+      emails,
+      files,
+    }: {
+      emails: ReadonlyArray<{ appId: string; body: MessageBody }>
+      files: ReadonlyArray<File>
+    }) => {
+      const failed = await inBatches(emails, async ({ appId, body }) => {
+        const uploaded: string[] = []
+        try {
+          for (const file of files)
+            uploaded.push((await requests.uploadApplicationAttachment(jobId, appId, file)).id)
+          await requests.sendApplicationEmail(
+            jobId,
+            appId,
+            uploaded.length ? { ...body, attachment_ids: uploaded } : body,
+          )
+          return null
+        } catch {
+          await Promise.allSettled(
+            uploaded.map((id) => requests.deleteApplicationAttachment(jobId, appId, id)),
+          )
+          return appId
+        }
+      })
+      return failed.filter((appId) => appId !== null)
+    },
+    onSuccess: () => void refresh(),
+  })
+}
+
 function usePreviewApplicationEmail(jobId: string, appId: string) {
   return useMutation({
     mutationFn: (body: MessageBody) => requests.previewApplicationEmail(jobId, appId, body),
@@ -107,7 +176,14 @@ function useCancelApplicationEmail(jobId: string, appId: string) {
 function useUploadAttachment(jobId: string, appId: string) {
   const refresh = useApplicationRefresh(jobId)
   return useMutation({
-    mutationFn: (file: File) => requests.uploadApplicationAttachment(jobId, appId, file),
+    mutationFn: ({
+      file,
+      ...options
+    }: {
+      file: File
+      onUploadProgress?: (percent: number) => void
+      signal?: AbortSignal
+    }) => requests.uploadApplicationAttachment(jobId, appId, file, options),
     onSuccess: refresh,
   })
 }
@@ -145,7 +221,59 @@ function useInterviewActions(jobId: string, appId: string) {
     }) => requests.closeInterview(jobId, appId, id, action, body),
     onSuccess: refresh,
   })
-  return { schedule, update, close }
+  /** Not in the API yet: Undo after a cancellation, and Send reminder. */
+  const followUp = useMutation({
+    mutationFn: ({ id, action }: { id: string; action: 'restore' | 'remind' }) =>
+      requests.followUpInterview(jobId, appId, id, action),
+    onSuccess: refresh,
+  })
+  return { schedule, update, close, followUp }
+}
+
+/** Not in the API yet: the person's booking links and hours, and the links sent to a candidate. */
+function useBookingActions(jobId: string, appId: string) {
+  const queryClient = useQueryClient()
+  const refresh = useApplicationRefresh(jobId)
+  const refreshLinks = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: queryKeys.bookingLinks }),
+      // A sent link shows the link's own title and length.
+      queryClient.invalidateQueries({ queryKey: queryKeys.sentLinks(jobId, appId) }),
+    ])
+  const saveHours = useMutation({
+    mutationFn: (availability: Availability) => requests.saveAvailability(availability),
+    onSuccess: (saved) => queryClient.setQueryData(queryKeys.availability, saved),
+  })
+  const createLink = useMutation({
+    mutationFn: (body: BookingLinkBody) => requests.createBookingLink(body),
+    onSuccess: refreshLinks,
+  })
+  const updateLink = useMutation({
+    mutationFn: ({ id, body }: { id: string; body: BookingLinkBody }) =>
+      requests.updateBookingLink(id, body),
+    onSuccess: refreshLinks,
+  })
+  /** The email goes first: a link the candidate never got isn't pending. */
+  const send = useMutation({
+    mutationFn: async ({ linkId, message }: { linkId: string; message: MessageBody }) => {
+      await requests.sendApplicationEmail(jobId, appId, message)
+      return requests.addSentLink(jobId, appId, linkId)
+    },
+    onSuccess: refresh,
+  })
+  const change = useMutation({
+    mutationFn: ({
+      id,
+      action,
+      note,
+    }: {
+      id: string
+      action: 'cancel' | 'restore' | 'remind'
+      note?: string
+    }) => requests.changeSentLink(jobId, appId, id, action, note),
+    onSuccess: refresh,
+  })
+  return { saveHours, createLink, updateLink, send, change }
 }
 
 /** Makes, edits, sends and withdraws offers of one application. */
@@ -182,13 +310,8 @@ function useEmailTemplateActions() {
   const queryClient = useQueryClient()
   const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.emailTemplates })
   const save = useMutation({
-    mutationFn: ({
-      id,
-      body,
-    }: {
-      id: string | null
-      body: { name: string; subject: string; body: string }
-    }) => requests.saveEmailTemplate(id, body),
+    mutationFn: ({ id, body }: { id: string | null; body: EmailTemplateBody }) =>
+      requests.saveEmailTemplate(id, body),
     onSuccess: refresh,
   })
   const remove = useMutation({
@@ -196,6 +319,26 @@ function useEmailTemplateActions() {
     onSuccess: refresh,
   })
   return { save, remove }
+}
+
+/** The person's own signatures: save (new or existing), delete, and Undo of a delete. */
+function useSignatureActions() {
+  const queryClient = useQueryClient()
+  const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.signatures })
+  const save = useMutation({
+    mutationFn: ({ id, body }: { id: string | null; body: SignatureBody }) =>
+      requests.saveSignature(id, body),
+    onSuccess: refresh,
+  })
+  const remove = useMutation({
+    mutationFn: (id: string) => requests.deleteSignature(id),
+    onSuccess: refresh,
+  })
+  const restore = useMutation({
+    mutationFn: (id: string) => requests.restoreSignature(id),
+    onSuccess: refresh,
+  })
+  return { save, remove, restore }
 }
 
 function useOfferTemplateActions() {
@@ -211,6 +354,20 @@ function useOfferTemplateActions() {
     onSuccess: refresh,
   })
   return { save, remove }
+}
+
+/** Connects (or takes back) the person's own mailbox and calendar. */
+function useMailboxActions() {
+  const queryClient = useQueryClient()
+  const connect = useMutation({
+    mutationFn: (provider: MailboxProvider) => requests.connectMailbox(provider),
+    onSuccess: (mailbox) => queryClient.setQueryData(queryKeys.mailbox, mailbox),
+  })
+  const disconnect = useMutation({
+    mutationFn: () => requests.disconnectMailbox(),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.mailbox }),
+  })
+  return { connect, disconnect }
 }
 
 function useSetEmailSettings() {
@@ -468,13 +625,25 @@ function useDisqualifyApplication(jobId: string) {
 function useBulkMoveStage(jobId: string) {
   const refresh = usePipelineRefresh(jobId)
   return useMutation({
-    mutationFn: (body: {
+    mutationFn: async ({
+      messages,
+      ...body
+    }: {
       application_ids: string[]
       stage_id: string
       reason?: string
       note?: string
-      message?: MessageBody
-    }) => requests.bulkMoveStage(jobId, body),
+      /** Each candidate's own email, by application. The API takes one for all, so they go one by one. */
+      messages?: ReadonlyMap<string, MessageBody>
+    }) => {
+      if (!messages) return requests.bulkMoveStage(jobId, body)
+      const results = await inBatches(body.application_ids, (id) =>
+        requests
+          .bulkMoveStage(jobId, { ...body, application_ids: [id], message: messages.get(id) })
+          .catch(() => [{ applicationId: id, ok: false, reason: '' }]),
+      )
+      return results.flat()
+    },
     onSettled: refresh,
   })
 }
@@ -518,19 +687,27 @@ function useApplicationNoteActions(jobId: string, appId: string) {
   const queryClient = useQueryClient()
   const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.applications(jobId) })
   const add = useMutation({
-    mutationFn: (body: string) => requests.addApplicationNote(jobId, appId, body),
+    mutationFn: (note: NoteBody) => requests.addApplicationNote(jobId, appId, note),
     onSuccess: refresh,
   })
   const edit = useMutation({
-    mutationFn: ({ noteId, body }: { noteId: string; body: string }) =>
-      requests.editApplicationNote(jobId, appId, noteId, body),
+    mutationFn: ({ noteId, note }: { noteId: string; note: NoteBody }) =>
+      requests.editApplicationNote(jobId, appId, noteId, note),
     onSuccess: refresh,
   })
   const remove = useMutation({
     mutationFn: (noteId: string) => requests.deleteApplicationNote(jobId, appId, noteId),
     onSuccess: refresh,
   })
-  return { add, edit, remove }
+  /** Not in the API yet: Undo after a delete, and a file to go with a note. */
+  const restore = useMutation({
+    mutationFn: (noteId: string) => requests.restoreApplicationNote(jobId, appId, noteId),
+    onSuccess: refresh,
+  })
+  const upload = useMutation({
+    mutationFn: (file: File) => requests.uploadNoteFile(jobId, appId, file),
+  })
+  return { add, edit, remove, restore, upload }
 }
 
 /** Replaces an application's tags. They show at once; the answer then says which were kept. */
@@ -589,7 +766,12 @@ function useCreateTag() {
   })
 }
 
-/** Confirms or withdraws one compliance gate, then reloads the gates and the publish check. */
+/**
+ * Confirms or withdraws one compliance gate on the revision the page shows, then reloads the job,
+ * its gates and the publish check. A refused one reloads them too: the job has changed, so the
+ * gate has to be read, and ticked, again. The page takes no other tick until this is done, or
+ * someone could confirm wording they haven't seen.
+ */
 function useConfirmGate(jobId: string) {
   const queryClient = useQueryClient()
   return useMutation({
@@ -602,10 +784,15 @@ function useConfirmGate(jobId: string) {
       confirmed: boolean
       revision?: number
     }) => requests.confirmComplianceGate(jobId, gateId, confirmed, revision),
-    onSuccess: async () => {
-      // Every gate write bumps the job's revision, and the next write needs the new one.
+    onSettled: async () => {
+      const shown = queryClient.getQueryData<ApiJobView>(queryKeys.job(jobId))
+      // The job first: gates read after it can only be newer, and a tick on those is refused.
       await queryClient.invalidateQueries({ queryKey: queryKeys.job(jobId) })
       await queryClient.invalidateQueries({ queryKey: queryKeys.compliance(jobId) })
+      // Still the old gates, so they keep the old revision: a tick is refused, and reloads again.
+      if (queryClient.getQueryState(queryKeys.compliance(jobId))?.status === 'error') {
+        queryClient.setQueryData(queryKeys.job(jobId), shown)
+      }
       await queryClient.invalidateQueries({ queryKey: queryKeys.publishCheck(jobId) })
     },
   })
@@ -853,15 +1040,19 @@ export {
   useReorderStages,
   useSetApplicationTags,
   useSendApplicationEmail,
+  useSendBulkEmail,
   usePreviewApplicationEmail,
   useCancelApplicationEmail,
   useUploadAttachment,
   useDeleteAttachment,
   useInterviewActions,
+  useBookingActions,
   useOfferActions,
   useEmailTemplateActions,
+  useSignatureActions,
   useOfferTemplateActions,
   useSetEmailSettings,
+  useMailboxActions,
   useSignOffer,
   useDeclineOffer,
   useReviewApplication,

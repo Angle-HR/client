@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { render } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { fireEvent, render } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
 
 import { ListItemButton } from '../list/list-item-button'
 import { ListItemContent } from '../list/list-item-content'
@@ -381,6 +381,30 @@ describe('List item Radio selection matches Figma (2906:32286)', () => {
   it('the radio is the 24px one (Text size 13.8px)', () => {
     const { container } = render(<ListItemRadioSelection label="L" value="V" />)
     expect(container.querySelector('.size-\\[24px\\]')).not.toBeNull()
+  })
+
+  it('aligns to the top, and the sub line keeps its 19.2px line when it wraps', () => {
+    expect(LIST_ITEM_RADIO.align).toBe('top')
+    const { container, getByText } = render(
+      <ListItemRadioSelection label="L" value="V" layout="top" />,
+    )
+    const row = classes(container.firstElementChild)
+    expect(row).toContain('items-start')
+    expect(row).not.toContain('items-center')
+    expect(LIST_ITEM_RADIO.text.subLineHeight).toBe(19.2)
+    expect(classes(getByText('L'))).toEqual(
+      expect.arrayContaining(['leading-19_2', 'text-trim-cap-lines']),
+    )
+  })
+
+  it('clicking anywhere on the row selects it; the radio is named in reading order', () => {
+    const onSelect = vi.fn()
+    const { getByText, getByRole } = render(
+      <ListItemRadioSelection label="See the job" value="View" layout="top" onSelect={onSelect} />,
+    )
+    fireEvent.click(getByText('See the job'))
+    expect(onSelect).toHaveBeenCalledWith('View')
+    expect(getByRole('radio', { name: 'View, See the job' })).toBeTruthy()
   })
 
   for (const layout of ['inline', 'top'] as const)

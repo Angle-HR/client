@@ -127,6 +127,32 @@ describe('Calendar matches Figma (5042:50086)', () => {
     }
   })
 
+  it('year list: drops just enough to stay 4px inside a panel that clips it (not in Figma)', () => {
+    const { container } = render(
+      <div style={{ overflowY: 'hidden' }}>
+        <Calendar today={TODAY} onSelect={noop} />
+      </div>,
+    )
+    const panel = container.firstElementChild as HTMLElement
+    const root = screen.getByRole('dialog', { name: 'Choose a date' })
+    // The calendar 10px under the panel's top: 46px up would cut 36px off, plus the 4px inset.
+    panel.getBoundingClientRect = () => new DOMRect(0, 100, 300, 400)
+    root.getBoundingClientRect = () => new DOMRect(0, 110, 266, 300)
+    fireEvent.click(screen.getByRole('button', { name: '2026' }))
+    const slots = screen
+      .getByRole('listbox', { name: 'Year' })
+      .closest<HTMLElement>('[class*="shadow-slots"]')!
+    expect(slots.style.top).toBe('-6px')
+    // With room above, it keeps Figma's spot.
+    fireEvent.click(screen.getByRole('button', { name: '2026' }))
+    root.getBoundingClientRect = () => new DOMRect(0, 200, 266, 300)
+    fireEvent.click(screen.getByRole('button', { name: '2026' }))
+    expect(
+      screen.getByRole('listbox', { name: 'Year' }).closest<HTMLElement>('[class*="shadow-slots"]')!
+        .style.top,
+    ).toBe('')
+  })
+
   it('year list: a 100 × 227 small-shadow Slots, 46px above, 14 years (2017–2030) of 24px items', () => {
     render(<Calendar today={TODAY} onSelect={noop} />)
     fireEvent.click(screen.getByRole('button', { name: '2026' }))

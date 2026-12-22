@@ -57,7 +57,7 @@ describe('GroupInputField matches Figma (991:22214)', () => {
           `gap-[${GROUP_FIELD_GAP}px]`,
         ]),
       )
-      expect(classes(screen.getByRole('textbox'))).toContain(`md:${spec.text.utility}`)
+      expect(classes(screen.getByRole('textbox'))).toContain(`${spec.text.utility}`)
       for (const icon of field().querySelectorAll('span[aria-hidden]'))
         expect(classes(icon)).toContain(`size-[${spec.icon}px]`)
     })

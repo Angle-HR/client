@@ -11,7 +11,14 @@ import {
 } from 'react'
 
 import { DashboardIcon } from '@/components/dashboard/nav-config'
-import { Floating, clampLeft, toAnchor } from '@/components/jobs/floating'
+import {
+  FLYOUT_AIM_MS,
+  Floating,
+  clampLeft,
+  headingInto,
+  toAnchor,
+  usePointerTrail,
+} from '@/components/jobs/floating'
 import { JOB_STATUS_META } from '@/components/jobs/job-status'
 import { PersonAvatar } from '@/components/jobs/person-avatar'
 import {
@@ -39,10 +46,16 @@ import {
   FloatingSubHeader,
 } from '@/components/ui/floating-input'
 import {
+  FLOATING_PANEL,
+  FLOATING_SEARCH_LAYOUT,
+} from '@/components/ui/floating-input/floating-input.figma'
+import {
   FILTER_FIELDS,
   FILTER_FIELD_ORDER,
   SORT_FIELDS,
   SORT_FIELD_ORDER,
+  conditionLabel,
+  filterOperators,
   filterOptions,
   summariseValues,
 } from '@/lib/jobs/filters'
@@ -50,7 +63,6 @@ import {
 import type { AnchorRect } from '@/components/jobs/floating'
 import type {
   FilterField,
-  FilterOperator,
   FilterOption,
   JobFilter,
   JobSort,
@@ -64,6 +76,8 @@ import type { Job } from '@/lib/jobs/types'
  * pickers, and the chip row that appears under the search field once a filter
  * or sort is set.
  */
+
+const sentenceCase = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
 /** Which popover is open, and what it is anchored to. */
 type FilterPopover =
@@ -274,15 +288,15 @@ interface FilterMenuProps {
 }
 
 // Not in Figma, where only Status and Employment type fly out and the long
-// lists replace the menu: every field opens beside the menu once the pointer
-// rests on its row (the user's call, 20 Dec), as the sidebar's menu does. The
-// short wait stops lists flashing open as the pointer passes over the rows.
-const FLYOUT_OPEN_MS = 100
-// Moving onto another row switches after this long, so the pointer can cut
-// across the rows below on its way into the open list. Entering the list cancels it.
-const FLYOUT_SWITCH_MS = 300
+// lists replace the menu: every field opens beside the menu as the pointer
+// reaches its row (the user's calls, 20 Dec: on hover, then at once, so going
+// up and down the menu feels snappy). Only a pointer heading into the open
+// list holds it, for FLYOUT_AIM_MS, so it can cut across the rows on its way.
 // Keeps a long list off the foot of the window.
 const VIEWPORT_MARGIN = 8
+
+/** The middle of a fly-out's search, from the list's top: 1px padding and half the 36px search. */
+const FIRST_ROW_MIDDLE = FLOATING_PANEL.padding.top + FLOATING_SEARCH_LAYOUT.inPanelHeight / 2
 
 /**
  * The "Filter" menu: pick a field, then tick its values. Figma's filter sheet
@@ -292,7 +306,8 @@ const VIEWPORT_MARGIN = 8
  * and Created on its calendar (8440:567016).
  */
 function FilterMenu({ jobs, filters, anchor, align, onChange, onClose }: FilterMenuProps) {
-  const [flyout, setFlyout] = useState<{ field: FilterField; top: number } | null>(null)
+  // `rowMiddle`: the middle of the row that opened the list, from the menu's top.
+  const [flyout, setFlyout] = useState<{ field: FilterField; rowMiddle: number } | null>(null)
   const [flyQuery, setFlyQuery] = useState('')
   // Bumped by a click or Enter on a row, to move focus into its list.
   const [focusFlyout, setFocusFlyout] = useState(0)
@@ -334,47 +349,57 @@ function FilterMenu({ jobs, filters, anchor, align, onChange, onClose }: FilterM
 
   const cancelTimer = () => clearTimeout(timer.current)
   useEffect(() => cancelTimer, [])
+  const trail = usePointerTrail()
 
-  // Figma hangs the fly-out flush with the menu, 20px below its row's top
-  // (8440:566839 by Status, 8440:567080 by Employment type).
+  // The fly-out sits flush with the menu, its first row level with the row
+  // that opened it (the user's call, 20 Dec). Figma hangs it 20px below the
+  // row's top instead (8440:566839 by Status, 8440:567080 by Employment type).
   function openFlyout(key: FilterField, row: HTMLElement) {
     cancelTimer()
     if (flyout?.field === key) return
     const panelTop = row.closest('[data-floating-panel]')?.getBoundingClientRect().top ?? 0
-    setFlyout({ field: key, top: row.getBoundingClientRect().top - panelTop + 20 })
+    const rect = row.getBoundingClientRect()
+    setFlyout({ field: key, rowMiddle: rect.top - panelTop + rect.height / 2 })
     setFlyQuery('')
   }
 
-  // Resting on a row opens its list; a tap's click does the work instead.
+  // Reaching a row opens its list; a tap's click does the work instead.
   function followPointer(event: PointerEvent<HTMLDivElement>) {
     if (event.pointerType === 'touch') return
+    const { from, to } = trail(event)
     const row = (event.target as HTMLElement).closest<HTMLElement>('[role="option"]')
     const key = row?.id.startsWith(FIELD_ROW)
       ? (row.id.slice(FIELD_ROW.length) as FilterField)
       : null
     if (!row || !key) return
-    if (flyout?.field === key) {
-      cancelTimer()
-      return
-    }
     cancelTimer()
-    timer.current = setTimeout(
-      () => openFlyout(key, row),
-      flyout ? FLYOUT_SWITCH_MS : FLYOUT_OPEN_MS,
-    )
+    if (flyout?.field === key) return
+    const open = flyoutRef.current?.getBoundingClientRect()
+    if (flyout && open && headingInto(from, to, open)) {
+      // On its way into the open list: switch only if it stops here.
+      timer.current = setTimeout(() => openFlyout(key, row), FLYOUT_AIM_MS)
+    } else openFlyout(key, row)
   }
 
-  // A long list opened by a low row would run off the window: lift it, but
-  // never above the window's top.
+  // Before it paints: the list's first row (its search, or Created on's
+  // "Select date") goes level with the row that opened it. A long list opened
+  // by a low row would then run off the window: lift it, but never above the
+  // window's top.
   useLayoutEffect(() => {
     const box = flyoutRef.current
     if (!box || !flyout) return
-    box.style.top = `${flyout.top}px`
+    const first = box.querySelector('[data-floating-panel]')?.firstElementChild
+    const firstRect = first?.getBoundingClientRect()
+    const firstMiddle = firstRect
+      ? firstRect.top - box.getBoundingClientRect().top + firstRect.height / 2
+      : FIRST_ROW_MIDDLE
+    const top = flyout.rowMiddle - firstMiddle
+    box.style.top = `${top}px`
     const rect = box.getBoundingClientRect()
     const over = rect.bottom - (window.innerHeight - VIEWPORT_MARGIN)
     if (over > 0) {
       const lift = Math.min(over, rect.top - VIEWPORT_MARGIN)
-      if (lift > 0) box.style.top = `${flyout.top - lift}px`
+      if (lift > 0) box.style.top = `${top - lift}px`
     }
   }, [flyout])
 
@@ -492,7 +517,7 @@ function FilterMenu({ jobs, filters, anchor, align, onChange, onClose }: FilterM
           ref={flyoutRef}
           onPointerEnter={cancelTimer}
           className="absolute right-full"
-          style={{ top: flyout.top }}
+          style={{ top: flyout.rowMiddle - FIRST_ROW_MIDDLE }}
         >
           {flyoutPanel(flyout.field)}
         </div>
@@ -686,11 +711,7 @@ function FilterBar({
                   })
                 }
               >
-                {filter.operator === 'is'
-                  ? config.operatorLabel
-                  : filter.operator === 'and'
-                    ? 'and'
-                    : `not ${config.operatorLabel}`}
+                {conditionLabel(filter.field, filter.operator)}
               </FilterLogic>
               <FilterSelection
                 kind={only?.status ? 'icon' : 'avatar'}
@@ -805,33 +826,20 @@ function FilterPopovers({
     onFiltersChange(filters.map((f, i) => (i === popover.index ? { ...f, ...patch } : f)))
 
   if (popover.type === 'operator') {
-    const config = FILTER_FIELDS[filter.field]
-    // The design lists six conditions. "By", "To" and "On" are the plain
-    // match under each field's own preposition, so they behave as "Is".
-    const operators: { key: string; value: FilterOperator; label: string }[] = [
-      { key: 'is', value: 'is', label: 'Is' },
-      { key: 'isNot', value: 'isNot', label: 'Is not' },
-      { key: 'and', value: 'and', label: 'And' },
-      { key: 'by', value: 'is', label: 'By' },
-      { key: 'to', value: 'is', label: 'To' },
-      { key: 'on', value: 'is', label: 'On' },
-    ]
-    const activeKey =
-      filter.operator === 'is'
-        ? (operators.find((o) => o.label.toLowerCase() === config.operatorLabel)?.key ?? 'is')
-        : filter.operator
+    // Figma lists six conditions for every field; this lists the ones that
+    // differ for this field, worded as on its chip (see filterOperators).
     return (
       <Floating anchor={popover.anchor} place={belowSegment(popover.anchor)} onClose={onClose}>
         <FloatingInput width={220} listProps={{ 'aria-label': 'Condition' }}>
           <FloatingInputSection>
-            {operators.map((operator) => (
+            {filterOperators(filter.field).map((operator) => (
               <ListItemSelected
-                key={operator.key}
-                mainText={operator.label}
+                key={operator}
+                mainText={sentenceCase(conditionLabel(filter.field, operator))}
                 withIcon={false}
-                selected={activeKey === operator.key}
+                selected={filter.operator === operator}
                 onClick={() => {
-                  update({ operator: operator.value })
+                  update({ operator })
                   onClose()
                 }}
               />

@@ -6,46 +6,32 @@ import { useCallback, useMemo, useRef, useState } from 'react'
 
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 import { clampLeft, toAnchor } from '@/components/jobs/floating'
-import { FloatingMenu, MenuRow } from '@/components/jobs/job-menus'
-import { GroupLabel, formatPostedDate, dotted } from '@/components/jobs/job-status'
+import { ColumnMenu, FloatingMenu, MenuRow } from '@/components/jobs/job-menus'
 import { JobToast } from '@/components/jobs/job-toast'
-import { CARD_SURFACE, ChipGlyph } from '@/components/jobs/jobs-board'
 import { JobsLoading } from '@/components/jobs/jobs-loading'
-import { PersonAvatar } from '@/components/jobs/person-avatar'
-import { toolbarControl, toolbarSurface } from '@/components/jobs/selection-toolbar'
-import {
-  Button,
-  Checkbox,
-  Chip,
-  Modal,
-  ModalActions,
-  RadioButton,
-  TABLE_COLUMNS,
-  Table,
-  TableActionCell,
-  TableCell,
-  TableColumnLabels,
-  TableGroup,
-  TableGroupHeader,
-  TableLeadCell,
-  TableMoreButton,
-  TableRow,
-  TableTitle,
-  TextInput,
-} from '@/components/ui'
+import { SelectionToolbar } from '@/components/jobs/selection-toolbar'
+import { Button, Modal, ModalActions, RadioButton, TextInput } from '@/components/ui'
 import { FloatingInputSection } from '@/components/ui/floating-input'
-import { useDismiss } from '@/components/ui/shared/use-dismiss'
 import { apiMessage } from '@/lib/jobs/api'
-import { exportTemplates, groupTemplates, searchTemplates } from '@/lib/jobs/templates'
+import {
+  exportTemplates,
+  groupTemplates,
+  pinAction,
+  searchTemplates,
+  sortTemplates,
+} from '@/lib/jobs/templates'
 import { useJobTemplates } from '@/lib/queries'
 import { queryKeys } from '@/lib/query-keys'
 import { requests } from '@/lib/requests'
+import { nextSelection } from '@/lib/selection'
 import { toShortId } from '@/lib/short-id'
 
+import { TemplatesBoard } from './templates-board'
+import { TEMPLATE_GROUP_META, TemplatesTable } from './templates-table'
+
 import type { AnchorRect } from '@/components/jobs/floating'
-import type { GroupMeta } from '@/components/jobs/job-status'
 import type { JobToastState } from '@/components/jobs/job-toast'
-import type { JobTemplate, TemplateGroupKey } from '@/lib/jobs/templates'
+import type { JobTemplate, TemplateGroupKey, TemplatePlacement } from '@/lib/jobs/templates'
 
 /**
  * The Templates tab of the jobs page: list and grid of job templates with
@@ -56,23 +42,6 @@ import type { JobTemplate, TemplateGroupKey } from '@/lib/jobs/templates'
 interface TemplatesPanelProps {
   view: 'list' | 'board'
   search: string
-}
-
-const TEMPLATE_GROUP_META: Record<TemplateGroupKey, GroupMeta> = {
-  pinned: {
-    label: 'Pinned',
-    icon: 'pin-solid',
-    iconClass: 'text-fuchsia-4',
-    tintClass: 'bg-fuchsia-4/10',
-    hoverTintClass: 'hover:bg-fuchsia-4/10',
-  },
-  others: {
-    label: 'Others',
-    icon: 'ellipsis-horizontal-solid',
-    iconClass: 'text-text-secondary',
-    tintClass: 'bg-bg-transparent-lighter',
-    hoverTintClass: 'hover:bg-bg-transparent-lighter',
-  },
 }
 
 type TemplateDialog =
@@ -89,18 +58,6 @@ function download(filename: string, contents: string, mimeType: string) {
   link.download = filename
   link.click()
   URL.revokeObjectURL(url)
-}
-
-function CreatorChip({ template }: { template: JobTemplate }) {
-  return (
-    <Chip
-      fill="transparent"
-      tone="secondary"
-      label={template.createdBy.name}
-      icon={<PersonAvatar person={template.createdBy} />}
-      className="max-w-full min-w-0"
-    />
-  )
 }
 
 function RenameModal({
@@ -219,24 +176,32 @@ function TemplatesPanel({ view, search }: TemplatesPanelProps) {
   const templates = useMemo(() => templatesQuery.data ?? [], [templatesQuery.data])
 
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set())
-  const [collapsed, setCollapsed] = useState<ReadonlySet<TemplateGroupKey>>(new Set())
-  const [menu, setMenu] = useState<{ id: string; anchor: AnchorRect } | null>(null)
+  const [menu, setMenu] = useState<{ id: string; anchor: AnchorRect; atPoint?: boolean } | null>(
+    null,
+  )
+  const [columnMenu, setColumnMenu] = useState<{
+    key: TemplateGroupKey
+    anchor: AnchorRect
+  } | null>(null)
   const [dialog, setDialog] = useState<TemplateDialog | null>(null)
-  const [toast, setToast] = useState<(JobToastState & { detail?: string }) | null>(null)
+  const [toast, setToast] = useState<JobToastState | null>(null)
+  // Copies made in this visit, kept under their originals.
+  const [placements, setPlacements] = useState<TemplatePlacement[]>([])
   const toastId = useRef(0)
   const lastSelectedId = useRef<string | null>(null)
 
   const groups = useMemo(
-    () => groupTemplates(searchTemplates(templates, search)),
-    [templates, search],
+    () =>
+      groupTemplates(searchTemplates(sortTemplates(templates, 'recentlyUsed'), search), placements),
+    [templates, search, placements],
   )
   const visibleIds = useMemo(() => groups.flatMap((g) => g.templates.map((t) => t.id)), [groups])
   const selected = templates.filter((template) => selectedIds.has(template.id))
   const selectedList = selected.map((template) => template.id)
 
-  const notify = useCallback((message: string, kind: JobToastState['kind'] = 'done') => {
+  const show = useCallback((next: Omit<JobToastState, 'id'>) => {
     toastId.current += 1
-    setToast({ id: toastId.current, message, kind })
+    setToast({ id: toastId.current, ...next })
   }, [])
 
   const reload = useCallback(
@@ -246,8 +211,8 @@ function TemplatesPanel({ view, search }: TemplatesPanelProps) {
 
   /**
    * Runs one API call per template, reloads the list, and says how it went:
-   * `done` when at least one worked, and the API's own reason for any that
-   * did not.
+   * `done` when they all worked, and for any that did not, the API's reason.
+   * Answers with the ids that worked.
    */
   async function run(
     ids: string[],
@@ -257,20 +222,17 @@ function TemplatesPanel({ view, search }: TemplatesPanelProps) {
   ) {
     const results = await Promise.allSettled(ids.map(call))
     await reload()
-    const failures = results.filter((result) => result.status === 'rejected')
-    const worked = results.length - failures.length
-    toastId.current += 1
+    const failures = results.flatMap((result) => (result.status === 'rejected' ? [result] : []))
     if (failures.length > 0) {
-      setToast({
-        id: toastId.current,
+      show({
         kind: 'error',
         message: failed(failures.length),
         detail: apiMessage(failures[0]?.reason),
       })
-    } else if (worked > 0) {
-      setToast({ id: toastId.current, kind: 'done', message: done(worked) })
+    } else if (results.length > 0) {
+      show({ kind: 'done', message: done(results.length) })
     }
-    return results.map((result, index) => (result.status === 'fulfilled' ? ids[index] : null))
+    return ids.filter((_, index) => results[index]?.status === 'fulfilled')
   }
 
   const couldNot = (count: number) =>
@@ -281,27 +243,24 @@ function TemplatesPanel({ view, search }: TemplatesPanelProps) {
     lastSelectedId.current = null
   }, [])
 
-  // Escape drops the selection, as it does for jobs.
-  useDismiss(selectedIds.size > 0, { outsidePress: false, onDismiss: clearSelection })
-
-  function select(id: string, range: boolean) {
-    setSelectedIds((previous) => {
-      const next = new Set(previous)
-      const from = lastSelectedId.current ? visibleIds.indexOf(lastSelectedId.current) : -1
-      const to = visibleIds.indexOf(id)
-      if (range && from !== -1 && to !== -1) {
-        for (const each of visibleIds.slice(Math.min(from, to), Math.max(from, to) + 1))
-          next.add(each)
-      } else if (next.has(id)) next.delete(id)
-      else next.add(id)
-      return next
-    })
+  function select(id: string, { range }: { range: boolean }) {
+    // Read the anchor now: the updater below can run after it moves to `id`,
+    // which made a Shift-click tick only the row clicked.
+    const anchor = lastSelectedId.current
+    setSelectedIds((previous) => nextSelection(visibleIds, previous, anchor, id, range))
     lastSelectedId.current = id
   }
 
+  const editUrl = (id: string) => `/dashboard/jobs/new?template=${toShortId(id)}&mode=edit`
+  const openTemplate = (id: string) => router.push(editUrl(id))
+
+  // Figma's toasts: "Template Pinned" / "Templates pinned" (8928:543913,
+  // 8928:569595), "Templates Unpinned" (8928:571675).
   function setPinned(ids: string[], pinned: boolean) {
+    const changing = ids.filter((id) => templates.find((t) => t.id === id)?.pinned !== pinned)
+    if (changing.length === 0) return
     void run(
-      ids,
+      changing,
       (id) => requests.updateTemplate(id, { pinned }),
       (count) =>
         pinned
@@ -315,28 +274,82 @@ function TemplatesPanel({ view, search }: TemplatesPanelProps) {
     )
   }
 
-  function duplicate(ids: string[]) {
-    // The API names each copy "<name> (copy)".
-    void run(
-      ids,
+  /**
+   * The API names each copy "<name> (copy)". The copies show under the last
+   * of their originals in the list, in the originals' order, as Figma's
+   * frames have them (8928:542888, 8928:570848).
+   */
+  async function duplicate(ids: string[]) {
+    const before = new Set(templates.map((t) => t.id))
+    const order = ids.slice().sort((a, b) => visibleIds.indexOf(a) - visibleIds.indexOf(b))
+    const worked = await run(
+      order,
       (id) => requests.duplicateTemplate(id),
       (count) => (count > 1 ? 'Templates duplicated' : 'Template Duplicated'),
       couldNot,
     )
+    const now = queryClient.getQueryData<JobTemplate[]>(queryKeys.jobTemplates) ?? []
+    const fresh = now.filter((t) => !before.has(t.id))
+    const copies: string[] = []
+    for (const id of worked) {
+      const source = templates.find((t) => t.id === id)
+      const copy = fresh.find(
+        (t) => !copies.includes(t.id) && source && t.title.startsWith(source.title),
+      )
+      if (copy) copies.push(copy.id)
+    }
+    const after = worked.at(-1)
+    if (after && copies.length > 0)
+      setPlacements((previous) => [...previous, { after, ids: copies }])
   }
 
-  function confirmDelete(ids: string[]) {
+  /**
+   * Deletes what the API allows. A template someone else made is refused:
+   * Figma's warning toast says so, and the refused ones stay selected
+   * (8941:575583).
+   */
+  async function confirmDelete(ids: string[]) {
     setDialog(null)
-    // Who may delete is the API's decision; what it refuses is reported.
-    void run(
-      ids,
-      (id) => requests.deleteTemplate(id),
-      (count) => (count > 1 ? 'Templates deleted' : 'Template deleted'),
-      (count) => `${count} ${count === 1 ? 'template' : 'templates'} can't be deleted`,
-    ).then((results) => {
-      const deleted = new Set(results.filter(Boolean))
-      setSelectedIds((previous) => new Set([...previous].filter((id) => !deleted.has(id))))
-    })
+    const results = await Promise.allSettled(ids.map((id) => requests.deleteTemplate(id)))
+    await reload()
+    const deleted = new Set(ids.filter((_, index) => results[index]?.status === 'fulfilled'))
+    const failures = results.flatMap((result) => (result.status === 'rejected' ? [result] : []))
+    setSelectedIds((previous) => new Set([...previous].filter((id) => !deleted.has(id))))
+    if (failures.length > 0) {
+      const refused = failures.every(
+        (failure) =>
+          (failure.reason as { response?: { status?: number } })?.response?.status === 403,
+      )
+      const count = failures.length
+      show({
+        kind: refused ? 'warning' : 'error',
+        message: `${count} ${count === 1 ? 'template' : 'templates'} can't be deleted`,
+        detail: refused
+          ? 'You can only delete templates you created.'
+          : apiMessage(failures[0]?.reason),
+      })
+    } else {
+      show({ kind: 'done', message: deleted.size > 1 ? 'Templates deleted' : 'Template deleted' })
+    }
+  }
+
+  function exportChosen(chosen: JobTemplate[], format: 'csv' | 'json') {
+    if (format === 'csv') {
+      download('job-templates.csv', exportTemplates(chosen, 'csv'), 'text/csv;charset=utf-8')
+      show({ kind: 'done', message: 'Selection exported' })
+      return
+    }
+    // JSON is the API's own export: each template whole, with its setup.
+    // Figma: "Exporting selection" until it's ready (8928:553991).
+    show({ kind: 'progress', message: 'Exporting selection' })
+    void Promise.all(chosen.map((template) => requests.exportTemplate(template.id))).then(
+      (files) => {
+        download('job-templates.json', JSON.stringify(files, null, 2), 'application/json')
+        show({ kind: 'done', message: 'Selection exported' })
+      },
+      (error: unknown) =>
+        show({ kind: 'error', message: 'Export failed', detail: apiMessage(error) }),
+    )
   }
 
   if (templatesQuery.isPending) {
@@ -354,280 +367,161 @@ function TemplatesPanel({ view, search }: TemplatesPanelProps) {
   }
 
   const menuTemplate = menu ? templates.find((t) => t.id === menu.id) : undefined
+  // Opened on a row that is part of a multi-selection, the menu acts on the
+  // whole selection, as dragging does, and drops the one-template actions
+  // (Use, Edit, Rename). Not in Figma: the user's call (22 Dec).
+  const menuIds =
+    menu && selectedIds.has(menu.id) && selectedIds.size > 1 ? selectedList : menu ? [menu.id] : []
+  const menuIsBulk = menuIds.length > 1
+  const menuPin = menuIsBulk
+    ? pinAction(selected)
+    : menuTemplate
+      ? menuTemplate.pinned
+        ? 'unpin'
+        : 'pin'
+      : null
+  // Like the selection bar, a bulk Pin, Unpin or Duplicate ends the selection.
+  const endBulk = () => {
+    if (menuIsBulk) clearSelection()
+  }
   const renameTemplate =
     dialog?.type === 'rename' ? templates.find((t) => t.id === dialog.id) : undefined
-  const allSelectedPinned = selected.length > 0 && selected.every((t) => t.pinned)
-
-  const moreButton = (template: JobTemplate) => (
-    <TableMoreButton
-      label={`More actions for ${template.title}`}
-      open={menu?.id === template.id}
-      onOpen={(anchor) => setMenu({ id: template.id, anchor: toAnchor(anchor) })}
-    />
-  )
+  const openMenu = (id: string, anchor: DOMRect, atPoint?: boolean) =>
+    setMenu({ id, anchor: toAnchor(anchor), atPoint })
+  // A drop pins or unpins; a toolbar action ends the selection afterwards.
+  const move = (ids: string[], pinned: boolean) => {
+    setPinned(ids, pinned)
+    if (ids.length > 1) clearSelection()
+  }
 
   return (
     <>
       {view === 'list' ? (
         <div className="min-h-0 flex-1 overflow-auto">
-          <Table aria-label="Job templates" className="min-w-[900px]">
-            {groups.map((group, index) => {
-              const isCollapsed = collapsed.has(group.key)
-              return (
-                <TableGroup key={group.key}>
-                  <TableGroupHeader
-                    type={group.key === 'pinned' ? 'template-pinned' : 'template-others'}
-                    label={TEMPLATE_GROUP_META[group.key].label}
-                    count={group.templates.length}
-                    collapsed={isCollapsed}
-                    columns={
-                      index === 0 ? <TableColumnLabels columns={TABLE_COLUMNS.templates} /> : null
-                    }
-                    onToggle={() =>
-                      setCollapsed((previous) => {
-                        const next = new Set(previous)
-                        if (next.has(group.key)) next.delete(group.key)
-                        else next.add(group.key)
-                        return next
-                      })
-                    }
-                  />
-                  {isCollapsed
-                    ? null
-                    : group.templates.map((template) => {
-                        const isSelected = selectedIds.has(template.id)
-                        return (
-                          <TableRow key={template.id} selected={isSelected}>
-                            <TableLeadCell
-                              selected={isSelected}
-                              control={
-                                <Checkbox
-                                  size={11}
-                                  checked={isSelected}
-                                  onChange={() => select(template.id, false)}
-                                  aria-label={`Select ${template.title}`}
-                                />
-                              }
-                            >
-                              <TableTitle>{template.title}</TableTitle>
-                            </TableLeadCell>
-                            <TableCell>
-                              <Chip
-                                tone="secondary"
-                                label={dotted(template.department, template.employmentType)}
-                                icon={<ChipGlyph name="user-group-solid" />}
-                              />
-                            </TableCell>
-                            <TableCell width={TABLE_COLUMNS.templates[0].width}>
-                              <CreatorChip template={template} />
-                            </TableCell>
-                            <TableCell width={TABLE_COLUMNS.templates[1].width}>
-                              <Chip
-                                fill="transparent"
-                                label={template.visibility}
-                                icon={<ChipGlyph name="globe-alt-solid" />}
-                              />
-                            </TableCell>
-                            <TableCell
-                              width={TABLE_COLUMNS.templates[2].width}
-                              text={template.timesUsed}
-                            />
-                            <TableCell
-                              width={TABLE_COLUMNS.templates[3].width}
-                              text={formatPostedDate(template.lastUsedAt)}
-                            />
-                            <TableActionCell>{moreButton(template)}</TableActionCell>
-                          </TableRow>
-                        )
-                      })}
-                </TableGroup>
-              )
-            })}
-          </Table>
+          <TemplatesTable
+            groups={groups}
+            selectedIds={selectedIds}
+            menuTemplateId={menu?.id ?? null}
+            onSelect={select}
+            onOpenMenu={openMenu}
+            onOpen={openTemplate}
+            onMove={move}
+          />
         </div>
       ) : (
-        // Scroller and row of columns are separate, as on the jobs board, so a
-        // long column's background reaches its last card.
-        <div className="min-h-0 flex-1 overflow-auto px-[8px] pb-[8px]">
-          <div className="flex min-h-full w-max items-stretch gap-[8px]">
-            {groups.map((group) => (
-              <section
-                key={group.key}
-                aria-label={TEMPLATE_GROUP_META[group.key].label}
-                className="flex w-[334px] shrink-0 flex-col gap-[10px] rounded-xs-4 bg-bg-transparent-lighter p-[8px]"
-              >
-                <header
-                  className={`flex h-[32px] shrink-0 items-center gap-[3px] pr-[2px] pl-[10px] transition-colors ${TEMPLATE_GROUP_META[group.key].hoverTintClass}`}
-                >
-                  <GroupLabel meta={TEMPLATE_GROUP_META[group.key]} gapClass="gap-[6px]" />
-                  <span className="relative top-px inline-flex items-center gap-[3px] text-caption-s leading-16 text-text-tertiary">
-                    <span aria-hidden="true">·</span>
-                    {group.templates.length}
-                  </span>
-                </header>
-                <div className="flex flex-col gap-[10px]">
-                  {group.templates.map((template) => {
-                    const isSelected = selectedIds.has(template.id)
-                    return (
-                      <article
-                        key={template.id}
-                        role="button"
-                        tabIndex={0}
-                        aria-pressed={isSelected}
-                        onClick={(event) => select(template.id, event.shiftKey)}
-                        onKeyDown={(event) => {
-                          if (event.key === ' ' || event.key === 'Enter') {
-                            event.preventDefault()
-                            select(template.id, event.shiftKey)
-                          }
-                        }}
-                        className={`flex w-full shrink-0 rounded-lg-10 bg-bg-secondary p-[4px] shadow-slots-xsmall outline-[0.5px] -outline-offset-[0.5px] transition-colors ${isSelected ? CARD_SURFACE.selected : CARD_SURFACE.rest}`}
-                      >
-                        <div className="flex min-w-0 flex-1 flex-col items-start gap-[4px] p-[6px]">
-                          <div className="flex h-[19px] w-full items-center justify-between px-[2px] pb-[2px]">
-                            <h3 className="truncate text-body-s leading-19_5 font-medium text-text-primary">
-                              {template.title}
-                            </h3>
-                            {moreButton(template)}
-                          </div>
-                          <CreatorChip template={template} />
-                          <Chip
-                            tone="secondary"
-                            label={template.visibility}
-                            icon={<ChipGlyph name="user-group-solid" />}
-                          />
-                          <Chip
-                            fill="transparent"
-                            label={String(template.timesUsed)}
-                            aria-label={`Used ${template.timesUsed} times`}
-                            icon={<ChipGlyph name="clock-solid" />}
-                          />
-                          <Chip
-                            fill="transparent"
-                            label={formatPostedDate(template.lastUsedAt)}
-                            icon={<ChipGlyph name="clock-solid" />}
-                          />
-                        </div>
-                      </article>
-                    )
-                  })}
-                </div>
-              </section>
-            ))}
-          </div>
-        </div>
+        <TemplatesBoard
+          groups={groups}
+          selectedIds={selectedIds}
+          menuColumn={columnMenu?.key ?? null}
+          menuTemplateId={menu?.id ?? null}
+          onSelect={select}
+          onOpen={openTemplate}
+          onOpenMenu={openMenu}
+          onOpenColumnMenu={(key, rect) => setColumnMenu({ key, anchor: toAnchor(rect) })}
+          onMove={(id, pinned) =>
+            move(selectedIds.has(id) && selectedIds.size > 1 ? selectedList : [id], pinned)
+          }
+        />
       )}
 
       {selected.length > 0 ? (
-        <div
-          role="toolbar"
-          aria-label="Selected templates"
-          className={`absolute bottom-[24px] left-1/2 z-20 flex h-[35px] -translate-x-1/2 items-center gap-[6px] px-[7px] ${toolbarSurface}`}
-        >
-          <span
-            aria-live="polite"
-            className="flex h-[16px] items-center border-r border-white/6 px-[10px] text-caption-m leading-17_6 font-medium whitespace-nowrap text-light-grey-7"
-          >
-            {selected.length} selected
-          </span>
-          <button
-            type="button"
-            onClick={() => setPinned(selectedList, !allSelectedPinned)}
-            className={`${toolbarControl} gap-[4px] px-[8px]`}
-          >
-            <DashboardIcon name={allSelectedPinned ? 'unpin-solid' : 'pin-solid'} size={14} />
-            <span className="text-body-s leading-19_5 font-medium">
-              {allSelectedPinned ? 'Unpin' : 'Pin'}
-            </span>
-          </button>
-          <button
-            type="button"
-            onClick={() => duplicate(selectedList)}
-            className={`${toolbarControl} gap-[4px] px-[8px]`}
-          >
-            <DashboardIcon name="document-duplicate-solid" size={14} />
-            <span className="text-body-s leading-19_5 font-medium">Duplicate</span>
-          </button>
-          <button
-            type="button"
-            aria-label="Delete selected templates"
-            onClick={() => setDialog({ type: 'delete', ids: selectedList })}
-            className={`${toolbarControl} w-[24px] text-red-7! hover:text-red-7!`}
-          >
-            <DashboardIcon name="trash-solid" size={14} />
-          </button>
-          <button
-            type="button"
-            aria-label="Clear selection"
-            onClick={clearSelection}
-            className={`${toolbarControl} w-[24px]`}
-          >
-            <DashboardIcon name="x-mark-solid" size={14} />
-          </button>
-        </div>
+        // Figma's Template Multi Actions (8928:567794): after Pin, Unpin or
+        // Duplicate the selection ends (8928:569595, 8928:571675, 8928:570848).
+        <SelectionToolbar
+          kind="templates"
+          count={selected.length}
+          pin={pinAction(selected)}
+          onPin={() => {
+            setPinned(selectedList, pinAction(selected) === 'pin')
+            clearSelection()
+          }}
+          onDuplicate={() => {
+            void duplicate(selectedList)
+            clearSelection()
+          }}
+          onDelete={() => setDialog({ type: 'delete', ids: selectedList })}
+          onClear={clearSelection}
+        />
       ) : null}
 
       {menu && menuTemplate ? (
         <FloatingMenu
-          label={`Actions for ${menuTemplate.title}`}
+          label={
+            menuIsBulk
+              ? `Actions for ${menuIds.length} templates`
+              : `Actions for ${menuTemplate.title}`
+          }
           anchor={menu.anchor}
           onClose={() => setMenu(null)}
+          // From the ··· button it opens to the left of it, top-aligned; from a
+          // right-click, at the pointer. Either way it stays in the window.
           place={({ width, height }) => ({
-            left: clampLeft(menu.anchor.left - width - 3, width),
+            left: menu.atPoint
+              ? clampLeft(menu.anchor.left, width)
+              : clampLeft(menu.anchor.left - width - 3, width),
             top: Math.max(8, Math.min(menu.anchor.top, window.innerHeight - height - 6)),
           })}
           width={190}
         >
           <FloatingInputSection>
-            <MenuRow
-              icon="rectangle-group-solid"
-              label="Use"
-              onClick={() => {
-                setMenu(null)
-                router.push(`/dashboard/jobs/new?template=${toShortId(menuTemplate.id)}`)
-              }}
-            />
-            <MenuRow
-              icon="pencil-square-solid"
-              label="Edit"
-              onClick={() => {
-                setMenu(null)
-                router.push(`/dashboard/jobs/new?template=${toShortId(menuTemplate.id)}&mode=edit`)
-              }}
-            />
-            {/* Renaming, like deleting, is for the template's creator. */}
-            {menuTemplate.ownedByMe ? (
-              <MenuRow
-                icon="pencil-solid"
-                label="Rename"
-                onClick={() => {
-                  setMenu(null)
-                  setDialog({ type: 'rename', id: menuTemplate.id })
-                }}
-              />
-            ) : null}
+            {menuIsBulk ? null : (
+              <>
+                <MenuRow
+                  icon="arrow-right-solid"
+                  label="Use"
+                  onClick={() => {
+                    setMenu(null)
+                    router.push(`/dashboard/jobs/new?template=${toShortId(menuTemplate.id)}`)
+                  }}
+                />
+                <MenuRow
+                  icon="pencil-square-solid"
+                  label="Edit"
+                  onClick={() => {
+                    setMenu(null)
+                    openTemplate(menuTemplate.id)
+                  }}
+                />
+                {/* Renaming, like deleting, is for the template's creator. */}
+                {menuTemplate.ownedByMe ? (
+                  <MenuRow
+                    icon="pencil-edit-solid"
+                    label="Rename"
+                    onClick={() => {
+                      setMenu(null)
+                      setDialog({ type: 'rename', id: menuTemplate.id })
+                    }}
+                  />
+                ) : null}
+              </>
+            )}
             <MenuRow
               icon="document-duplicate-solid"
               label="Duplicate"
               onClick={() => {
                 setMenu(null)
-                duplicate([menuTemplate.id])
+                void duplicate(menuIds)
+                endBulk()
               }}
             />
-            <MenuRow
-              icon={menuTemplate.pinned ? 'unpin-solid' : 'pin-solid'}
-              label={menuTemplate.pinned ? 'Unpin' : 'Pin'}
-              onClick={() => {
-                setMenu(null)
-                setPinned([menuTemplate.id], !menuTemplate.pinned)
-              }}
-            />
+            {/* A mixed selection has no single Pin or Unpin, as on the selection bar. */}
+            {menuPin ? (
+              <MenuRow
+                icon={menuPin === 'unpin' ? 'unpin-solid' : 'pin-solid'}
+                label={menuPin === 'unpin' ? 'Unpin' : 'Pin'}
+                onClick={() => {
+                  setMenu(null)
+                  setPinned(menuIds, menuPin === 'pin')
+                  endBulk()
+                }}
+              />
+            ) : null}
             <MenuRow
               icon="arrow-up-tray-solid"
               label="Export"
               onClick={() => {
                 setMenu(null)
-                setDialog({ type: 'export', ids: [menuTemplate.id] })
+                setDialog({ type: 'export', ids: menuIds })
               }}
             />
           </FloatingInputSection>
@@ -638,11 +532,27 @@ function TemplatesPanel({ view, search }: TemplatesPanelProps) {
               danger
               onClick={() => {
                 setMenu(null)
-                setDialog({ type: 'delete', ids: [menuTemplate.id] })
+                setDialog({ type: 'delete', ids: menuIds })
               }}
             />
           </FloatingInputSection>
         </FloatingMenu>
+      ) : null}
+
+      {columnMenu ? (
+        <ColumnMenu
+          label={`${TEMPLATE_GROUP_META[columnMenu.key].label} column actions`}
+          anchor={columnMenu.anchor}
+          onSelectAll={() => {
+            const ids = groups.find((g) => g.key === columnMenu.key)?.templates.map((t) => t.id)
+            setSelectedIds((previous) => new Set([...previous, ...(ids ?? [])]))
+          }}
+          onExport={() => {
+            const ids = groups.find((g) => g.key === columnMenu.key)?.templates.map((t) => t.id)
+            setDialog({ type: 'export', ids: ids ?? [] })
+          }}
+          onClose={() => setColumnMenu(null)}
+        />
       ) : null}
 
       {dialog?.type === 'delete' ? (
@@ -662,7 +572,7 @@ function TemplatesPanel({ view, search }: TemplatesPanelProps) {
               variant="primary"
               accent="red"
               size="md"
-              onClick={() => confirmDelete(dialog.ids)}
+              onClick={() => void confirmDelete(dialog.ids)}
             >
               Delete
             </Button>
@@ -692,39 +602,16 @@ function TemplatesPanel({ view, search }: TemplatesPanelProps) {
           selectedCount={dialog.ids.length}
           onClose={() => setDialog(null)}
           onExport={(scope, format) => {
-            const chosen =
-              scope === 'all' ? templates : templates.filter((t) => dialog.ids.includes(t.id))
             setDialog(null)
-            if (format === 'csv') {
-              download(
-                'job-templates.csv',
-                exportTemplates(chosen, 'csv'),
-                'text/csv;charset=utf-8',
-              )
-              notify('Selection exported')
-              return
-            }
-            // JSON is the API's own export: each template whole, with its setup.
-            void Promise.all(chosen.map((template) => requests.exportTemplate(template.id))).then(
-              (files) => {
-                download('job-templates.json', JSON.stringify(files, null, 2), 'application/json')
-                notify('Selection exported')
-              },
-              (error: unknown) => {
-                toastId.current += 1
-                setToast({
-                  id: toastId.current,
-                  kind: 'error',
-                  message: 'Export failed',
-                  detail: apiMessage(error),
-                })
-              },
+            exportChosen(
+              scope === 'all' ? templates : templates.filter((t) => dialog.ids.includes(t.id)),
+              format,
             )
           }}
         />
       ) : null}
 
-      {toast ? <JobToast toast={toast} onDismiss={() => setToast(null)} /> : null}
+      <JobToast toast={toast} onDismiss={() => setToast(null)} />
     </>
   )
 }

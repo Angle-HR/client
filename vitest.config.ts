@@ -24,5 +24,8 @@ export default defineConfig({
     // for ~130 MB more memory. Built-ins differ between contexts, so a test that
     // checks `instanceof` on something made by a dependency may need care.
     pool: 'vmForks',
+    // Only there to stop a test that hangs. The slowest take 1-2 s on an idle
+    // laptop, and on a busy or slower machine (CI) passed vitest's default 5 s.
+    testTimeout: 15_000,
   },
 })

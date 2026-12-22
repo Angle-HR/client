@@ -16,15 +16,27 @@ import {
   type TextareaHTMLAttributes,
 } from 'react'
 
+import { safeHtml } from '@/lib/safe-html'
+import { useSafeHtml } from '@/lib/use-safe-html'
+
 import { IconButton } from '../button/icon-button'
 import { MaskIcon } from '../icons/mask-icon'
 import { HIDE_NATIVE, Scrollbar } from '../list/scrollbar'
+import { useInModal } from '../modal/in-modal'
 
 import { pasteHtml, pasteText } from './paste-html'
 import { TEXTAREA_LAYOUT, TEXTAREA_TOOLBAR, type TextareaState } from './textarea.figma'
 
 type TextareaFieldState = TextareaState
 type TextFormat = (typeof TEXTAREA_TOOLBAR.items)[number]['format']
+
+/** A toolbar button that does something of its own, such as adding a link. */
+interface ToolbarTool {
+  label: string
+  /** An icon file's name. */
+  icon: string
+  onClick: (editor: HTMLElement, button: HTMLElement) => void
+}
 
 interface TextareaFieldProps extends Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'children'> {
   /** Pins a Figma state (for docs and tests). Normally the field follows hover, focus and its text. */
@@ -50,6 +62,15 @@ interface TextareaFieldProps extends Omit<TextareaHTMLAttributes<HTMLTextAreaEle
    * order, and there's no 500px cap. See rich-text.figma.ts.
    */
   richText?: boolean
+  /** Toolbar buttons in place of the two lists, as in the Signatures dialog. Rich text only. */
+  tools?: ReadonlyArray<ToolbarTool>
+  /**
+   * Cleans the HTML the field is given, which someone else may have saved. By
+   * default text and formatting stay (lib/safe-html.ts), and pictures don't.
+   */
+  cleanHtml?: (html: string) => string
+  /** The tallest the whole field gets, in px, in place of the modal's 200. */
+  maxHeight?: number
   'aria-invalid'?: boolean | 'true' | 'false'
 }
 
@@ -102,7 +123,12 @@ const PLACEHOLDER_STATES = {
 // for one line). A 19.5px line puts the cap 5px below its top, so -1px above
 // and 6.5px below make the same 25px.
 const TEXT_BOX =
-  '-mt-[1px] pb-[6.5px] text-[1rem] leading-[19.5px] md:text-body-s md:leading-[19.5px]'
+  '-mt-[1px] pb-[6.5px] text-body-s leading-[19.5px] max-md:pointer-coarse:text-[1rem]'
+
+// Not in Figma (the user's call, 21 Dec): inside a modal the field stops at
+// 200px, growing or dragged, so it can't push the modal off the screen. Figma
+// draws the modal's field at its 80px minimum, under the component's 500px cap.
+const MODAL_MAX_HEIGHT = 200
 
 // Not in Figma: keyboard focus draws the selection controls' 1px blue ring.
 const TOOLBAR_FOCUS =
@@ -139,7 +165,7 @@ const isBlank = (html: string) =>
 // An editor with no block yet (empty, or just a <br>) puts the cursor on the
 // first paragraph's line: 8px in and 2.5px lower, 2.5px less below.
 const BLOCKS =
-  'min-h-[25px] pt-[4px] pb-[12px] text-[1rem] leading-21 md:text-body-m ' +
+  'min-h-[25px] pt-[4px] pb-[12px] text-body-m leading-21 max-md:pointer-coarse:text-[1rem] ' +
   '[&:not(:has(>:not(br)))]:px-[8px] [&:not(:has(>:not(br)))]:pt-[6.5px] [&:not(:has(>:not(br)))]:pb-[9.5px] ' +
   '[&>*]:px-[8px] [&>*]:pt-[2.5px] [&>*]:pb-[10.5px] ' +
   '[&>:is(h1,h2,h3,h4,h5,h6)]:pt-[14.3px] [&>:is(h1,h2,h3,h4,h5,h6)]:pb-[5.7px] [&>:is(h1,h2,h3,h4,h5,h6):first-child]:pt-[6.3px] ' +
@@ -153,7 +179,7 @@ const BLOCKS =
 // Here the placeholder sits on the first paragraph's line, where the cursor
 // is: 8px in, still Body/S (13/19.5), on the Body M (13.8/21) baseline.
 const RICH_PLACEHOLDER =
-  'px-[8px] pt-[7px] text-[1rem] leading-[19.5px] md:pt-[7.54px] md:text-body-s md:leading-[19.5px]'
+  'px-[8px] pt-[7.54px] text-body-s leading-[19.5px] max-md:pointer-coarse:pt-[7px] max-md:pointer-coarse:text-[1rem]'
 
 /** The top-level block (a child of the editor) that holds this node. */
 function blockOf(editor: HTMLElement, node: Node | null): HTMLElement | null {
@@ -165,8 +191,8 @@ function blockOf(editor: HTMLElement, node: Node | null): HTMLElement | null {
 /**
  * The text area field. Figma: .Subcomponents/Input/Text-area.
  *
- * It grows with its text from 80px to 500px, then scrolls with Figma's
- * scrollbar; the corner handle drags it taller or shorter. With the toolbar
+ * It grows with its text from 80px to 500px (200px in a modal), then scrolls
+ * with Figma's scrollbar; the corner handle drags it taller or shorter. With the toolbar
  * on it's a rich-text editor (the toolbar and ⌘B, ⌘I, ⌘U format the text).
  */
 const TextareaField = forwardRef<HTMLTextAreaElement, TextareaFieldProps>(function TextareaField(
@@ -176,6 +202,9 @@ const TextareaField = forwardRef<HTMLTextAreaElement, TextareaFieldProps>(functi
     onValueChange,
     action,
     richText = false,
+    tools,
+    cleanHtml = safeHtml,
+    maxHeight,
     editorHeight,
     disabled,
     readOnly,
@@ -196,6 +225,9 @@ const TextareaField = forwardRef<HTMLTextAreaElement, TextareaFieldProps>(functi
   const fieldRef = useRef<HTMLDivElement>(null)
   useImperativeHandle(ref, () => textareaRef.current as HTMLTextAreaElement)
   const rich = showToolbar || richText
+  // Rich text has no cap of its own on a page, but takes the modal's too.
+  const inModal = useInModal()
+  const capInModal = inModal && maxHeight === undefined
   // Uncontrolled fields track their own text, so only an empty field hovers.
   const [ownText, setOwnText] = useState(String(defaultValue ?? ''))
   const text = value !== undefined ? String(value) : ownText
@@ -211,14 +243,17 @@ const TextareaField = forwardRef<HTMLTextAreaElement, TextareaFieldProps>(functi
   // The editor's HTML is written once on mount; React never re-renders it, or
   // the cursor would jump. A value set from outside (a reset, a template) is
   // written in here; one that only echoes what was typed is already there.
-  const [initialHtml] = useState(() => ({ __html: String(value ?? defaultValue ?? '') }))
+  // Either may be HTML saved by someone else, so it is cleaned first.
+  const [startHtml] = useState(() => String(value ?? defaultValue ?? ''))
+  const initialHtml = useSafeHtml(startHtml, cleanHtml)
   useEffect(() => {
     const editor = editorRef.current
     if (!editor || value === undefined || String(value) === editor.innerHTML) return
     // An empty rich-text editor keeps an empty paragraph to type into.
     if (isBlank(String(value)) && isBlank(editor.innerHTML)) return
-    editor.innerHTML = String(value)
-  }, [value])
+    const html = cleanHtml(String(value))
+    if (html !== editor.innerHTML) editor.innerHTML = html
+  }, [value, cleanHtml])
 
   // The toolbar shows the formats at the cursor, as the cursor moves.
   useEffect(() => {
@@ -365,13 +400,16 @@ const TextareaField = forwardRef<HTMLTextAreaElement, TextareaFieldProps>(functi
   function onHandleMove(event: PointerEvent<HTMLSpanElement>) {
     const field = fieldRef.current
     if (!field || !event.currentTarget.hasPointerCapture?.(event.pointerId)) return
-    const next = Math.max(
-      TEXTAREA_LAYOUT.minHeight,
-      Math.round(drag.current.startHeight + event.clientY - drag.current.startY),
+    const next = Math.min(
+      maxHeight ?? (capInModal ? MODAL_MAX_HEIGHT : Infinity),
+      Math.max(
+        TEXTAREA_LAYOUT.minHeight,
+        Math.round(drag.current.startHeight + event.clientY - drag.current.startY),
+      ),
     )
     drag.current.height = next
     field.style.height = `${next}px`
-    field.style.maxHeight = 'none'
+    field.style.maxHeight = maxHeight ? `${maxHeight}px` : 'none'
   }
 
   function onHandleUp() {
@@ -385,7 +423,7 @@ const TextareaField = forwardRef<HTMLTextAreaElement, TextareaFieldProps>(functi
     const field = fieldRef.current
     if (field) {
       field.style.height = ''
-      field.style.maxHeight = ''
+      field.style.maxHeight = maxHeight ? `${maxHeight}px` : ''
     }
     drag.current.height = 0
     setHeight(null)
@@ -405,15 +443,20 @@ const TextareaField = forwardRef<HTMLTextAreaElement, TextareaFieldProps>(functi
               : 'empty'
   // Selected: Figma's Text box takes the highlight; real selections do too.
   const textBox = `${richText ? BLOCKS : TEXT_BOX} ${state === 'selected' ? 'bg-bg-input-highlighted' : 'bg-transparent'} selection:bg-bg-input-highlighted ${richText ? (look === 'disabled' ? TEXT_STATES.disabled : 'text-text-input-focus') : TEXT_STATES[look]}`
-  // A dragged height replaces the 500px cap; double-clicking the handle undoes it.
-  const sized: CSSProperties | undefined = height ? { height, maxHeight: 'none' } : undefined
+  // A dragged height replaces the 500px cap (in a modal it stays under 200px);
+  // double-clicking the handle undoes it.
+  const sized: CSSProperties | undefined = height
+    ? { height, maxHeight: maxHeight ?? 'none' }
+    : maxHeight
+      ? { maxHeight }
+      : undefined
 
   return (
     <div
       ref={fieldRef}
       style={sized}
       onPointerLeave={() => (dragging.current ? null : setGrip(null))}
-      className={`group/textarea relative flex ${richText ? '' : 'max-h-[500px]'} min-h-[80px] w-full flex-col gap-[12px] rounded-sm-8 border p-[11px] transition-colors duration-100 ease-figma-out ${FIELD_STATES[look]} ${className}`}
+      className={`group/textarea relative flex ${capInModal ? 'max-h-[200px]' : richText ? '' : 'max-h-[500px]'} min-h-[80px] w-full flex-col gap-[12px] rounded-sm-8 border p-[11px] transition-colors duration-100 ease-figma-out ${FIELD_STATES[look]} ${className}`}
     >
       {rich ? (
         // The toolbar's row: the formatting buttons, and the action at its end
@@ -422,27 +465,47 @@ const TextareaField = forwardRef<HTMLTextAreaElement, TextareaFieldProps>(functi
         // covering them (not in Figma).
         <div className="flex flex-wrap items-center justify-between gap-x-[8px] gap-y-[6px]">
           <div role="group" aria-label="Formatting" className="flex h-[20px] items-center">
-            {TEXTAREA_TOOLBAR.items.map(({ format: name, label, icon }) => {
-              const pressed = !!formats[name]
-              return (
-                <button
-                  key={name}
-                  type="button"
-                  aria-label={label}
-                  aria-pressed={pressed}
-                  // Figma keeps the icons at rest in a disabled field, so the
-                  // buttons aren't `disabled` (that greys them); they leave the tab order.
-                  aria-disabled={locked || undefined}
-                  tabIndex={locked ? -1 : undefined}
-                  // Keeps the cursor and selection in the text.
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => format(name)}
-                  className={`inline-flex size-[20px] items-center justify-center p-[4px] ${pressed ? 'text-text-input-icon-hover' : 'text-text-input-icon-rest hover:text-text-input-icon-hover'} ${TOOLBAR_FOCUS}`}
-                >
-                  <MaskIcon src={`/dashboard/icons/${icon}.svg`} size={12} />
-                </button>
-              )
-            })}
+            {(tools ? TEXTAREA_TOOLBAR.items.slice(0, 3) : TEXTAREA_TOOLBAR.items).map(
+              ({ format: name, label, icon }) => {
+                const pressed = !!formats[name]
+                return (
+                  <button
+                    key={name}
+                    type="button"
+                    aria-label={label}
+                    aria-pressed={pressed}
+                    // Figma keeps the icons at rest in a disabled field, so the
+                    // buttons aren't `disabled` (that greys them); they leave the tab order.
+                    aria-disabled={locked || undefined}
+                    tabIndex={locked ? -1 : undefined}
+                    // Keeps the cursor and selection in the text.
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => format(name)}
+                    className={`inline-flex size-[20px] items-center justify-center p-[4px] ${pressed ? 'text-text-input-icon-hover' : 'text-text-input-icon-rest hover:text-text-input-icon-hover'} ${TOOLBAR_FOCUS}`}
+                  >
+                    <MaskIcon src={`/dashboard/icons/${icon}.svg`} size={12} />
+                  </button>
+                )
+              },
+            )}
+            {tools?.map((tool) => (
+              <button
+                key={tool.label}
+                type="button"
+                aria-label={tool.label}
+                aria-disabled={locked || undefined}
+                tabIndex={locked ? -1 : undefined}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={(event) =>
+                  !locked &&
+                  editorRef.current &&
+                  tool.onClick(editorRef.current, event.currentTarget)
+                }
+                className={`inline-flex size-[20px] items-center justify-center p-[4px] text-text-input-icon-rest hover:text-text-input-icon-hover ${TOOLBAR_FOCUS}`}
+              >
+                <MaskIcon src={`/dashboard/icons/${tool.icon}.svg`} size={12} />
+              </button>
+            ))}
           </div>
           {action ? (
             <span data-textarea-action className="-my-[2px] -mr-[2px] ml-auto inline-flex">
@@ -570,4 +633,4 @@ const TextareaField = forwardRef<HTMLTextAreaElement, TextareaFieldProps>(functi
 })
 
 export { TextareaField }
-export type { TextareaFieldProps, TextareaFieldState, TextFormat }
+export type { TextareaFieldProps, TextareaFieldState, TextFormat, ToolbarTool }

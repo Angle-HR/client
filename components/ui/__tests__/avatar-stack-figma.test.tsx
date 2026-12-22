@@ -1,9 +1,9 @@
 import { render } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
-import { AvatarStack } from '../avatar/avatar-stack'
+import { AvatarStack, avatarStackCut } from '../avatar/avatar-stack'
 import { AVATAR_STACK_OVERLAP, type StackDensity } from '../avatar/avatar-stack.figma'
-import { AVATAR_SIZES } from '../avatar/avatar.figma'
+import { AVATAR_RADIUS, AVATAR_SIZES } from '../avatar/avatar.figma'
 
 const faces = (n: number) => Array.from({ length: n }, (_, i) => <span key={i} data-face={i} />)
 
@@ -74,5 +74,42 @@ describe('AvatarStack matches Figma (709:48349)', () => {
     )
     expect(container.querySelector('[data-avatar-stack-more]')).toBeNull()
     expect(slots(container).map((s) => Number(s.style.zIndex))).toEqual([2, 1])
+  })
+})
+
+describe('the cut where a face is overlapped (not in Figma)', () => {
+  /** The SVG inside a square face's mask. */
+  const svgOf = (mask: string) =>
+    decodeURIComponent(/^url\("data:image\/svg\+xml,(.*)"\)$/.exec(mask)![1]!)
+
+  it('is a circle for circular faces', () => {
+    const cut = avatarStackCut(20, 'standard', 'right')
+    expect(cut.maskImage).toMatch(/^radial-gradient\(circle at calc\(50% \+ 14px\) 50%/)
+  })
+
+  it("is the neighbour's rounded square, grown by the cut, for square faces", () => {
+    for (const size of AVATAR_SIZES) {
+      const cut = avatarStackCut(size, 'standard', 'right', false)
+      const svg = svgOf(cut.maskImage)
+      const step = size - AVATAR_STACK_OVERLAP.standard[size]
+      const grow = Number(/A([\d.]+) /.exec(svg)![1]) - AVATAR_RADIUS[size]
+      // The face's own box, less a hole starting where the next face does.
+      expect(svg).toContain(`width="${size}" height="${size}"`)
+      expect(svg).toContain(`fill-rule="evenodd"`)
+      expect(svg).toContain(
+        `d="M0 0H${size}V${size}H0ZM${step - grow + AVATAR_RADIUS[size] + grow} ${-grow}`,
+      )
+      // Corners of the avatar's radius plus the same growth as the edges.
+      expect(grow).toBeGreaterThan(0)
+      expect(svg).not.toContain('circle')
+      expect(cut.maskSize).toBe('100% 100%')
+      expect(cut.maskRepeat).toBe('no-repeat')
+    }
+  })
+
+  it('cuts on the left when the face before covers this one', () => {
+    const svg = svgOf(avatarStackCut(14, 'standard', 'left', false).maskImage)
+    // 14px faces overlap by 4px: the face before ends 4px in, plus the 1px cut.
+    expect(svg).toContain('d="M0 0H14V14H0ZM-6 -1H')
   })
 })

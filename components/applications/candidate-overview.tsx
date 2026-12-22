@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, type ReactElement, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
 
 import { AssignedPeople } from '@/components/applications/assigned-people'
 import {
@@ -13,33 +13,16 @@ import {
 import { LINK_META } from '@/components/applications/candidate-links'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 import { Divider, IconButton, ListItemButton, ListItemDefault, TextButton } from '@/components/ui'
+import { Skeleton } from '@/components/ui/skeleton'
 import { Status } from '@/components/ui/status'
 import { contactFromAnswers, type CandidateLink } from '@/lib/applications/contact'
+import { formatDate, formatDateTime, formatTime } from '@/lib/dates'
 import { marketName } from '@/lib/markets'
 import { useApplicationInterviews, usePeople } from '@/lib/queries'
 
 import type { ApplicantDetail, ApplicantLink } from '@/lib/applications/api'
 import type { Interview } from '@/lib/applications/communications'
 
-const DATE_PART = new Intl.DateTimeFormat('en-US', {
-  month: 'short',
-  day: 'numeric',
-  year: 'numeric',
-})
-const TIME_PART = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' })
-
-/** "Oct 16, 2026 9:34 AM", as the panel's header and the submission line show it. */
-function formatDateTime(value: string): string {
-  const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? '' : `${DATE_PART.format(date)} ${TIME_PART.format(date)}`
-}
-
-const SHORT_DATE = new Intl.DateTimeFormat('en-US', {
-  month: '2-digit',
-  day: '2-digit',
-  year: '2-digit',
-})
-const CLOCK = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' })
 const NEXT_UP_KIND: Record<Interview['kind'], string> = {
   phone: 'Call',
   // Not in Figma, which only draws a call.
@@ -48,8 +31,9 @@ const NEXT_UP_KIND: Record<Interview['kind'], string> = {
 }
 
 /**
- * Figma's Next up line: "Call on 12/12/25 at 11:00 - 11:30 AM." The start
- * drops its AM or PM when the end has the same one. (Figma has two spaces
+ * Figma's Next up line, "Call on 12/12/25 at 11:00 - 11:30 AM.", written the
+ * app's one way (lib/dates): "Call on 31 Dec 2026 at 10:30 – 11:30." Not in
+ * Figma: its US date and 12-hour clock (22 Dec). (Figma also has two spaces
  * after "on"; this has one.)
  */
 function nextUpText(interview: Interview): string {
@@ -58,11 +42,8 @@ function nextUpText(interview: Interview): string {
   const end = new Date(
     interview.endsAt || start.getTime() + (interview.durationMinutes || 30) * 60_000,
   )
-  const from = CLOCK.format(start)
-  const to = CLOCK.format(end)
-  const samePeriod = from.slice(-2) === to.slice(-2)
-  const time = `${samePeriod ? from.slice(0, -3) : from} - ${to}`
-  return `${NEXT_UP_KIND[interview.kind] ?? 'Interview'} on ${SHORT_DATE.format(start)} at ${time}.`
+  const time = `${formatTime(start)} – ${formatTime(end)}`
+  return `${NEXT_UP_KIND[interview.kind] ?? 'Interview'} on ${formatDate(start)} at ${time}.`
 }
 
 /** The soonest interview still to come, or none. */
@@ -96,6 +77,71 @@ const PROFILE_ORDER: ReadonlyArray<ApplicantLink['kind']> = ['linkedin', 'x', 'g
 
 function toUrl(url: string): string {
   return /^https?:\/\//i.test(url) ? url : `https://${url}`
+}
+
+/** How long the Copy button shows it has copied before the copy icon returns. */
+const COPIED_MS = 1500
+
+/**
+ * The copy icon, turning into a clipboard with a tick once copied: the two sit on top of each
+ * other and cross over (fade, scale), so a quick second click never makes them
+ * jump. With reduced motion they only fade. Not in Figma: the user's call (22 Dec).
+ */
+function CopyIcon({ copied }: { copied: boolean }): ReactElement {
+  const icon = (shown: boolean): string =>
+    `col-start-1 row-start-1 inline-flex transition-[opacity,scale] duration-[160ms] ease-out-strong motion-reduce:scale-100 ${
+      shown ? 'scale-100 opacity-100' : 'scale-75 opacity-0'
+    }`
+  return (
+    <span className="inline-grid" data-copied={copied}>
+      <span className={icon(!copied)}>
+        <DashboardIcon name="document-duplicate-solid" size={14} />
+      </span>
+      <span className={icon(copied)}>
+        <DashboardIcon name="clipboard-document-check-solid" size={14} />
+      </span>
+    </span>
+  )
+}
+
+/**
+ * Figma's List Item/Button hover button (2336:64713): a 24px light-w-hover
+ * IconButton at the row's end, with no tooltip. The icon and the copying are
+ * the code's own; Figma's button has a placeholder.
+ */
+function CopyButton({
+  value,
+  what,
+  onNotify,
+}: {
+  value: string
+  /** "phone number", "email address", "link". */
+  what: string
+  onNotify?: (message: string) => void
+}): ReactElement {
+  const label = `Copy ${what}`
+  const [copied, setCopied] = useState(false)
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  useEffect(() => () => clearTimeout(timer.current), [])
+  return (
+    <IconButton
+      variant="light-w-hover"
+      size="sm"
+      aria-label={label}
+      icon={<CopyIcon copied={copied} />}
+      onClick={() => {
+        void navigator.clipboard.writeText(value).then(
+          () => {
+            setCopied(true)
+            clearTimeout(timer.current)
+            timer.current = setTimeout(() => setCopied(false), COPIED_MS)
+            onNotify?.(`${what.charAt(0).toUpperCase()}${what.slice(1)} copied`)
+          },
+          () => onNotify?.(`Couldn’t copy the ${what}`),
+        )
+      }}
+    />
+  )
 }
 
 /**
@@ -132,6 +178,39 @@ function Submitted({ at }: { at: string }): ReactElement {
   )
 }
 
+/**
+ * Not in Figma: the Overview's shape while it loads, on the same two columns,
+ * so the answers and details arrive in place.
+ */
+function CandidateOverviewLoading(): ReactElement {
+  return (
+    <div
+      aria-busy="true"
+      aria-label="Loading application"
+      role="status"
+      className="flex gap-[44px]"
+    >
+      <div className="flex min-w-0 flex-1 flex-col gap-[28px] p-[12px]">
+        <Skeleton className="h-[14px] w-[150px]" />
+        <div className="flex max-w-[700px] flex-col gap-[32px]">
+          {['w-[60%]', 'w-[80%]', 'w-[30%]'].map((width) => (
+            <div key={width} className="flex flex-col gap-[24px]">
+              <Skeleton className="h-[10px] w-[140px]" />
+              <Skeleton className={`h-[14px] ${width}`} />
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="flex w-[301px] shrink-0 flex-col gap-[20px] px-[18px] py-[10px]">
+        <Skeleton className="h-[10px] w-[80px]" />
+        <Skeleton className="h-[14px] w-[130px]" />
+        <Skeleton className="h-[14px] w-[180px]" />
+        <Skeleton className="h-[14px] w-[160px]" />
+      </div>
+    </div>
+  )
+}
+
 interface CandidateOverviewProps {
   jobId: string
   detail: ApplicantDetail
@@ -142,12 +221,14 @@ interface CandidateOverviewProps {
   onCompose?: () => void
   /** Whether the plus under Assigned shows, to add or remove people. */
   canAssign?: boolean
+  /** A short message, e.g. "Email address copied". */
+  onNotify?: (message: string) => void
 }
 
 /**
  * The Overview tab: the screening answers and the resume on the left, and the
  * contact details, location and work authorisation on the right. Next up is
- * the soonest interview still to come. "Add more info" is drawn with nothing
+ * the soonest interview still to come, and isn't there when none is. "Add more info" is drawn with nothing
  * behind it yet; Assigned keeps its people in this browser, as the API has no assignees.
  */
 function CandidateOverview({
@@ -157,6 +238,7 @@ function CandidateOverview({
   onOpenEvents,
   onCompose,
   canAssign = false,
+  onNotify,
 }: CandidateOverviewProps): ReactElement {
   const interviews = useApplicationInterviews(jobId, detail.id)
   const people = usePeople()
@@ -228,45 +310,58 @@ function CandidateOverview({
       </div>
 
       <aside className="flex w-[301px] shrink-0 flex-col py-[5px]">
-        <Block title="Next up">
-          {next ? (
-            <ListItemDefault
-              as="button"
-              onClick={onOpenEvents}
-              mainText={nextUpText(next)}
-              icon={<DashboardIcon name="calendar-solid" size={14} />}
-            />
-          ) : null}
-        </Block>
-        <BlockDivider />
+        {/* With nothing coming up, there's no Next up (the user's call, 21 Dec). */}
+        {next ? (
+          <>
+            <Block title="Next up">
+              <ListItemDefault
+                as="button"
+                onClick={onOpenEvents}
+                mainText={nextUpText(next)}
+                icon={<DashboardIcon name="calendar-solid" size={14} />}
+              />
+            </Block>
+            <BlockDivider />
+          </>
+        ) : null}
         <Block title="Contact details">
           {/* Figma: List Item/Button rows 2px apart (phone, email, website),
-              then the profiles as 32px light-w-hover IconButtons, 2px apart. */}
+              then the profiles as 32px light-w-hover IconButtons, 2px apart.
+              On hover each row shows its button: here, Copy. */}
           <div className="flex flex-col gap-[2px]">
             {contact.phone ? (
               <ListItemButton
-                as="link"
+                as="row"
                 href={`tel:${contact.phone.replace(/[^\d+]/g, '')}`}
                 mainText={contact.phone}
                 icon={<DashboardIcon name="phone-solid" size={14} />}
+                trailingButton={
+                  <CopyButton value={contact.phone} what="phone number" onNotify={onNotify} />
+                }
               />
             ) : null}
             {detail.email ? (
               <ListItemButton
-                as={onCompose ? 'button' : 'static'}
+                as={onCompose ? 'row' : 'static'}
                 onClick={onCompose}
                 mainText={detail.email}
                 icon={<DashboardIcon name="envelope-solid" size={14} />}
+                trailingButton={
+                  <CopyButton value={detail.email} what="email address" onNotify={onNotify} />
+                }
               />
             ) : null}
             {websites.map((link) => (
               <ListItemButton
                 key={link.url}
-                as="link"
+                as="row"
                 href={toUrl(link.url)}
                 target="_blank"
                 mainText={link.url}
                 icon={<DashboardIcon name={LINK_META[link.kind].icon} size={14} />}
+                trailingButton={
+                  <CopyButton value={toUrl(link.url)} what="link" onNotify={onNotify} />
+                }
               />
             ))}
             {profiles.length > 0 ? (
@@ -312,7 +407,8 @@ function CandidateOverview({
               ) : null}
               {contact.authorizedToWork ? (
                 <div className="px-[5.5px]">
-                  <Status status="success">Authorized to work</Status>
+                  {/* UK spelling. Not in Figma, which has "Authorized" (22 Dec). */}
+                  <Status status="success">Authorised to work</Status>
                 </div>
               ) : null}
             </Block>
@@ -345,5 +441,5 @@ function CandidateOverview({
   )
 }
 
-export { CandidateOverview, formatDateTime }
+export { CandidateOverview, CandidateOverviewLoading }
 export type { CandidateOverviewProps }

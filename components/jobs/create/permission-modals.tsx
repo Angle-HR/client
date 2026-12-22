@@ -5,7 +5,7 @@ import { useState } from 'react'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 import { EmailTagsInput } from '@/components/jobs/create/email-tags-input'
 import { PersonAvatar } from '@/components/jobs/person-avatar'
-import { Button, Modal, ModalActions, RadioButton, TextInput } from '@/components/ui'
+import { Button, ListItemRadioSelection, Modal, ModalActions, TextInput } from '@/components/ui'
 import {
   ACCESS_LEVELS,
   LEVEL_CONFIRM,
@@ -97,27 +97,27 @@ function InviteModal({ person, sending, onSend, onClose }: InviteModalProps) {
           </div>
         )}
 
-        <fieldset className="flex flex-col gap-[4px]">
-          <legend className="mb-[6px] text-body-xs font-medium text-text-secondary">
+        {/* Figma 9270:376989: "Access level" (Body/S Medium, cap-trimmed) 14px
+            over the options, each a List Item/Radio selection (Title position
+            Top) 4px apart. The whole row selects it; the chosen one shows only
+            its filled radio, as in Figma. */}
+        <fieldset className="flex flex-col gap-[14px]">
+          <legend className="float-left text-body-s font-medium text-trim-cap text-text-secondary">
             Access level
           </legend>
-          {ACCESS_LEVELS.map((option) => (
-            <div
-              key={option}
-              className={`flex flex-col gap-[4px] rounded-sm-8 p-[8px] ${level === option ? 'bg-bg-transparent-light' : ''}`}
-            >
-              <RadioButton
+          <div className="flex flex-col gap-[4px]">
+            {ACCESS_LEVELS.map((option) => (
+              <ListItemRadioSelection
+                key={option}
+                layout="top"
                 name="invite-access-level"
-                value={option}
-                checked={level === option}
-                onChange={() => setLevel(option)}
-                label={LEVEL_LABEL[option]}
+                value={LEVEL_LABEL[option]}
+                label={LEVEL_DESCRIPTION[option]}
+                selected={level === option}
+                onSelect={() => setLevel(option)}
               />
-              <p className="pl-[25px] text-body-xs leading-19_2 text-text-secondary">
-                {LEVEL_DESCRIPTION[option]}
-              </p>
-            </div>
-          ))}
+            ))}
+          </div>
         </fieldset>
       </div>
       <ModalActions>
@@ -138,18 +138,25 @@ function who(member: AccessMember): string {
 }
 
 interface ChangeAccessModalProps {
-  member: AccessMember
+  /** A member's name or email, or the address an invite went to. */
+  who: string
   level: AccessLevel
   busy: boolean
   onConfirm: () => void
   onClose: () => void
 }
 
-function ChangeAccessModal({ member, level, busy, onConfirm, onClose }: ChangeAccessModalProps) {
+function ChangeAccessModal({
+  who: person,
+  level,
+  busy,
+  onConfirm,
+  onClose,
+}: ChangeAccessModalProps) {
   const copy = LEVEL_CONFIRM[level]
   return (
     <Modal open title={copy.title} onClose={onClose}>
-      <p className={bodyText}>{`${who(member)} ${copy.body}`}</p>
+      <p className={bodyText}>{`${person} ${copy.body}`}</p>
       <ModalActions>
         <Button variant="primary" accent="default" size="md" onClick={onClose}>
           Cancel
@@ -257,4 +264,11 @@ function RevokeInviteModal({ who: person, busy, onConfirm, onClose }: RevokeInvi
   )
 }
 
-export { ChangeAccessModal, ChangeEmailModal, InviteModal, RevokeAccessModal, RevokeInviteModal }
+export {
+  ChangeAccessModal,
+  ChangeEmailModal,
+  InviteModal,
+  RevokeAccessModal,
+  RevokeInviteModal,
+  who,
+}

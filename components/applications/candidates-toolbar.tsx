@@ -2,12 +2,15 @@
 
 import { type ReactElement, type ReactNode, type Ref } from 'react'
 
-import { FilterMenu, type CandidateFilters } from '@/components/applications/filter-menu'
+import { FilterChips } from '@/components/applications/filter-chips'
+import { FilterMenu } from '@/components/applications/filter-menu'
 import { SortMenu } from '@/components/applications/sort-menu'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 import { IconButton, Tabs, TextButton, TextInput } from '@/components/ui'
 
+import type { CandidateFilters } from '@/lib/applications/filters'
 import type { Tag } from '@/lib/applications/pipeline'
+import type { CandidateSort } from '@/lib/applications/sort'
 import type { StageTab, StageTabItem } from '@/lib/applications/stages'
 
 interface CandidatesToolbarProps {
@@ -21,9 +24,8 @@ interface CandidatesToolbarProps {
   onFiltersChange: (value: CandidateFilters) => void
   search: string
   onSearchChange: (value: string) => void
-  /** Oldest first instead of newest first. */
-  oldestFirst: boolean
-  onSortChange: (oldestFirst: boolean) => void
+  sort: CandidateSort
+  onSortChange: (sort: CandidateSort) => void
   view: CandidatesView
   onViewChange: (view: CandidatesView) => void
   /** The grid's bulk bar while cards are picked, beside the search box. */
@@ -52,7 +54,7 @@ function CandidatesToolbar({
   onFiltersChange,
   search,
   onSearchChange,
-  oldestFirst,
+  sort,
   onSortChange,
   view,
   onViewChange,
@@ -96,7 +98,7 @@ function CandidatesToolbar({
         trailing={
           <div className="flex items-center gap-[2px]">
             <FilterMenu tags={tags} value={filters} onChange={onFiltersChange} />
-            <SortMenu oldestFirst={oldestFirst} onChange={onSortChange} />
+            <SortMenu sort={sort} onChange={onSortChange} />
             {/* Not in Figma's Candidate-table-title (the user's call, 19 Dec): the
                 jobs bar's view switch. The label names the view you would switch to. */}
             <TextButton
@@ -131,7 +133,22 @@ function CandidatesToolbar({
             onChange={(event) => onSearchChange(event.target.value)}
           />
         </div>
-        {selection ? <div className="pt-[12px]">{selection}</div> : null}
+        {selection ? (
+          // Scrolls sideways where the actions don't fit beside the search.
+          <div className="min-w-0 overflow-x-auto overflow-y-hidden overscroll-x-contain pt-[12px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {selection}
+          </div>
+        ) : null}
+      </div>
+      {/* 16px under the search, as on the jobs page, starting level with it. */}
+      <div className="px-[20px] pt-[16px] empty:hidden">
+        <FilterChips
+          tags={tags}
+          filters={filters}
+          onFiltersChange={onFiltersChange}
+          sort={sort}
+          onSortChange={onSortChange}
+        />
       </div>
     </div>
   )

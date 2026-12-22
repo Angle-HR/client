@@ -6,7 +6,7 @@ import { DashboardIcon } from '@/components/dashboard/nav-config'
 import { Floating, clampLeft, toAnchor, type AnchorRect } from '@/components/jobs/floating'
 import { ManagersChip } from '@/components/jobs/managers-chip'
 import { PersonAvatar } from '@/components/jobs/person-avatar'
-import { ListItemDefault } from '@/components/ui'
+import { ListItemDefault, ListItemSelected } from '@/components/ui'
 import {
   FloatingInput,
   FloatingInputSearch,
@@ -23,8 +23,10 @@ interface ManagersPickerProps {
   people: ReadonlyArray<JobManager>
   /** The job's creator, who has access already (the API refuses them as a member). */
   creatorId?: string
-  /** Someone picked from the list, to manage the job too. */
+  /** Someone ticked in the list, to manage the job too. */
   onAdd: (person: JobManager) => void
+  /** Someone unticked. Without it a ticked row can't be unticked. */
+  onRemove?: (person: JobManager) => void
 }
 
 /** The same person, by id when both have one, else by name. */
@@ -37,31 +39,47 @@ const samePerson = (a: JobManager, b: JobManager) =>
  * section with "Invite new team members") sits 4.5px under the chip and 4px
  * left of it.
  *
- * The list is the people who don't manage the job yet (the user's call, 19
- * Dec; Figma has no prototype for it): picking someone adds them, and the
- * list stays open so several can be added in a row. Removing a manager is
- * still done through Assign to….
+ * Everyone is listed on Figma's List Item / Selected rows (7964:212981): a
+ * check at the end of each person who manages the job. Picking someone adds
+ * them; picking a checked person takes them off (the user's call, 20 Dec;
+ * Figma has no prototype for it). The list stays open for several changes in
+ * a row. The job's creator isn't listed: they always have access, and the API
+ * refuses them as a team member.
  */
-function ManagersPicker({ managers, people, creatorId, onAdd }: ManagersPickerProps): ReactElement {
+function ManagersPicker({
+  managers,
+  people,
+  creatorId,
+  onAdd,
+  onRemove,
+}: ManagersPickerProps): ReactElement | null {
   const [anchor, setAnchor] = useState<AnchorRect | null>(null)
   const [query, setQuery] = useState('')
   const trigger = useRef<HTMLButtonElement>(null)
   const open = anchor !== null
 
   const term = query.trim().toLowerCase()
-  const addable = people.filter(
-    (person) =>
-      !managers.some((manager) => samePerson(manager, person)) &&
-      !(creatorId && person.id === creatorId),
-  )
+  const notCreator = (person: JobManager) => !(creatorId && person.id === creatorId)
+  // Managers missing from the people list still show, first, so they can be unticked.
+  const everyone = [
+    ...managers.filter(
+      (manager) => notCreator(manager) && !people.some((person) => samePerson(person, manager)),
+    ),
+    ...people.filter(notCreator),
+  ]
   const shown = term
-    ? addable.filter((person) => person.name.toLowerCase().includes(term))
-    : addable
+    ? everyone.filter((person) => person.name.toLowerCase().includes(term))
+    : everyone
+  const manages = (person: JobManager) => managers.some((manager) => samePerson(manager, person))
 
   function close() {
     setAnchor(null)
     setQuery('')
   }
+
+  // Nobody left on the chip: nothing to show once the list is shut. While it
+  // is open the (empty) trigger stays, so the list does too.
+  if (managers.length === 0 && !open) return null
 
   return (
     <>
@@ -76,9 +94,9 @@ function ManagersPicker({ managers, people, creatorId, onAdd }: ManagersPickerPr
           else setAnchor(toAnchor(event.currentTarget.getBoundingClientRect()))
         }}
         // Not in Figma: a keyboard focus ring, as on the other clickable chips.
-        className="inline-flex max-w-full min-w-0 rounded-sm-7 outline-none focus-visible:outline-1 focus-visible:outline-bg-selection-controls-selected focus-visible:outline-solid"
+        className="group/managers inline-flex max-w-full min-w-0 rounded-sm-7 outline-none focus-visible:outline-1 focus-visible:outline-bg-selection-controls-selected focus-visible:outline-solid"
       >
-        <ManagersChip managers={managers} />
+        <ManagersChip managers={managers} hoverable />
       </button>
       {anchor ? (
         <Floating
@@ -109,24 +127,25 @@ function ManagersPicker({ managers, people, creatorId, onAdd }: ManagersPickerPr
                 autoFocus
               />
             }
-            listProps={{ 'aria-label': 'Add a manager' }}
+            listProps={{ 'aria-label': 'Managed by', 'aria-multiselectable': true }}
           >
             {/* Figma: a bordered section without a title, 32px rows with 16px avatars. */}
             <FloatingInputSection border>
               {shown.map((person) => (
-                <ListItemDefault
+                <ListItemSelected
                   key={person.id ?? person.name}
                   mainText={person.name}
                   icon={<PersonAvatar person={person} size={16} />}
                   imageIcon
-                  onClick={() => onAdd(person)}
+                  selected={manages(person)}
+                  onClick={() => (manages(person) ? onRemove?.(person) : onAdd(person))}
                 />
               ))}
               {shown.length === 0 ? (
                 // Not in Figma: what the list says when there's nobody to show.
                 <ListItemDefault
                   withIcon={false}
-                  mainText={term ? 'No matches' : 'Everyone manages this job'}
+                  mainText={term ? 'No matches' : 'No one to add yet'}
                   disabled
                 />
               ) : null}

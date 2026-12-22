@@ -27,6 +27,8 @@ import { BannerInfo, BannerLarge, BannerSmall } from '@/components/ui/banner'
 | Undo    | Secondary [Button](/docs/components/button) at 24px: Default for Neutral and Success, Red for Error, Blue for Info                                |
 | Close   | The light-w-hover [Icon Button](/docs/components/icon-button) at 24px: an x-circle in text/tertiary, 12.16px, and a faint fill on hover and press |
 
+The button says Undo unless `buttonLabel` names another action, as the email composer's variable errors do ("Link job", "Open company settings", Figma 10670:731848).
+
 <BannerSmallStates />
 
 ## Banner large
@@ -56,6 +58,29 @@ import { BannerInfo, BannerLarge, BannerSmall } from '@/components/ui/banner'
 | Error   | exclamation-triangle | text/banner/error (red, white in dark)                    |
 
 The jobs pages show it at the bottom right for outcomes that can't be undone.
+
+## As a toast
+
+<Example name="banner/toast" />
+
+```tsx
+import { Toaster } from '@/components/ui/banner'
+
+<Toaster toast={{ key: id, position: 'bottom-right', content: <BannerLarge … /> }} onDismiss={close} />
+```
+
+`Toaster` shows one banner at a time as a toast: Banner small at the top centre (9px down), Banner large at the bottom right (10px in). It moves the way [Sonner](https://sonner.emilkowal.ski)'s toasts do. Not in Figma, which has no motion for toasts: the user's call, 20 Dec.
+
+| Moment         | Motion                                                                                                                                                                                                                                     |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Comes in       | From its own height off its edge (above for the top, below for the bottom) and transparent, over 400ms `ease`                                                                                                                              |
+| Leaves         | Back out the same way, and off the page after 200ms                                                                                                                                                                                        |
+| Replaced       | A new toast in the same place comes in over it; the old one sinks 40% and fades (500ms move, 200ms fade)                                                                                                                                   |
+| Same key       | Changes in place, so a loading toast turns into its outcome ("Exporting selection", then "Selection exported")                                                                                                                             |
+| Swiped         | Toward its edge only: a top toast up, a bottom-right one down or right. Past 45px, or faster than 0.11px per ms, it leaves from where it was let go over 200ms `ease-out`; short of that it goes back. Other ways it moves with resistance |
+| Reduced motion | It fades in and out without moving; a swipe still follows the finger                                                                                                                                                                       |
+
+Each move starts from where the toast is, so it can be dismissed or replaced while it's still coming in. A leaving toast can't be clicked and isn't read out again. Its buttons keep their clicks; a swipe starts anywhere else on it.
 
 ## Banner info
 
@@ -90,6 +115,8 @@ The mark and the bordered "OPEN HR" wordmark, side by side with no gap: 24px or 
 ## Props
 
 <PropsTable of="BannerSmall" />
+
+<PropsTable of="Toaster" />
 
 <PropsTable of="BannerLarge" />
 

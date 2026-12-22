@@ -91,6 +91,7 @@ const SIDEBAR_TOOLTIP = {
   offset: { left: 34, top: 2 },
   size: 'small',
   direction: 'left',
+  /** Figma's. The app's tooltips move their own way (tooltip-motion.ts). */
   fade: 50,
 } as const
 

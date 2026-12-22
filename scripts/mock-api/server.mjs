@@ -12,13 +12,17 @@
  * shows which endpoints it still needs: add a route below (or data in
  * data.mjs). Unknown writes answer 200 with an empty object so forms can be
  * clicked through.
+ *
+ * Changes to a job need its current revision in If-Match, as on the real API
+ * (revisions.mjs): an old one answers 409.
  */
 import { randomUUID } from 'node:crypto'
 import { createServer } from 'node:http'
 
 import { hash, seeded } from './applications.mjs'
-import { makeCandidateDetail, makeResumePdf } from './candidate-detail.mjs'
+import { makeCandidateDetail, makeParsedResume, makeResumePdf } from './candidate-detail.mjs'
 import * as seed from './data.mjs'
+import { refuseJobWrite } from './revisions.mjs'
 
 const PORT = Number(process.env.MOCK_API_PORT ?? 4010)
 /** Milliseconds added to every answer, to see loading states. MOCK_API_DELAY=600 */
@@ -31,6 +35,8 @@ const db = structuredClone({
   departments: seed.departments,
   jobs: seed.jobs,
   templates: seed.templates,
+  /** Application forms saved with PUT, by job id. A job without one has the default. */
+  forms: {},
   catalog: seed.catalog,
   verification: seed.verification,
   companySetup: seed.companySetup,
@@ -38,6 +44,21 @@ const db = structuredClone({
   tags: seed.tags,
   disqualificationReasons: seed.disqualificationReasons,
   applicantSettings: seed.applicantSettings,
+  emailTemplates: seed.emailTemplates,
+  emailSettings: seed.emailSettings,
+  /** Not in the API yet: the person's email signatures. Empty until they make one. */
+  signatures: [],
+  deletedSignatures: [],
+  mailbox: seed.mailbox,
+  /** Not in the API yet: the person's booking links and hours. Empty until they make one. */
+  bookingLinks: seed.bookingLinks,
+  availability: seed.availability,
+  /**
+   * How the next mailbox connection ends: `ok`, `partial` (calendar access not
+   * granted) or `fail`. Set it with PUT /__mock/mailbox-outcome {"outcome": …}
+   * or MOCK_MAILBOX_OUTCOME, to see each of Figma's three banners.
+   */
+  mailboxOutcome: process.env.MOCK_MAILBOX_OUTCOME ?? 'ok',
   applications: seed.applications,
   members: {},
   // Per application: notes, emails, interviews and the timeline, rolled on first read.
@@ -48,9 +69,9 @@ const ok = (data, meta = {}) => ({
   status: 200,
   body: { data, meta: { request_id: rid(), ...meta } },
 })
-const fail = (status, code, message) => ({
+const fail = (status, code, message, details) => ({
   status,
-  body: { error: { code, message }, meta: { request_id: rid() } },
+  body: { error: { code, message, details }, meta: { request_id: rid() } },
 })
 const rid = () => randomUUID().replaceAll('-', '').slice(0, 24)
 const now = () => new Date().toISOString()
@@ -99,16 +120,205 @@ const routes = [
       return ok(db.templates.filter((t) => !kind || t.kind === kind))
     },
   ],
+  // Rename or pin. A name another template has is refused, as the API does.
+  [
+    'PATCH',
+    '/hiring/templates/:id',
+    ({ id }, _q, body) => {
+      const found = db.templates.find((t) => t.id === id)
+      if (!found) return fail(404, 'NOT_FOUND', 'template not found')
+      const name = typeof body?.name === 'string' ? body.name.trim() : undefined
+      if (
+        name &&
+        db.templates.some((t) => t.id !== id && t.name.toLowerCase() === name.toLowerCase())
+      )
+        return fail(400, 'VALIDATION', 'a template with this name already exists')
+      if (name) found.name = name
+      if (typeof body?.pinned === 'boolean') found.pinned = body.pinned
+      found.updated_at = now()
+      return ok(found)
+    },
+  ],
+  // A copy is the caller's, unpinned and unused, called "<name> (copy)".
+  [
+    'POST',
+    '/hiring/templates/:id/duplicate',
+    ({ id }, _q, body) => {
+      const source = db.templates.find((t) => t.id === id)
+      if (!source) return fail(404, 'NOT_FOUND', 'template not found')
+      const copy = {
+        ...structuredClone(source),
+        id: `t-${randomUUID().slice(0, 8)}`,
+        name: body?.name || `${source.name} (copy)`,
+        created_by: db.me.id,
+        pinned: false,
+        use_count: 0,
+        last_used_at: null,
+        updated_at: now(),
+      }
+      db.templates.push(copy)
+      return ok(copy)
+    },
+  ],
+  [
+    'GET',
+    '/hiring/templates/:id/export',
+    ({ id }) => {
+      const found = db.templates.find((t) => t.id === id)
+      if (!found) return fail(404, 'NOT_FOUND', 'template not found')
+      return ok({ version: 1, kind: found.kind, name: found.name, payload: found.payload })
+    },
+  ],
+  // Only the creator may delete a template.
+  [
+    'DELETE',
+    '/hiring/templates/:id',
+    ({ id }) => {
+      const found = db.templates.find((t) => t.id === id)
+      if (!found) return fail(404, 'NOT_FOUND', 'template not found')
+      if (found.created_by !== db.me.id)
+        return fail(403, 'FORBIDDEN', 'you can only delete templates you created')
+      db.templates = db.templates.filter((t) => t.id !== id)
+      return ok({ id })
+    },
+  ],
 
   ['GET', '/hiring/tags', () => ok(db.tags)],
   ['GET', '/hiring/disqualification-reasons', () => ok(db.disqualificationReasons)],
   ['GET', '/hiring/applicant-settings', () => ok(db.applicantSettings)],
+  ['GET', '/hiring/email-templates', () => ok(db.emailTemplates)],
+  ['POST', '/hiring/email-templates', (_p, _q, body) => saveEmailTemplate(null, body)],
+  ['PUT', '/hiring/email-templates/:id', ({ id }, _q, body) => saveEmailTemplate(id, body)],
+  [
+    'DELETE',
+    '/hiring/email-templates/:id',
+    ({ id }) => {
+      db.emailTemplates = db.emailTemplates.filter((t) => t.id !== id)
+      return ok({})
+    },
+  ],
+  // Not in the API yet: the person's own email signatures.
+  ['GET', '/hiring/signatures', () => ok(db.signatures)],
+  ['POST', '/hiring/signatures', (_p, _q, body) => saveSignature(null, body)],
+  ['PATCH', '/hiring/signatures/:id', ({ id }, _q, body) => saveSignature(id, body)],
+  [
+    'DELETE',
+    '/hiring/signatures/:id',
+    ({ id }) => {
+      const at = db.signatures.findIndex((s) => s.id === id)
+      if (at < 0) return fail(404, 'NOT_FOUND', 'signature not found')
+      db.deletedSignatures.push({ at, signature: db.signatures.splice(at, 1)[0] })
+      return ok({})
+    },
+  ],
+  [
+    'POST',
+    '/hiring/signatures/:id/restore',
+    ({ id }) => {
+      const found = db.deletedSignatures.find((d) => d.signature.id === id)
+      if (!found) return fail(404, 'NOT_FOUND', 'signature not found')
+      db.deletedSignatures = db.deletedSignatures.filter((d) => d !== found)
+      // Another may have been made the default since.
+      if (db.signatures.some((s) => s.is_default)) found.signature.is_default = false
+      db.signatures.splice(found.at, 0, found.signature)
+      return ok(found.signature)
+    },
+  ],
+  ['GET', '/hiring/email-settings', () => ok(db.emailSettings)],
+  [
+    'PUT',
+    '/hiring/email-settings',
+    (_p, _q, body) => ok(Object.assign(db.emailSettings, { reply_to: body.reply_to ?? '' })),
+  ],
+  // Not in the API yet: connecting the person's own mailbox and calendar.
+  ['GET', '/hiring/mailbox', () => ok(db.mailbox)],
+  ['POST', '/hiring/mailbox', (_p, _q, body) => connectMailbox(body.provider)],
+  [
+    'DELETE',
+    '/hiring/mailbox',
+    () => ok(Object.assign(db.mailbox, { provider: '', email: '', mail: false, calendar: false })),
+  ],
+  [
+    'PUT',
+    '/__mock/mailbox-outcome',
+    (_p, _q, body) => {
+      db.mailboxOutcome = ['ok', 'partial', 'fail'].includes(body.outcome) ? body.outcome : 'ok'
+      return ok({ outcome: db.mailboxOutcome })
+    },
+  ],
+
+  // Not in the API yet: the person's booking links and hours.
+  ['GET', '/hiring/booking-links', () => ok(db.bookingLinks)],
+  [
+    'POST',
+    '/hiring/booking-links',
+    (_p, _q, body) => {
+      if (db.bookingLinks.some((l) => l.slug === body.slug))
+        return fail(409, 'CONFLICT', 'You already have a booking link with this address')
+      const link = { ...body, id: `link-${randomUUID().slice(0, 8)}` }
+      db.bookingLinks.push(link)
+      return ok(link)
+    },
+  ],
+  [
+    'PATCH',
+    '/hiring/booking-links/:linkId',
+    ({ linkId }, _q, body) => {
+      const link = db.bookingLinks.find((l) => l.id === linkId)
+      if (!link) return fail(404, 'NOT_FOUND', 'booking link not found')
+      if (db.bookingLinks.some((l) => l !== link && l.slug === body.slug))
+        return fail(409, 'CONFLICT', 'You already have a booking link with this address')
+      return ok(Object.assign(link, body))
+    },
+  ],
+  ['GET', '/hiring/availability', () => ok(db.availability)],
+  [
+    'PUT',
+    '/hiring/availability',
+    (_p, _q, body) => {
+      db.availability = body
+      return ok(body)
+    },
+  ],
 
   ['GET', '/organization/verification', () => ok(db.verification)],
   ['GET', '/organization/agreements', () => ok(db.companySetup)],
 
   ['GET', '/jobs/counts', () => ok(jobCounts())],
   ['GET', '/jobs', (_p, q) => ok(filterJobs(q).map(listRow), { has_more: false })],
+  // A status change for many jobs at once, not all-or-nothing: each job moved
+  // is listed in `done`, each one that wasn't in `skipped` with the reason.
+  [
+    'POST',
+    '/jobs/bulk',
+    (_p, _q, body) => {
+      const next = {
+        pause: 'paused',
+        resume: 'published',
+        close: 'closed',
+        reopen: 'published',
+        archive: 'archived',
+        to_draft: 'draft',
+      }[body.action]
+      if (!next) return fail(422, 'VALIDATION_FAILED', 'Unknown bulk action')
+      const ids = Array.isArray(body.ids) ? body.ids : []
+      const done = []
+      const skipped = []
+      for (const id of ids) {
+        const job = db.jobs.find((j) => j.id === id)
+        if (!job) {
+          skipped.push({ id, reason: 'Job not found' })
+          continue
+        }
+        done.push({ id, before: job.status, after: next })
+        job.status = next
+        job.revision += 1
+        job.updated_at = now()
+        if (next === 'published') job.published_at ??= now()
+      }
+      return ok({ action: body.action, done, skipped })
+    },
+  ],
   [
     'POST',
     '/jobs',
@@ -136,6 +346,44 @@ const routes = [
       return job ? ok(job) : fail(404, 'NOT_FOUND', 'job not found')
     },
   ],
+  // A job's application form: the default questions until a PUT replaces them.
+  [
+    'GET',
+    '/jobs/:id/application-form',
+    ({ id }) => {
+      const job = db.jobs.find((j) => j.id === id)
+      if (!job) return fail(404, 'NOT_FOUND', 'job not found')
+      const form = db.forms[id] ?? { questions: seed.defaultFormQuestions(), declarations: [] }
+      return ok({
+        job_id: id,
+        job_revision: job.revision,
+        automated_screening_enabled: false,
+        warnings: [],
+        ...structuredClone(form),
+      })
+    },
+  ],
+  [
+    'PUT',
+    '/jobs/:id/application-form',
+    ({ id }, _q, body) => {
+      const job = db.jobs.find((j) => j.id === id)
+      if (!job) return fail(404, 'NOT_FOUND', 'job not found')
+      if (job.status !== 'draft') {
+        return fail(409, 'CONFLICT', "only a draft job's application form can change")
+      }
+      // The whole form is replaced; new questions get an id, and positions follow the order sent.
+      const questions = (body.questions ?? []).map((question, position) => ({
+        ...question,
+        id: question.id ?? randomUUID(),
+        position,
+      }))
+      db.forms[id] = { questions, declarations: body.declarations ?? [] }
+      job.revision += 1
+      job.updated_at = now()
+      return ok({ job_id: id, job_revision: job.revision, ...structuredClone(db.forms[id]) })
+    },
+  ],
   ['PATCH', '/jobs/:id', ({ id }, _q, body) => updateJob(id, body)],
   ['PUT', '/jobs/:id/details', ({ id }, _q, body) => updateJob(id, body)],
   [
@@ -144,6 +392,36 @@ const routes = [
     ({ id }) => {
       db.jobs = db.jobs.filter((j) => j.id !== id)
       return ok({})
+    },
+  ],
+  // A copy is a new draft owned by the caller, with the same title and team,
+  // no applicants, and the job it came from recorded (hiring API answers, Q31/Q41).
+  [
+    'POST',
+    '/jobs/:id/duplicate',
+    ({ id }) => {
+      const source = db.jobs.find((j) => j.id === id)
+      if (!source) return fail(404, 'NOT_FOUND', 'job not found')
+      const copy = {
+        ...structuredClone(source),
+        id: randomUUID(),
+        job_code: `JOB-${String(db.jobs.length + 1).padStart(4, '0')}`,
+        status: 'draft',
+        revision: 1,
+        source_job_id: source.id,
+        created_by: db.me.id,
+        applicant_count: 0,
+        new_applicant_count: 0,
+        published_at: null,
+        created_at: now(),
+        updated_at: now(),
+      }
+      db.jobs.unshift(copy)
+      // The caller now owns the copy, so they leave its team list (the API refuses the creator there).
+      db.members[copy.id] = structuredClone(membersOf(source.id)).filter(
+        (m) => m.user_id !== copy.created_by,
+      )
+      return ok({ id: copy.id })
     },
   ],
   [
@@ -278,7 +556,69 @@ function candidateRoutes() {
       '/jobs/:id/applications/:appId/activity',
       withExtras((x) => ok({ items: x.activity, next_cursor: '' })),
     ],
-    ['GET', '/jobs/:id/applications/:appId/notes', withExtras((x) => ok(x.notes))],
+    // `full` says the server also keeps who can see a note, mentions, files and
+    // deleted notes, none of which the real API does yet.
+    ['GET', '/jobs/:id/applications/:appId/notes', withExtras((x) => ok(x.notes, { full: true }))],
+    [
+      'POST',
+      '/jobs/:id/applications/:appId/notes/read',
+      withExtras((x) => {
+        for (const note of x.notes) note.unread = false
+        return ok({})
+      }),
+    ],
+    [
+      'POST',
+      '/jobs/:id/applications/:appId/notes/:noteId/restore',
+      withExtras((x, app, { noteId }) => {
+        const note = x.deletedNotes?.find((n) => n.id === noteId)
+        if (!note) return fail(404, 'NOT_FOUND', 'note not found')
+        x.deletedNotes = x.deletedNotes.filter((n) => n.id !== noteId)
+        x.notes.push(note)
+        x.notes.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
+        app.note_count = x.notes.length
+        return ok(note)
+      }),
+    ],
+    [
+      'POST',
+      '/jobs/:id/applications/:appId/note-attachments',
+      withExtras(async (x, app, _p, body) => {
+        const file = body.form?.get('file')
+        if (!file) return fail(422, 'VALIDATION_FAILED', 'no file')
+        const saved = {
+          id: `${app.id}-file-${randomUUID().slice(0, 8)}`,
+          filename: file.name,
+          content_type: file.type,
+          size: file.size,
+        }
+        x.noteFiles ??= {}
+        x.noteFiles[saved.id] = { ...saved, raw: Buffer.from(await file.arrayBuffer()) }
+        return ok(saved)
+      }),
+    ],
+    [
+      'GET',
+      '/jobs/:id/applications/:appId/note-attachments/:fileId',
+      withExtras((x, _app, { id, appId, fileId }) => {
+        const file = x.noteFiles?.[fileId]
+        if (!file) return fail(404, 'NOT_FOUND', 'file not found')
+        return ok({
+          url: `/api/v1/mock-note-files/${[id, appId, fileId].map(encodeURIComponent).join('/')}`,
+          filename: file.filename,
+          expires_at: new Date(Date.now() + 5 * 60_000).toISOString(),
+        })
+      }),
+    ],
+    [
+      'GET',
+      '/mock-note-files/:id/:appId/:fileId',
+      withExtras((x, _app, { fileId }) => {
+        const file = x.noteFiles?.[fileId]
+        if (!file) return fail(404, 'NOT_FOUND', 'file not found')
+        return { status: 200, type: file.content_type || 'application/octet-stream', raw: file.raw }
+      }),
+    ],
     [
       'POST',
       '/jobs/:id/applications/:appId/notes',
@@ -290,6 +630,7 @@ function candidateRoutes() {
           mine: true,
           created_at: now(),
           updated_at: now(),
+          ...noteExtras(x, body),
         }
         x.notes.unshift(note)
         app.note_count = x.notes.length
@@ -304,6 +645,7 @@ function candidateRoutes() {
         const note = x.notes.find((n) => n.id === noteId)
         if (!note) return fail(404, 'NOT_FOUND', 'note not found')
         Object.assign(note, { body: String(body.body ?? note.body), updated_at: now() })
+        Object.assign(note, noteExtras(x, body, note))
         logEvent(x, 'note_edited')
         return ok(note)
       }),
@@ -312,6 +654,8 @@ function candidateRoutes() {
       'DELETE',
       '/jobs/:id/applications/:appId/notes/:noteId',
       withExtras((x, app, { noteId }) => {
+        // Kept aside for Undo.
+        x.deletedNotes = [...(x.deletedNotes ?? []), ...x.notes.filter((n) => n.id === noteId)]
         x.notes = x.notes.filter((n) => n.id !== noteId)
         app.note_count = x.notes.length
         logEvent(x, 'note_deleted')
@@ -319,6 +663,36 @@ function candidateRoutes() {
       }),
     ],
     ['GET', '/jobs/:id/applications/:appId/emails', withExtras((x) => ok(x.emails))],
+    // Files uploaded for an email that hasn't gone yet.
+    [
+      'GET',
+      '/jobs/:id/applications/:appId/email-attachments',
+      withExtras((x) => ok(x.mailFiles ?? [])),
+    ],
+    [
+      'POST',
+      '/jobs/:id/applications/:appId/email-attachments',
+      withExtras((x, app, _p, body) => {
+        const file = body.form?.get('file')
+        if (!file) return fail(422, 'VALIDATION_FAILED', 'no file')
+        const saved = {
+          id: `${app.id}-mailfile-${randomUUID().slice(0, 8)}`,
+          filename: file.name,
+          content_type: file.type,
+          size: file.size,
+        }
+        x.mailFiles = [...(x.mailFiles ?? []), saved]
+        return ok(saved)
+      }),
+    ],
+    [
+      'DELETE',
+      '/jobs/:id/applications/:appId/email-attachments/:fileId',
+      withExtras((x, _app, { fileId }) => {
+        x.mailFiles = (x.mailFiles ?? []).filter((f) => f.id !== fileId)
+        return ok({})
+      }),
+    ],
     [
       'POST',
       '/jobs/:id/applications/:appId/emails',
@@ -334,8 +708,13 @@ function candidateRoutes() {
           scheduled_at: body.schedule_at ?? '',
           sent_at: body.schedule_at ? '' : now(),
           created_at: now(),
-          attachments: [],
+          attachments: (body.attachment_ids ?? [])
+            .map((id) => x.mailFiles?.find((f) => f.id === id))
+            .filter(Boolean),
+          // Not in the API yet.
+          signature_html: String(body.signature_html ?? ''),
         }
+        x.mailFiles = (x.mailFiles ?? []).filter((f) => !message.attachments.includes(f))
         x.emails.unshift(message)
         logEvent(x, 'message_queued')
         return ok(message)
@@ -366,6 +745,7 @@ function candidateRoutes() {
           status: 'scheduled',
           created_by: db.hiringMe.user_id,
         }
+        Object.assign(interview, eventExtras(app, body, interview))
         x.interviews.push(interview)
         logEvent(x, 'interview_scheduled')
         return ok(interview)
@@ -378,6 +758,7 @@ function candidateRoutes() {
         const interview = x.interviews.find((i) => i.id === interviewId)
         if (!interview) return fail(404, 'NOT_FOUND', 'interview not found')
         Object.assign(interview, body)
+        Object.assign(interview, eventExtras(_app, body, interview))
         const minutes = Number(interview.duration_minutes) || 30
         interview.ends_at = new Date(
           Date.parse(interview.starts_at) + minutes * 60_000,
@@ -392,12 +773,68 @@ function candidateRoutes() {
       withExtras((x, _app, { interviewId, action }) => {
         const interview = x.interviews.find((i) => i.id === interviewId)
         if (!interview) return fail(404, 'NOT_FOUND', 'interview not found')
+        // Not in the API yet: a reminder, and Undo after a cancellation.
+        if (action === 'remind') return ok(interview)
+        if (action === 'restore') {
+          interview.status = 'scheduled'
+          return ok(interview)
+        }
         interview.status = action === 'complete' ? 'completed' : 'cancelled'
         logEvent(x, action === 'complete' ? 'interview_completed' : 'interview_cancelled')
         return ok(interview)
       }),
     ],
+    // Not in the API yet: the booking links sent to a candidate (lib/applications/events.ts).
+    [
+      'GET',
+      '/jobs/:id/applications/:appId/booking-links',
+      withExtras((x) => ok((x.sentLinks ?? []).map(withLink))),
+    ],
+    [
+      'POST',
+      '/jobs/:id/applications/:appId/booking-links',
+      withExtras((x, app, _p, body) => {
+        if (!db.bookingLinks.some((l) => l.id === body.link_id))
+          return fail(404, 'NOT_FOUND', 'booking link not found')
+        const sent = {
+          id: `${app.id}-link-${randomUUID().slice(0, 8)}`,
+          link_id: body.link_id,
+          sent_at: now(),
+          status: 'sent',
+        }
+        x.sentLinks = [sent, ...(x.sentLinks ?? [])]
+        return ok(withLink(sent))
+      }),
+    ],
+    [
+      'POST',
+      '/jobs/:id/applications/:appId/booking-links/:sentId/:action',
+      withExtras((x, _app, { sentId, action }) => {
+        const sent = x.sentLinks?.find((l) => l.id === sentId)
+        if (!sent) return fail(404, 'NOT_FOUND', 'booking link not found')
+        if (action === 'cancel') sent.status = 'cancelled'
+        if (action === 'restore') sent.status = 'sent'
+        return ok(withLink(sent))
+      }),
+    ],
     ['GET', '/jobs/:id/applications/:appId/offers', () => ok([])],
+    // Not in the API yet: the CV as a parser reads it, for the Parsed view.
+    [
+      'GET',
+      '/jobs/:id/applications/:appId/parsed-resume',
+      withExtras((x, app, { id }) => {
+        if (!app.has_files) return fail(404, 'NOT_FOUND', 'no parsed resume')
+        const job = db.jobs.find((j) => j.id === id)
+        return ok(
+          makeParsedResume({
+            role: app.detail.role ?? job?.title ?? '',
+            company: app.detail.company,
+            years: app.detail.years,
+            cv: x.cv,
+          }),
+        )
+      }),
+    ],
     [
       'GET',
       '/jobs/:id/applications/:appId/files/:fileId',
@@ -436,6 +873,68 @@ function candidateRoutes() {
       },
     ],
   ]
+}
+
+/** Who can see a note, who it names and its files, where they were sent. */
+function noteExtras(extras, body, note = {}) {
+  return {
+    visibility: body.visibility ?? note.visibility ?? 'everyone',
+    mentions: body.mentions ?? note.mentions ?? [],
+    attachments: body.attachment_ids
+      ? body.attachment_ids
+          .map((id) => extras.noteFiles?.[id])
+          .filter(Boolean)
+          .map((file) => ({
+            id: file.id,
+            filename: file.filename,
+            content_type: file.content_type,
+            size: file.size,
+          }))
+      : (note.attachments ?? []),
+  }
+}
+
+/**
+ * An event's guest list and call link, as the server would work them out. The
+ * organizer has accepted; everyone invited is still to answer.
+ */
+function eventExtras(app, body, event) {
+  const meId = event.created_by ?? db.hiringMe.user_id
+  const person = (id, role, reply) => {
+    const found = db.people.find((p) => p.user_id === id)
+    return { user_id: id, name: found?.name, email: found?.email, role, reply }
+  }
+  const replies = new Map((event.attendees ?? []).map((a) => [a.user_id || a.email, a.reply]))
+  const replyOf = (key) => replies.get(key) ?? 'awaiting'
+  const internal = event.type === 'internal'
+  const link =
+    event.kind === 'video' && event.provider !== 'custom'
+      ? event.provider === 'microsoft_teams'
+        ? `https://teams.example.test/${event.id}`
+        : `https://meet.example.test/${event.id}`
+      : event.location
+  return {
+    location: link,
+    attendees: [
+      person(meId, 'organizer', 'accepted'),
+      ...(internal
+        ? []
+        : [{ name: app.name, email: app.email, role: 'candidate', reply: replyOf(app.email) }]),
+      ...(event.interviewer_ids ?? [])
+        .filter((id) => id !== meId)
+        .map((id) => person(id, 'member', replyOf(id))),
+      ...(body.guest_emails ?? event.guest_emails ?? []).map((email) => ({
+        email,
+        role: 'guest',
+        reply: replyOf(email),
+      })),
+    ],
+  }
+}
+
+/** A sent link with the link itself, which may have been edited since. */
+function withLink(sent) {
+  return { ...sent, link: db.bookingLinks.find((l) => l.id === sent.link_id) }
 }
 
 const REGIONS = new Intl.DisplayNames(['en-GB'], { type: 'region' })
@@ -584,7 +1083,7 @@ function applicationDetail(jobId, app) {
         })),
       {
         question_id: 'q-rtw',
-        label: 'Are you authorized to work in the UK?',
+        label: 'Are you authorised to work in the UK?',
         section: 'eligibility',
         type: 'single_choice',
         value: detail.right_to_work.startsWith('Yes') ? 'Yes' : 'No',
@@ -658,6 +1157,69 @@ function membersOf(id) {
   return db.members[id]
 }
 
+/** One signature at most is the default; the first one made is it. */
+function saveSignature(id, body) {
+  const found = db.signatures.find((s) => s.id === id)
+  if (id && !found) return fail(404, 'NOT_FOUND', 'signature not found')
+  const name = String(body.name ?? found?.name ?? '').trim()
+  if (!name) return fail(422, 'VALIDATION_FAILED', 'name is required')
+  if (name.length > 50) return fail(422, 'VALIDATION_FAILED', 'name is over 50 characters')
+  const isDefault = body.is_default ?? found?.is_default ?? db.signatures.length === 0
+  const fields = { name, html: String(body.html ?? found?.html ?? ''), is_default: isDefault }
+  if (isDefault) for (const other of db.signatures) other.is_default = false
+  if (found) return ok(Object.assign(found, fields))
+  const signature = { id: `sig-${randomUUID().slice(0, 8)}`, ...fields }
+  const after = db.signatures.findIndex((s) => s.id === body.after)
+  db.signatures.splice(after + 1, 0, signature)
+  return ok(signature)
+}
+
+function saveEmailTemplate(id, body) {
+  const fields = {
+    name: String(body.name ?? '').trim(),
+    subject: String(body.subject ?? ''),
+    body: String(body.body ?? ''),
+    updated_at: now(),
+    // Not in the API yet (Figma's Save as template): stages and who can use it.
+    ...(Array.isArray(body.stages) ? { stages: body.stages.map(String) } : {}),
+    ...(body.visibility === 'me' || body.visibility === 'everyone'
+      ? { visibility: body.visibility }
+      : {}),
+  }
+  if (!fields.name) return fail(422, 'VALIDATION_FAILED', 'name is required')
+  if (fields.name.length > 50) return fail(422, 'VALIDATION_FAILED', 'name is over 50 characters')
+  if (!id) {
+    const template = {
+      id: `et-${randomUUID().slice(0, 8)}`,
+      created_by: db.hiringMe.user_id,
+      ...fields,
+    }
+    db.emailTemplates.unshift(template)
+    return ok(template)
+  }
+  const template = db.emailTemplates.find((t) => t.id === id)
+  if (!template) return fail(404, 'NOT_FOUND', 'template not found')
+  return ok(Object.assign(template, fields))
+}
+
+/** Pretends to finish Google's or Microsoft's consent screen, as `db.mailboxOutcome` says. */
+function connectMailbox(provider) {
+  if (!['google', 'microsoft'].includes(provider)) {
+    return fail(422, 'VALIDATION_FAILED', 'provider must be google or microsoft')
+  }
+  if (db.mailboxOutcome === 'fail') {
+    return fail(502, 'MAILBOX_CONNECT_FAILED', `could not connect to ${provider}`)
+  }
+  return ok(
+    Object.assign(db.mailbox, {
+      provider,
+      email: db.me.email,
+      mail: true,
+      calendar: db.mailboxOutcome !== 'partial',
+    }),
+  )
+}
+
 function updateJob(id, body) {
   const job = db.jobs.find((j) => j.id === id)
   if (!job) return fail(404, 'NOT_FOUND', 'job not found')
@@ -696,15 +1258,26 @@ createServer(async (req, res) => {
   if (!['GET', 'HEAD'].includes(req.method)) {
     const chunks = []
     for await (const chunk of req) chunks.push(chunk)
+    const raw = Buffer.concat(chunks)
+    const type = req.headers['content-type'] ?? ''
     try {
-      body = chunks.length ? JSON.parse(Buffer.concat(chunks).toString()) : undefined
+      body = type.startsWith('multipart/form-data')
+        ? { form: await new Response(raw, { headers: { 'Content-Type': type } }).formData() }
+        : raw.length
+          ? JSON.parse(raw.toString())
+          : undefined
     } catch {
       body = undefined
     }
   }
 
+  const refused = refuseJobWrite(req.method, path, req.headers['if-match'], db.jobs)
   const found = match(req.method, path)
-  let result = found ? found.handler(found.params, url.searchParams, body ?? {}) : null
+  let result = refused
+    ? fail(refused.status, refused.code, refused.message, refused.details)
+    : found
+      ? await found.handler(found.params, url.searchParams, body ?? {})
+      : null
   if (!result) {
     result = req.method === 'GET' ? fail(404, 'NOT_MOCKED', `no mock for GET ${path}`) : ok({})
     console.log(colour(33, `${req.method} ${path}${url.search} → ${result.status} (not mocked)`))

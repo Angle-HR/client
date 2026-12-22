@@ -63,6 +63,17 @@ const EVENT_STATUS = {
   cancelled: { label: 'Cancelled', status: 'neutral', icon: 'exclamation-triangle-solid' },
 } as const
 
+/**
+ * From the Events board (12289:338106), read 22 Dec 2026. A phone call shows
+ * its number with a copy icon where Join meeting is, and a blue "Copy number"
+ * in the details. A cancelled event has "Schedule again" in place of the other
+ * buttons, and its title in text/secondary. A past one has no buttons.
+ */
+const EVENT_KINDS = {
+  phone: { icon: 'document-duplicate-solid', inDetails: 'Copy number' },
+  cancelled: { title: 'text-secondary', button: 'Schedule again', icon: 'calendar-solid' },
+} as const
+
 const EVENT_REPLY = {
   accepted: { label: 'Accepted', colour: 'teal', icon: 'check-badge-solid' },
   awaiting: { label: 'Awaiting reply', colour: 'yellow', icon: 'question-mark-circle-solid' },
@@ -86,6 +97,8 @@ const EVENT_MOTION = {
  * Figma oddities, kept:
  * - The details start 52px in, 1px right of the title above them.
  * - The blue Join meeting is 13px beside 12px text.
+ * - The Events board writes the open location as a blue link with a calendar
+ *   icon; this frame has the address and Join meeting, which the code follows.
  *
  * Figma slips, not copied:
  * - The sample says 11:45am - 1:00pm is "1hr 30 min"; the code works it out (1hr 15 min).
@@ -106,6 +119,7 @@ export {
   EVENT_ACTIONS,
   EVENT_DATE,
   EVENT_DETAILS,
+  EVENT_KINDS,
   EVENT_MENU,
   EVENT_MOTION,
   EVENT_REPLY,

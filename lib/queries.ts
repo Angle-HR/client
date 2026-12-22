@@ -166,11 +166,46 @@ function useApplicationAttachments(jobId: string, appId: string | null, enabled 
   })
 }
 
+/** The parsed resume, fetched once Parsed is chosen. Null when there's none. */
+function useParsedResume(jobId: string, appId: string, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.parsedResume(jobId, appId),
+    queryFn: () => requests.getParsedResume(jobId, appId),
+    enabled: Boolean(jobId) && Boolean(appId) && enabled,
+  })
+}
+
 function useApplicationInterviews(jobId: string, appId: string | null, enabled = true) {
   return useQuery({
     queryKey: queryKeys.interviews(jobId, appId ?? ''),
     queryFn: () => requests.getApplicationInterviews(jobId, appId ?? ''),
     enabled: Boolean(jobId) && Boolean(appId) && enabled,
+  })
+}
+
+/** Booking links sent to a candidate; null where the API has none yet (lib/applications/events.ts). */
+function useSentLinks(jobId: string, appId: string) {
+  return useQuery({
+    queryKey: queryKeys.sentLinks(jobId, appId),
+    queryFn: () => requests.getSentLinks(jobId, appId),
+    retry: false,
+  })
+}
+
+/** The person's own booking links and hours, once something needs them. */
+function useBookingLinks(enabled: boolean) {
+  return useQuery({
+    queryKey: queryKeys.bookingLinks,
+    queryFn: requests.getBookingLinks,
+    enabled,
+  })
+}
+
+function useAvailability(enabled: boolean) {
+  return useQuery({
+    queryKey: queryKeys.availability,
+    queryFn: requests.getAvailability,
+    enabled,
   })
 }
 
@@ -194,8 +229,18 @@ function useEmailTemplates() {
   return useQuery({ queryKey: queryKeys.emailTemplates, queryFn: requests.getEmailTemplates })
 }
 
+/** The person's email signatures; null where the API has none yet (lib/applications/signatures.ts). */
+function useSignatures() {
+  return useQuery({ queryKey: queryKeys.signatures, queryFn: requests.getSignatures, retry: false })
+}
+
 function useEmailSettings() {
   return useQuery({ queryKey: queryKeys.emailSettings, queryFn: requests.getEmailSettings })
+}
+
+/** The person's connected mailbox; null where the API has none yet (see lib/applications/mailbox.ts). */
+function useMailbox() {
+  return useQuery({ queryKey: queryKeys.mailbox, queryFn: requests.getMailbox, retry: false })
 }
 
 function useOfferTemplates() {
@@ -410,10 +455,16 @@ export {
   useApplicationEmails,
   useApplicationAttachments,
   useApplicationInterviews,
+  useParsedResume,
   useApplicationOffers,
   useOfferAudit,
   useEmailTemplates,
+  useSignatures,
   useEmailSettings,
+  useMailbox,
+  useSentLinks,
+  useBookingLinks,
+  useAvailability,
   useOfferTemplates,
   usePublicOffer,
   useApplicationNotes,

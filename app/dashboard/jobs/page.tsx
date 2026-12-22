@@ -5,9 +5,10 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'rea
 
 import { DashboardErrorState } from '@/components/dashboard/dashboard-states'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
+import { NoMatches } from '@/components/dashboard/no-matches'
 import { ChooseTemplateModal, StartJobModal } from '@/components/jobs/create/start-modals'
 import { toAnchor } from '@/components/jobs/floating'
-import { FirstJobArt, FunnelArt } from '@/components/jobs/job-art'
+import { FirstJobArt } from '@/components/jobs/job-art'
 import { FilterBar, FilterPopovers } from '@/components/jobs/job-filters'
 import { ColumnMenu, JobRowMenu } from '@/components/jobs/job-menus'
 import {
@@ -36,6 +37,12 @@ import {
   withPermissionsOverride,
 } from '@/lib/jobs/permissions'
 import {
+  applicantsFromJobs,
+  jobsViewFrom,
+  type JobsTab,
+  type JobsView,
+} from '@/lib/jobs/return-to-jobs'
+import {
   useJobCounts,
   useJobPermissions,
   useJobTemplates,
@@ -54,9 +61,6 @@ import type { JobGroup, SelectJob } from '@/components/jobs/jobs-table'
 import type { TabOption } from '@/components/ui'
 import type { JobFilter, JobSort } from '@/lib/jobs/filters'
 import type { Job, JobManager, JobStatus } from '@/lib/jobs/types'
-
-type JobsTab = 'all' | 'drafts' | 'archived' | 'templates'
-type JobsView = 'list' | 'board'
 
 /** Which statuses each tab lists; groups always follow JOB_STATUS_ORDER. */
 const TAB_STATUSES: Record<JobsTab, JobStatus[]> = {
@@ -90,7 +94,7 @@ function JobsPage() {
   const templates = templatesQuery.data ?? []
   const peopleQuery = usePeople()
   const people = useMemo(() => peopleQuery.data ?? [], [peopleQuery.data])
-  // `?permissions=limited` (or `full`) shows either toolbar whatever the API says.
+  // `?permissions=tier1|tier2|tier3` previews each tier whatever the API says.
   const permissions = withPermissionsOverride(
     useJobPermissions().data ?? FULL_PERMISSIONS,
     searchParams.get('permissions'),
@@ -107,7 +111,8 @@ function JobsPage() {
       : 'all'
   })
   const [starting, setStarting] = useState<'choice' | 'template' | null>(null)
-  const [view, setView] = useState<JobsView>('list')
+  // Coming back from a job's applicants (?view=board) opens the grid again.
+  const [view, setView] = useState<JobsView>(() => jobsViewFrom(searchParams))
   const [search, setSearch] = useState('')
   const [filters, setFilters] = useState<JobFilter[]>([])
   const [sort, setSort] = useState<JobSort | null>(null)
@@ -153,7 +158,9 @@ function JobsPage() {
 
   // What the API can narrow by itself goes to it; the page then applies the
   // whole search, filter and sort to what comes back, so anything the API
-  // cannot express still works. Typing waits a moment before it asks.
+  // cannot express still works. The loaded jobs stay in, because the page can
+  // match more than the API does: its search also looks at the team's name.
+  // Typing waits a moment before it asks.
   const settledSearch = useSettledValue(search)
   const serverQuery = useMemo(
     () => serverJobQuery({ search: settledSearch, filters, sort, people }),
@@ -162,7 +169,9 @@ function JobsPage() {
   const narrowedByServer = Object.keys(serverQuery).length > 0
   const narrowedJobs = useJobs(serverQuery).data
   const listJobs = useMemo(() => {
-    const source = narrowedByServer ? (narrowedJobs ?? jobs) : jobs
+    const found = narrowedByServer ? (narrowedJobs ?? []) : []
+    const foundIds = new Set(found.map((job) => job.id))
+    const source = [...found, ...jobs.filter((job) => !foundIds.has(job.id))]
     return source.filter((job) => TAB_STATUSES[tab].includes(job.status))
   }, [narrowedByServer, narrowedJobs, jobs, tab])
 
@@ -196,6 +205,23 @@ function JobsPage() {
     lastSelectedId.current = null
   }, [])
 
+  // A change that had to be confirmed (open jobs leaving Open) takes the jobs
+  // out of the selection, so the toolbar goes when they were all of it
+  // (7964:213284: "The SelectionToolbar should be removed"). Any other change
+  // keeps them selected "so users can track it" (7964:213178); Esc or the
+  // toolbar's close button ends the selection.
+  const deselect = useCallback((jobIds: string[]) => {
+    setSelectedIds((previous) => {
+      if (!jobIds.some((id) => previous.has(id))) return previous
+      const next = new Set(previous)
+      for (const id of jobIds) next.delete(id)
+      if (next.size === 0) lastSelectedId.current = null
+      return next
+    })
+  }, [])
+  const changeStatus = (jobIds: string[], status: JobStatus) =>
+    controller.requestStatus(jobIds, status, () => deselect(jobIds))
+
   // Selected jobs that still exist — a deleted job drops out on its own.
   const selectedJobs = jobs.filter((job) => selectedIds.has(job.id))
   const selectedJobIds = selectedJobs.map((job) => job.id)
@@ -218,8 +244,7 @@ function JobsPage() {
     else if (action === 'assign') controller.openDialog({ type: 'assign', jobIds: [job.id] })
     else if (action === 'closing-date') {
       controller.openDialog({ type: 'closing-date', jobIds: [job.id] })
-    } else if (action === 'applicants')
-      router.push(`/dashboard/jobs/${toShortId(job.id)}/applications`)
+    } else if (action === 'applicants') router.push(applicantsFromJobs(job.id, tab, view))
     else if (action === 'edit') router.push(`/dashboard/jobs/new?job=${toShortId(job.id)}`)
   }
 
@@ -292,9 +317,7 @@ function JobsPage() {
         >
           Learn How to create job on OpenHR
         </TextButton>
-        {controller.toast ? (
-          <JobToast toast={controller.toast} onDismiss={controller.dismissToast} />
-        ) : null}
+        <JobToast toast={controller.toast} onDismiss={controller.dismissToast} />
       </div>
     )
   }
@@ -430,33 +453,14 @@ function JobsPage() {
         <JobsLoading view={view} label="Loading jobs" />
       ) : groups.length === 0 ? (
         narrowed ? (
-          // The design sets the block 14px above the centre of the list area, and
-          // trims each line to its 9px cap height.
-          <div className="flex flex-1 flex-col items-center justify-center gap-[20px] pb-[28px] text-center">
-            <span className="flex size-[50px] items-center justify-center">
-              <FunnelArt />
-            </span>
-            <div className="flex flex-col gap-[14px]">
-              <p className="flex h-[9px] items-center justify-center text-body-s leading-none font-semibold whitespace-nowrap text-text-secondary">
-                No job matching the filters set
-              </p>
-              <p className="flex h-[9px] items-center justify-center text-body-s leading-none whitespace-nowrap text-text-tertiary">
-                {tabJobs.length - shownCount} {tabJobs.length - shownCount === 1 ? 'job' : 'jobs'}{' '}
-                hidden by filters
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                setSearch('')
-                setFilters([])
-              }}
-              className="flex h-[24px] items-center gap-[4px] rounded-sm-7 px-[8px] text-body-s leading-19_5 font-medium text-text-tertiary transition-colors hover:bg-bg-transparent-light hover:text-text-primary"
-            >
-              <DashboardIcon name="x-mark-solid" size={14} />
-              Clear Filters
-            </button>
-          </div>
+          <NoMatches
+            noun="job"
+            hidden={tabJobs.length - shownCount}
+            onClear={() => {
+              setSearch('')
+              setFilters([])
+            }}
+          />
         ) : (
           <div className="flex flex-1 items-center justify-center">
             <p className="text-body-s leading-19_5 font-medium text-text-tertiary">
@@ -474,9 +478,12 @@ function JobsPage() {
             onOpenMenu={(jobId, rect, atPoint = false) =>
               setRowMenu({ jobId, anchor: toAnchor(rect), atPoint })
             }
-            onOpenJob={(jobId) => router.push(`/dashboard/jobs/${toShortId(jobId)}/applications`)}
+            onOpenJob={(jobId) => router.push(applicantsFromJobs(jobId, tab, view))}
             people={people}
             onAddManager={controller.addManager}
+            onRemoveManager={controller.removeManager}
+            // A drop asks as the Change status menu does (the user's call, 20 Dec).
+            onMoveJobs={changeStatus}
           />
         </div>
       ) : (
@@ -485,10 +492,16 @@ function JobsPage() {
           selectedIds={selectedIds}
           menuStatus={columnMenu?.status ?? null}
           onSelect={selectJob}
-          onOpen={(jobId) => router.push(`/dashboard/jobs/${toShortId(jobId)}/applications`)}
-          // A drop is its own confirmation, and the toast offers Undo.
-          onMoveJob={(jobId, status) => controller.applyStatus([jobId], status)}
+          onOpen={(jobId) => router.push(applicantsFromJobs(jobId, tab, view))}
+          // A drop asks as the Change status menu does (the user's call, 20 Dec).
+          onMoveJob={(jobId, status) => changeStatus([jobId], status)}
           onOpenColumnMenu={(status, rect) => setColumnMenu({ status, anchor: toAnchor(rect) })}
+          // The list's job menu, opened at the pointer.
+          menuJobId={rowMenu?.jobId ?? null}
+          managing={{ people, onAdd: controller.addManager, onRemove: controller.removeManager }}
+          onOpenJobMenu={(jobId, point) =>
+            setRowMenu({ jobId, anchor: toAnchor(point), atPoint: true })
+          }
         />
       )}
 
@@ -497,9 +510,7 @@ function JobsPage() {
           count={selectedJobs.length}
           statusOptions={statusTargets(selectedJobs)}
           showClosingDate={canChangeClosingDate(permissions, selectedJobs)}
-          // The selection is kept after a status change so the moved jobs can
-          // still be tracked; Escape or the close button dismisses it.
-          onChangeStatus={(status) => controller.requestStatus(selectedJobIds, status)}
+          onChangeStatus={(status) => changeStatus(selectedJobIds, status)}
           onChangeClosingDate={() =>
             controller.openDialog({ type: 'closing-date', jobIds: selectedJobIds })
           }
@@ -522,17 +533,16 @@ function JobsPage() {
         onClose={() => setFilterPopover(null)}
       />
 
-      {controller.toast ? (
-        <JobToast toast={controller.toast} onDismiss={controller.dismissToast} />
-      ) : null}
+      <JobToast toast={controller.toast} onDismiss={controller.dismissToast} />
 
       {rowMenu && menuJob ? (
         <JobRowMenu
           job={menuJob}
           anchor={rowMenu.anchor}
           atPoint={rowMenu.atPoint}
+          canChangeClosingDate={canChangeClosingDate(permissions, [menuJob])}
           onAction={(action) => handleRowAction(menuJob, action)}
-          onChangeStatus={(status) => controller.requestStatus([menuJob.id], status)}
+          onChangeStatus={(status) => changeStatus([menuJob.id], status)}
           onClose={() => setRowMenu(null)}
         />
       ) : null}

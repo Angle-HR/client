@@ -29,6 +29,20 @@ Give an Icon Button a `tooltip` and it shows Figma's "Show Tooltip" on hover: Sm
 
 The sidebar's closed rail uses it too, for each item's label.
 
+## On anything else
+
+`HoverTooltip` wraps anything that isn't an Icon Button, such as a table row's Starred and Following marks or an assignee's avatar. It shows on hover and keyboard focus, in the same place as Icon Button's: Small, Down, centred above the thing with its box 7px above it. It's drawn in a layer of its own, so a table that scrolls sideways can't cut it off. Hover the marks:
+
+<Example name="tooltip/hover-marks" />
+
+```tsx
+<HoverTooltip label="Following">
+  <span role="img" aria-label="Following">
+    <MaskIcon src="/dashboard/icons/user-check-solid.svg" size={10} />
+  </span>
+</HoverTooltip>
+```
+
 ## Variants
 
 <TooltipStates />
@@ -68,7 +82,12 @@ The shape is bg/black with a 0.5px inside stroke in border/Transparent/light, mi
 
 ## Motion
 
-Tool tip has no motion of its own in Figma. On an Icon Button it comes and goes with the Hover state: it fades in over 100ms with Figma's ease-in curve and out over 100ms with its ease-out curve, and goes in 50ms when you press. On the sidebar's closed rail it fades with the item's hover, in 50ms. Neither has a delay, as in Figma.
+Not in Figma, where a tooltip fades with its button's hover (100ms, or 50ms on the sidebar) and has no delay. Every tooltip here moves the same way:
+
+- The first one waits 300ms, so crossing a toolbar doesn't set them off. Then it fades in and grows from 97%, out of its arrow, over 125ms with the strong ease-out curve.
+- While one is showing, and for 300ms after, the next one is there at once, with no wait and no motion.
+- It goes at once when you leave or press, so two labels never overlap.
+- Keyboard focus shows it at once. With reduced motion it only fades.
 
 ## Figma oddities, kept
 
@@ -84,6 +103,7 @@ Tool tip has no motion of its own in Figma. On an Icon Button it comes and goes 
 - Icon Button's tooltip also shows on keyboard focus, as the sidebar's does. Figma's Focus variants have none.
 - Until the browser has measured the box, the tooltip is a plain rounded box with no arrow. That's what the server sends; the arrow is drawn before the first paint.
 - Icon Button at `xs` can have a tooltip. Figma has one only at 24 and 32px.
+- `HoverTooltip`: Figma only puts tooltips on Icon Buttons and the closed sidebar. It always sits above, as Icon Button's does, and goes under the thing only when the window's top edge would cut it off.
 - Large: a sub-text too long for the space the tooltip has (a long email, say) wraps, and the title wraps with it. Figma's sub-text is always one line.
 
 ## Accessibility

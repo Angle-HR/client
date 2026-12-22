@@ -42,7 +42,7 @@ const sizeConfig: Record<
     buttonSlot: '',
     radius: 'rounded-sm-7',
     icon: 'size-[12px]',
-    text: 'md:text-body-s',
+    text: 'text-body-s',
   },
   md: {
     height: 'h-[32px]',
@@ -52,7 +52,7 @@ const sizeConfig: Record<
     buttonSlot: '-mr-[1px]',
     radius: 'rounded-sm-8',
     icon: 'size-[14px]',
-    text: 'md:text-body-m',
+    text: 'text-body-m',
   },
   lg: {
     height: 'h-[40px]',
@@ -61,7 +61,7 @@ const sizeConfig: Record<
     buttonSlot: '',
     radius: 'rounded-lg-10',
     icon: 'size-[14px]',
-    text: 'md:text-body-l',
+    text: 'text-body-l',
   },
 }
 
@@ -147,9 +147,10 @@ const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
         // A blank placeholder keeps :placeholder-shown working, which is how
         // the field knows it is empty (Figma's Placeholder vs Filled).
         placeholder={placeholder ?? ' '}
-        // text-[1rem] (16px) below md: iOS Safari zooms the viewport on
-        // focus for any text input under 16px. From md up, Figma's size.
-        className={`h-full min-w-0 flex-1 bg-transparent text-[1rem] leading-none text-text-input-filled outline-none placeholder:text-text-input-placeholder disabled:text-text-input-disabled disabled:placeholder:text-text-input-disabled ${config.text}`}
+        // Figma's size, except 16px on a touch screen below md: iOS Safari
+        // zooms the page on focus for any field under 16px. With a mouse or
+        // trackpad that can't happen, so a narrow desktop window keeps Figma's.
+        className={`h-full min-w-0 flex-1 bg-transparent max-md:pointer-coarse:text-[1rem] leading-none text-text-input-filled outline-none placeholder:text-text-input-placeholder disabled:text-text-input-disabled disabled:placeholder:text-text-input-disabled ${config.text}`}
         {...props}
       />
       {suffix === 'icon' && suffixIcon && (

@@ -96,6 +96,12 @@ describe('wide screens: the dashboard text and page spacing are a step bigger fr
     // Each tip centres on its section's fields (Figma 8973:613907), so no fixed px offset.
     expect(form).toContain('top-1/2 left-[42.25rem]')
     expect(form).not.toMatch(/top=\{\d+\}/)
+    // A tip shows only while its section is hovered; without hover it stays.
+    expect(form).toContain('group-hover/tips:opacity-100')
+    expect(form).toContain('[@media(hover:none)]:opacity-100')
+    expect(form.match(/<section className=\{TIP_SECTION\}/g)).toHaveLength(
+      form.match(/<Tips>/g)!.length,
+    )
     expect(form).not.toMatch(/gap-\[24px\]|items-start gap-\[16px\]|w-\[384px\]/)
     for (const step of ['application', 'permissions', 'publish']) {
       // 640px column with 40px padding.

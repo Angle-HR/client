@@ -338,3 +338,24 @@ describe('EventRow menu', () => {
     expect(screen.queryByRole('button', { name: /More options/ })).toBeNull()
   })
 })
+
+describe('EventRow, the candidate panel’s extras (12289:338106)', () => {
+  it('leaves the status out when nobody knows the replies', () => {
+    const { container } = render(<EventRow {...base} status={undefined} />)
+    expect(container).not.toHaveTextContent(/Accepted|Awaiting|Cancelled/)
+  })
+
+  it('a phone call shows its number, which copies', () => {
+    const onCopyPhone = vi.fn()
+    render(<EventRow {...base} phone="+44 7700 900956" onCopyPhone={onCopyPhone} />)
+    fireEvent.click(screen.getByRole('button', { name: /7700 900956/ }))
+    expect(onCopyPhone).toHaveBeenCalledOnce()
+  })
+
+  it('a cancelled event offers Schedule again', () => {
+    const onScheduleAgain = vi.fn()
+    render(<EventRow {...base} status="cancelled" onScheduleAgain={onScheduleAgain} />)
+    fireEvent.click(screen.getByRole('button', { name: /Schedule again/ }))
+    expect(onScheduleAgain).toHaveBeenCalledOnce()
+  })
+})

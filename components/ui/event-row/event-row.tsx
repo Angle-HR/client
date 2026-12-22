@@ -1,19 +1,16 @@
 'use client'
 
-import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from 'react'
+import { useId, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 
 import { Avatar } from '../avatar/avatar'
 import { UserChip } from '../avatar/user-chip'
 import { TextButton } from '../button/text-button'
-import { FloatingInput, FloatingInputSection } from '../floating-input'
 import { MaskIcon } from '../icons/mask-icon'
-import { ListItemDefault } from '../list/list-item-default'
 import { Divider } from '../notification/divider'
-import { useDismiss } from '../shared/use-dismiss'
-import { usePresence } from '../shared/use-presence'
 import { Status } from '../status'
 
-import { EVENT_MENU, EVENT_MOTION, EVENT_REPLY, EVENT_STATUS } from './event-row.figma'
+import { EventMenu } from './event-menu'
+import { EVENT_MOTION, EVENT_REPLY, EVENT_STATUS } from './event-row.figma'
 import { formatEventTime } from './event-time'
 
 type EventStatus = keyof typeof EVENT_STATUS
@@ -34,13 +31,16 @@ interface EventRowProps {
   title: string
   startsAt: Date | string
   endsAt: Date | string
-  status: EventStatus
+  /** Left out when nobody knows the replies: the line then ends with the length. */
+  status?: EventStatus
   /** Where the date and time are read, e.g. "Europe/London". The browser's zone by default. */
   timeZone?: string
   /** What "Today" and "Tomorrow" are measured from. The current time by default. */
   now?: Date
   /** The video call. Adds Join meeting, which moves into the details when they open. */
   meetingUrl?: string
+  /** The number for a phone call, instead of a meeting link. Shown with a copy button. */
+  phone?: string
   /** The address, for a meeting in person. Shows the meeting link when left out. */
   location?: string
   attendees?: EventAttendee[]
@@ -54,6 +54,10 @@ interface EventRowProps {
   onCopyLink?: () => void
   onSendReminder?: () => void
   onCancelEvent?: () => void
+  /** Copies `phone`. */
+  onCopyPhone?: () => void
+  /** For a cancelled event: starts a new one from it. */
+  onScheduleAgain?: () => void
   className?: string
 }
 
@@ -66,7 +70,7 @@ const HOVER = 'hover:bg-bg-transparent-lighter hover:ease-figma-in'
 // Not in Figma: the hover fill and a 1px blue ring while the title has keyboard focus.
 const FOCUS =
   'has-[[data-event-toggle]:focus-visible]:bg-bg-transparent-lighter has-[[data-event-toggle]:focus-visible]:outline-solid has-[[data-event-toggle]:focus-visible]:outline-1 has-[[data-event-toggle]:focus-visible]:-outline-offset-1 has-[[data-event-toggle]:focus-visible]:outline-bg-selection-controls-selected'
-const TITLE = 'block truncate-cap text-trim-cap text-body-l font-semibold text-text-primary'
+const TITLE = 'block truncate-cap text-trim-cap text-body-l font-semibold'
 const LINE = 'text-body-xs text-trim-cap whitespace-nowrap text-text-secondary'
 const LABEL =
   'w-[120px] shrink-0 text-body-xs text-trim-cap text-text-tertiary @max-[560px]:w-[80px]'
@@ -94,14 +98,7 @@ const JOIN_STATE = {
     'grid-cols-[1fr] opacity-0 duration-80 @max-[480px]:-mr-[6px] @max-[480px]:grid-cols-[0fr] @max-[480px]:duration-120',
 }
 // On small rows ⋮ leaves the other buttons for the top right, level with the title.
-const MORE = 'relative flex @max-[480px]:absolute @max-[480px]:top-0 @max-[480px]:right-0'
-// Grows out of the ⋮ button: its centre is 21px in from the menu's right edge.
-const MENU =
-  'absolute top-[27px] right-[-10px] origin-[calc(100%-21px)_0] transition-[opacity,scale] ease-out-strong motion-reduce:scale-100'
-const MENU_STATE = {
-  open: 'scale-100 opacity-100 duration-150 starting:scale-[0.97] starting:opacity-0 motion-reduce:starting:scale-100',
-  closed: 'pointer-events-none scale-[0.97] opacity-0 duration-100',
-}
+const MORE = '@max-[480px]:absolute @max-[480px]:top-0 @max-[480px]:right-0'
 
 const icon = (name: string, size: number) => (
   <MaskIcon src={`/dashboard/icons/${name}.svg`} size={size} />
@@ -118,6 +115,7 @@ function Dot() {
   )
 }
 
+/** An attendee's avatar with their reply on it; the event form shows it too. */
 function AttendeeAvatar({ avatar, reply }: Pick<EventAttendee, 'avatar' | 'reply'>) {
   if (!reply) return avatar
   const { label, colour, icon: glyph } = EVENT_REPLY[reply]
@@ -129,112 +127,6 @@ function AttendeeAvatar({ avatar, reply }: Pick<EventAttendee, 'avatar' | 'reply
         <span className="sr-only">{label}:</span>
       </span>
     </span>
-  )
-}
-
-interface EventMenuProps extends Pick<
-  EventRowProps,
-  'onCopyLink' | 'onSendReminder' | 'onCancelEvent'
-> {
-  title: string
-  /** Puts the menu above the rows below it while it's on screen. */
-  onMountedChange: (mounted: boolean) => void
-}
-
-function EventMenu({
-  title,
-  onCopyLink,
-  onSendReminder,
-  onCancelEvent,
-  onMountedChange,
-}: EventMenuProps) {
-  const [open, setOpen] = useState(false)
-  const mounted = usePresence(open, EVENT_MOTION.menu.close)
-  const root = useRef<HTMLDivElement>(null)
-  const button = useRef<HTMLButtonElement>(null)
-
-  useEffect(() => onMountedChange(mounted), [mounted, onMountedChange])
-
-  useDismiss(open, {
-    inside: [root],
-    onDismiss: () => setOpen(false),
-    returnFocus: () => button.current,
-  })
-
-  // The list takes focus on open. Tab closes it, as Escape does.
-  useEffect(() => {
-    if (!open) return
-    root.current?.querySelector<HTMLElement>('[role="listbox"]')?.focus({ preventScroll: true })
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Tab') setOpen(false)
-    }
-    document.addEventListener('keydown', onKeyDown, true)
-    return () => document.removeEventListener('keydown', onKeyDown, true)
-  }, [open])
-
-  // Focus goes back first, so a dialog the action opens can take it from there.
-  function pick(action: () => void) {
-    setOpen(false)
-    button.current?.focus({ preventScroll: true })
-    action()
-  }
-
-  return (
-    <div ref={root} className={MORE}>
-      <TextButton
-        ref={button}
-        size="sm"
-        wrapped
-        underline="never"
-        iconLeft={icon('ellipsis-vertical-solid', 10)}
-        aria-label={`More options for ${title}`}
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-        // Figma keeps the button's Hover look while its menu is open.
-        className="aria-expanded:bg-bg-transparent-light aria-expanded:text-text-primary"
-      />
-      {mounted ? (
-        <FloatingInput
-          width={EVENT_MENU.width}
-          inert={!open}
-          listProps={{ 'aria-label': `Options for ${title}` }}
-          className={`${MENU} ${open ? MENU_STATE.open : MENU_STATE.closed}`}
-        >
-          {onCopyLink || onSendReminder ? (
-            <FloatingInputSection border={Boolean(onCancelEvent)}>
-              {onCopyLink ? (
-                <ListItemDefault
-                  size={24}
-                  mainText="Copy meeting link"
-                  icon={icon('link-solid', 13)}
-                  onClick={() => pick(onCopyLink)}
-                />
-              ) : null}
-              {onSendReminder ? (
-                <ListItemDefault
-                  size={24}
-                  mainText="Send reminder"
-                  icon={icon('bell-alert-solid', 13)}
-                  onClick={() => pick(onSendReminder)}
-                />
-              ) : null}
-            </FloatingInputSection>
-          ) : null}
-          {onCancelEvent ? (
-            <FloatingInputSection>
-              <ListItemDefault
-                size={24}
-                danger
-                mainText="Cancel event"
-                icon={icon('x-circle-solid', 13)}
-                onClick={() => pick(onCancelEvent)}
-              />
-            </FloatingInputSection>
-          ) : null}
-        </FloatingInput>
-      ) : null}
-    </div>
   )
 }
 
@@ -261,6 +153,9 @@ function EventRow({
   onCopyLink,
   onSendReminder,
   onCancelEvent,
+  onCopyPhone,
+  onScheduleAgain,
+  phone,
   className = '',
 }: EventRowProps): ReactNode {
   const detailsId = useId()
@@ -269,16 +164,20 @@ function EventRow({
   const [menuMounted, setMenuMounted] = useState(false)
 
   const joinUrl = isWebLink(meetingUrl) ? meetingUrl : undefined
-  const place = location || meetingUrl?.replace(/^https?:\/\//i, '').replace(/\/$/, '')
+  const place = phone || location || meetingUrl?.replace(/^https?:\/\//i, '').replace(/\/$/, '')
   const hasDetails = Boolean(place || attendees.length || description)
   const open = hasDetails && (controlledOpen ?? innerOpen)
 
   const start = new Date(startsAt)
   const at = formatEventTime(start, new Date(endsAt), now ?? new Date(), timeZone)
-  const state = EVENT_STATUS[status]
+  const state = status ? EVENT_STATUS[status] : null
+  // Figma greys the title of a cancelled event (12289:178044).
+  const titleColour = status === 'cancelled' ? 'text-text-secondary' : 'text-text-primary'
 
   const hasMenu = Boolean(onCopyLink || onSendReminder || onCancelEvent)
-  const hasButtons = Boolean(joinUrl || onEdit)
+  const canCopyPhone = Boolean(phone && onCopyPhone)
+  const hasLead = Boolean(joinUrl) || canCopyPhone
+  const hasButtons = Boolean(hasLead || onEdit || onScheduleAgain)
   // Small rows: the title stops 6px short of ⋮.
   const titleWidth = hasMenu ? 'max-w-full @max-[480px]:max-w-[calc(100%-28px)]' : 'max-w-full'
 
@@ -304,6 +203,20 @@ function EventRow({
     className: `${DETAIL} ${open ? DETAIL_STATE.open : DETAIL_STATE.closed}`,
     style: { transitionDelay: open ? `${index * EVENT_MOTION.details.stagger}ms` : '0ms' },
   })
+
+  // Figma: the number itself beside Edit, and a blue "Copy number" in the details.
+  const copyPhone = (inDetails: boolean) => (
+    <TextButton
+      iconLeft={icon('document-duplicate-solid', inDetails ? 11 : 10)}
+      aria-label={inDetails ? undefined : `Copy ${phone}`}
+      onClick={onCopyPhone}
+      {...(inDetails
+        ? { size: 'md', accent: 'blue' }
+        : { size: 'sm', wrapped: true, underline: 'never' })}
+    >
+      {inDetails ? 'Copy number' : phone}
+    </TextButton>
+  )
 
   const join = (inDetails: boolean) => (
     <TextButton
@@ -354,10 +267,10 @@ function EventRow({
                 // opens the row. The buttons on the right sit above it.
                 className={`${titleWidth} cursor-default text-left outline-none after:absolute after:-inset-[8px] after:rounded-lg-12`}
               >
-                <span className={`${TITLE} max-w-full`}>{title}</span>
+                <span className={`${TITLE} ${titleColour} max-w-full`}>{title}</span>
               </button>
             ) : (
-              <span title={title} className={`${TITLE} ${titleWidth}`}>
+              <span title={title} className={`${TITLE} ${titleColour} ${titleWidth}`}>
                 {title}
               </span>
             )}
@@ -366,10 +279,14 @@ function EventRow({
               <Dot />
               <span className={LINE}>{at.time}</span>
               <span className={LINE}>({at.duration})</span>
-              <Dot />
-              <Status size="small" status={state.status} icon={state.icon}>
-                {state.label}
-              </Status>
+              {state ? (
+                <>
+                  <Dot />
+                  <Status size="small" status={state.status} icon={state.icon}>
+                    {state.label}
+                  </Status>
+                </>
+              ) : null}
             </div>
           </div>
         </div>
@@ -378,12 +295,14 @@ function EventRow({
           <div
             className={`flex shrink-0 items-center gap-[6px] @max-[560px]:self-end ${hasButtons ? '@max-[480px]:self-start @max-[480px]:pl-[45px]' : '@max-[480px]:absolute @max-[480px]:top-0 @max-[480px]:right-0'}`}
           >
-            {joinUrl ? (
+            {hasLead ? (
               <span
                 inert={open}
                 className={`${JOIN} ${open ? JOIN_STATE.hidden : JOIN_STATE.shown}`}
               >
-                <span className="flex min-w-0 @max-[480px]:overflow-clip">{join(false)}</span>
+                <span className="flex min-w-0 @max-[480px]:overflow-clip">
+                  {joinUrl ? join(false) : copyPhone(false)}
+                </span>
               </span>
             ) : null}
             <div className="flex items-center gap-[2px]">
@@ -399,12 +318,25 @@ function EventRow({
                   Edit<span className="sr-only"> {title}</span>
                 </TextButton>
               ) : null}
+              {onScheduleAgain ? (
+                <TextButton
+                  size="sm"
+                  wrapped
+                  underline="never"
+                  iconLeft={icon('calendar-solid', 10)}
+                  onClick={onScheduleAgain}
+                  className="relative"
+                >
+                  Schedule again<span className="sr-only">: {title}</span>
+                </TextButton>
+              ) : null}
               {hasMenu ? (
                 <EventMenu
                   title={title}
+                  className={MORE}
                   onCopyLink={onCopyLink}
                   onSendReminder={onSendReminder}
-                  onCancelEvent={onCancelEvent}
+                  onCancel={onCancelEvent}
                   onMountedChange={setMenuMounted}
                 />
               ) : null}
@@ -436,7 +368,7 @@ function EventRow({
                         <span className="min-w-0 text-body-xs text-trim-cap-lines wrap-anywhere text-text-secondary">
                           {place}
                         </span>
-                        {joinUrl ? join(true) : null}
+                        {joinUrl ? join(true) : canCopyPhone ? copyPhone(true) : null}
                       </dd>
                     </div>
                   </div>
@@ -481,5 +413,5 @@ function EventRow({
   )
 }
 
-export { EventRow }
+export { AttendeeAvatar, EventRow }
 export type { EventAttendee, EventReply, EventRowProps, EventStatus }

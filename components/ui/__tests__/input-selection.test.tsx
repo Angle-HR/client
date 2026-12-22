@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { InputSelection } from '../input-selection/input-selection'
@@ -106,5 +106,178 @@ describe('InputSelection, plain', () => {
     expect(onChange).toHaveBeenCalledWith('sales')
     expect(trigger).toHaveAttribute('aria-expanded', 'false')
     expect(trigger).toHaveTextContent('Sales')
+  })
+})
+
+describe('InputSelection in a dialog', () => {
+  // A real press on something that can't take focus moves focus to the nearest
+  // ancestor that can: in a dialog, the dialog box (tabIndex -1). The list must
+  // keep focus, or it reads the move as focus leaving and closes under the click.
+  function press(target: HTMLElement) {
+    fireEvent.pointerDown(target)
+    const kept = !fireEvent.mouseDown(target)
+    if (!kept) (target.closest('[tabindex]') as HTMLElement | null)?.focus()
+    fireEvent.pointerUp(target)
+    fireEvent.mouseUp(target)
+    fireEvent.click(target)
+  }
+
+  it('picks an option pressed with the mouse, keeps the list open and focus in its search', async () => {
+    const { Modal } = await import('../modal/modal')
+    const onClose = vi.fn()
+    const onChange = vi.fn()
+    render(
+      <Modal open title="Assign Job to…" onClose={onClose}>
+        <InputSelection
+          label="Assign to"
+          multiple
+          listSearchPlaceholder="Assign to…"
+          options={[
+            { value: 'bob', label: 'Bob Okafor' },
+            { value: 'lucas', label: 'Lucas Chen' },
+          ]}
+          value={['bob']}
+          onChange={onChange}
+        />
+      </Modal>,
+    )
+    fireEvent.click(screen.getByRole('combobox', { name: 'Assign to' }))
+    const search = screen.getByRole('combobox', { name: 'Search Assign to' })
+    search.focus()
+    press(screen.getByText('Lucas Chen'))
+    expect(onChange).toHaveBeenCalledWith(['bob', 'lucas'])
+    expect(screen.getByRole('listbox')).toBeInTheDocument()
+    expect(document.activeElement).toBe(search)
+    expect(onClose).not.toHaveBeenCalled()
+  })
+})
+
+// Figma's Assign Job modal (7964:213033 and 7964:213037): the list under a
+// Selection field with a search is the Floating Input panel.
+describe('InputSelection with a list search', () => {
+  const PEOPLE = [
+    { value: 'alice', label: 'Alice Morgan', icon: <span data-testid="avatar" /> },
+    { value: 'bob', label: 'Bob Okafor', icon: <span /> },
+    { value: 'lucas', label: 'Lucas Chen', icon: <span /> },
+  ]
+  function openList(extra: Partial<Parameters<typeof InputSelection>[0]> = {}) {
+    const onChange = vi.fn()
+    const footer = vi.fn()
+    render(
+      <InputSelection
+        label="Assign to"
+        multiple
+        selectionStyle="chip"
+        listSearchPlaceholder="Search…"
+        listSearchLabel="Search people"
+        footerAction={{ label: 'Invite new team members', onClick: footer, section: 'Add' }}
+        options={PEOPLE}
+        value={['alice']}
+        onChange={onChange}
+        {...extra}
+      />,
+    )
+    fireEvent.click(screen.getByRole('combobox', { name: 'Assign to' }))
+    return { onChange, footer }
+  }
+
+  it("is the docs' Floating Input: its search, Selected rows, and the footer under a title", () => {
+    openList()
+    const list = screen.getByRole('listbox', { name: 'Assign to' })
+    const panel = list.closest('[data-floating-panel]') as HTMLElement
+    expect(panel).toBeTruthy()
+    // Figma: 2px under the field, as wide as it.
+    expect(panel).toHaveClass('top-full', 'mt-[2px]', 'left-0', 'right-0')
+    const search = within(panel).getByRole('combobox', { name: 'Search people' })
+    expect(search).toHaveAttribute('placeholder', 'Search…')
+    expect(search).toHaveAttribute('data-floating-search')
+    expect(search.closest('[data-state]')?.querySelector('[data-part="icon"]')).toBeTruthy()
+    expect(document.activeElement).toBe(search)
+    // People first, in a section with a line under it; then the footer under "Add".
+    const groups = within(panel).getAllByRole('group')
+    expect(groups).toHaveLength(2)
+    expect(groups[0]!.className).toContain('border-b')
+    expect(within(groups[1]!).getByText('Add')).toBeTruthy()
+    expect(within(groups[1]!).getByRole('option').textContent).toContain('Invite new team members')
+    // A chosen person has Figma's check at the end; avatars sit in a 16px slot.
+    const alice = within(groups[0]!).getByRole('option', { name: /Alice Morgan/ })
+    expect(alice).toHaveAttribute('aria-selected', 'true')
+    expect(alice.querySelector('[data-list-item-trailing]')).toBeTruthy()
+    expect(alice.querySelector('[data-list-item-icon]')).toHaveClass('size-[16px]')
+    expect(panel.querySelector('input[type="text"]:not([data-floating-search])')).toBeNull()
+  })
+
+  it('filters as you type, and the arrow keys and Enter pick a row', () => {
+    const { onChange } = openList()
+    const search = screen.getByRole('combobox', { name: 'Search people' })
+    fireEvent.change(search, { target: { value: 'o' } })
+    fireEvent.keyDown(search, { key: 'ArrowDown' })
+    fireEvent.keyDown(search, { key: 'ArrowDown' })
+    fireEvent.keyDown(search, { key: 'Enter' })
+    expect(onChange).toHaveBeenLastCalledWith(['alice', 'bob'])
+    fireEvent.change(search, { target: { value: 'zzz' } })
+    expect(screen.getByText('No matches')).toBeTruthy()
+  })
+
+  it('Enter with nothing highlighted takes the best match', () => {
+    const { onChange } = openList()
+    const search = screen.getByRole('combobox', { name: 'Search people' })
+    fireEvent.change(search, { target: { value: 'lu' } })
+    fireEvent.keyDown(search, { key: 'Enter' })
+    expect(onChange).toHaveBeenLastCalledWith(['alice', 'lucas'])
+  })
+
+  it('the footer closes the list and runs its action', () => {
+    const { footer } = openList()
+    fireEvent.click(screen.getByRole('option', { name: /Invite new team members/ }))
+    expect(footer).toHaveBeenCalled()
+  })
+})
+
+describe('InputSelection chips past the edge', () => {
+  function row() {
+    render(
+      <InputSelection
+        label="Assign to"
+        multiple
+        selectionStyle="chip"
+        options={[
+          { value: 'a', label: 'Jerry Demo' },
+          { value: 'b', label: 'Alice Morgan' },
+          { value: 'c', label: 'Bob Okafor' },
+        ]}
+        value={['a', 'b', 'c']}
+      />,
+    )
+    const chip = screen.getByText('Jerry Demo')
+    let element = chip.parentElement
+    while (element && !element.className.includes('overflow-x-auto'))
+      element = element.parentElement
+    return element as HTMLElement
+  }
+
+  it('scroll sideways inside the field, with no scrollbar showing', () => {
+    const tags = row()
+    expect(tags).toHaveClass('overflow-x-auto', 'overflow-y-hidden', '[scrollbar-width:none]')
+    expect(tags.className).not.toContain('overflow-hidden')
+  })
+
+  it("a mouse wheel's up and down move the chips left and right, then hand back to the page", () => {
+    const tags = row()
+    Object.defineProperty(tags, 'scrollWidth', { value: 500, configurable: true })
+    Object.defineProperty(tags, 'clientWidth', { value: 300, configurable: true })
+    const spin = (deltaY: number, deltaX = 0) => {
+      const event = new WheelEvent('wheel', { deltaY, deltaX, bubbles: true, cancelable: true })
+      tags.dispatchEvent(event)
+      return event.defaultPrevented
+    }
+    expect(spin(120)).toBe(true)
+    expect(tags.scrollLeft).toBe(120)
+    expect(spin(500)).toBe(true)
+    expect(tags.scrollLeft).toBe(200)
+    // At the end: the page scrolls instead.
+    expect(spin(50)).toBe(false)
+    // A sideways trackpad swipe is the browser's own.
+    expect(spin(5, 40)).toBe(false)
   })
 })

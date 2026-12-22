@@ -25,7 +25,7 @@ describe('TimeInput matches Figma (11920:435682)', () => {
     expect(c).toContain('pr-0')
     expect(c).toContain(`gap-[${TIME_SEGMENTS.gap}px]`)
     expect(c).toContain(`rounded-sm-${TIME_LAYOUT.radius}`)
-    expect(classes(screen.getByLabelText('Hour'))).toContain(`md:${TIME_LAYOUT.text.utility}`)
+    expect(classes(screen.getByLabelText('Hour'))).toContain(`${TIME_LAYOUT.text.utility}`)
   })
 
   it('00 : 00 ⋅ AM, the separators in text/light and 4px wide', () => {
@@ -191,14 +191,21 @@ describe('TimeInput behaviour (not in Figma)', () => {
       expect(classes(el)).toContain('[grid-area:1/1]')
   })
 
-  it('typing: digits only, padded and kept in range on leaving, A/P for AM/PM', () => {
+  it('typing: digits only, kept in range as typed, padded on leaving, A/P for AM/PM', () => {
     const onChange = vi.fn()
     const { rerender } = render(<TimeInput label="Time" value={EMPTY_TIME} onChange={onChange} />)
     fireEvent.change(screen.getByLabelText('Hour'), { target: { value: '1a4' } })
-    expect(onChange).toHaveBeenLastCalledWith({ ...EMPTY_TIME, hour: '14' })
-    rerender(<TimeInput label="Time" value={{ ...EMPTY_TIME, hour: '14' }} onChange={onChange} />)
-    fireEvent.blur(screen.getByLabelText('Hour'))
     expect(onChange).toHaveBeenLastCalledWith({ ...EMPTY_TIME, hour: '12' })
+    fireEvent.change(screen.getByLabelText('Minute'), { target: { value: '99' } })
+    expect(onChange).toHaveBeenLastCalledWith({ ...EMPTY_TIME, minute: '59' })
+    fireEvent.change(screen.getByLabelText('Hour'), { target: { value: '00' } })
+    expect(onChange).toHaveBeenLastCalledWith({ ...EMPTY_TIME, hour: '01' })
+    // One digit waits for the next.
+    fireEvent.change(screen.getByLabelText('Hour'), { target: { value: '1' } })
+    expect(onChange).toHaveBeenLastCalledWith({ ...EMPTY_TIME, hour: '1' })
+    rerender(<TimeInput label="Time" value={{ ...EMPTY_TIME, hour: '4' }} onChange={onChange} />)
+    fireEvent.blur(screen.getByLabelText('Hour'))
+    expect(onChange).toHaveBeenLastCalledWith({ ...EMPTY_TIME, hour: '04' })
     rerender(<TimeInput label="Time" value={{ ...EMPTY_TIME, minute: '7' }} onChange={onChange} />)
     fireEvent.blur(screen.getByLabelText('Minute'))
     expect(onChange).toHaveBeenLastCalledWith({ ...EMPTY_TIME, minute: '07' })

@@ -7,8 +7,8 @@ import type { ReactElement } from 'react'
 
 interface ComplianceGatesProps {
   gates: readonly ApiGate[]
-  /** The gate being saved, so its box is held while the request runs. */
-  pendingId?: string
+  /** One is being saved and the rest read again: every box waits, so none is ticked on old wording. */
+  saving?: boolean
   onChange: (gate: ApiGate, confirmed: boolean) => void
 }
 
@@ -19,7 +19,7 @@ interface ComplianceGatesProps {
  */
 function ComplianceGates({
   gates,
-  pendingId,
+  saving = false,
   onChange,
 }: ComplianceGatesProps): ReactElement | null {
   const asked = gates.filter((gate) => !gate.auto)
@@ -35,7 +35,7 @@ function ComplianceGates({
               size="md"
               label={gate.requirement ?? ''}
               checked={counts}
-              disabled={pendingId === gate.id}
+              disabled={saving}
               onChange={(event) => onChange(gate, event.target.checked)}
             />
             {gate.stale ? (

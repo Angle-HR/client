@@ -262,7 +262,10 @@ describe('Candidates table lead cells, as in Figma', () => {
     expect(blank).toHaveClass('size-[17px]')
     expect(blank.getAttribute('aria-hidden')).toBe('true')
     // A line under it only, 32px, 12px in each side.
-    expect(header).toHaveClass('h-[32px]', 'px-[12px]', 'border-b')
+    expect(header).toHaveClass('h-[32px]', 'px-[12px]')
+    // The line is over the row, so the pinned cell covers it to the bottom.
+    expect(header).not.toHaveClass('border-b')
+    expect(header.parentElement).toHaveClass('after:h-px', 'after:bg-border-transparent-light')
     expect(header.className).not.toContain('border-y')
   })
 
@@ -372,12 +375,14 @@ describe('Candidates table: right-click', () => {
     render(<CandidatesTable {...tableProps} rows={ROWS} onOpen={onOpen} />)
     const cell = within(screen.getAllByRole('row')[2]!).getAllByRole('cell')[2]!
     expect(fireEvent.contextMenu(cell, { clientX: 300, clientY: 200 })).toBe(false)
-    const menu = screen.getByRole('menu')
-    expect(within(menu).getByRole('menuitem', { name: /View profile/ })).toBeInTheDocument()
-    expect(menu.style.left).toBe('300px')
-    expect(menu.style.top).toBe('200px')
+    const menu = screen.getByRole('listbox', { name: /^Actions for/ })
+    expect(within(menu).getByRole('option', { name: /View profile/ })).toBeInTheDocument()
+    // Floating places the menu's box at the pointer.
+    const placed = menu.closest<HTMLElement>('.fixed')!
+    expect(placed.style.left).toBe('300px')
+    expect(placed.style.top).toBe('200px')
     expect(onOpen).not.toHaveBeenCalled()
-    fireEvent.click(within(menu).getByRole('menuitem', { name: /View profile/ }))
+    fireEvent.click(within(menu).getByRole('option', { name: /View profile/ }))
     expect(onOpen).toHaveBeenCalledWith('a2')
   })
 
@@ -385,7 +390,7 @@ describe('Candidates table: right-click', () => {
     render(<CandidatesTable {...tableProps} rows={ROWS} />)
     const link = within(screen.getAllByRole('row')[1]!).getByRole('link')
     expect(fireEvent.contextMenu(link)).toBe(true)
-    expect(screen.queryByRole('menu')).toBeNull()
+    expect(screen.queryByRole('listbox')).toBeNull()
   })
 })
 
@@ -607,6 +612,26 @@ describe('Candidates grid column titles while scrolling', () => {
     titles.scrollLeft = 40
     fireEvent.scroll(titles)
     expect(columns.scrollLeft).toBe(40)
+  })
+
+  it('tied to the columns in CSS where the browser can, a swipe on the titles moves the columns', () => {
+    renderBoard()
+    const { titles, columns } = rowsOf()
+    expect(titles.parentElement).toHaveClass('linked-scroll')
+    expect(titles).toHaveClass('linked-scroll-head')
+    expect(titles.firstElementChild).toHaveClass('linked-scroll-row')
+    expect(columns).toHaveClass('linked-scroll-content')
+
+    // Clipped by the CSS, so it isn't a scroller and can't take the swipe itself.
+    titles.style.overflowX = 'clip'
+    expect(fireEvent.wheel(titles, { deltaX: 90, deltaY: 4 })).toBe(false)
+    expect(columns.scrollLeft).toBe(90)
+    // Up and down is the page's.
+    expect(fireEvent.wheel(titles, { deltaX: 4, deltaY: 90 })).toBe(true)
+    expect(columns.scrollLeft).toBe(90)
+    fireEvent.touchStart(titles, { touches: [{ clientX: 200 }] })
+    fireEvent.touchMove(titles, { touches: [{ clientX: 170 }] })
+    expect(columns.scrollLeft).toBe(120)
   })
 
   it('don’t pull the columns back when the title row’s scroll arrives a frame late', () => {

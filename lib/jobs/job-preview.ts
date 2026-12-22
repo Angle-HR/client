@@ -1,4 +1,5 @@
 import { toShortId } from '../short-id'
+import { JOB_PREVIEW_PREFIX } from '../storage-keys'
 
 import { locationLabel } from './application-preview'
 
@@ -72,6 +73,8 @@ function previewPageFrom(
       descriptionHtml: draft.description.trim() ? `<section>${draft.description}</section>` : '',
       questions: form.questions,
       placeholders: {},
+      // So the preview shows the consent tick-box candidates will see.
+      consentRequired: draft.lawfulBasis === 'consent',
     },
   }
 }
@@ -86,7 +89,7 @@ interface PreviewStash {
   form?: ApplicationForm
 }
 
-const stashKey = (jobId: string | null) => `openhr:job-preview:${jobId ?? 'new'}`
+const stashKey = (jobId: string | null) => `${JOB_PREVIEW_PREFIX}${jobId ?? 'new'}`
 
 function writePreviewStash(jobId: string | null, stash: PreviewStash): void {
   try {

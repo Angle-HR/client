@@ -2,6 +2,9 @@
 
 import {
   forwardRef,
+  useEffect,
+  useLayoutEffect,
+  useRef,
   type ButtonHTMLAttributes,
   type HTMLAttributes,
   type KeyboardEvent,
@@ -72,7 +75,7 @@ const sizeConfig: Record<
     icon: 'size-[12px]',
     iconPx: 12,
     text: 'text-body-s',
-    search: 'md:text-body-s',
+    search: 'text-body-s',
   },
   md: {
     height: 'h-[32px]',
@@ -81,7 +84,7 @@ const sizeConfig: Record<
     icon: 'size-[14px]',
     iconPx: 14,
     text: 'text-body-m',
-    search: 'md:text-body-m',
+    search: 'text-body-m',
   },
   lg: {
     height: 'h-[40px]',
@@ -90,7 +93,7 @@ const sizeConfig: Record<
     icon: 'size-[14px]',
     iconPx: 14,
     text: 'text-body-l',
-    search: 'md:text-body-l',
+    search: 'text-body-l',
   },
 }
 
@@ -154,6 +157,46 @@ const GROUP_RADIUS: Record<'left' | 'center' | 'right', Record<SelectionFieldSiz
   left: { sm: 'rounded-l-sm-7', md: 'rounded-l-sm-8', lg: 'rounded-l-sm-7' },
 }
 
+// Not in Figma, which clips the tags at the field's edge (the user's call, 20
+// Dec): past the edge they scroll sideways, with no scrollbar showing.
+const TAGS_ROW =
+  'flex-1 inline-flex items-center gap-[2px] min-w-0 overflow-x-auto overflow-y-hidden overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
+
+/**
+ * A row of tags wider than the field scrolls sideways: a trackpad's sideways
+ * swipe does it by itself, and a mouse wheel's up and down are turned into
+ * left and right while there's further to go. When a tag is added the row
+ * moves to its end, so the newest one shows.
+ */
+function useSideScroll(count: number) {
+  const row = useRef<HTMLSpanElement>(null)
+  const before = useRef(count)
+  useLayoutEffect(() => {
+    const element = row.current
+    if (element && count > before.current) element.scrollLeft = element.scrollWidth
+    before.current = count
+  }, [count])
+  useEffect(() => {
+    const element = row.current
+    if (!element) return
+    function onWheel(event: WheelEvent) {
+      if (!element || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return
+      const room = element.scrollWidth - element.clientWidth
+      if (room <= 0) return
+      const step = event.deltaMode === 1 ? event.deltaY * 16 : event.deltaY
+      const next = Math.max(0, Math.min(room, element.scrollLeft + step))
+      // At either end the wheel goes back to scrolling the page.
+      if (Math.round(next) === Math.round(element.scrollLeft)) return
+      event.preventDefault()
+      element.scrollLeft = next
+    }
+    // Not passive, so the page doesn't scroll as well.
+    element.addEventListener('wheel', onWheel, { passive: false })
+    return () => element.removeEventListener('wheel', onWheel)
+  })
+  return row
+}
+
 const SelectionField = forwardRef<HTMLButtonElement, SelectionFieldProps>(function SelectionField(
   {
     size = 'md',
@@ -175,6 +218,7 @@ const SelectionField = forwardRef<HTMLButtonElement, SelectionFieldProps>(functi
 ) {
   const config = sizeConfig[size]
   const hasValue = !!value || (withSelection && !!tags?.length)
+  const tagsRow = useSideScroll(tags?.length ?? 0)
   // disabled and error win; an open list pins focus; otherwise the field
   // works out Placeholder vs Filled from its value.
   const resolved: SelectionFieldState = disabled
@@ -218,8 +262,8 @@ const SelectionField = forwardRef<HTMLButtonElement, SelectionFieldProps>(functi
       aria-label={search['aria-label']}
       disabled={disabled}
       autoComplete="off"
-      // 16px below md so iOS Safari doesn't zoom on focus, as in Input.
-      className={`min-w-[40px] flex-1 text-ellipsis bg-transparent text-[1rem] ${config.search} ${VALUE_TEXT[resolved]} outline-none ${groupTagsPlaceholder && withSelection ? 'placeholder:text-text-input-with-tags-placeholder' : 'placeholder:text-text-input-placeholder'} disabled:placeholder:text-text-input-disabled`}
+      // 16px on a touch screen below md so iOS Safari doesn't zoom on focus, as in Input.
+      className={`min-w-[40px] flex-1 text-ellipsis bg-transparent ${config.search} max-md:pointer-coarse:text-[1rem] ${VALUE_TEXT[resolved]} outline-none ${groupTagsPlaceholder && withSelection ? 'placeholder:text-text-input-with-tags-placeholder' : 'placeholder:text-text-input-placeholder'} disabled:placeholder:text-text-input-disabled`}
     />
   ) : null
 
@@ -249,7 +293,7 @@ const SelectionField = forwardRef<HTMLButtonElement, SelectionFieldProps>(functi
           </span>
         )}
         {withSelection ? (
-          <span className="flex-1 inline-flex items-center gap-[2px] min-w-0 overflow-hidden">
+          <span ref={tagsRow} className={TAGS_ROW}>
             {tags?.length || searchBox ? (
               <>
                 {tags}
@@ -281,7 +325,7 @@ const SelectionField = forwardRef<HTMLButtonElement, SelectionFieldProps>(functi
           </span>
         )}
         {withSelection ? (
-          <span className="flex-1 inline-flex items-center gap-[2px] min-w-0 overflow-hidden">
+          <span ref={tagsRow} className={TAGS_ROW}>
             {tags?.length ? tags : <span className={emptyTagsClasses}>{placeholder}</span>}
           </span>
         ) : (

@@ -26,7 +26,13 @@ import type { Job, JobManager, JobStatus } from '@/lib/jobs/types'
  */
 
 type JobDialog =
-  | { type: 'status'; jobIds: string[]; status: Exclude<JobStatus, 'open'> }
+  | {
+      type: 'status'
+      jobIds: string[]
+      status: Exclude<JobStatus, 'open'>
+      /** Runs when the change is confirmed, not when it is cancelled. */
+      onConfirmed?: () => void
+    }
   | { type: 'delete'; jobIds: string[] }
   | { type: 'closing-date'; jobIds: string[] }
   | { type: 'export'; jobIds: string[]; single?: boolean }
@@ -145,8 +151,13 @@ function useJobsController() {
               group.map((job) => job.id),
             )
             const done = new Set((result.done ?? []).map((item) => item.id))
-            for (const job of group) if (done.has(job.id)) moved.push({ job, before: job.status })
-            for (const skipped of result.skipped ?? []) failed.push({ reason: skipped.reason })
+            const reasons = new Map((result.skipped ?? []).map((item) => [item.id, item.reason]))
+            // A job the answer leaves out wasn't moved either, and is reported
+            // rather than quietly put back.
+            for (const job of group) {
+              if (done.has(job.id)) moved.push({ job, before: job.status })
+              else failed.push({ reason: reasons.get(job.id) })
+            }
           } catch (error) {
             failed.push({ error })
           }
@@ -220,24 +231,38 @@ function useJobsController() {
     [jobs, moveJobs, notify, queryClient, reload, reportFailures, showJobs],
   )
 
-  // Adds to a job wait for the one before on the same job, so each starts
-  // from the team the last one saved.
-  const adding = useRef(new Map<string, Promise<unknown>>())
+  // Changes to a job's managers wait for the one before on the same job, so
+  // each starts from the team the last one saved.
+  const changing = useRef(new Map<string, Promise<unknown>>())
 
   /**
-   * Someone picked from a job's Managed by list: they show on the job at once
-   * and join its team as a hiring manager. The rest of the team, and their
-   * roles, stay as the server has them.
+   * Someone ticked or unticked in a job's Managed by list. They show on (or
+   * leave) the job at once; ticked, they join its team as a hiring manager,
+   * and unticked they leave it. The rest of the team, and their roles, stay as
+   * the server has them. The creator always has access and is never changed.
    */
-  const addManager = useCallback(
-    (jobId: string, person: JobManager) => {
+  const setManaging = useCallback(
+    (jobId: string, person: JobManager, managing: boolean) => {
       const job = jobs.find((item) => item.id === jobId)
       const personId = person.id
       if (!job || !personId || personId === job.createdBy.id) return
-      if (job.managers.some((manager) => manager.id === personId)) return
+      const at = job.managers.findIndex((manager) => manager.id === personId)
+      if (managing === at >= 0) return
 
-      showJobs(new Map([[jobId, { managers: [...job.managers, person] }]]), [])
-      const before = adding.current.get(jobId)
+      showJobs(
+        new Map([
+          [
+            jobId,
+            {
+              managers: managing
+                ? [...job.managers, person]
+                : job.managers.filter((manager) => manager.id !== personId),
+            },
+          ],
+        ]),
+        [],
+      )
+      const before = changing.current.get(jobId)
       const run = (before ?? Promise.resolve()).then(async () => {
         const members = await requests.getJobMembers(jobId)
         const others = members
@@ -248,11 +273,11 @@ function useJobsController() {
             userId: row.user_id as string,
             role: (row.role as JobMemberRole | undefined) ?? 'hiring_manager',
           }))
-        // After an add before this one, the revision on the list is out of
+        // After a change before this one, the revision on the list is out of
         // date, so the server is asked for it.
         await requests.setJobMembers(
           jobId,
-          [...others, { userId: personId, role: 'hiring_manager' }],
+          managing ? [...others, { userId: personId, role: 'hiring_manager' }] : others,
           before ? undefined : job.revision,
         )
       })
@@ -260,38 +285,63 @@ function useJobsController() {
         // The job has a new revision now, so the next change asks the server for it.
         () => showJobs(new Map([[jobId, { revision: undefined }]]), []),
         (error: unknown) => {
-          // Only this person goes back: any added since stay.
+          // Only this person goes back: other changes since stay.
           queryClient.setQueriesData<Job[]>(
             { queryKey: queryKeys.jobs, predicate: ({ queryKey }) => queryKey[2] !== 'counts' },
             (list) =>
-              list?.map((item) =>
-                item.id === jobId
-                  ? { ...item, managers: item.managers.filter((m) => m.id !== personId) }
-                  : item,
-              ),
+              list?.map((item) => {
+                if (item.id !== jobId) return item
+                const rest = item.managers.filter((m) => m.id !== personId)
+                if (managing) return { ...item, managers: rest }
+                // Back in the place they had.
+                const managers = [...rest]
+                managers.splice(Math.min(at, rest.length), 0, person)
+                return { ...item, managers }
+              }),
           )
           reportFailures([{ error }])
         },
       )
-      adding.current.set(jobId, settled)
+      changing.current.set(jobId, settled)
       void settled.then(() => {
-        // The lists reload once the last add to this job is saved, so an
-        // earlier reload doesn't take away someone still being added.
-        if (adding.current.get(jobId) !== settled) return
-        adding.current.delete(jobId)
+        // The lists reload once the last change to this job is saved, so an
+        // earlier reload doesn't undo someone still being changed.
+        if (changing.current.get(jobId) !== settled) return
+        changing.current.delete(jobId)
+        // The job's own page shows the same people as its Team.
+        void queryClient.invalidateQueries({ queryKey: queryKeys.jobMembers(jobId) })
+        void queryClient.invalidateQueries({ queryKey: queryKeys.job(jobId) })
         return reload()
       })
     },
     [jobs, queryClient, reload, reportFailures, showJobs],
   )
+  const addManager = useCallback(
+    (jobId: string, person: JobManager) => setManaging(jobId, person, true),
+    [setManaging],
+  )
+  const removeManager = useCallback(
+    (jobId: string, person: JobManager) => setManaging(jobId, person, false),
+    [setManaging],
+  )
 
-  /** Reopening happens straight away; every other status asks first. */
+  /**
+   * Only taking an open job off its job boards asks first (Figma: "Changing
+   * Job status for Open jobs", 7964:213181). Every other change, reopening
+   * included, happens at once with Undo in the toast ("Changing Job status for
+   * other jobs", 7964:213102). Either way it is the same whether a status was
+   * picked from a menu or the job was dropped on another group.
+   * `onConfirmed` runs only after the confirm step, not for a change that
+   * didn't ask.
+   */
   const requestStatus = useCallback(
-    (jobIds: string[], status: JobStatus) => {
-      const changing = jobIds.filter((id) => jobs.find((job) => job.id === id)?.status !== status)
+    (jobIds: string[], status: JobStatus, onConfirmed?: () => void) => {
+      const changing = jobs.filter((job) => jobIds.includes(job.id) && job.status !== status)
       if (changing.length === 0) return
-      if (status === 'open') void applyStatus(changing, status)
-      else setDialog({ type: 'status', jobIds: changing, status })
+      const ids = changing.map((job) => job.id)
+      if (status === 'open' || !changing.some((job) => job.status === 'open')) {
+        void applyStatus(ids, status)
+      } else setDialog({ type: 'status', jobIds: ids, status, onConfirmed })
     },
     [applyStatus, jobs],
   )
@@ -352,6 +402,7 @@ function useJobsController() {
     status: () => {
       if (dialog?.type !== 'status') return
       void applyStatus(dialog.jobIds, dialog.status)
+      dialog.onConfirmed?.()
       setDialog(null)
     },
     delete: () => {
@@ -414,6 +465,11 @@ function useJobsController() {
           job.revision,
         ),
       ).then(async ({ done, failed }) => {
+        // Each job's own page shows its team too.
+        for (const job of done) {
+          void queryClient.invalidateQueries({ queryKey: queryKeys.jobMembers(job.id) })
+          void queryClient.invalidateQueries({ queryKey: queryKeys.job(job.id) })
+        }
         await reload()
         if (done.length > 0) {
           notify({ kind: 'done', message: 'Job assigned', detail: assignedMessage(done, people) })
@@ -445,6 +501,7 @@ function useJobsController() {
     jobsQuery,
     jobs,
     addManager,
+    removeManager,
     dialog,
     toast,
     notify,

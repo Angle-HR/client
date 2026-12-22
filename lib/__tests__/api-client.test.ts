@@ -126,6 +126,40 @@ describe('bodies and answers', () => {
     )
     expect((error as ApiError).kind).toBe('timeout')
   })
+
+  it.each([
+    ['gives up after the timeout even when it can also be stopped', 20, false, 'timeout'],
+    ['says a request that was stopped did not time out', 60_000, true, 'network'],
+  ])('%s', async (_, timeout, stopIt, kind) => {
+    // An upload, as the composer sends one: with progress, over XMLHttpRequest.
+    const abort = vi.fn()
+    vi.stubGlobal(
+      'XMLHttpRequest',
+      class {
+        upload = {}
+        onabort?: () => void
+        open = vi.fn()
+        setRequestHeader = vi.fn()
+        send = vi.fn()
+        abort = () => {
+          abort()
+          this.onabort?.()
+        }
+      },
+    )
+    const stop = new AbortController()
+    const sent = sendRequest({
+      method: 'POST',
+      url: '/file',
+      body: new FormData(),
+      timeout,
+      signal: stop.signal,
+      onUploadProgress: vi.fn(),
+    }).catch((e: unknown) => e)
+    if (stopIt) stop.abort()
+    expect(((await sent) as ApiError).kind).toBe(kind)
+    expect(abort).toHaveBeenCalledOnce()
+  })
 })
 
 describe('requests', () => {

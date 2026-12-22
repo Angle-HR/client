@@ -20,6 +20,11 @@ interface ListItemSelectedProps {
   withIcon?: boolean
   iconContainer?: boolean
   icon?: ReactNode
+  /**
+   * An image (an avatar) in the icon slot: Figma's slot is then 16px (the
+   * avatar's wrapper in 7964:212981), as on List Item Default.
+   */
+  imageIcon?: boolean
   tagLabel?: string
   /** Figma's tag is green, Large, removable. */
   tagColor?: TagColor
@@ -44,6 +49,7 @@ const ListItemSelected = forwardRef<HTMLLIElement, ListItemSelectedProps>(functi
     withIcon = true,
     iconContainer = false,
     icon,
+    imageIcon = false,
     tagLabel,
     tagColor = LIST_ITEM_SELECTED.tag.color,
     onTagRemove,
@@ -86,6 +92,7 @@ const ListItemSelected = forwardRef<HTMLLIElement, ListItemSelectedProps>(functi
           withIcon={withIcon}
           iconContainer={iconContainer}
           icon={icon}
+          imageIcon={imageIcon}
           size={size}
           hover={state === 'hover'}
         />

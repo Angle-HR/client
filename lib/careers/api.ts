@@ -138,13 +138,12 @@ interface ApplicationBodyInput {
   markets: readonly string[]
   /** The market the candidate picked, for a job in more than one. */
   market?: string
-  consentRequired: boolean
   source?: string
   /** An ISO country picked from the full list. Wins over `market`. */
   country?: string
-  /** What the candidate ticked. Absent: the form's legal line stands in for both. */
-  privacyAcknowledged?: boolean
-  consent?: boolean
+  /** What the candidate ticked. Required, so no form can record an agreement it never asked for. */
+  privacyAcknowledged: boolean
+  consent: boolean
 }
 
 function candidateCountry(input: ApplicationBodyInput): string | undefined {
@@ -173,9 +172,9 @@ function toApplicationBody(input: ApplicationBodyInput): ApiApplicationBody {
     answers,
     // The API wants the candidate's country as an ISO code, one of the job's markets. A job with one market has no choice.
     candidate_country: country,
-    // The form's legal line is shown above the button, so submitting acknowledges it.
-    privacy_notice_acknowledged: input.privacyAcknowledged ?? true,
-    consent: input.consent ?? (input.consentRequired ? true : undefined),
+    // Only what the candidate ticked, never assumed.
+    privacy_notice_acknowledged: input.privacyAcknowledged,
+    consent: input.consent,
     source: input.source,
   }
 }

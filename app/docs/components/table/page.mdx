@@ -36,9 +36,25 @@ That's the jobs page's own `JobsTable`, with demo jobs. In Figma these component
 A `Table` holds `TableGroup`s. Each group starts with a `TableGroupHeader`; give the first one `columns={<TableColumnLabels columns={…} />}`. Rows use the same column widths, from `TABLE_COLUMNS`, so labels and cells line up.
 
 - `TableLeadCell` fills the free width. Its `control` (the checkbox) is hidden until the row is hovered, focused within or selected.
+- Not in Figma: while a menu or list opened from a row is up (its ··· menu, a right-click on the row, or Managed by), the row keeps its hover look and shows its checkbox, so it's clear which row the menu is for. It keys off the trigger's `aria-expanded="true"`, so any trigger in the row that sets it gets this.
 - `TableCell` with `width` is fixed; without it, it hugs, as the department chip does, which keeps the chip against the next column.
 - `TableCell text={…}` is plain text in the row's text style, cut off with "…".
 - `TableActionCell` with a `TableMoreButton` ends the row.
+
+## Templates list
+
+<Example name="table/templates" />
+
+The Templates tab's list and grid, Figma's "Job Template and secondary action" (8928:518336). Pinned comes first, then Others, each with the most recently used first. They work as the jobs list and board do:
+
+- A click on a row or card opens the template to edit, as Edit in its menu does. Not in Figma: the user's call, 20 Dec.
+- Shift-click, or Shift on a checkbox, ticks the run from the last ticked one.
+- A right-click, or a two-finger click on a trackpad, opens the template's menu at the pointer: Use, Edit, Rename (for its creator), Duplicate, Pin or Unpin, Export, then Delete.
+- A row or card dragged to the other group pins or unpins it; a ticked one brings the other ticked templates. Not in Figma.
+- In the grid, each column's ··· selects the column or exports it, as on the jobs board.
+- Ticked templates bring up the selection bar, Figma's Template Jobs variant (8928:567794): N selected, Pin (none pinned) or Unpin (all pinned), neither for a mix, Duplicate, delete, and close. After Pin, Unpin or Duplicate the selection clears.
+- A copy shows under its original, and copies of several under the last of them, in their order, until the page is reloaded; then it sorts by when it was last used.
+- Deleting a template someone else made is refused: it stays ticked, and a warning says "You can only delete templates you created." (8941:575583).
 
 ## Template picker
 
@@ -93,6 +109,7 @@ A `Table` holds `TableGroup`s. Each group starts with a `TableGroupHeader`; give
 ## Not in Figma
 
 - The group header sticks to the top of the scrolling area while its group is in view.
+- A row's checkbox takes clicks from the row's edge to the title, the row's full height, so it's easy to hit. The box itself doesn't move or grow; pointing anywhere in that area shows its hover.
 - Below 900px the jobs and templates tables keep their width and scroll sideways.
 - The arrow keys move between the template picker's rows, as native radios do.
 

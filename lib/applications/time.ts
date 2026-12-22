@@ -85,4 +85,10 @@ function formatInterviewTime(startsAt: string, minutes: number, zone: string): s
   return `${day}, ${clock(start)} – ${clock(end)}`
 }
 
-export { browserZone, formatInterviewTime, isoToZoned, timeZones, zonedToIso }
+/** The datetime-local value of a Date, in the person's own time zone. */
+function localInput(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
+}
+
+export { browserZone, formatInterviewTime, isoToZoned, localInput, timeZones, zonedToIso }

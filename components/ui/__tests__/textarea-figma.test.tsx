@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { Modal } from '../modal/modal'
 import { Textarea } from '../textarea/textarea'
 import { TextareaField } from '../textarea/textarea-field'
 import {
@@ -56,8 +57,8 @@ describe('TextareaField matches Figma (946:25327)', () => {
     it(`${mode}: ${TEXTAREA_LAYOUT.text.style}, ${TEXTAREA_LAYOUT.text.lineHeight}px lines, Figma's Text box padding`, () => {
       render(<TextareaField aria-label="Notes" {...props} />)
       const c = classes(screen.getByRole('textbox'))
-      expect(c).toContain(`md:${TEXTAREA_LAYOUT.text.utility}`)
-      expect(c).toContain(`md:leading-[${TEXTAREA_LAYOUT.text.lineHeight}px]`)
+      expect(c).toContain(`${TEXTAREA_LAYOUT.text.utility}`)
+      expect(c).toContain(`leading-[${TEXTAREA_LAYOUT.text.lineHeight}px]`)
       expect(c).toEqual(expect.arrayContaining(['-mt-[1px]', 'pb-[6.5px]', 'flex-1']))
     })
   }
@@ -144,6 +145,47 @@ describe('TextareaField matches Figma (946:25327)', () => {
     fireEvent.doubleClick(handle)
     expect((field() as HTMLElement).style.height).toBe('')
     expect((field() as HTMLElement).style.maxHeight).toBe('')
+  })
+
+  it('not in Figma: inside a modal it stops at 200px, growing or dragged', () => {
+    render(
+      <Modal open title="Save as template" onClose={() => {}}>
+        <TextareaField aria-label="Notes" showToolbar={false} />
+      </Modal>,
+    )
+    expect(field()).toHaveClass('max-h-[200px]')
+    expect(field()).not.toHaveClass('max-h-[500px]')
+    const handle = field().querySelector<HTMLElement>('[data-resize-handle]')!
+    Object.assign(handle, { setPointerCapture: () => {}, hasPointerCapture: () => true })
+    vi.spyOn(field(), 'getBoundingClientRect').mockReturnValue({ height: 81 } as DOMRect)
+    fireEvent.pointerDown(handle, { clientY: 100, pointerId: 1 })
+    fireEvent.pointerMove(handle, { clientY: 900, pointerId: 1 })
+    expect((field() as HTMLElement).style.height).toBe('200px')
+    fireEvent.pointerMove(handle, { clientY: 150, pointerId: 1 })
+    expect((field() as HTMLElement).style.height).toBe('131px')
+  })
+
+  it('rich text stops at 200px inside a modal too, and has no cap on a page', () => {
+    const { unmount } = render(
+      <Modal open title="Create booking link" onClose={() => {}}>
+        <TextareaField aria-label="Notes" richText />
+      </Modal>,
+    )
+    expect(field()).toHaveClass('max-h-[200px]')
+    const handle = field().querySelector<HTMLElement>('[data-resize-handle]')!
+    Object.assign(handle, { setPointerCapture: () => {}, hasPointerCapture: () => true })
+    vi.spyOn(field(), 'getBoundingClientRect').mockReturnValue({ height: 81 } as DOMRect)
+    fireEvent.pointerDown(handle, { clientY: 100, pointerId: 1 })
+    fireEvent.pointerMove(handle, { clientY: 900, pointerId: 1 })
+    expect((field() as HTMLElement).style.height).toBe('200px')
+    unmount()
+    render(<TextareaField aria-label="Notes" richText />)
+    expect(field().className).not.toContain('max-h-[')
+  })
+
+  it('outside a modal it keeps the 500px cap', () => {
+    render(<TextareaField aria-label="Notes" showToolbar={false} />)
+    expect(field()).toHaveClass('max-h-[500px]')
   })
 
   it('a disabled field has no resize handle', () => {

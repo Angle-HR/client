@@ -1,3 +1,5 @@
+import { formatDate } from '@/lib/dates'
+
 import type { Job, JobStatus, PersonColour } from './types'
 
 /**
@@ -48,6 +50,8 @@ interface FilterFieldConfig {
   icon: string
   /** Fields with long lists get a search box in their picker. */
   searchable: boolean
+  /** A job can have several of these, so "and" (every one of them) means something. */
+  several?: boolean
   /** Short fixed lists open as a flyout beside the menu instead of replacing it. */
   flyout?: boolean
 }
@@ -68,6 +72,7 @@ const FILTER_FIELDS: Record<FilterField, FilterFieldConfig> = {
     operatorLabel: 'to',
     icon: 'user-circle-solid',
     searchable: true,
+    several: true,
   },
   location: {
     label: 'Location',
@@ -75,6 +80,7 @@ const FILTER_FIELDS: Record<FilterField, FilterFieldConfig> = {
     operatorLabel: 'is',
     icon: 'location-pin-solid',
     searchable: true,
+    several: true,
   },
   team: {
     label: 'Team',
@@ -111,6 +117,7 @@ const FILTER_FIELDS: Record<FilterField, FilterFieldConfig> = {
     operatorLabel: 'by',
     icon: 'users-solid',
     searchable: true,
+    several: true,
   },
   applicants: {
     label: 'Number of applicant',
@@ -119,6 +126,26 @@ const FILTER_FIELDS: Record<FilterField, FilterFieldConfig> = {
     icon: 'hashtag-solid',
     searchable: false,
   },
+}
+
+/**
+ * How a condition reads, on the chip and in its menu alike: the field's own
+ * word ("is", "by", "to", "on"), its opposite, or "and".
+ */
+function conditionLabel(field: FilterField, operator: FilterOperator): string {
+  const word = FILTER_FIELDS[field].operatorLabel
+  if (operator === 'and') return 'and'
+  if (operator === 'is') return word
+  return word === 'is' ? 'is not' : `not ${word}`
+}
+
+/**
+ * The conditions a field can take. Figma's menu lists all six for every field
+ * (Is, Is not, And, By, To, On), but Is, By, To and On are one match in
+ * different words, and "and" can never match a field with one value per job.
+ */
+function filterOperators(field: FilterField): FilterOperator[] {
+  return FILTER_FIELDS[field].several ? ['is', 'isNot', 'and'] : ['is', 'isNot']
 }
 
 const FILTER_FIELD_ORDER = Object.keys(FILTER_FIELDS) as FilterField[]
@@ -141,14 +168,9 @@ const APPLICANT_RANGES: { value: string; label: string; max: number }[] = [
   { value: '26+', label: '26 or more', max: Infinity },
 ]
 
-/** "17 Jun 2026" for a yyyy-mm-dd date: how a Created on filter reads on its chip. */
+/** "17 Jun 2026" (or "01 Jun 2026") for a yyyy-mm-dd date: how a Created on filter reads on its chip. */
 function dateLabel(isoDate: string): string {
-  const [year, month, day] = isoDate.split('-').map(Number)
-  return new Date(year!, month! - 1, day!).toLocaleDateString('en-GB', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  })
+  return formatDate(isoDate)
 }
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
@@ -159,7 +181,7 @@ function applicantRange(count: number): string {
 
 /**
  * The values a job has for a field, as the strings a filter compares against.
- * Most fields have exactly one; a job with several managers has one per manager.
+ * Most fields have one; a job has one per manager and one per place it is open in.
  */
 function fieldValues(job: Job, field: FilterField): string[] {
   switch (field) {
@@ -171,7 +193,8 @@ function fieldValues(job: Job, field: FilterField): string[] {
     case 'createdBy':
       return [job.createdBy.name]
     case 'location':
-      return [job.location]
+      // "UK, IE" is two places.
+      return job.location.split(',').map((place) => place.trim())
     case 'team':
       return [job.department]
     case 'employmentType':
@@ -219,7 +242,8 @@ function filterOptions(jobs: Job[], field: FilterField): FilterOption[] {
       continue
     }
     for (const value of fieldValues(job, field)) {
-      if (!seen.has(value)) seen.set(value, { value, label: value })
+      // A job with no team or place set has nothing to pick.
+      if (value && !seen.has(value)) seen.set(value, { value, label: value })
     }
   }
   return [...seen.values()].sort((a, b) => a.label.localeCompare(b.label))
@@ -319,6 +343,9 @@ function applySort(jobs: Job[], sort: JobSort | null): Job[] {
     // Jobs with no closing date go last whichever way the list is sorted.
     if (left === '' && right !== '') return 1
     if (right === '' && left !== '') return -1
+    if (typeof left === 'string' && typeof right === 'string') {
+      return sign * left.localeCompare(right)
+    }
     return left < right ? -sign : left > right ? sign : 0
   })
 }
@@ -330,6 +357,8 @@ export {
   SORT_FIELD_ORDER,
   applyFilters,
   applySort,
+  conditionLabel,
+  filterOperators,
   filterOptions,
   summariseValues,
 }

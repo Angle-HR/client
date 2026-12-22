@@ -5,6 +5,11 @@
  * `/hiring/email-templates`, `/hiring/offer-templates`).
  */
 
+import { EVENT_TYPES, defaultTitle, toAttendee, toProvider } from './events'
+import { cleanSignature } from './signatures'
+
+import type { ApiEventAttendee, EventAttendeeData, EventType, MeetingProvider } from './events'
+
 /** scheduled | queued | sent | failed | cancelled */
 type MessageStatus = string
 
@@ -34,6 +39,8 @@ interface ApiMessage {
   sent_at?: string
   created_at?: string
   attachments?: ApiAttachment[]
+  /** Not in the API yet (lib/applications/signatures.ts). */
+  signature_html?: string
 }
 
 interface Message {
@@ -48,6 +55,8 @@ interface Message {
   sentAt: string
   createdAt: string
   attachments: Attachment[]
+  /** Cleaned HTML; empty without one. */
+  signatureHtml: string
 }
 
 /** What is sent to write a message: the template is optional, the recipient is never sent. */
@@ -58,6 +67,14 @@ interface MessageBody {
   /** An RFC 3339 time a minute to 90 days ahead; omitted to send now. */
   schedule_at?: string
   attachment_ids?: string[]
+  /**
+   * Not in the API yet: copies, only when they send from their own mailbox
+   * (lib/applications/mailbox.ts). The mock API keeps them.
+   */
+  cc?: string[]
+  bcc?: string[]
+  /** Not in the API yet: the signature it ends with (lib/applications/signatures.ts). */
+  signature_html?: string
 }
 
 interface ApiEmailTemplate {
@@ -66,7 +83,14 @@ interface ApiEmailTemplate {
   subject?: string
   body?: string
   updated_at?: string
+  /** Not in the API yet (Figma's Save as template, 10670:732592): the mock keeps them. */
+  stages?: string[]
+  visibility?: string
+  created_by?: string
 }
+
+/** Who can use a template: Figma's "Only me" and "Everyone on the team". */
+type TemplateVisibility = 'me' | 'everyone'
 
 interface EmailTemplate {
   id: string
@@ -74,6 +98,19 @@ interface EmailTemplate {
   subject: string
   body: string
   updatedAt: string
+  /** Stage kinds it is for; `all` for every stage. Empty when the API sends none. */
+  stages: string[]
+  visibility: TemplateVisibility
+  createdBy: string
+}
+
+/** What saves a template. */
+interface EmailTemplateBody {
+  name: string
+  subject: string
+  body: string
+  stages?: string[]
+  visibility?: TemplateVisibility
 }
 
 /** The words a message or template may use between double braces. */
@@ -116,6 +153,11 @@ interface ApiInterview {
   interviewer_ids?: string[]
   status?: string
   created_by?: string
+  /** Not in the API yet, from here down: the mock keeps them (events.ts). */
+  title?: string
+  type?: string
+  provider?: string
+  attendees?: ApiEventAttendee[]
 }
 
 interface Interview {
@@ -134,6 +176,12 @@ interface Interview {
   interviewerIds: string[]
   /** scheduled | completed | cancelled */
   status: string
+  /** Its own title, or one worked out from its kind where the API has none. */
+  title: string
+  type: EventType
+  provider: MeetingProvider
+  /** Empty where the API doesn't send them; the interviewers are then `interviewerIds`. */
+  attendees: EventAttendeeData[]
 }
 
 /** What schedules or reschedules an interview. */
@@ -148,6 +196,12 @@ interface InterviewBody {
   /** Email the candidate a calendar invite. */
   invite?: boolean
   invite_note?: string
+  /** Not in the API yet, from here down: the mock keeps them (events.ts). */
+  title?: string
+  type?: EventType
+  provider?: MeetingProvider
+  /** People outside the company, by email. */
+  guest_emails?: string[]
 }
 
 interface ApiOffer {
@@ -262,6 +316,7 @@ function toMessage(row: ApiMessage): Message {
     sentAt: row.sent_at ?? '',
     createdAt: row.created_at ?? '',
     attachments: (row.attachments ?? []).map(toAttachment),
+    signatureHtml: row.signature_html ? cleanSignature(row.signature_html) : '',
   }
 }
 
@@ -272,11 +327,17 @@ function toEmailTemplate(row: ApiEmailTemplate): EmailTemplate {
     subject: row.subject ?? '',
     body: row.body ?? '',
     updatedAt: row.updated_at ?? '',
+    stages: row.stages ?? [],
+    visibility: row.visibility === 'me' ? 'me' : 'everyone',
+    createdBy: row.created_by ?? '',
   }
 }
 
 function toInterview(row: ApiInterview): Interview {
   const kind = (['video', 'phone', 'onsite'] as const).find((item) => item === row.kind) ?? 'video'
+  const type =
+    EVENT_TYPES.find((item) => item.key === row.type)?.key ??
+    (kind === 'phone' ? 'phone' : 'interview')
   return {
     id: row.id ?? '',
     jobId: row.job_id ?? '',
@@ -292,6 +353,10 @@ function toInterview(row: ApiInterview): Interview {
     timezone: row.timezone ?? '',
     interviewerIds: row.interviewer_ids ?? [],
     status: row.status ?? '',
+    title: row.title || defaultTitle(type, row.candidate_name || 'the candidate'),
+    type,
+    provider: toProvider(row.provider || (row.location ? 'custom' : undefined)),
+    attendees: (row.attendees ?? []).map(toAttendee),
   }
 }
 
@@ -340,6 +405,26 @@ function isLiveOffer(offer: Offer): boolean {
 }
 
 /** How a message is shown: where it stands for the candidate. */
+/**
+ * Figma's delivery errors (10670:731722): "we just show the reason", as a
+ * label. The API sends the provider's own words, so they are matched loosely;
+ * anything else stays "Could not be sent".
+ */
+const DELIVERY_ERRORS: ReadonlyArray<{ pattern: RegExp; label: string }> = [
+  { pattern: /domain|typo|dns|\bmx\b/i, label: 'Email domain not found' },
+  { pattern: /block|spam|reject/i, label: 'Blocked by recipient' },
+  {
+    pattern: /disabled|closed|inactive|no longer|deactivat|suspend/i,
+    label: 'Inbox no longer active',
+  },
+  { pattern: /address|exist|invalid|unknown user|no such/i, label: 'Invalid email address' },
+]
+
+function deliveryError(error: string | undefined): string | undefined {
+  if (!error) return undefined
+  return DELIVERY_ERRORS.find((item) => item.pattern.test(error))?.label
+}
+
 function messageState(message: Message): { label: string; tone: 'ok' | 'wait' | 'bad' | 'off' } {
   switch (message.status) {
     case 'sent':
@@ -349,7 +434,7 @@ function messageState(message: Message): { label: string; tone: 'ok' | 'wait' | 
     case 'scheduled':
       return { label: 'Scheduled', tone: 'wait' }
     case 'failed':
-      return { label: 'Could not be sent', tone: 'bad' }
+      return { label: deliveryError(message.error) ?? 'Could not be sent', tone: 'bad' }
     case 'cancelled':
       return { label: 'Cancelled', tone: 'off' }
     default:
@@ -364,6 +449,62 @@ function fillPlaceholders(text: string, values: Record<string, string>): string 
 
 function offerEventLabel(event: OfferEvent): string {
   return OFFER_EVENT_LABELS[event.type] ?? event.type
+}
+
+/** "Re: " in front of a subject once, however many replies deep. */
+function replySubject(subject: string): string {
+  return `Re: ${threadSubject(subject)}`
+}
+
+/** A subject without its "Re:" and "Fwd:" prefixes. */
+function threadSubject(subject: string): string {
+  return subject.replace(/^\s*((re|fwd?)\s*:\s*)+/i, '').trim()
+}
+
+/** One subject's emails, oldest first, as the Emails tab lists them (Figma 10670:730968). */
+interface EmailThread {
+  key: string
+  subject: string
+  messages: Message[]
+  /** When the newest one was sent, scheduled or written, in ms. */
+  latest: number
+}
+
+function messageTime(message: Message): number {
+  const at = Date.parse(message.sentAt || message.scheduledAt || message.createdAt)
+  return Number.isNaN(at) ? 0 : at
+}
+
+/** Emails grouped by subject, newest thread first. */
+function emailThreads(messages: readonly Message[]): EmailThread[] {
+  const threads = new Map<string, EmailThread>()
+  for (const message of messages) {
+    const subject = threadSubject(message.subject)
+    const key = subject.toLowerCase()
+    const thread = threads.get(key) ?? { key, subject, messages: [], latest: 0 }
+    thread.messages.push(message)
+    thread.latest = Math.max(thread.latest, messageTime(message))
+    threads.set(key, thread)
+  }
+  return [...threads.values()]
+    .map((thread) => ({
+      ...thread,
+      messages: [...thread.messages].sort((a, b) => messageTime(a) - messageTime(b)),
+    }))
+    .sort((a, b) => b.latest - a.latest)
+}
+
+/**
+ * Which of Figma's file images an attachment gets. Figma has none for plain
+ * text, so a .txt file shows Word's.
+ */
+function attachmentFormat(
+  file: Pick<Attachment, 'filename' | 'contentType'>,
+): 'image' | 'pdf' | 'word' {
+  const name = file.filename.toLowerCase()
+  if (file.contentType.startsWith('image/') || /\.(png|jpe?g|gif|webp)$/.test(name)) return 'image'
+  if (file.contentType === 'application/pdf' || name.endsWith('.pdf')) return 'pdf'
+  return 'word'
 }
 
 function formatFileSize(bytes: number): string {
@@ -384,11 +525,16 @@ export {
   MAX_ATTACHMENTS_PER_MESSAGE,
   OFFER_PLACEHOLDERS,
   PLACEHOLDERS,
+  attachmentFormat,
+  deliveryError,
+  emailThreads,
   fillPlaceholders,
   formatFileSize,
   isLiveOffer,
   messageState,
   offerEventLabel,
+  replySubject,
+  threadSubject,
   toAttachment,
   toEmailTemplate,
   toInterview,
@@ -407,6 +553,9 @@ export type {
   ApiEmailTemplate,
   Attachment,
   EmailTemplate,
+  EmailTemplateBody,
+  TemplateVisibility,
+  EmailThread,
   Interview,
   InterviewBody,
   InterviewKind,

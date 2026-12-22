@@ -4,8 +4,10 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 
+import { DashboardErrorState } from '@/components/dashboard/dashboard-states'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 import { JobDetailsForm, SectionRule } from '@/components/jobs/create/job-details-form'
+import { JobDetailsLoading } from '@/components/jobs/create/job-details-loading'
 import { JobFlowHeader } from '@/components/jobs/create/job-flow-header'
 import { SaveTemplateModal } from '@/components/jobs/create/save-template-modal'
 import { ChooseTemplateModal } from '@/components/jobs/create/start-modals'
@@ -77,14 +79,36 @@ function NewJobPage() {
       ? 'edit-template'
       : 'create'
 
-  const job = useJob(jobId).data
-  const templates = useJobTemplates().data
+  const jobQuery = useJob(jobId)
+  const job = jobQuery.data
+  // A new job, or a draft opened to edit, saves and goes on to the next step
+  // ("Save & continue"). A job past draft only saves its changes.
+  const continuesFlow = mode === 'create' || (mode === 'edit-job' && job?.status === 'draft')
+  const templatesQuery = useJobTemplates()
+  const templates = templatesQuery.data
   const template = templateId ? templates?.find((item) => item.id === templateId) : undefined
-  const departments = useDepartments().data
-  const catalog = useHiringCatalog().data
-  const skills = useSkills().data
+  const departmentsQuery = useDepartments()
+  const catalogQuery = useHiringCatalog()
+  const skillsQuery = useSkills()
+  const hiringMeQuery = useHiringMe()
   // The lists that turn the form's names into the API's ids, and back.
-  const companyAddress = useHiringMe().data?.company_address
+  const departments = departmentsQuery.data
+  const catalog = catalogQuery.data
+  const skills = skillsQuery.data
+  const companyAddress = hiringMeQuery.data?.company_address
+  // A draft or template fills the form only once it, and the lists that turn
+  // its ids into names (departments, the catalogue), have loaded. Until then
+  // the form is not shown: typing into the empty form would hide the saved
+  // values, and saving it would blank them. A new, blank job waits for none.
+  // `isFetched` stays true once a request has settled, even if it failed and
+  // is tried again, so a list that fails can't swap the form in and out.
+  // (Skills aren't waited for: a saved skill carries its own name.)
+  const fillsFromSaved = Boolean(jobId || templateId)
+  const loadingSaved =
+    Boolean(jobId && !jobQuery.isFetched) ||
+    Boolean(templateId && !templatesQuery.isFetched) ||
+    (fillsFromSaved && (!departmentsQuery.isFetched || !catalogQuery.isFetched))
+  const jobFailed = Boolean(jobId && jobQuery.isError)
   const lookups = useMemo(
     () => ({ departments, catalog, skills, companyAddress }),
     [departments, catalog, skills, companyAddress],
@@ -153,7 +177,7 @@ function NewJobPage() {
   }
 
   async function save(requireComplete: boolean) {
-    if (saving || locked) return
+    if (saving || locked || loadingSaved || jobFailed) return
     const found = validateDraft(draft, new Date())
     // A draft only needs a usable title; moving on needs everything valid.
     const blocking: DraftErrors = requireComplete ? found : { title: found.title }
@@ -178,11 +202,20 @@ function NewJobPage() {
       const body = draftToBody(draft, lookups, new Date())
 
       if (mode === 'edit-job' && jobId) {
-        await requests.updateJob(jobId, body, job?.revision)
+        const saved = await requests.updateJob(jobId, body, job?.revision)
+        // A draft carries on through the steps, as a new job does: its
+        // details are marked finished and the application form opens next.
+        if (continuesFlow && requireComplete) {
+          await requests.completeJobDetails(jobId, body, saved.revision)
+        }
         await queryClient.invalidateQueries({ queryKey: queryKeys.jobs })
         // The next open of this job must carry the new revision.
         await queryClient.invalidateQueries({ queryKey: queryKeys.job(jobId) })
-        router.push('/dashboard/jobs?saved=changes')
+        router.push(
+          continuesFlow && requireComplete
+            ? `/dashboard/jobs/new/application?job=${toShortId(jobId)}`
+            : '/dashboard/jobs?saved=changes',
+        )
         return
       }
 
@@ -252,7 +285,7 @@ function NewJobPage() {
         mode={mode}
         jobId={jobId}
         onSave={() => void save(false)}
-        saveDisabled={locked}
+        saveDisabled={locked || loadingSaved || jobFailed}
         // The preview shows the details as typed, saved or not.
         onPreview={() => openJobPreview(jobId ?? created?.id ?? null, { draft })}
       />
@@ -321,71 +354,79 @@ function NewJobPage() {
 
           <SectionRule />
 
-          <JobDetailsForm
-            draft={draft}
-            errors={errors}
-            onChange={change}
-            ai={{
-              access: aiAccess,
-              onAccessChange: setAiAccess,
-              workspace: me.data?.legal_full_name || me.data?.first_name || 'workspace',
-              connectError:
-                aiParam === 'fails'
-                  ? 'general'
-                  : aiParam === 'bad-key'
-                    ? 'key'
-                    : aiParam === 'down'
-                      ? 'server'
-                      : undefined,
-            }}
-            onToast={(next) => setToast({ ...next, id: Date.now() })}
-          />
+          {loadingSaved ? (
+            <JobDetailsLoading />
+          ) : jobFailed ? (
+            <DashboardErrorState kind="unknown" onRetry={() => void jobQuery.refetch()} />
+          ) : (
+            <>
+              <JobDetailsForm
+                draft={draft}
+                errors={errors}
+                onChange={change}
+                ai={{
+                  access: aiAccess,
+                  onAccessChange: setAiAccess,
+                  workspace: me.data?.legal_full_name || me.data?.first_name || 'workspace',
+                  connectError:
+                    aiParam === 'fails'
+                      ? 'general'
+                      : aiParam === 'bad-key'
+                        ? 'key'
+                        : aiParam === 'down'
+                          ? 'server'
+                          : undefined,
+                }}
+                onToast={(next) => setToast({ ...next, id: Date.now() })}
+              />
 
-          {/* One block in the design: the toggle, then the actions 10px below. */}
-          <div className="flex flex-col items-start gap-[10px] pt-[10px] pb-[32px]">
-            {mode === 'create' ? (
-              // The row hugs its text (138px in Figma) rather than fixing 138px,
-              // so "Save as template" stays whole when the browser's font
-              // renders a pixel or two wider than Figma's.
-              <div className="w-fit">
-                <ListItemToggle
-                  mainText="Save as template"
-                  // Flush with the form edge: Figma's unpadded row.
-                  padded={false}
-                  checked={draft.saveAsTemplate}
-                  // Switching it on asks for the template's details; they are
-                  // saved from that dialog, and cancelling switches it back off.
-                  onChange={(saveAsTemplate) => {
-                    change({ saveAsTemplate })
-                    if (saveAsTemplate) setSavingTemplate(true)
-                    else setPendingTemplate(null)
-                  }}
-                />
+              {/* One block in the design: the toggle, then the actions 10px below. */}
+              <div className="flex flex-col items-start gap-[10px] pt-[10px] pb-[32px]">
+                {mode === 'create' ? (
+                  // The row hugs its text (138px in Figma) rather than fixing 138px,
+                  // so "Save as template" stays whole when the browser's font
+                  // renders a pixel or two wider than Figma's.
+                  <div className="w-fit">
+                    <ListItemToggle
+                      mainText="Save as template"
+                      // Flush with the form edge: Figma's unpadded row.
+                      padded={false}
+                      checked={draft.saveAsTemplate}
+                      // Switching it on asks for the template's details; they are
+                      // saved from that dialog, and cancelling switches it back off.
+                      onChange={(saveAsTemplate) => {
+                        change({ saveAsTemplate })
+                        if (saveAsTemplate) setSavingTemplate(true)
+                        else setPendingTemplate(null)
+                      }}
+                    />
+                  </div>
+                ) : null}
+                <div className="flex gap-[12px]">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    accent="blue"
+                    size="md"
+                    iconPrefix={<DashboardIcon name="arrow-left-solid" size={14} />}
+                    onClick={() => router.push(backHref)}
+                  >
+                    Back
+                  </Button>
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    accent="blue"
+                    size="md"
+                    disabled={locked}
+                    iconSuffix={<DashboardIcon name="check-circle-solid" size={14} />}
+                  >
+                    {continuesFlow ? 'Save & continue' : 'Save Changes'}
+                  </Button>
+                </div>
               </div>
-            ) : null}
-            <div className="flex gap-[12px]">
-              <Button
-                type="button"
-                variant="secondary"
-                accent="blue"
-                size="md"
-                iconPrefix={<DashboardIcon name="arrow-left-solid" size={14} />}
-                onClick={() => router.push(backHref)}
-              >
-                Back
-              </Button>
-              <Button
-                type="submit"
-                variant="primary"
-                accent="blue"
-                size="md"
-                disabled={locked}
-                iconSuffix={<DashboardIcon name="check-circle-solid" size={14} />}
-              >
-                {mode === 'create' ? 'Save & continue' : 'Save Changes'}
-              </Button>
-            </div>
-          </div>
+            </>
+          )}
         </form>
       </div>
 
@@ -417,7 +458,7 @@ function NewJobPage() {
           }}
         />
       ) : null}
-      {toast ? <JobToast toast={toast} onDismiss={() => setToast(null)} /> : null}
+      <JobToast toast={toast} onDismiss={() => setToast(null)} />
     </div>
   )
 }

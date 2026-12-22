@@ -168,7 +168,10 @@ interface TableGroupHeaderProps {
   onToggle: () => void
   /** Figma's "Show-title-items": the column labels. The first group's header carries them. */
   columns?: ReactNode
-  /** Pins Figma's State for the docs grid. Leave unset in the product. */
+  /**
+   * Pins Figma's State: for the docs grid, and in the jobs list for a group
+   * that dragged rows are held over or were just dropped on.
+   */
   state?: 'rest' | 'hover'
 }
 
@@ -274,12 +277,16 @@ type TableRowLayout = 'list' | 'candidates' | 'short'
 
 // Figma: hover fades in over 20ms (ease in) and out over 50ms (ease out).
 // Selected and hovered stacks the hover fill over the blue one.
+// While a menu or list opened from the row is up (its trigger has
+// aria-expanded="true": the ··· menu, a right-click, Managed by), the row keeps
+// its hover look, so it's clear which row the menu is for. Not in Figma (the
+// user's call, 20 Dec).
 const rowMotion =
   'transition-colors duration-[50ms] ease-figma-out hover:duration-[20ms] hover:ease-figma-in'
 const rowFill = {
-  rest: 'hover:bg-bg-transparent-light',
+  rest: 'hover:bg-bg-transparent-light has-[[aria-expanded=true]]:bg-bg-transparent-light',
   selected:
-    'bg-bg-transparent-blue-accent-lighter hover:bg-[image:linear-gradient(var(--color-bg-transparent-light),var(--color-bg-transparent-light))]',
+    'bg-bg-transparent-blue-accent-lighter hover:bg-[image:linear-gradient(var(--color-bg-transparent-light),var(--color-bg-transparent-light))] has-[[aria-expanded=true]]:bg-[image:linear-gradient(var(--color-bg-transparent-light),var(--color-bg-transparent-light))]',
 }
 // The hover fill as a plain class, for the docs grid's pinned Hover.
 const rowFillHover = {
@@ -287,11 +294,13 @@ const rowFillHover = {
   selected:
     'bg-bg-transparent-blue-accent-lighter bg-[image:linear-gradient(var(--color-bg-transparent-light),var(--color-bg-transparent-light))]',
 }
+// `--table-row-pad` is the row's side padding, so the lead cell's tick box
+// can reach back to the row's edge (see TableLeadCell).
 const rowLayout: Record<TableRowLayout, string> = {
-  list: 'h-[40px] gap-[2px] px-[16px]',
+  list: 'h-[40px] gap-[2px] px-[16px] [--table-row-pad:16px]',
   // Table/Candidates-Item, List (9598:455262): the same row, 12px in each side.
-  candidates: 'h-[40px] gap-[2px] px-[12px]',
-  short: 'h-[40px] gap-[2px] px-[6px] rounded-lg-10',
+  candidates: 'h-[40px] gap-[2px] px-[12px] [--table-row-pad:12px]',
+  short: 'h-[40px] gap-[2px] px-[6px] rounded-lg-10 [--table-row-pad:6px]',
 }
 
 interface TableRowProps extends HTMLAttributes<HTMLElement> {
@@ -342,26 +351,48 @@ interface TableLeadCellProps {
   control: ReactNode
   /** Keeps the control shown. */
   selected?: boolean
+  /** Stays in place while the rest of the row scrolls sideways (TABLE_PINNED_CELL). */
+  pinned?: boolean
   /** `span` inside a row rendered as a button (no cell role). */
   as?: 'div' | 'span'
   children: ReactNode
 }
 
 /** The first cell: it fills, with the control 4px before the title. */
+const HIT_AREA =
+  "[&_label]:before:absolute [&_label]:before:content-[''] [&_label]:before:top-[calc(50%-20px)] [&_label]:before:h-[40px] [&_label]:before:left-[calc(var(--table-row-pad,0px)*-1)] [&_label]:before:-right-[4px]"
+
+/**
+ * Keeps a row's first cell in place while the rest scrolls sideways under it.
+ * Not in Figma (the user's call, 22 Dec). The rows' fills are see-through, so
+ * the cell paints the card's colour (`before`) and then the row's own fill,
+ * inherited so hover and ticked match to the frame (`after`), out to the
+ * row's edge. Once something is under it (`data-scrolled` on the table), a
+ * hairline marks its edge, drawn inside so that text doesn't show through it.
+ * The row needs `--table-row-pad`, and the table the group name `table`.
+ */
+const TABLE_PINNED_CELL =
+  "sticky left-[var(--table-row-pad)] z-[1] [background:inherit] before:pointer-events-none before:absolute before:inset-y-0 before:right-0 before:left-[calc(var(--table-row-pad)*-1)] before:-z-1 before:bg-bg-secondary before:content-[''] after:pointer-events-none after:absolute after:inset-y-0 after:right-0 after:left-[calc(var(--table-row-pad)*-1)] after:-z-1 after:[background:inherit] after:content-[''] group-data-[scrolled]/table:after:shadow-[inset_-1px_0_0_var(--color-border-transparent-light)]"
+
 function TableLeadCell({
   control,
   selected = false,
+  pinned = false,
   as: Component = 'div',
   children,
 }: TableLeadCellProps) {
   return (
     <Component
       role={Component === 'div' ? 'cell' : undefined}
-      className="flex h-full min-w-0 flex-1 items-center gap-[4px]"
+      className={`flex h-full min-w-0 flex-1 items-center gap-[4px] ${pinned ? TABLE_PINNED_CELL : ''}`}
     >
-      {/* Figma: 0% opacity at rest, 100% on hover or when selected, on the row's timing. */}
+      {/* Figma: 0% opacity at rest, 100% on hover or when selected, on the row's
+        timing. It also shows while the row's menu is open, as the row's hover does.
+        Not in Figma: the tick box (a <label>) takes clicks from the row's edge to
+        the title, the row's full 40px, through an invisible ::before (the
+        user's call, 20 Dec). Pointing anywhere in it shows the box's hover. */}
       <span
-        className={`inline-flex shrink-0 transition-opacity duration-[50ms] ease-figma-out group-hover/table-row:duration-[20ms] group-hover/table-row:ease-figma-in ${selected ? 'opacity-100' : 'opacity-0 group-hover/table-row:opacity-100 group-data-[state=hover]/table-row:opacity-100 focus-within:opacity-100'}`}
+        className={`inline-flex shrink-0 ${HIT_AREA} transition-opacity duration-[50ms] ease-figma-out group-hover/table-row:duration-[20ms] group-hover/table-row:ease-figma-in ${selected ? 'opacity-100' : 'opacity-0 group-hover/table-row:opacity-100 group-data-[state=hover]/table-row:opacity-100 group-has-[[aria-expanded=true]]/table-row:opacity-100 focus-within:opacity-100'}`}
       >
         {control}
       </span>
@@ -460,6 +491,7 @@ function TableActionCell({ children }: { children: ReactNode }) {
 
 export {
   TABLE_COLUMNS,
+  TABLE_PINNED_CELL,
   Table,
   TableActionCell,
   TableCell,

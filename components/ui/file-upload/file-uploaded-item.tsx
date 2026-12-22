@@ -21,6 +21,8 @@ interface FileUploadedItemProps {
   /** Loading/success/error: a card. Completed: a grey chip that hugs the name. */
   wrapped?: boolean
   onRemove?: () => void
+  /** Completed only. False leaves out the ✕, as on a posted note (Figma 12472:131510). */
+  removable?: boolean
   onRetry?: () => void
   /** Completed only. Shows the download button (not in Figma without it). */
   onDownload?: () => void
@@ -48,16 +50,12 @@ const glyphFor: Record<Exclude<FileFormat, 'image'>, keyof typeof GLYPH_SRC> = {
   json: 'json',
 }
 
-/** The file's company image as an Avatar (images: a blue photo icon, not in Figma). */
-function FileGlyph({
-  type,
-  size,
-  border = false,
-}: {
-  type: FileFormat
-  size: 14 | 20 | 24
-  border?: boolean
-}) {
+/**
+ * The file's company image as an Avatar (images: a blue photo icon, not in
+ * Figma). At 14px, PDF's red tile has 3px corners and a stroke; the others
+ * have no tile, so no stroke either (Figma 10670:733183).
+ */
+function FileGlyph({ type, size }: { type: FileFormat; size: 14 | 20 | 24 }) {
   if (type === 'image')
     return (
       <Avatar
@@ -68,11 +66,14 @@ function FileGlyph({
         icon={<MaskIcon src="/dashboard/icons/photo-solid.svg" size={size === 14 ? 10 : 14} />}
       />
     )
+  const tile = size === 14 && type === 'pdf'
   return (
     <Avatar
-      type={border ? 'image-border' : 'image'}
+      type={tile ? 'image-border' : 'image'}
       size={size}
       circular={false}
+      // Avatar's own 14px image with a stroke is square-cornered.
+      className={tile ? '[&>*]:rounded-[3px]!' : ''}
       src={GLYPH_SRC[glyphFor[type]]}
       alt=""
     />
@@ -113,6 +114,7 @@ function FileUploadedItem({
   progress = 0,
   wrapped = false,
   onRemove,
+  removable = true,
   onRetry,
   onDownload,
   className = '',
@@ -124,7 +126,7 @@ function FileUploadedItem({
         data-state="completed"
         className={`flex h-[24px] min-w-0 items-center gap-[8px] rounded-sm-7 pr-[1px] pl-[6px] ${wrapped ? 'w-fit max-w-full bg-bg-transparent-light' : 'w-full'} ${className}`}
       >
-        <FileGlyph type={fileType} size={14} border />
+        <FileGlyph type={fileType} size={14} />
         <FileName name={fileName} className="flex-1 text-body-s text-text-secondary" />
         <span className="inline-flex shrink-0 items-center gap-[2px]">
           {onDownload ? (
@@ -136,13 +138,15 @@ function FileUploadedItem({
               onClick={onDownload}
             />
           ) : null}
-          <IconButton
-            variant="light-w-hover"
-            size="sm"
-            icon={<MaskIcon src="/dashboard/icons/x-mark-solid.svg" size={14} />}
-            aria-label={`Remove ${fileName}`}
-            onClick={onRemove}
-          />
+          {removable ? (
+            <IconButton
+              variant="light-w-hover"
+              size="sm"
+              icon={<MaskIcon src="/dashboard/icons/x-mark-solid.svg" size={14} />}
+              aria-label={`Remove ${fileName}`}
+              onClick={onRemove}
+            />
+          ) : null}
         </span>
       </div>
     )

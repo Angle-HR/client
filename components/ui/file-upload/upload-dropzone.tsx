@@ -27,6 +27,8 @@ interface UploadDropzoneProps {
   controlLabel: string
   describedBy?: string
   disabled?: boolean
+  /** Medium and Large: stretch to the container instead of stopping at 300px. */
+  fill?: boolean
   onOpen: () => void
   onDropFiles: (files: File[]) => void
 }
@@ -82,9 +84,11 @@ function UploadDropzone({
   controlLabel,
   describedBy,
   disabled,
+  fill = false,
   onOpen,
   onDropFiles,
 }: UploadDropzoneProps) {
+  const width = fill ? 'w-full' : 'w-full max-w-[300px]'
   const drop = useDrop(disabled, onDropFiles)
   const max = maxSizeMb !== undefined ? `Max ${maxSizeMb} MB` : undefined
 
@@ -138,7 +142,7 @@ function UploadDropzone({
         disabled={disabled}
         onClick={onOpen}
         {...drop}
-        className={`flex h-[90px] w-full max-w-[300px] flex-col items-center justify-center gap-[14px] disabled:cursor-not-allowed ${BOX(error)}`}
+        className={`flex h-[90px] ${width} flex-col items-center justify-center gap-[14px] disabled:cursor-not-allowed ${BOX(error)}`}
       >
         <MaskIcon
           src={`/dashboard/icons/${mediumIcon}.svg`}
@@ -173,7 +177,7 @@ function UploadDropzone({
     <div
       onClick={disabled ? undefined : onOpen}
       {...drop}
-      className={`relative flex w-full max-w-[300px] cursor-pointer flex-col gap-[14px] rounded-sm-8 px-[12px] py-[24px] ${
+      className={`relative flex ${width} cursor-pointer flex-col gap-[14px] rounded-sm-8 px-[12px] py-[24px] ${
         error ? '' : 'hover:bg-bg-transparent-lighter data-[drag]:bg-bg-transparent-lighter'
       } ${disabled ? 'cursor-not-allowed' : ''}`}
     >

@@ -1,6 +1,8 @@
-import { clearSession } from '@/lib/auth-session'
-import { clearCsrfToken, getCsrfToken, setCsrfToken } from '@/lib/csrf'
+import { getCsrfToken, setCsrfToken } from '@/lib/csrf'
 import { ENDPOINTS } from '@/lib/endpoints'
+import { confirmSession, sessionEpoch, sessionGone } from '@/lib/session'
+
+import { uploadFetch } from './upload-fetch'
 
 import type { ApiErrorBody, ApiResponse, AuthMeData } from '@/lib/types'
 
@@ -28,6 +30,10 @@ interface RequestOptions {
   headers?: Record<string, string>
   /** `text` keeps the body as the text it is, e.g. a CSV export. */
   responseType?: 'json' | 'text'
+  /** Told how much of the body has gone, 0 to 100. */
+  onUploadProgress?: (percent: number) => void
+  /** Stops the request. */
+  signal?: AbortSignal
 }
 
 interface SendOptions extends RequestOptions {
@@ -76,6 +82,31 @@ class ApiError extends Error {
 
 function isApiError(error: unknown): error is ApiError {
   return error instanceof ApiError
+}
+
+/**
+ * How long the API gets to answer. Its gateway gives up on a request after 30 s
+ * (UPSTREAM_TIMEOUT in Angle-HR/server), so past this the connection has most
+ * likely stalled.
+ */
+const API_TIMEOUT_MS = 45_000
+/** A slow phone connection, about 256 kbit/s: a file gets this long on top to be sent. */
+const SLOWEST_BYTES_PER_MS = 32
+
+function bodySize(body: unknown): number {
+  if (body instanceof Blob) return body.size
+  if (body instanceof FormData) {
+    return [...body.values()].reduce(
+      (total, value) => total + (typeof value === 'string' ? 0 : value.size),
+      0,
+    )
+  }
+  return 0
+}
+
+/** The time to give a request, by how much it has to send. */
+function timeoutFor(body: unknown): number {
+  return API_TIMEOUT_MS + Math.ceil(bodySize(body) / SLOWEST_BYTES_PER_MS)
 }
 
 /** axios's encoding for query strings. */
@@ -146,6 +177,16 @@ function parseBody(text: string, responseType: RequestOptions['responseType']): 
   }
 }
 
+/** Aborts when either does. AbortSignal.any does this, but Safari only has it from 17.4. */
+function either(first: AbortSignal, second: AbortSignal): AbortSignal {
+  const both = new AbortController()
+  for (const signal of [first, second]) {
+    if (signal.aborted) both.abort(signal.reason)
+    else signal.addEventListener('abort', () => both.abort(signal.reason), { once: true })
+  }
+  return both.signal
+}
+
 /** One request, nothing more: no session, token or retry. */
 async function sendRequest<T>({
   method,
@@ -157,6 +198,8 @@ async function sendRequest<T>({
   responseType,
   credentials = false,
   timeout,
+  onUploadProgress,
+  signal: stop,
 }: SendOptions): Promise<ClientResponse<T>> {
   const upper = method.toUpperCase()
   const headers = new Headers(given)
@@ -173,21 +216,26 @@ async function sendRequest<T>({
     }
   }
 
-  const signal = timeout ? AbortSignal.timeout(timeout) : undefined
+  const limit = timeout ? AbortSignal.timeout(timeout) : undefined
+  const signal = stop && limit ? either(stop, limit) : (stop ?? limit)
   let response: Response
   let text: string
   try {
-    response = await fetch(buildUrl(baseURL, url, params), {
+    const target = buildUrl(baseURL, url, params)
+    const init = {
       method: upper,
       headers,
       body: payload,
-      credentials: credentials ? 'include' : 'same-origin',
+      credentials: credentials ? ('include' as const) : ('same-origin' as const),
       signal,
-    })
+    }
+    response = await (onUploadProgress
+      ? uploadFetch(target, init, onUploadProgress)
+      : fetch(target, init))
     // The timeout covers the whole answer, as axios's did, not only its headers.
     text = await response.text()
   } catch (cause) {
-    const timedOut = signal?.aborted === true
+    const timedOut = limit?.aborted === true && !stop?.aborted
     throw new ApiError(timedOut ? `Timed out after ${timeout}ms` : 'Network Error', {
       method: upper,
       url,
@@ -249,7 +297,8 @@ let csrfRefreshInFlight: Promise<unknown> | null = null
  * token on writes. Every answer that hands out a fresh token (each step that
  * starts or advances a session, and `/auth/me`) has it kept in memory. A write
  * refused for its token is repeated once after `/auth/me` has fetched a new
- * one. A 401 from anything but a credential check ends the session here.
+ * one. A 401 from anything but a credential check means the session is gone
+ * (lib/session.ts): a read leaves the page for sign-in, a write keeps it.
  */
 async function apiRequest<T>(
   method: string,
@@ -258,9 +307,11 @@ async function apiRequest<T>(
   options: RequestOptions = {},
   retried = false,
 ): Promise<ClientResponse<T>> {
+  const epoch = sessionEpoch()
+  const safe = SAFE_METHODS.has(method.toUpperCase())
   const headers = { ...options.headers }
   const token = getCsrfToken()
-  if (token && !SAFE_METHODS.has(method.toUpperCase())) headers['X-CSRF-Token'] = token
+  if (token && !safe) headers['X-CSRF-Token'] = token
 
   try {
     const response = await sendRequest<T>({
@@ -271,10 +322,14 @@ async function apiRequest<T>(
       headers,
       baseURL: API_BASE_URL,
       credentials: true,
+      timeout: timeoutFor(body),
     })
     const fresh = (response.data as ApiResponse<{ csrf_token?: unknown }> | undefined)?.data
       ?.csrf_token
-    if (typeof fresh === 'string' && fresh) setCsrfToken(fresh)
+    if (typeof fresh === 'string' && fresh && epoch === sessionEpoch()) {
+      setCsrfToken(fresh)
+      confirmSession()
+    }
     return response
   } catch (error) {
     if (!isApiError(error)) throw error
@@ -297,10 +352,10 @@ async function apiRequest<T>(
       return apiRequest<T>(method, url, body, options, true)
     }
 
-    if (status === 401 && endsSession(url)) {
-      // No session (or an expired one): drop everything held in memory.
-      clearCsrfToken()
-      clearSession()
+    // An answer to a request from before the session ended says nothing about the one after it.
+    if (status === 401 && endsSession(url) && epoch === sessionEpoch()) {
+      // `retried` on a read is a write refreshing its token (above), so it counts as the write.
+      sessionGone(!safe || retried)
     }
     throw error
   }
@@ -318,5 +373,15 @@ const apiClient = {
     apiRequest<T>('PATCH', url, body, options),
 }
 
-export { API_BASE_URL, ApiError, apiClient, buildUrl, endsSession, isApiError, sendRequest }
+export {
+  API_BASE_URL,
+  API_TIMEOUT_MS,
+  ApiError,
+  apiClient,
+  buildUrl,
+  endsSession,
+  isApiError,
+  sendRequest,
+  timeoutFor,
+}
 export type { ClientResponse, Params, RequestOptions }

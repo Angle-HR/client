@@ -47,7 +47,7 @@ describe('DateInput matches Figma (5042:53560, 840:39704 Calendar suffix)', () =
       expect(c).toContain(pr <= 0 ? 'pr-0' : `pr-[${pr}px]`)
       expect(c).toContain(`gap-[${DATE_SEGMENTS.gap}px]`)
       expect(field().className).toMatch(new RegExp(`rounded-[a-z]+-${spec.radius}\\b`))
-      expect(classes(screen.getByLabelText('Day'))).toContain(`md:${spec.text.utility}`)
+      expect(classes(screen.getByLabelText('Day'))).toContain(`${spec.text.utility}`)
     })
 
     it(`${size}: Tertiary ${spec.calendarButton} calendar button with ${spec.calendarIcon}`, () => {

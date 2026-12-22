@@ -1,6 +1,6 @@
-import { apiClient, sendRequest } from '@/config/api-client'
+import { apiClient, sendRequest, timeoutFor } from '@/config/api-client'
 
-import { apiStatus } from './api-error'
+import { apiStatus, getApiErrorDetails } from './api-error'
 import { applicationListParams, toApplicant, toApplicantDetail } from './applications/api'
 import {
   toAttachment,
@@ -11,11 +11,17 @@ import {
   toOfferEvent,
   toOfferTemplate,
 } from './applications/communications'
+import { toAvailability, toBookingLink, toSentLink } from './applications/events'
+import { toMailbox } from './applications/mailbox'
 import { toPublicOffer } from './applications/offers'
 import { toActivity, toNote, toReason, toStage, toTag } from './applications/pipeline'
+import { toParsedResume } from './applications/resume'
+import { toSignature } from './applications/signatures'
 import { toApplicationBody, toCareersJobPage, toUploadBody } from './careers/api'
+import { newRequest, repeatOf } from './careers/attempt'
 import { ENDPOINTS } from './endpoints'
 import { countsByStatus, jobListParams, toJob, toManager, toTemplate } from './jobs/api'
+import { currentRevision, forgetRevisions, recordRevision } from './jobs/revisions'
 
 import type { Applicant, ApplicantDetail, ApplicationStatus } from './applications/api'
 import type {
@@ -36,6 +42,7 @@ import type {
   ApiEmailTemplate,
   Attachment,
   EmailTemplate,
+  EmailTemplateBody,
   Interview,
   InterviewBody,
   Message,
@@ -45,6 +52,16 @@ import type {
   OfferEvent,
   OfferTemplate,
 } from './applications/communications'
+import type {
+  ApiAvailability,
+  ApiBookingLink,
+  ApiSentLink,
+  Availability,
+  BookingLink,
+  BookingLinkBody,
+  SentLink,
+} from './applications/events'
+import type { ApiMailbox, Mailbox, MailboxProvider } from './applications/mailbox'
 import type { ApiPublicOffer, PublicOffer } from './applications/offers'
 import type {
   ActivityItem,
@@ -55,11 +72,16 @@ import type {
   ApiTag,
   DisqualifyReason,
   Note,
+  NoteBody,
+  NoteList,
   PipelineStage,
   Tag,
 } from './applications/pipeline'
+import type { ApiParsedResume, ParsedResume } from './applications/resume'
+import type { ApiSignature, Signature, SignatureBody } from './applications/signatures'
 import type { ApiApplicationReceipt, ApiPublicJobData, ApiUploadTarget } from './careers/api-types'
 import type { ApplicationAnswers } from './careers/application'
+import type { ApplicationAttempt } from './careers/attempt'
 import type { CareersJob, CareersJobPage, CareersPage } from './careers/types'
 import type {
   ApiGate,
@@ -194,17 +216,49 @@ interface CursorMeta {
   meta?: { has_more?: boolean; next_cursor?: string }
 }
 
-/** The revision the client loaded, so the API can refuse to overwrite a newer one. */
+/** What a job write may answer with. The members and the gates carry no revision. */
+interface RevisedAnswer {
+  revision?: number
+  job_revision?: number
+  job?: { revision?: number }
+}
+
 /**
- * The header every job write carries. A caller that never loaded the job, such as an undo, has no
- * revision, so the job's current one is read; the write is then not checked against anything older.
+ * Sends a change to a job with the revision it is based on, so the API can refuse to overwrite a
+ * newer one, and keeps the revision it answers with (lib/jobs/revisions.ts). Every job write goes
+ * through here. A caller that never loaded the job, such as an undo, has no revision, so the job's
+ * current one is read; the write is then not checked against anything older.
  */
-const ifMatch = async (jobId: string, revision?: number): Promise<Record<string, string>> => {
-  const current =
-    revision ??
-    (await apiClient.get<ApiResponse<{ revision?: number }>>(ENDPOINTS.jobs.one(jobId))).data.data
-      .revision
-  return { 'If-Match': String(current ?? 0) }
+async function changeJob<T>(
+  jobId: string,
+  held: number | undefined,
+  send: (config: { headers: Record<string, string> }) => Promise<{ data: ApiResponse<T> }>,
+): Promise<T> {
+  const sent =
+    held === undefined
+      ? ((await apiClient.get<ApiResponse<{ revision?: number }>>(ENDPOINTS.jobs.one(jobId))).data
+          .data.revision ?? 0)
+      : currentRevision(jobId, held)
+  try {
+    const { data } = await send({ headers: { 'If-Match': String(sent) } })
+    const answer = data?.data as RevisedAnswer | null | undefined
+    recordRevision(jobId, sent, answer?.revision ?? answer?.job_revision ?? answer?.job?.revision)
+    return data?.data
+  } catch (error) {
+    if (getApiErrorDetails(error)?.current_revision !== undefined) forgetRevisions(jobId)
+    throw error
+  }
+}
+
+/** A note as the API takes it: only its text for now, and all of it where the server keeps the rest. */
+function noteFields(note: NoteBody) {
+  if (!note.full) return { body: note.body }
+  return {
+    body: note.body,
+    visibility: note.visibility,
+    mentions: note.mentions.map((item) => ({ user_id: item.userId, name: item.name })),
+    attachment_ids: note.attachmentIds,
+  }
 }
 
 const requests = {
@@ -327,55 +381,68 @@ const requests = {
 
   /**
    * Sends a candidate's answers. Each picked file is sent to its own one-time
-   * URL first, and its token stands in for the file in the application. The
-   * idempotency key keeps a retry from filing the application twice.
+   * URL first, and its token stands in for the file in the application. Passing
+   * the same `attempt` again makes a retry the same request (careers/attempt.ts).
    */
   submitApplication: async (
     job: CareersJob,
     answers: ApplicationAnswers,
+    declaration: { country?: string; privacyAcknowledged: boolean; consent: boolean },
     source?: string,
     market?: string,
-    declaration?: { country?: string; privacyAcknowledged?: boolean; consent?: boolean },
+    attempt: ApplicationAttempt = {},
   ): Promise<void> => {
-    const uploads: Record<string, string[]> = {}
-    for (const question of job.questions) {
-      const files = answers[question.key]
-      if (!Array.isArray(files) || !files.every((item): item is File => item instanceof File))
-        continue
-      const tokens: string[] = []
-      uploads[question.key] = tokens
-      for (const file of files) {
-        const { data } = await apiClient.post<ApiResponse<ApiUploadTarget>>(
-          ENDPOINTS.public.uploads(job.id),
-          toUploadBody(question, file),
-        )
-        const target = data.data
-        // Never send the file anywhere but where the API said.
-        if (!target.url) throw new Error('The upload target has no URL')
-        // The target is a pre-signed URL: it takes exactly the returned headers and no sign-in.
-        await sendRequest({
-          url: target.url,
-          method: target.method ?? 'PUT',
-          headers: target.headers,
-          body: file,
-        })
-        if (target.token) tokens.push(target.token)
+    const rest = { declaration, source, market }
+    let request = repeatOf(attempt, answers, rest)
+    if (!request) {
+      const uploads: Record<string, string[]> = {}
+      for (const question of job.questions) {
+        const files = answers[question.key]
+        if (!Array.isArray(files) || !files.every((item): item is File => item instanceof File))
+          continue
+        const tokens: string[] = []
+        uploads[question.key] = tokens
+        for (const file of files) {
+          const { data } = await apiClient.post<ApiResponse<ApiUploadTarget>>(
+            ENDPOINTS.public.uploads(job.id),
+            toUploadBody(question, file),
+          )
+          const target = data.data
+          // Never send the file anywhere but where the API said.
+          if (!target.url) throw new Error('The upload target has no URL')
+          // The target is a pre-signed URL: it takes exactly the returned headers and no sign-in.
+          await sendRequest({
+            url: target.url,
+            method: target.method ?? 'PUT',
+            headers: target.headers,
+            body: file,
+            timeout: timeoutFor(file),
+          })
+          if (target.token) tokens.push(target.token)
+        }
       }
-    }
-    await apiClient.post<ApiResponse<ApiApplicationReceipt>>(
-      ENDPOINTS.public.applications(job.id),
-      toApplicationBody({
+      const body = toApplicationBody({
         questions: job.questions,
         answers,
         uploads,
         markets: job.markets ?? [],
         market,
-        consentRequired: job.consentRequired ?? false,
         source,
         ...declaration,
-      }),
-      { headers: { 'Idempotency-Key': crypto.randomUUID() } },
-    )
+      })
+      request = newRequest(attempt, answers, rest, body)
+    }
+    try {
+      await apiClient.post<ApiResponse<ApiApplicationReceipt>>(
+        ENDPOINTS.public.applications(job.id),
+        request.body,
+        { headers: { 'Idempotency-Key': request.key } },
+      )
+    } catch (error) {
+      // Refused for what it held, which can be a file ("upload it again"): send the files afresh.
+      if (apiStatus(error) === 400) attempt.last = undefined
+      throw error
+    }
   },
 
   /** One page of a job's applications, newest first, with the job's counts per status. */
@@ -507,6 +574,7 @@ const requests = {
     jobId: string,
     appId: string,
     file: File,
+    options: { onUploadProgress?: (percent: number) => void; signal?: AbortSignal } = {},
   ): Promise<Attachment> => {
     const form = new FormData()
     form.append('file', file)
@@ -514,6 +582,7 @@ const requests = {
       ENDPOINTS.jobs.applicationAttachments(jobId, appId),
       // Sent as a form: the browser writes its type, with the boundary.
       form,
+      options,
     )
     return toAttachment(data.data)
   },
@@ -533,10 +602,7 @@ const requests = {
     return (data.data ?? []).map(toEmailTemplate)
   },
 
-  saveEmailTemplate: async (
-    id: string | null,
-    body: { name: string; subject: string; body: string },
-  ): Promise<EmailTemplate> => {
+  saveEmailTemplate: async (id: string | null, body: EmailTemplateBody): Promise<EmailTemplate> => {
     const { data } = id
       ? await apiClient.put<ApiResponse<ApiEmailTemplate>>(ENDPOINTS.hiring.emailTemplate(id), body)
       : await apiClient.post<ApiResponse<ApiEmailTemplate>>(ENDPOINTS.hiring.emailTemplates(), body)
@@ -547,11 +613,71 @@ const requests = {
     await apiClient.delete(ENDPOINTS.hiring.emailTemplate(id))
   },
 
+  /**
+   * Not in the API yet, down to restoreSignature: the person's own email
+   * signatures. Null where the API has none (staging answers 404).
+   */
+  getSignatures: async (): Promise<Signature[] | null> => {
+    try {
+      const { data } = await apiClient.get<ApiResponse<ApiSignature[]>>(
+        ENDPOINTS.hiring.signatures(),
+      )
+      return (data.data ?? []).map(toSignature)
+    } catch (error) {
+      if (apiStatus(error) === 404) return null
+      throw error
+    }
+  },
+
+  saveSignature: async (id: string | null, body: SignatureBody): Promise<Signature> => {
+    const { data } = id
+      ? await apiClient.patch<ApiResponse<ApiSignature>>(ENDPOINTS.hiring.signature(id), body)
+      : await apiClient.post<ApiResponse<ApiSignature>>(ENDPOINTS.hiring.signatures(), body)
+    return toSignature(data.data)
+  },
+
+  deleteSignature: async (id: string): Promise<void> => {
+    await apiClient.delete(ENDPOINTS.hiring.signature(id))
+  },
+
+  restoreSignature: async (id: string): Promise<void> => {
+    await apiClient.post(ENDPOINTS.hiring.signatureRestore(id), {})
+  },
+
   getEmailSettings: async (): Promise<{ replyTo: string }> => {
     const { data } = await apiClient.get<ApiResponse<{ reply_to?: string }>>(
       ENDPOINTS.hiring.emailSettings(),
     )
     return { replyTo: data.data.reply_to ?? '' }
+  },
+
+  /**
+   * The person's connected mailbox, or null where the API has no mailboxes yet
+   * (staging answers 404), so nothing waits for a connection there.
+   */
+  getMailbox: async (): Promise<Mailbox | null> => {
+    try {
+      const { data } = await apiClient.get<ApiResponse<ApiMailbox>>(ENDPOINTS.hiring.mailbox())
+      return toMailbox(data.data)
+    } catch (error) {
+      if (apiStatus(error) === 404) return null
+      throw error
+    }
+  },
+
+  /**
+   * Not in the API yet. The mock answers at once; the real flow is expected to
+   * go through Google's or Microsoft's consent screen first.
+   */
+  connectMailbox: async (provider: MailboxProvider): Promise<Mailbox> => {
+    const { data } = await apiClient.post<ApiResponse<ApiMailbox>>(ENDPOINTS.hiring.mailbox(), {
+      provider,
+    })
+    return toMailbox(data.data)
+  },
+
+  disconnectMailbox: async (): Promise<void> => {
+    await apiClient.delete(ENDPOINTS.hiring.mailbox())
   },
 
   setEmailSettings: async (replyTo: string): Promise<{ replyTo: string }> => {
@@ -560,6 +686,22 @@ const requests = {
       { reply_to: replyTo },
     )
     return { replyTo: data.data.reply_to ?? '' }
+  },
+
+  /**
+   * Not in the API yet: the resume as the server reads it. Null where there's
+   * none (staging answers 404), so the panel says there's no parsed version.
+   */
+  getParsedResume: async (jobId: string, appId: string): Promise<ParsedResume | null> => {
+    try {
+      const { data } = await apiClient.get<ApiResponse<ApiParsedResume>>(
+        ENDPOINTS.jobs.applicationParsedResume(jobId, appId),
+      )
+      return data.data ? toParsedResume(data.data) : null
+    } catch (error) {
+      if (apiStatus(error) === 404) return null
+      throw error
+    }
   },
 
   getApplicationInterviews: async (jobId: string, appId: string): Promise<Interview[]> => {
@@ -608,6 +750,96 @@ const requests = {
       body ?? {},
     )
     return toInterview(data.data)
+  },
+
+  /** Not in the API yet: brings a cancelled event back, or reminds everyone about one. */
+  followUpInterview: async (
+    jobId: string,
+    appId: string,
+    interviewId: string,
+    action: 'restore' | 'remind',
+  ): Promise<void> => {
+    await apiClient.post(
+      `${ENDPOINTS.jobs.applicationInterview(jobId, appId, interviewId)}/${action}`,
+      {},
+    )
+  },
+
+  /**
+   * Not in the API yet, down to saveAvailability: booking links and hours
+   * (lib/applications/events.ts). Null where the API has none (staging answers
+   * 404), so nothing offers to send one there.
+   */
+  getSentLinks: async (jobId: string, appId: string): Promise<SentLink[] | null> => {
+    try {
+      const { data } = await apiClient.get<ApiResponse<ApiSentLink[]>>(
+        ENDPOINTS.jobs.applicationBookingLinks(jobId, appId),
+      )
+      return (data.data ?? []).map(toSentLink)
+    } catch (error) {
+      if (apiStatus(error) === 404) return null
+      throw error
+    }
+  },
+
+  /** Records a link as sent to a candidate; the email that carries it goes on its own. */
+  addSentLink: async (jobId: string, appId: string, linkId: string): Promise<SentLink> => {
+    const { data } = await apiClient.post<ApiResponse<ApiSentLink>>(
+      ENDPOINTS.jobs.applicationBookingLinks(jobId, appId),
+      { link_id: linkId },
+    )
+    return toSentLink(data.data)
+  },
+
+  changeSentLink: async (
+    jobId: string,
+    appId: string,
+    sentId: string,
+    action: 'cancel' | 'restore' | 'remind',
+    note?: string,
+  ): Promise<void> => {
+    await apiClient.post(
+      `${ENDPOINTS.jobs.applicationBookingLink(jobId, appId, sentId)}/${action}`,
+      { note },
+    )
+  },
+
+  getBookingLinks: async (): Promise<BookingLink[]> => {
+    const { data } = await apiClient.get<ApiResponse<ApiBookingLink[]>>(
+      ENDPOINTS.hiring.bookingLinks(),
+    )
+    return (data.data ?? []).map(toBookingLink)
+  },
+
+  createBookingLink: async (body: BookingLinkBody): Promise<BookingLink> => {
+    const { data } = await apiClient.post<ApiResponse<ApiBookingLink>>(
+      ENDPOINTS.hiring.bookingLinks(),
+      body,
+    )
+    return toBookingLink(data.data)
+  },
+
+  updateBookingLink: async (id: string, body: BookingLinkBody): Promise<BookingLink> => {
+    const { data } = await apiClient.patch<ApiResponse<ApiBookingLink>>(
+      ENDPOINTS.hiring.bookingLink(id),
+      body,
+    )
+    return toBookingLink(data.data)
+  },
+
+  getAvailability: async (): Promise<Availability | null> => {
+    const { data } = await apiClient.get<ApiResponse<ApiAvailability | null>>(
+      ENDPOINTS.hiring.availability(),
+    )
+    return toAvailability(data.data)
+  },
+
+  saveAvailability: async (availability: Availability): Promise<Availability | null> => {
+    const { data } = await apiClient.put<ApiResponse<ApiAvailability>>(
+      ENDPOINTS.hiring.availability(),
+      availability,
+    )
+    return toAvailability(data.data)
   },
 
   getApplicationOffers: async (jobId: string, appId: string): Promise<Offer[]> => {
@@ -798,17 +1030,17 @@ const requests = {
     }))
   },
 
-  getApplicationNotes: async (jobId: string, appId: string): Promise<Note[]> => {
-    const { data } = await apiClient.get<ApiResponse<ApiNote[]>>(
+  getApplicationNotes: async (jobId: string, appId: string): Promise<NoteList> => {
+    const { data } = await apiClient.get<ApiResponse<ApiNote[]> & { meta?: { full?: boolean } }>(
       ENDPOINTS.jobs.applicationNotes(jobId, appId),
     )
-    return (data.data ?? []).map(toNote)
+    return { notes: (data.data ?? []).map(toNote), full: data.meta?.full === true }
   },
 
-  addApplicationNote: async (jobId: string, appId: string, body: string): Promise<Note> => {
+  addApplicationNote: async (jobId: string, appId: string, note: NoteBody): Promise<Note> => {
     const { data } = await apiClient.post<ApiResponse<ApiNote>>(
       ENDPOINTS.jobs.applicationNotes(jobId, appId),
-      { body },
+      noteFields(note),
     )
     return toNote(data.data)
   },
@@ -817,13 +1049,39 @@ const requests = {
     jobId: string,
     appId: string,
     noteId: string,
-    body: string,
+    note: NoteBody,
   ): Promise<Note> => {
     const { data } = await apiClient.patch<ApiResponse<ApiNote>>(
       ENDPOINTS.jobs.applicationNote(jobId, appId, noteId),
-      { body },
+      noteFields(note),
     )
     return toNote(data.data)
+  },
+
+  /** Not in the API yet, down to getNoteFileLink: Undo after a delete, what was seen, and files. */
+  restoreApplicationNote: async (jobId: string, appId: string, noteId: string): Promise<void> => {
+    await apiClient.post(ENDPOINTS.jobs.applicationNoteRestore(jobId, appId, noteId), {})
+  },
+
+  readApplicationNotes: async (jobId: string, appId: string): Promise<void> => {
+    await apiClient.post(ENDPOINTS.jobs.applicationNotesRead(jobId, appId), {})
+  },
+
+  uploadNoteFile: async (jobId: string, appId: string, file: File): Promise<Attachment> => {
+    const form = new FormData()
+    form.append('file', file)
+    const { data } = await apiClient.post<ApiResponse<ApiAttachment>>(
+      ENDPOINTS.jobs.applicationNoteFiles(jobId, appId),
+      form,
+    )
+    return toAttachment(data.data)
+  },
+
+  getNoteFileLink: async (jobId: string, appId: string, fileId: string): Promise<ApiFileLink> => {
+    const { data } = await apiClient.get<ApiResponse<ApiFileLink>>(
+      ENDPOINTS.jobs.applicationNoteFile(jobId, appId, fileId),
+    )
+    return data.data
   },
 
   deleteApplicationNote: async (jobId: string, appId: string, noteId: string): Promise<void> => {
@@ -896,12 +1154,10 @@ const requests = {
     confirmed: boolean,
     revision?: number,
   ): Promise<ApiGate[]> => {
-    const { data } = await apiClient.put<ApiResponse<ApiGate[]>>(
-      ENDPOINTS.jobs.complianceGate(jobId, gateId),
-      { confirmed },
-      { headers: await ifMatch(jobId, revision) },
+    const gates = await changeJob<ApiGate[]>(jobId, revision, (config) =>
+      apiClient.put(ENDPOINTS.jobs.complianceGate(jobId, gateId), { confirmed }, config),
     )
-    return data.data ?? []
+    return gates ?? []
   },
 
   /** The job's screening rules. A rule flags a candidate for a person to review; it never rejects. */
@@ -918,12 +1174,9 @@ const requests = {
     body: ApiRulesBody,
     revision?: number,
   ): Promise<ApiRulesView> => {
-    const { data } = await apiClient.put<ApiResponse<ApiRulesView>>(
-      ENDPOINTS.jobs.disqualificationRules(jobId),
-      body,
-      { headers: await ifMatch(jobId, revision) },
+    return changeJob<ApiRulesView>(jobId, revision, (config) =>
+      apiClient.put(ENDPOINTS.jobs.disqualificationRules(jobId), body, config),
     )
-    return data.data
   },
 
   /** Replaces the places the job is open to. Returns the job, carrying the market warnings. */
@@ -932,12 +1185,9 @@ const requests = {
     body: ApiMarketsBody,
     revision?: number,
   ): Promise<ApiJobView> => {
-    const { data } = await apiClient.put<ApiResponse<ApiJobView>>(
-      ENDPOINTS.jobs.markets(jobId),
-      body,
-      { headers: await ifMatch(jobId, revision) },
+    return changeJob<ApiJobView>(jobId, revision, (config) =>
+      apiClient.put(ENDPOINTS.jobs.markets(jobId), body, config),
     )
-    return data.data
   },
 
   /** The public link and the share links of a published job. */
@@ -1126,9 +1376,13 @@ const requests = {
 
   /** A single-job status change: pause, resume, close, reopen, archive, to-draft or publish. */
   transitionJob: async (id: string, action: string, revision?: number): Promise<void> => {
-    await apiClient.post(ENDPOINTS.jobs.transition(id, action), undefined, {
-      headers: await ifMatch(id, revision),
-    })
+    await changeJob(id, revision, (config) =>
+      apiClient.post<ApiResponse<unknown>>(
+        ENDPOINTS.jobs.transition(id, action),
+        undefined,
+        config,
+      ),
+    )
   },
 
   /** Pause, resume, close, reopen, archive or move to draft for up to 100 jobs; not all-or-nothing. */
@@ -1163,16 +1417,19 @@ const requests = {
     members: { userId: string; role: JobMemberRole }[],
     revision?: number,
   ): Promise<void> => {
-    await apiClient.put(
-      ENDPOINTS.jobs.members(id),
-      { members: members.map((member) => ({ user_id: member.userId, role: member.role })) },
-      { headers: await ifMatch(id, revision) },
+    const body = {
+      members: members.map((member) => ({ user_id: member.userId, role: member.role })),
+    }
+    await changeJob(id, revision, (config) =>
+      apiClient.put<ApiResponse<unknown>>(ENDPOINTS.jobs.members(id), body, config),
     )
   },
 
   /** Only drafts can be deleted; the API answers 409 for anything else. */
   deleteJob: async (id: string, revision?: number): Promise<void> => {
-    await apiClient.delete(ENDPOINTS.jobs.one(id), { headers: await ifMatch(id, revision) })
+    await changeJob(id, revision, (config) =>
+      apiClient.delete<ApiResponse<unknown>>(ENDPOINTS.jobs.one(id), config),
+    )
   },
 
   /** The compliance check for a job: what would stop it publishing, and what to look at. Writes nothing. */
@@ -1185,12 +1442,10 @@ const requests = {
 
   /** Publishes the job. The API refuses a blocked job with 422 and every issue in the error. */
   publishJob: async (id: string, revision?: number): Promise<ApiPublishResult> => {
-    const { data } = await apiClient.post<ApiResponse<ApiPublishResult>>(
-      ENDPOINTS.jobs.publish(id),
-      undefined,
-      { headers: await ifMatch(id, revision) },
+    const result = await changeJob<ApiPublishResult>(id, revision, (config) =>
+      apiClient.post(ENDPOINTS.jobs.publish(id), undefined, config),
     )
-    return data.data ?? {}
+    return result ?? {}
   },
 
   getJob: async (id: string): Promise<ApiJobView> => {
@@ -1206,10 +1461,9 @@ const requests = {
 
   /** Saves whichever fields are sent; nothing is required of a draft. */
   updateJob: async (id: string, body: ApiJobBody, revision?: number): Promise<ApiJobView> => {
-    const { data } = await apiClient.patch<ApiResponse<ApiJobView>>(ENDPOINTS.jobs.one(id), body, {
-      headers: await ifMatch(id, revision),
-    })
-    return data.data
+    return changeJob<ApiJobView>(id, revision, (config) =>
+      apiClient.patch(ENDPOINTS.jobs.one(id), body, config),
+    )
   },
 
   /** Saves the details step as finished, which is when the API checks it is complete. */
@@ -1218,20 +1472,19 @@ const requests = {
     body: ApiJobBody,
     revision?: number,
   ): Promise<ApiJobView> => {
-    const { data } = await apiClient.put<ApiResponse<ApiJobView>>(
-      ENDPOINTS.jobs.details(id),
-      body,
-      { headers: await ifMatch(id, revision) },
+    return changeJob<ApiJobView>(id, revision, (config) =>
+      apiClient.put(ENDPOINTS.jobs.details(id), body, config),
     )
-    return data.data
   },
 
   /** An empty date clears it; a past date is refused. */
   setJobClosingDate: async (id: string, closingDate: string, revision?: number): Promise<void> => {
-    await apiClient.patch(
-      ENDPOINTS.jobs.one(id),
-      { closing_date: closingDate },
-      { headers: await ifMatch(id, revision) },
+    await changeJob(id, revision, (config) =>
+      apiClient.patch<ApiResponse<unknown>>(
+        ENDPOINTS.jobs.one(id),
+        { closing_date: closingDate },
+        config,
+      ),
     )
   },
 
@@ -1291,12 +1544,9 @@ const requests = {
     body: ApiApplicationFormBody,
     revision?: number,
   ): Promise<ApiApplicationForm> => {
-    const { data } = await apiClient.put<ApiResponse<ApiApplicationForm>>(
-      ENDPOINTS.jobs.applicationForm(id),
-      body,
-      { headers: await ifMatch(id, revision) },
+    return changeJob<ApiApplicationForm>(id, revision, (config) =>
+      apiClient.put(ENDPOINTS.jobs.applicationForm(id), body, config),
     )
-    return data.data
   },
 
   /** A company template made from an existing job. */

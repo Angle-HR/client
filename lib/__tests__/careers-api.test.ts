@@ -79,14 +79,15 @@ describe('toApplicationBody', () => {
       answers: { q1: 'hello', c: ['Two'], n: '' },
       uploads: {},
       markets: ['UK'],
-      consentRequired: false,
+      privacyAcknowledged: true,
+      consent: false,
       source: 'linkedin',
     })
     expect(body).toEqual({
       answers: { q1: 'hello', c: ['o2'] },
       candidate_country: 'GB',
       privacy_notice_acknowledged: true,
-      consent: undefined,
+      consent: false,
       source: 'linkedin',
     })
   })
@@ -97,13 +98,20 @@ describe('toApplicationBody', () => {
       answers: { p: '+44 (7700) 900-123' },
       uploads: {},
       markets: ['UK'],
-      consentRequired: false,
+      privacyAcknowledged: true,
+      consent: false,
     })
     expect(body.answers).toEqual({ p: '+447700900123' })
   })
 
   it('sends the candidate country as an ISO code, the picked market when the job has several', () => {
-    const base = { questions: [], answers: {}, uploads: {}, consentRequired: false }
+    const base = {
+      questions: [],
+      answers: {},
+      uploads: {},
+      privacyAcknowledged: true,
+      consent: false,
+    }
     expect(
       toApplicationBody({ ...base, markets: ['UK', 'US'], market: 'UK' }).candidate_country,
     ).toBe('GB')
@@ -112,14 +120,15 @@ describe('toApplicationBody', () => {
     ).toBe('US')
   })
 
-  it('swaps files for upload tokens and asks for consent when required', () => {
+  it('swaps files for upload tokens', () => {
     const file = new File(['x'], 'cv.pdf', { type: 'application/pdf' })
     const body = toApplicationBody({
       questions: [question({ key: 'cv', id: 'cv', type: 'file_upload' })],
       answers: { cv: [file] },
       uploads: { cv: ['tok'] },
       markets: ['GB', 'US'],
-      consentRequired: true,
+      privacyAcknowledged: true,
+      consent: true,
     })
     expect(body.answers).toEqual({ cv: 'tok' })
     expect(body.consent).toBe(true)
@@ -128,7 +137,14 @@ describe('toApplicationBody', () => {
 })
 
 describe('toApplicationBody declaration', () => {
-  const base = { questions: [], answers: {}, uploads: {}, markets: ['UK'], consentRequired: false }
+  const base = {
+    questions: [],
+    answers: {},
+    uploads: {},
+    markets: ['UK'],
+    privacyAcknowledged: true,
+    consent: false,
+  }
 
   it('sends the picked country, the acknowledgement and an explicit consent', () => {
     const body = toApplicationBody({
@@ -143,6 +159,15 @@ describe('toApplicationBody declaration', () => {
       privacy_notice_acknowledged: true,
       consent: false,
       source: 'direct',
+    })
+  })
+
+  it('sends an unticked box as false, never assuming agreement', () => {
+    expect(
+      toApplicationBody({ ...base, privacyAcknowledged: false, consent: false }),
+    ).toMatchObject({
+      privacy_notice_acknowledged: false,
+      consent: false,
     })
   })
 

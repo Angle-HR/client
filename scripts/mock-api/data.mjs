@@ -78,17 +78,24 @@ export const hiringMe = {
   user_id: ME_ID,
   company_name: 'Northwind Studio',
   company_address: '1 Example Street, London, EC1A 1AA',
-  roles: ['owner'],
+  // The demo user is the Founder (Tier 1). The names are the API's, as the
+  // client reads them (job.edit.published shows Change closing date,
+  // job.manage_any lets them act on any job's candidates and tags); the rest
+  // come from the team's 7 Oct answers. Preview the other tiers in the client
+  // with ?permissions=tier2 or tier3 on the jobs page.
+  roles: ['founder'],
   permissions: [
-    'jobs.view',
-    'jobs.create',
-    'jobs.edit',
-    'jobs.publish',
-    'jobs.delete',
-    'applications.view',
-    'applications.manage',
-    'people.manage',
-    'settings.manage',
+    'job.view.all',
+    'job.create',
+    'job.edit.published',
+    'job.publish.external',
+    'job.status.change',
+    'job.archive',
+    'job.export',
+    'job.manage_any',
+    'member.invite',
+    'member.role.assign',
+    'member.remove',
   ],
 }
 
@@ -146,6 +153,20 @@ export const jobs = [
     updated_at: days(2),
     published_at: days(28),
     closing_date: ahead(14),
+    // The keywords the Parsed resume matches skills against.
+    skills: [
+      'User research',
+      'Prototyping',
+      'Usability testing',
+      'Wireframing',
+      'Figma',
+      'Accessibility',
+      'Design systems',
+      'Interaction design',
+      'Visual design',
+      'Workshops',
+      'Presenting',
+    ].map((name) => ({ name })),
   }),
   job(2, {
     title: 'Frontend Engineer',
@@ -216,29 +237,88 @@ export const jobs = [
   }),
 ]
 
+// After Figma's templates list (8914:462970): three pinned, five others, most
+// of them the demo user's, one pinned one Alice's, so deleting it is refused.
+const template = (id, name, createdBy, pinned, useCount, usedDaysAgo, department, type) => ({
+  id,
+  name,
+  kind: 'job_details',
+  created_by: createdBy,
+  pinned,
+  use_count: useCount,
+  last_used_at: days(usedDaysAgo),
+  updated_at: days(usedDaysAgo + 5),
+  payload: { department_id: department, employment_type: type, workplace_type: 'hybrid' },
+})
+
+/**
+ * The questions a job's application form starts with, as `GET
+ * /jobs/{id}/application-form` sends them: the same rows as
+ * `defaultApplicationForm()` in lib/jobs/application-form.ts (a test keeps the
+ * two the same).
+ */
+export function defaultFormQuestions() {
+  const rows = [
+    [
+      'autofill-resume',
+      'personal_information',
+      'autofill_resume',
+      'Autofill with resume',
+      { system_key: 'autofill_resume' },
+    ],
+    [
+      'full-name',
+      'personal_information',
+      'short_text',
+      'Full name',
+      { required: true, locked: true, system_key: 'full_name' },
+    ],
+    [
+      'email-address',
+      'personal_information',
+      'email',
+      'Email address',
+      { required: true, locked: true, system_key: 'email' },
+    ],
+    ['location', 'personal_information', 'short_text', 'Location'],
+    ['cv-resume', 'profile', 'file_upload', 'CV / Resume'],
+    ['socials', 'profile', 'link', 'Socials - LinkedIn / Twitter'],
+    ['portfolio', 'profile', 'link', 'Portfolio Link / Github'],
+    ['right-to-work', 'eligibility', 'single_choice', 'Right to work'],
+    ['notice-period', 'eligibility', 'short_text', "What's your notice period?"],
+    ['salary-expectations', 'eligibility', 'number', 'What are your salary expectations?'],
+    [
+      'screening-expectations',
+      'screening',
+      'long_text',
+      'Describe a situation where you had to manage expectations fr...',
+    ],
+  ]
+  return rows.map(([key, section, type, label, extra = {}], position) => ({
+    id: `q-${key}`,
+    section,
+    position,
+    type,
+    label,
+    description: '',
+    required: false,
+    locked: false,
+    system_key: null,
+    config: {},
+    ...extra,
+  }))
+}
+
 export const templates = [
-  {
-    id: 't-design',
-    name: 'Design role (UK)',
-    kind: 'job_details',
-    created_by: ME_ID,
-    pinned: true,
-    use_count: 4,
-    last_used_at: days(3),
-    updated_at: days(10),
-    payload: { department_id: 'd-design', employment_type: 'full_time', workplace_type: 'hybrid' },
-  },
-  {
-    id: 't-eng',
-    name: 'Remote engineer',
-    kind: 'job_details',
-    created_by: 'u-bob',
-    pinned: false,
-    use_count: 2,
-    last_used_at: days(20),
-    updated_at: days(25),
-    payload: { department_id: 'd-eng', employment_type: 'full_time', workplace_type: 'remote' },
-  },
+  template('t-marketing', 'Marketing Specialist', 'u-alice', true, 27, 2, 'd-design', 'part_time'),
+  template('t-design', 'Design role (UK)', ME_ID, true, 4, 3, 'd-design', 'full_time'),
+  template('t-analyst', 'Data Analyst', ME_ID, true, 29, 9, 'd-design', 'part_time'),
+  template('t-frontend', 'Frontend Developer', ME_ID, false, 5, 12, 'd-eng', 'full_time'),
+  template('t-eng', 'Remote engineer', 'u-bob', false, 2, 20, 'd-eng', 'full_time'),
+  template('t-content', 'Content Strategist', ME_ID, false, 4, 40, 'd-design', 'part_time'),
+  template('t-software', 'Software Engineer', ME_ID, false, 7, 95, 'd-eng', 'full_time'),
+  template('t-seo', 'SEO Specialist', 'u-diana', false, 4, 140, 'd-design', 'part_time'),
+  template('t-graphic', 'Graphic Designer', ME_ID, false, 3, 220, 'd-design', 'contract'),
 ]
 
 const opt = (value, label) => ({ value, label })
@@ -346,3 +426,60 @@ export const applicantSettings = {
 
 /** Demo candidates per job id (applications.mjs). */
 export const applications = makeApplications(jobs, stages, tags)
+
+/**
+ * The company's email templates: the composer's four chips and its Templates
+ * menu (Figma: Email and templates, 10670:730604). Bodies are Figma's, with
+ * the API's `{{placeholders}}`.
+ */
+export const emailTemplates = [
+  {
+    id: 'et-interview-invite',
+    name: 'Interview invite',
+    subject: 'Interview Invitation',
+    body: 'Hi {{first_name}},\n\nThanks for applying for the {{job_title}}.\nWe’d like to invite you to an interview with {{interviewer_name}}.\nIt’ll take about {{duration}}.\n\nPlease pick a time that works for you: {{booking_link}}\nIf none of the slots suit, just reply and we’ll find another time.\n\nBest,\n{{sender_name}}\n{{sender_title}}',
+    updated_at: days(3),
+    stages: ['interview'],
+    visibility: 'everyone',
+  },
+  {
+    id: 'et-next-steps',
+    name: 'Next steps',
+    subject: 'Next steps for the {{job_title}} role',
+    body: 'Hi {{first_name}},\n\nThanks again for your time during the interview process. We’ve really enjoyed getting to know you, and we’d like to move forward with references for the {{job_title}} role at {{company_name}}.\n\nCould you share contact details for two professional referees? Ideally at least one should be a recent manager.\n\nIf you have any questions, just reply to this email.\n\nBest,\n{{sender_name}}\n{{sender_title}}',
+    updated_at: days(9),
+    stages: ['shortlisted', 'interview'],
+    visibility: 'everyone',
+  },
+  {
+    id: 'et-disqualification',
+    name: 'Disqualification',
+    subject: 'Update on your {{job_title}} application',
+    body: 'Hi {{first_name}},\n\nThanks for applying for the {{job_title}}.\n\nAfter careful consideration, we’ve decided not to move forward with your application. This was a difficult decision, and it doesn’t reflect your potential.\nWe’d love to stay in touch. You can find future openings on our careers page: {{careers_page}}\n\nBest,\n{{sender_name}}\n{{sender_title}}',
+    updated_at: days(14),
+    stages: ['disqualified'],
+    visibility: 'everyone',
+  },
+  {
+    id: 'et-offer',
+    name: 'Offer',
+    subject: 'Your offer for the {{job_title}} role',
+    body: 'Hi {{first_name}},\n\nWe’re delighted to offer you the {{job_title}} role at {{company_name}}. Your offer letter is attached.\n\nBest,\n{{sender_name}}\n{{sender_title}}',
+    updated_at: days(21),
+    stages: ['offer'],
+    visibility: 'me',
+  },
+]
+
+export const emailSettings = { reply_to: 'hiring@northwind.example.test' }
+
+/**
+ * Not in the API yet: the person's own Google or Microsoft mailbox and
+ * calendar (Figma: Connect email and calendar, 11311:249555). Empty until they
+ * connect one.
+ */
+export const mailbox = { provider: '', email: '', mail: false, calendar: false }
+
+/** Not in the API yet: booking links and hours (Figma: Communications/Events, 12289:338106). */
+export const bookingLinks = []
+export const availability = null

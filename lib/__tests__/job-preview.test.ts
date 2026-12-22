@@ -8,6 +8,14 @@ import { parsePreviewStash, previewHref, previewPageFrom } from '@/lib/jobs/job-
 const company = { name: 'Revolut' }
 
 describe('previewPageFrom', () => {
+  it('asks for consent only when the lawful basis is consent', () => {
+    const required = (lawfulBasis: 'consent' | 'contract') =>
+      previewPageFrom({ ...EMPTY_DRAFT, lawfulBasis }, defaultApplicationForm(), company).job
+        .consentRequired
+    expect(required('consent')).toBe(true)
+    expect(required('contract')).toBe(false)
+  })
+
   it('fills the careers page from the flow', () => {
     const form = defaultApplicationForm()
     const page = previewPageFrom(

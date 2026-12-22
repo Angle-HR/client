@@ -57,17 +57,42 @@ const EMAILS = [
 
 const SKILLS = [
   'Research',
+  'User research',
   'Prototyping',
+  'Usability testing',
+  'Wireframing',
   'Stakeholder management',
   'Figma',
   'Writing',
   'Data analysis',
   'Workshops',
   'Accessibility',
+  'Design systems',
   'SQL',
   'Planning',
   'Presenting',
   'Mentoring',
+]
+
+const EARLIER_ROLES = [
+  'Junior designer',
+  'Research assistant',
+  'Product associate',
+  'Graduate analyst',
+  'Operations assistant',
+]
+const EARLIER_COMPANIES = ['Example Company', 'Contoso Labs', 'Tailspin Studio', 'Litware']
+const GRADES = ['First-class honours', 'Upper second-class (2:1)', 'Grade: 4.5/5', 'Distinction']
+const LANGUAGES = ['French', 'Spanish', 'German', 'Polish', 'Portuguese', 'Hindi', 'Yoruba']
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+const CURRENT_BULLETS = [
+  'Leads projects from first research to release, with a small cross-functional team.',
+  'Improved a key onboarding flow; completion rose from 54% to 81%.',
+  'Mentors two junior colleagues and runs the monthly team critique.',
+]
+const EARLIER_BULLETS = [
+  'Worked across three product teams on everyday tools for small businesses.',
+  'Ran interviews and usability tests with customers every month.',
 ]
 
 const SCHOOLS = [
@@ -103,8 +128,14 @@ function makeCandidateDetail({ app, rng, people, meId, stageName, stageKey }) {
       mine: author.user_id === meId,
       created_at: at,
       updated_at: at,
+      visibility: 'everyone',
+      mentions: [],
+      attachments: [],
+      unread: false,
     }
-  })
+  }).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
+  // The newest is new to you, when someone else wrote it.
+  if (notes[0] && !notes[0].mine) notes[0].unread = true
 
   const past = !['applied'].includes(stageKey)
   const sender = pick(rng, people)
@@ -161,6 +192,27 @@ function makeCandidateDetail({ app, rng, people, meId, stageName, stageKey }) {
       status: upcoming ? 'scheduled' : 'completed',
       created_by: sender.user_id,
     })
+    // Not in the API yet: titles, types and everyone's replies (lib/applications/events.ts).
+    for (const event of interviews) {
+      const asked = event.interviewer_ids.filter((id) => id !== event.created_by)
+      event.type = event.kind === 'phone' ? 'phone' : 'interview'
+      event.provider = 'google_meet'
+      event.title = `${event.kind === 'phone' ? 'Recruiter call' : 'Interview'} with ${app.name}`
+      const person = (id, role, reply) => {
+        const found = people.find((p) => p.user_id === id)
+        return { user_id: id, name: found.name, email: found.email, role, reply }
+      }
+      event.attendees = [
+        person(event.created_by, 'organizer', 'accepted'),
+        {
+          name: app.name,
+          email: app.email,
+          role: 'candidate',
+          reply: upcoming && rng() < 0.4 ? 'awaiting' : 'accepted',
+        },
+        ...asked.map((id) => person(id, 'member', 'accepted')),
+      ]
+    }
   }
 
   // The timeline, newest first, as the server sends it.
@@ -223,7 +275,12 @@ function makeCandidateDetail({ app, rng, people, meId, stageName, stageKey }) {
     value: pick(rng, question.answers),
   }))
 
-  const skills = SKILLS.filter(() => rng() < 0.4).slice(0, 6)
+  const skills = SKILLS.filter(() => rng() < 0.5).slice(0, 11)
+  const school = pick(rng, SCHOOLS)
+  const startMonth = Math.floor(rng() * 12)
+  const earlier = { title: pick(rng, EARLIER_ROLES), company: pick(rng, EARLIER_COMPANIES) }
+  const grade = pick(rng, GRADES)
+  const languages = ['English', ...(rng() < 0.5 ? [pick(rng, LANGUAGES)] : [])]
   return {
     screening,
     notes,
@@ -231,9 +288,13 @@ function makeCandidateDetail({ app, rng, people, meId, stageName, stageKey }) {
     interviews,
     activity,
     cv: {
-      school: pick(rng, SCHOOLS),
+      school,
       skills: skills.length ? skills : ['Research', 'Writing', 'Planning'],
       started: 2026 - 1 - Math.floor(rng() * 4),
+      startMonth,
+      earlier,
+      grade,
+      languages,
     },
   }
 }
@@ -279,25 +340,19 @@ function makeResumePdf({ name, email, phone, place, role, company, years, cv }) 
 
   text('Experience', { size: 11, bold: true })
   y -= 18
+  const month = MONTHS[cv.startMonth]
   text(`${role}, ${company}`, { bold: true })
-  text(`${cv.started} to now`, { grey: true, x: 440 })
+  text(`${month} ${cv.started} to now`, { grey: true, x: 440 })
   y -= 15
-  for (const bullet of [
-    'Leads projects from first research to release, with a small cross-functional team.',
-    'Improved a key onboarding flow; completion rose from 54% to 81%.',
-    'Mentors two junior colleagues and runs the monthly team critique.',
-  ]) {
+  for (const bullet of CURRENT_BULLETS) {
     text(`-  ${bullet}`)
     y -= 14
   }
   y -= 10
-  text(`Earlier role, Example Company`, { bold: true })
-  text(`${cv.started - 3} to ${cv.started}`, { grey: true, x: 440 })
+  text(`${cv.earlier.title}, ${cv.earlier.company}`, { bold: true })
+  text(`${month} ${cv.started - 3} to ${month} ${cv.started}`, { grey: true, x: 440 })
   y -= 15
-  for (const bullet of [
-    'Worked across three product teams on everyday tools for small businesses.',
-    'Ran interviews and usability tests with customers every month.',
-  ]) {
+  for (const bullet of EARLIER_BULLETS) {
     text(`-  ${bullet}`)
     y -= 14
   }
@@ -307,11 +362,18 @@ function makeResumePdf({ name, email, phone, place, role, company, years, cv }) 
   y -= 16
   text(cv.school)
   text(`${cv.started - 7} to ${cv.started - 4}`, { grey: true, x: 440 })
+  y -= 14
+  text(cv.grade, { grey: true })
   y -= 28
 
   text('Skills', { size: 11, bold: true })
   y -= 16
   text(cv.skills.join(', '))
+  y -= 28
+
+  text('Languages', { size: 11, bold: true })
+  y -= 16
+  text(cv.languages.join(', '))
   y -= 40
   rule()
   y -= 16
@@ -339,4 +401,53 @@ function makeResumePdf({ name, email, phone, place, role, company, years, cv }) 
   return Buffer.from(out, 'latin1')
 }
 
-export { makeCandidateDetail, makeResumePdf }
+const slug = (text) =>
+  text
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+
+/**
+ * Not in the API yet: the same CV as makeResumePdf, as a parser would read it,
+ * for the panel's Parsed view (Figma 10670:730212).
+ */
+function makeParsedResume({ role, company, years, cv }) {
+  const month = String(cv.startMonth + 1).padStart(2, '0')
+  const [degree, ...schoolParts] = cv.school.split(', ')
+  const school = schoolParts.join(', ')
+  return {
+    summary: `${role} with ${years} ${years === 1 ? 'year' : 'years'} of experience, most recently at ${company}. Enjoys working closely with customers and shipping small improvements often.`,
+    experience: [
+      {
+        title: role,
+        company,
+        company_url: company ? `https://${slug(company)}.example.test` : '',
+        start: `${cv.started}-${month}`,
+        end: '',
+        highlights: CURRENT_BULLETS,
+      },
+      {
+        title: cv.earlier.title,
+        company: cv.earlier.company,
+        company_url: `https://${slug(cv.earlier.company)}.example.test`,
+        start: `${cv.started - 3}-${month}`,
+        end: `${cv.started}-${month}`,
+        highlights: EARLIER_BULLETS,
+      },
+    ],
+    education: [
+      {
+        degree,
+        school,
+        school_url: school ? `https://${slug(school)}.example.test` : '',
+        start_year: cv.started - 7,
+        end_year: cv.started - 4,
+        details: [cv.grade],
+      },
+    ],
+    skills: cv.skills,
+    languages: cv.languages,
+  }
+}
+
+export { makeCandidateDetail, makeParsedResume, makeResumePdf }

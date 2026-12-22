@@ -7,29 +7,53 @@ import { DashboardIcon } from '@/components/dashboard/nav-config'
 import { Floating, toAnchor } from '@/components/jobs/floating'
 import { ListItemSelected, TextButton } from '@/components/ui'
 import { FloatingHeader, FloatingInput, FloatingInputSection } from '@/components/ui/floating-input'
+import { FIRST_DIRECTION } from '@/lib/applications/sort'
 
 import type { AnchorRect } from '@/components/jobs/floating'
+import type { CandidateSort } from '@/lib/applications/sort'
 
 interface SortMenuProps {
-  /** Oldest first instead of the server's newest first. */
-  oldestFirst: boolean
-  onChange: (oldestFirst: boolean) => void
+  sort: CandidateSort
+  onChange: (sort: CandidateSort) => void
   className?: string
 }
 
-const DIRECTIONS = [
-  { oldestFirst: true, label: 'Ascending Order', icon: 'bars-arrow-up-solid' },
-  { oldestFirst: false, label: 'Descending Order', icon: 'bars-arrow-down-solid' },
+const FIELDS = [
+  { field: 'date', label: 'Date applied', icon: 'calendar-solid' },
+  { field: 'experience', label: 'Years of experience', icon: 'briefcase-solid' },
+  { field: 'stage', label: 'Stage', icon: 'queue-list-solid' },
 ] as const
+
+const DIRECTIONS = [
+  { direction: 'asc', label: 'Ascending Order', icon: 'bars-arrow-up-solid' },
+  { direction: 'desc', label: 'Descending Order', icon: 'bars-arrow-down-solid' },
+] as const
+
+/** Ascending and Descending, for the menu and for the sort chip's own list. */
+function DirectionRows({ sort, onChange }: Pick<SortMenuProps, 'sort' | 'onChange'>): ReactElement {
+  return (
+    <FloatingInputSection>
+      {DIRECTIONS.map((row) => (
+        <ListItemSelected
+          key={row.label}
+          icon={<DashboardIcon name={row.icon} size={14} />}
+          mainText={row.label}
+          selected={sort.direction === row.direction}
+          onClick={() => onChange({ ...sort, direction: row.direction })}
+        />
+      ))}
+    </FloatingInputSection>
+  )
+}
 
 /**
  * The toolbar's Sort. The trigger is Figma's Text button, Wrapped, never
  * underlined (Candidate-table-title 9596:450307). Figma has no sort menu for
- * candidates, so this is the jobs page's "Sort by" menu (8440:566101) with the
- * one order the list has: date applied, either way. Picking keeps it open, as
- * on the jobs page.
+ * candidates, so this is the jobs page's "Sort by" menu (8440:566101) with
+ * the table's own columns: date applied, years of experience and stage (the
+ * user's call, 22 Dec). Picking keeps it open, to turn the order round.
  */
-function SortMenu({ oldestFirst, onChange, className = '' }: SortMenuProps): ReactElement {
+function SortMenu({ sort, onChange, className = '' }: SortMenuProps): ReactElement {
   const [anchor, setAnchor] = useState<AnchorRect | null>(null)
   const trigger = useRef<HTMLElement>(null)
   const close = useCallback(() => setAnchor(null), [])
@@ -70,24 +94,20 @@ function SortMenu({ oldestFirst, onChange, className = '' }: SortMenuProps): Rea
             listProps={{ 'aria-label': 'Sort by' }}
           >
             <FloatingInputSection border>
-              <ListItemSelected
-                icon={<DashboardIcon name="calendar-solid" size={14} />}
-                mainText="Date applied"
-                selected
-                onClick={() => {}}
-              />
-            </FloatingInputSection>
-            <FloatingInputSection>
-              {DIRECTIONS.map((row) => (
+              {FIELDS.map((row) => (
                 <ListItemSelected
-                  key={row.label}
+                  key={row.field}
                   icon={<DashboardIcon name={row.icon} size={14} />}
                   mainText={row.label}
-                  selected={oldestFirst === row.oldestFirst}
-                  onClick={() => onChange(row.oldestFirst)}
+                  selected={sort.field === row.field}
+                  onClick={() => {
+                    if (sort.field !== row.field)
+                      onChange({ field: row.field, direction: FIRST_DIRECTION[row.field] })
+                  }}
                 />
               ))}
             </FloatingInputSection>
+            <DirectionRows sort={sort} onChange={onChange} />
           </FloatingInput>
         </Floating>
       ) : null}
@@ -95,5 +115,5 @@ function SortMenu({ oldestFirst, onChange, className = '' }: SortMenuProps): Rea
   )
 }
 
-export { SortMenu }
+export { DirectionRows, FIELDS as SORT_FIELDS, SortMenu }
 export type { SortMenuProps }

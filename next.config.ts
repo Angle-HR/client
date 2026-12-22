@@ -11,6 +11,8 @@ const nextConfig: NextConfig = {
   turbopack: {
     resolveAlias: { 'next/dist/compiled/buffer': { browser: './lib/no-buffer.ts' } },
   },
+  // No round Next.js button over the page while testing.
+  devIndicators: false,
   // Allow remote images when you connect to a CDN or API; add hostnames as needed.
   // images: {
   //   remotePatterns: [

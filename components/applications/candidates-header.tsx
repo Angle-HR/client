@@ -5,9 +5,9 @@ import { Fragment, useState, type ReactElement } from 'react'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 import { formatPostedDate } from '@/components/jobs/job-status'
 import { PersonAvatar } from '@/components/jobs/person-avatar'
-import { AvatarStack, Button, Chip, TextButton } from '@/components/ui'
+import { Avatar, AvatarStack, Button, Chip, Stepper, TextButton } from '@/components/ui'
 import { Divider } from '@/components/ui/notification'
-import { Tooltip } from '@/components/ui/tooltip'
+import { HoverTooltip } from '@/components/ui/tooltip'
 import { listNames, shortNames } from '@/lib/jobs/people'
 
 import { PersonCard } from './person-card'
@@ -30,21 +30,29 @@ interface CandidatesTopBarProps {
   title: string
   /** Every applicant of the job, across all stages. */
   total: number
+  /**
+   * The jobs page to go back to, when the page was opened from there. The
+   * first item then reads "Jobs" and is a link back (not in Figma, which only
+   * has the plain "Candidates"; the user's call, 20 Dec).
+   */
+  backHref?: string | null
 }
 
 /** The top bar: "Candidates › Marketing Specialist (32)" and the add action, which has no flow yet. */
-function CandidatesTopBar({ title, total }: CandidatesTopBarProps): ReactElement {
+function CandidatesTopBar({ title, total, backHref }: CandidatesTopBarProps): ReactElement {
   return (
-    <header className="flex h-[44px] shrink-0 items-center justify-between border-b-[0.5px] border-border-transparent-medium pr-[10px] pl-[18px]">
-      <p className="flex min-w-0 items-center gap-[8px] text-body-xs leading-19_2 text-text-primary">
-        <span>Candidates</span>
-        <span aria-hidden="true" className="text-text-secondary">
-          ›
-        </span>
-        <span className="truncate">
-          {title} ({total})
-        </span>
-      </p>
+    <header className="flex h-[44px] shrink-0 items-center justify-between gap-[10px] border-b-[0.5px] border-border-transparent-medium pr-[10px]">
+      {/* Figma's StepperItem trail, as in the job creation flow (10670:729527). */}
+      <Stepper
+        aria-label="Breadcrumb"
+        currentAs="page"
+        steps={[
+          backHref
+            ? { label: 'Jobs', href: backHref, completed: true }
+            : { label: 'Candidates', completed: true },
+          { label: `${title} (${total})`, completed: true, current: true },
+        ]}
+      />
       <Button
         variant="secondary"
         accent="default"
@@ -100,7 +108,21 @@ function JobHeader({
   const reviewersLabel = shortNames(reviewers.map((person) => person.name))
   const reviewersFullLabel = listNames(reviewers.map((person) => person.name))
   const reviewersIcon =
-    reviewers.length === 0 ? undefined : reviewers.length === 1 && reviewers[0] ? (
+    reviewers.length === 0 ? (
+      // Nobody on the team yet: the chip reads "Add people" with Figma's add
+      // tile (Avatar Icon, Blue, with a plus, as Managed by and Assigned have),
+      // round like the header's faces. Not in Figma, which has no empty team.
+      reviewerPicker ? (
+        <Avatar
+          size={14}
+          circular
+          type="icon"
+          colour="blue"
+          icon={<DashboardIcon name="plus-solid" size={10} />}
+          aria-hidden="true"
+        />
+      ) : undefined
+    ) : reviewers.length === 1 && reviewers[0] ? (
       <HeaderAvatar person={reviewers[0]} />
     ) : (
       <AvatarStack size={14} maxVisible={3}>
@@ -177,9 +199,9 @@ function JobHeader({
           ) : null}
           {publishedOn ? (
             // The date alone in the row; hovering shows the full "Published …"
-            // in our Tooltip, placed like Icon Button's (centred, 7px above,
-            // 100ms fade in, ease out on the way out).
-            <span className="group/published relative inline-flex">
+            // in our Tooltip: above it, or under it when the page is scrolled
+            // so that there's no room above.
+            <HoverTooltip label={`Published ${formatPostedDate(publishedOn)}`}>
               <Chip
                 fill="transparent"
                 // Not in Figma (the user's call, 19 Dec): Figma's transparent
@@ -193,15 +215,7 @@ function JobHeader({
                   </span>
                 }
               />
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute bottom-[calc(100%+7px)] left-1/2 z-10 flex -translate-x-1/2 opacity-0 transition-opacity duration-100 ease-figma-out group-hover/published:opacity-100 group-hover/published:ease-figma-in"
-              >
-                <Tooltip size="small" direction="down">
-                  Published {formatPostedDate(publishedOn)}
-                </Tooltip>
-              </span>
-            </span>
+            </HoverTooltip>
           ) : null}
         </div>
       </div>

@@ -2,7 +2,8 @@
 
 import { useEffect, useState, type ReactElement, type ReactNode } from 'react'
 
-import { PdfPages } from '@/components/applications/pdf-pages'
+import { ParsedResumeView } from '@/components/applications/parsed-resume'
+import { PdfPages, ResumePlaceholder } from '@/components/applications/pdf-pages'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 import { TextButton } from '@/components/ui'
 import { SegmentedControl } from '@/components/ui/segmented-control'
@@ -20,18 +21,21 @@ async function openApplicationFile(jobId: string, appId: string, fileId: string)
 /**
  * The file's bytes, for drawing its pages. The storage link is signed as an
  * attachment, so a browser frame would download it instead of showing it.
+ * Null while it loads, false when it can't be fetched.
  */
-function useFileBytes(url: string | undefined): ArrayBuffer | null {
-  const [bytes, setBytes] = useState<ArrayBuffer | null>(null)
+function useFileBytes(url: string | undefined): ArrayBuffer | null | false {
+  const [bytes, setBytes] = useState<ArrayBuffer | null | false>(null)
   useEffect(() => {
     if (!url) return
     let cancelled = false
     void fetch(url)
-      .then((response) => (response.ok ? response.arrayBuffer() : null))
+      .then(async (response) => (response.ok ? response.arrayBuffer() : false))
       .then((buffer) => {
-        if (buffer && !cancelled) setBytes(buffer)
+        if (!cancelled) setBytes(buffer)
       })
-      .catch(() => undefined)
+      .catch(() => {
+        if (!cancelled) setBytes(false)
+      })
     return () => {
       cancelled = true
     }
@@ -90,8 +94,9 @@ const RESUME_VIEWS: ReadonlyArray<{ key: ResumeView; label: string }> = [
 
 /**
  * Figma 10670:729591: the title, Original or Parsed, and Download in a 26px
- * row 6px apart; the resume as the candidate uploaded it 28px under it, at
- * most 700px wide; then the footer. 12px in and 28px apart throughout.
+ * row 6px apart; the resume as the candidate uploaded it, or as it was read
+ * (Parsed, 10670:730212), 28px under it, at most 700px wide; then the footer.
+ * 12px in and 28px apart throughout.
  */
 function Resume({ jobId, appId, file, onError, footer }: ResumeProps): ReactElement {
   const link = useApplicationFileLink(jobId, appId, file.id)
@@ -125,13 +130,14 @@ function Resume({ jobId, appId, file, onError, footer }: ResumeProps): ReactElem
         </TextButton>
       </div>
       {view === 'parsed' ? (
-        // Not in Figma, which only draws the original: there's no parsed resume yet.
-        <p className="max-w-[700px] text-body-s text-text-tertiary">
-          There&apos;s no parsed version of this resume yet.
-        </p>
+        <ParsedResumeView jobId={jobId} appId={appId} />
       ) : bytes ? (
         <div className="max-w-[700px]">
           <PdfPages data={bytes} title={file.filename} />
+        </div>
+      ) : bytes === null && !link.isError ? (
+        <div className="max-w-[700px]">
+          <ResumePlaceholder />
         </div>
       ) : null}
       {footer}

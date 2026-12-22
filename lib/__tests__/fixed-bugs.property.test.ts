@@ -126,8 +126,9 @@ describe('104955c: a wrong or throttled one-time code gets a readable message', 
     for (let seconds = 1; seconds <= 172_800; seconds++) {
       const text = formatWait(seconds)
       const match = /^([1-9]\d*)(s| min)$/.exec(text)
-      expect(match, text).not.toBeNull()
-      const shown = match![2] === 's' ? Number(match![1]) : Number(match![1]) * 60
+      // Thrown, not expect(): 172,800 expect() calls are most of this test's time.
+      if (!match) throw new Error(`formatWait(${seconds}) = ${text}`)
+      const shown = match[2] === 's' ? Number(match[1]) : Number(match[1]) * 60
       if (shown < seconds || shown - seconds >= 60 || (seconds < 120 && shown !== seconds)) {
         throw new Error(`formatWait(${seconds}) = ${text}`)
       }
@@ -268,7 +269,8 @@ describe('6979253: applications and verification send ISO country codes', () => 
           uploads: {},
           markets: list,
           market,
-          consentRequired: false,
+          privacyAcknowledged: true,
+          consent: false,
         })
         const sent = body.candidate_country
         if (sent !== undefined) expect(ISO).toContain(sent)
@@ -377,7 +379,8 @@ describe('4eed3cd: phone answers go out without the formatting people type', () 
       answers: { phone: value },
       uploads: {},
       markets: ['UK'],
-      consentRequired: false,
+      privacyAcknowledged: true,
+      consent: false,
     }).answers.q1
 
   it('no spaces, dashes, dots or brackets reach the API', () => {

@@ -23,7 +23,7 @@ import { Textarea, TextareaField } from '@/components/ui/textarea'
 | Part          | Value                                                                                |
 | ------------- | ------------------------------------------------------------------------------------ |
 | Field         | 12px padding and a 12px gap (the 1px border sits inside), 8px corners                |
-| Height        | Grows with the text from 80px to 500px, then scrolls                                 |
+| Height        | Grows with the text from 80px to 500px (200px in a modal), then scrolls              |
 | Text          | 13px, Body S, 19.5px lines; 4px above the first line's capitals, 12px below the last |
 | Toolbar       | Five 20px buttons edge to edge, 12px icons                                           |
 | Action button | 24px, Tertiary, Blue; 10px from the top and right                                    |
@@ -68,6 +68,10 @@ The toolbar is on by default on `TextareaField` and off on `Textarea`, as in Fig
 ### Drag to resize
 
 A handle in the bottom-right corner drags the field taller, never under 80px, and past the 500px cap. Double-click it to put the height back. It's hidden when the field is disabled or read-only. Not in Figma.
+
+### In a modal
+
+Inside a [Modal](/docs/components/modal) the field stops at 200px, whether it grows with its text or is dragged, then scrolls. That keeps the modal on the screen. Not in Figma, which draws the modal's field at 80px.
 
 ### Action button
 
