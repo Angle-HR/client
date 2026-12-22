@@ -3,9 +3,9 @@
 import { usePathname, useRouter } from 'next/navigation'
 import { useEffect } from 'react'
 
-import { isUnauthorized } from '@/lib/api-error'
 import { routeForOnboarding } from '@/lib/auth-session'
 import { useMe, useOnboardingStatus } from '@/lib/queries'
+import { useSessionStatus } from '@/lib/use-session-status'
 
 /** The gated onboarding pages, in the order the flow visits them. */
 const ONBOARDING_ORDER = ['/onboarding', '/onboarding/workspace', '/onboarding/compliance']
@@ -44,16 +44,16 @@ function useOnboardingResume(): { checking: boolean } {
   const pathname = usePathname()
   // The account query is the session check: it answers 401 without a session,
   // and it is what hands this page its CSRF token after a reload.
-  const me = useMe()
+  useMe()
   const status = useOnboardingStatus()
-  const signedOut = isUnauthorized(me.error) || isUnauthorized(status.error)
+  const signedOut = useSessionStatus() === 'left'
 
   const target = status.data ? routeForOnboarding(status.data) : null
   const redirect = target ? resumeRedirect(pathname, target) : null
 
   useEffect(() => {
-    if (signedOut) router.replace('/login')
-    else if (redirect) router.replace(redirect)
+    // Signed out, the session's own watcher goes to sign-in (providers/session.tsx).
+    if (redirect && !signedOut) router.replace(redirect)
   }, [signedOut, redirect, router])
 
   // Any other failed call leaves the page rendered rather than stuck: it is a

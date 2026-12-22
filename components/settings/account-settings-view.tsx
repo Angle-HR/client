@@ -1,16 +1,15 @@
 'use client'
 
 import { useQueryClient } from '@tanstack/react-query'
-import { useRouter } from 'next/navigation'
 import QRCode from 'qrcode'
 import { useEffect, useState, type FormEvent, type ReactElement } from 'react'
 
 import { Button, TextInput } from '@/components/ui'
 import { getApiError, isUnauthorized, verificationCodeError } from '@/lib/api-error'
-import { clearSession } from '@/lib/auth-session'
 import { useConfirmTotp, useDisableTotp, useEnrollTotp } from '@/lib/mutations'
 import { useMe } from '@/lib/queries'
 import { queryKeys } from '@/lib/query-keys'
+import { signedOut } from '@/lib/session'
 
 const CODE_PATTERN = /^\d{6}$/
 
@@ -153,8 +152,6 @@ function EnrollPanel({ onDone }: { onDone: () => void }): ReactElement {
 
 /** Turning it off takes the password and a current code; the server then ends every session. */
 function DisablePanel(): ReactElement {
-  const router = useRouter()
-  const queryClient = useQueryClient()
   const disable = useDisableTotp()
   const [open, setOpen] = useState(false)
   const [code, setCode] = useState('')
@@ -177,9 +174,7 @@ function DisablePanel(): ReactElement {
       {
         onSuccess: () => {
           // The server ends every session of the account, this one included.
-          clearSession()
-          queryClient.clear()
-          router.replace('/login')
+          signedOut()
         },
         // The server answers 401 for a wrong password.
         onError: (e) =>

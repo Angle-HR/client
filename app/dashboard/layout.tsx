@@ -1,23 +1,23 @@
 'use client'
 
-import { useQueryClient } from '@tanstack/react-query'
-import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 
 import { DashboardSidebar } from '@/components/dashboard/dashboard-sidebar'
+import { BannerLarge, Toaster } from '@/components/ui'
 import { isUnauthorized } from '@/lib/api-error'
-import { clearSession } from '@/lib/auth-session'
 import { useHiringMe, useKyb, useMe } from '@/lib/queries'
 import { requests } from '@/lib/requests'
+import { signedOut } from '@/lib/session'
+import { useSessionStatus } from '@/lib/use-session-status'
 
 import type { ReactNode } from 'react'
 
 function DashboardLayout({ children }: { children: ReactNode }) {
-  const router = useRouter()
-  const queryClient = useQueryClient()
   const me = useMe()
   const hiringMe = useHiringMe()
   const [collapsed, setCollapsed] = useState(false)
+  const [signOutFailed, setSignOutFailed] = useState(false)
+  const session = useSessionStatus()
 
   // Not in Figma, which is only drawn on desktop: below 768px the sidebar
   // starts as its icon rail so the page keeps the width. It follows the
@@ -30,24 +30,20 @@ function DashboardLayout({ children }: { children: ReactNode }) {
     return () => narrow.removeEventListener('change', follow)
   }, [])
 
-  // Nothing signed in: the API answers the account request with a 401 when the
-  // session cookie is missing or expired.
-  useEffect(() => {
-    if (isUnauthorized(me.error)) router.replace('/login')
-  }, [router, me.error])
-
   async function handleSignOut() {
+    setSignOutFailed(false)
     try {
-      // Revoking is best-effort: the API treats logout as idempotent, and the
-      // local session has to end either way.
       await requests.logout()
-    } catch {
-      // Ignored: see above.
-    } finally {
-      clearSession()
-      queryClient.clear()
-      router.replace('/login')
+    } catch (error) {
+      // Only the API can end the session: its cookie is out of this page's reach.
+      // Going to sign-in anyway would look signed out while the next person at
+      // this computer could still open the dashboard.
+      if (!isUnauthorized(error)) {
+        setSignOutFailed(true)
+        return
+      }
     }
+    signedOut()
   }
 
   const workspaceName =
@@ -74,12 +70,44 @@ function DashboardLayout({ children }: { children: ReactNode }) {
   // first load: a query that has failed goes back to "pending" each time
   // something asks for it again.
   const accountLoading = me.isPending && me.errorUpdateCount === 0
-  // Signed out: the page is left empty while the redirect to sign-in runs.
-  const signedOut = isUnauthorized(me.error)
+  // Signed out: the page is left empty while the redirect to sign-in runs (providers/session.tsx).
+  const leaving = session === 'left'
+
+  const notice = signOutFailed
+    ? {
+        key: 'sign-out-failed',
+        content: (
+          <BannerLarge
+            state="error"
+            title="You’re still signed in"
+            subText="We couldn’t sign you out. Check your connection and try again."
+            onClose={() => setSignOutFailed(false)}
+            secondaryAction={{ label: 'Try again', onClick: () => void handleSignOut() }}
+          />
+        ),
+      }
+    : session === 'held'
+      ? {
+          key: 'session-held',
+          content: (
+            <BannerLarge
+              state="warning"
+              title="Your session ended"
+              subText="Sign in again in a new tab, then come back here and save. This page keeps what you typed."
+              showCloseButton={false}
+              secondaryAction={{
+                label: 'Sign in',
+                onClick: () => window.open('/login', '_blank'),
+              }}
+            />
+          ),
+        }
+      : null
 
   return (
     // data-dashboard-shell: from 1600px wide the text is a step bigger (globals.css).
-    <div data-dashboard-shell className="flex h-dvh w-full bg-bg-primary">
+    // inert: on the way to sign-in, a click on another page would cancel the move.
+    <div data-dashboard-shell className="flex h-dvh w-full bg-bg-primary" inert={leaving}>
       <DashboardSidebar
         workspaceName={workspaceName}
         collapsed={collapsed}
@@ -94,9 +122,14 @@ function DashboardLayout({ children }: { children: ReactNode }) {
           a real border would push every child half a pixel off the design. */}
       <main className="flex min-w-0 flex-1 flex-col py-[5px] pr-[5px]">
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto rounded-lg-10 bg-bg-secondary outline-[0.5px] -outline-offset-[0.5px] outline-border-transparent-medium">
-          {signedOut ? null : children}
+          {leaving ? null : children}
         </div>
       </main>
+      {/* Not in Figma. Neither has a timer: they have to be seen. */}
+      <Toaster
+        toast={notice ? { ...notice, position: 'bottom-right' } : null}
+        onDismiss={() => setSignOutFailed(false)}
+      />
     </div>
   )
 }

@@ -1,6 +1,6 @@
-import { clearSession } from '@/lib/auth-session'
-import { clearCsrfToken, getCsrfToken, setCsrfToken } from '@/lib/csrf'
+import { getCsrfToken, setCsrfToken } from '@/lib/csrf'
 import { ENDPOINTS } from '@/lib/endpoints'
+import { confirmSession, sessionEpoch, sessionGone } from '@/lib/session'
 
 import type { ApiErrorBody, ApiResponse, AuthMeData } from '@/lib/types'
 
@@ -249,7 +249,8 @@ let csrfRefreshInFlight: Promise<unknown> | null = null
  * token on writes. Every answer that hands out a fresh token (each step that
  * starts or advances a session, and `/auth/me`) has it kept in memory. A write
  * refused for its token is repeated once after `/auth/me` has fetched a new
- * one. A 401 from anything but a credential check ends the session here.
+ * one. A 401 from anything but a credential check means the session is gone
+ * (lib/session.ts): a read leaves the page for sign-in, a write keeps it.
  */
 async function apiRequest<T>(
   method: string,
@@ -258,9 +259,11 @@ async function apiRequest<T>(
   options: RequestOptions = {},
   retried = false,
 ): Promise<ClientResponse<T>> {
+  const epoch = sessionEpoch()
+  const safe = SAFE_METHODS.has(method.toUpperCase())
   const headers = { ...options.headers }
   const token = getCsrfToken()
-  if (token && !SAFE_METHODS.has(method.toUpperCase())) headers['X-CSRF-Token'] = token
+  if (token && !safe) headers['X-CSRF-Token'] = token
 
   try {
     const response = await sendRequest<T>({
@@ -274,7 +277,10 @@ async function apiRequest<T>(
     })
     const fresh = (response.data as ApiResponse<{ csrf_token?: unknown }> | undefined)?.data
       ?.csrf_token
-    if (typeof fresh === 'string' && fresh) setCsrfToken(fresh)
+    if (typeof fresh === 'string' && fresh && epoch === sessionEpoch()) {
+      setCsrfToken(fresh)
+      confirmSession()
+    }
     return response
   } catch (error) {
     if (!isApiError(error)) throw error
@@ -297,10 +303,10 @@ async function apiRequest<T>(
       return apiRequest<T>(method, url, body, options, true)
     }
 
-    if (status === 401 && endsSession(url)) {
-      // No session (or an expired one): drop everything held in memory.
-      clearCsrfToken()
-      clearSession()
+    // An answer to a request from before the session ended says nothing about the one after it.
+    if (status === 401 && endsSession(url) && epoch === sessionEpoch()) {
+      // `retried` on a read is a write refreshing its token (above), so it counts as the write.
+      sessionGone(!safe || retried)
     }
     throw error
   }
