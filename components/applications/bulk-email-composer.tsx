@@ -23,6 +23,8 @@ interface KeptBulkEmail extends KeptDraft {
 interface BulkEmailComposerProps {
   jobId: string
   recipients: ReadonlyArray<Applicant>
+  /** The ✕ on a name: they are left out, and unticked. */
+  onRemove: (row: Applicant) => void
   /** The bin. Told what was written, so Undo can bring it back as `kept`. */
   onDiscard: (kept: KeptBulkEmail | null) => void
   kept?: KeptBulkEmail
@@ -48,6 +50,7 @@ interface BulkEmailComposerProps {
 function BulkEmailComposer({
   jobId,
   recipients,
+  onRemove,
   onDiscard,
   kept,
   onSent,
@@ -78,6 +81,7 @@ function BulkEmailComposer({
       <ComposerWindow
         jobId={jobId}
         recipients={recipients.map((row) => row.name || row.email)}
+        onRemoveRecipient={(index) => onRemove(recipients[index]!)}
         data={recipients.length > 1 ? { ...shared, ...NAME_LABELS } : dataFor(recipients[0]!)}
         subjectData={shared}
         checks={recipients.map(dataFor)}

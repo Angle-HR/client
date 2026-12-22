@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation'
 import {
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -137,6 +138,8 @@ interface ComposerWindowProps {
   jobId: string
   /** Who it goes to, by name. More than one is a group: an email each, not one shared. */
   recipients: ReadonlyArray<string>
+  /** Leaves one of a group out, by their place in `recipients`. */
+  onRemoveRecipient?: (index: number) => void
   /** What the variables show, and are filled with. */
   data: VariableData
   /** What a template's variables become in the subject, a plain field. `data` by default. */
@@ -324,11 +327,24 @@ function keepCaretAbove(bar: HTMLElement | null): void {
   scrollParent(bar)?.scrollBy({ top: rect.bottom - limit })
 }
 
-/** A From / To / Cc / Bcc line: Figma's 30px label, 2px, then a Small Floating Input Search. */
-function RecipientRow({ label, children }: { label: string; children: ReactNode }): ReactElement {
+/**
+ * A From / To / Cc / Bcc line: Figma's 30px label, 2px, then a Small Floating
+ * Input Search. `tall`: the label stays by the first line of several.
+ */
+function RecipientRow({
+  label,
+  tall = false,
+  children,
+}: {
+  label: string
+  tall?: boolean
+  children: ReactNode
+}): ReactElement {
   return (
-    <div className="flex w-full items-center gap-[2px]">
-      <span className="w-[30px] shrink-0 text-body-xs leading-19_2 font-medium text-text-tertiary">
+    <div className={`flex w-full gap-[2px] ${tall ? 'items-start' : 'items-center'}`}>
+      <span
+        className={`w-[30px] shrink-0 text-body-xs leading-19_2 font-medium text-text-tertiary ${tall ? 'pt-[2px]' : ''}`}
+      >
         {label}
       </span>
       {children}
@@ -343,8 +359,7 @@ function RecipientRow({ label, children }: { label: string; children: ReactNode 
  */
 function FixedRecipient({ children }: { children: ReactNode }): ReactElement {
   return (
-    // `min-h` and wrapping are for a group's names on a phone; one name is Figma's 24px.
-    <div className="flex min-h-[24px] min-w-0 flex-1 flex-wrap items-center gap-[2px] overflow-clip border-b border-transparent px-[4px]">
+    <div className="flex h-[24px] min-w-0 flex-1 items-center gap-[2px] overflow-clip border-b border-transparent px-[4px]">
       {children}
     </div>
   )
@@ -409,8 +424,74 @@ function AddressField({
   )
 }
 
-/** How many of a group's names show before "and 6 more". */
-const NAMES_SHOWN = 3
+/** How many of a group's names show before "and 6 more", which shows the rest. */
+const NAMES_SHOWN = 20
+
+/**
+ * To, for a group. Not in Figma, which has no group email (the user's call,
+ * 22 Dec): every name, in a list that scrolls past three lines, each with a ✕
+ * to leave them out. The last one can't be: there is always someone to write to.
+ */
+function GroupRecipients({
+  names,
+  onRemove,
+}: {
+  names: ReadonlyArray<string>
+  onRemove?: (index: number) => void
+}): ReactElement {
+  const list = useRef<HTMLDivElement>(null)
+  const [all, setAll] = useState(false)
+  // Where focus goes next: its button has gone.
+  const focusNext = useRef<number | null>(null)
+  const shown = all ? names : names.slice(0, NAMES_SHOWN)
+
+  useEffect(() => {
+    const index = focusNext.current
+    if (index === null) return
+    focusNext.current = null
+    const buttons = list.current?.querySelectorAll<HTMLElement>('button[aria-label^="Remove "]')
+    const next = buttons?.[Math.min(index, buttons.length - 1)] ?? list.current
+    next?.focus({ preventScroll: next === list.current })
+  }, [names.length, all])
+
+  return (
+    <div
+      ref={list}
+      role="group"
+      aria-label="To recipients"
+      tabIndex={-1}
+      // 82px: three lines and part of a fourth, so it's clear there are more.
+      className="flex max-h-[82px] min-h-[24px] min-w-0 flex-1 flex-wrap items-center gap-[4px] overflow-x-clip overflow-y-auto px-[4px] py-[2px] outline-none"
+    >
+      {shown.map((name, index) => (
+        <Chip
+          key={index}
+          label={name}
+          withIcon={false}
+          removable={onRemove !== undefined && names.length > 1}
+          onRemove={() => {
+            focusNext.current = index
+            onRemove?.(index)
+          }}
+        />
+      ))}
+      {names.length > shown.length ? (
+        <TextButton
+          size="sm"
+          wrapped
+          underline="never"
+          className="h-[20px]"
+          onClick={() => {
+            focusNext.current = NAMES_SHOWN
+            setAll(true)
+          }}
+        >
+          {`and ${names.length - shown.length} more`}
+        </TextButton>
+      ) : null}
+    </div>
+  )
+}
 
 /** The candidate's own variables, from their name. */
 function nameVariables(name: string): VariableData {
@@ -486,6 +567,7 @@ function filledEmail(text: EmailText, data: VariableData): MessageBody {
 function ComposerWindow({
   jobId,
   recipients,
+  onRemoveRecipient,
   data,
   subjectData = data,
   checks = [data],
@@ -819,17 +901,17 @@ function ComposerWindow({
                 </FixedRecipient>
               </RecipientRow>
             )}
-            <RecipientRow label="To">
-              <FixedRecipient>
-                {recipients.slice(0, NAMES_SHOWN).map((name, index) => (
-                  <Chip key={index} label={name} withIcon={false} />
-                ))}
-                {recipients.length > NAMES_SHOWN ? (
-                  <span className="pl-[2px] text-body-xs leading-19_2 whitespace-nowrap text-text-secondary">
-                    and {recipients.length - NAMES_SHOWN} more
-                  </span>
-                ) : null}
-              </FixedRecipient>
+            <RecipientRow label="To" tall={onRemoveRecipient !== undefined || group}>
+              {onRemoveRecipient || group ? (
+                <GroupRecipients
+                  names={recipients}
+                  onRemove={sending ? undefined : onRemoveRecipient}
+                />
+              ) : (
+                <FixedRecipient>
+                  <Chip label={recipients[0] ?? ''} withIcon={false} />
+                </FixedRecipient>
+              )}
             </RecipientRow>
             {group ? (
               // Not in Figma, which has no group email (the user's call, 22 Dec).
