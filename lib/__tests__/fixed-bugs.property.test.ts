@@ -126,8 +126,9 @@ describe('104955c: a wrong or throttled one-time code gets a readable message', 
     for (let seconds = 1; seconds <= 172_800; seconds++) {
       const text = formatWait(seconds)
       const match = /^([1-9]\d*)(s| min)$/.exec(text)
-      expect(match, text).not.toBeNull()
-      const shown = match![2] === 's' ? Number(match![1]) : Number(match![1]) * 60
+      // Thrown, not expect(): 172,800 expect() calls are most of this test's time.
+      if (!match) throw new Error(`formatWait(${seconds}) = ${text}`)
+      const shown = match[2] === 's' ? Number(match[1]) : Number(match[1]) * 60
       if (shown < seconds || shown - seconds >= 60 || (seconds < 120 && shown !== seconds)) {
         throw new Error(`formatWait(${seconds}) = ${text}`)
       }
