@@ -186,7 +186,7 @@ describe('Candidates selection bar, in the header row', () => {
 })
 
 describe('scrolling the table sideways', () => {
-  it('pins the first column of the header and every row, and fades what slides under it', () => {
+  it('pins the first column of the header and every row, and marks its edge once scrolled', () => {
     renderTable(undefined)
     const table = screen.getByRole('table', { name: 'Candidates' })
     const [header, ...rows] = within(table).getAllByRole('row')
@@ -198,16 +198,13 @@ describe('scrolling the table sideways', () => {
       for (const cell of others) expect(cell).not.toHaveClass('sticky')
     }
     const scroller = within(table).getAllByRole('rowgroup')[1]!
-    const fadeAt = (scrollLeft: number) => {
-      scroller.scrollLeft = scrollLeft
-      fireEvent.scroll(scroller)
-      return table.style.getPropertyValue('--table-pin-fade')
-    }
-    // It grows with the scroll, so nothing in the next column fades at rest.
-    expect(table.style.getPropertyValue('--table-pin-fade')).toBe('')
-    expect(fadeAt(10)).toBe('10px')
-    expect(fadeAt(400)).toBe('24px')
-    expect(fadeAt(0)).toBe('0px')
+    expect(table).not.toHaveAttribute('data-scrolled')
+    scroller.scrollLeft = 40
+    fireEvent.scroll(scroller)
+    expect(table).toHaveAttribute('data-scrolled')
+    scroller.scrollLeft = 0
+    fireEvent.scroll(scroller)
+    expect(table).not.toHaveAttribute('data-scrolled')
   })
 })
 
