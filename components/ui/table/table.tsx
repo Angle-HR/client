@@ -367,14 +367,12 @@ const HIT_AREA =
  * Not in Figma (the user's call, 22 Dec). The rows' fills are see-through, so
  * the cell paints the card's colour (`before`) and then the row's own fill,
  * inherited so hover and ticked match to the frame (`after`), out to the
- * row's edge. Both run on past the cell by `--table-pin-fade` and fade to
- * nothing there, so what slides under it dissolves instead of being cut. The
- * table sets that to how far it's scrolled, up to TABLE_PIN_FADE: nothing is
- * faded until it moves. The row needs `--table-row-pad`.
+ * row's edge. Once something is under it (`data-scrolled` on the table), a
+ * hairline marks its edge, drawn inside so that text doesn't show through it.
+ * The row needs `--table-row-pad`, and the table the group name `table`.
  */
-const TABLE_PIN_FADE = 24
 const TABLE_PINNED_CELL =
-  "sticky left-[var(--table-row-pad)] z-[1] [background:inherit] before:pointer-events-none before:absolute before:inset-y-0 before:right-[calc(var(--table-pin-fade,0px)*-1)] before:left-[calc(var(--table-row-pad)*-1)] before:-z-1 before:[mask-image:linear-gradient(to_left,transparent,#000_var(--table-pin-fade,0px))] before:bg-bg-secondary before:content-[''] after:pointer-events-none after:absolute after:inset-y-0 after:right-[calc(var(--table-pin-fade,0px)*-1)] after:left-[calc(var(--table-row-pad)*-1)] after:-z-1 after:[mask-image:linear-gradient(to_left,transparent,#000_var(--table-pin-fade,0px))] after:[background:inherit] after:content-['']"
+  "sticky left-[var(--table-row-pad)] z-[1] [background:inherit] before:pointer-events-none before:absolute before:inset-y-0 before:right-0 before:left-[calc(var(--table-row-pad)*-1)] before:-z-1 before:bg-bg-secondary before:content-[''] after:pointer-events-none after:absolute after:inset-y-0 after:right-0 after:left-[calc(var(--table-row-pad)*-1)] after:-z-1 after:[background:inherit] after:content-[''] group-data-[scrolled]/table:after:shadow-[inset_-1px_0_0_var(--color-border-transparent-light)]"
 
 function TableLeadCell({
   control,
@@ -494,7 +492,6 @@ function TableActionCell({ children }: { children: ReactNode }) {
 export {
   TABLE_COLUMNS,
   TABLE_PINNED_CELL,
-  TABLE_PIN_FADE,
   Table,
   TableActionCell,
   TableCell,
