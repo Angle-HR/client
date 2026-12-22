@@ -463,7 +463,10 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
       <CandidatesTopBar title={view?.title ?? ''} total={total} backHref={backHref} />
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+      {/* `relative` keeps the rows' sr-only labels (absolutely placed) inside this
+          scroller. Without it they stretch the page behind the list, which then
+          scrolls on into a blank gap. */}
+      <div className="relative flex min-h-0 flex-1 flex-col overflow-y-auto">
         {/* Figma 10670:729414: 40px top, 32px sides and bottom, 20px between rows. */}
         <section className="flex flex-col gap-[20px] px-[32px] pt-[40px] pb-[32px]">
           <JobHeader

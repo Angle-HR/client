@@ -181,7 +181,8 @@ const STATUS_FOR = {
 /**
  * One email in a thread (Figma: Email, 10102:668017). Closed it is the
  * header; open it shows the message, its files and what to do next. The
- * fill shows on hover (Figma's Hover state).
+ * fill shows on hover (Figma's Hover state). Not in Figma: a click anywhere
+ * on the header opens or closes it, not only the arrow (the user's call, 22 Dec).
  */
 function EmailItem({
   message,
@@ -228,7 +229,9 @@ function EmailItem({
 
   return (
     <li className="flex flex-col gap-[20px] rounded-lg-10 p-[12px] transition-colors duration-100 ease-figma-in hover:bg-bg-transparent-lighter">
-      <div className="flex w-full items-center gap-[10px]">
+      {/* The arrow is the control for the keyboard and screen readers: its click
+          bubbles up to this one, so the two never toggle twice. */}
+      <div className="flex w-full cursor-pointer items-center gap-[10px]" onClick={onToggle}>
         <PersonAvatar person={person} size={32} circular />
         <div className="flex min-w-0 flex-1 flex-col justify-center gap-[2px] pt-[2px]">
           <p className="flex min-h-[14px] items-center gap-[8px] text-body-s leading-19_5 font-semibold text-text-primary">
@@ -253,7 +256,6 @@ function EmailItem({
           size="md"
           aria-label={open ? `Close ${message.subject}` : `Open ${message.subject}`}
           aria-expanded={open}
-          onClick={onToggle}
           icon={<DashboardIcon name={open ? 'chev-down-solid' : 'chev-right-solid'} size={14} />}
         />
       </div>

@@ -827,9 +827,15 @@ describe('contact details: Copy on hover (Figma List Item/Button 2336:64713)', (
     // made it scroll sideways.
     const copy = within(panel).getByRole('button', { name: 'Copy email address' })
     expect(copy.querySelector('[role="tooltip"]')).toBeNull()
+    expect(copy.querySelector('[data-copied="false"]')).not.toBeNull()
     fireEvent.click(copy)
     await waitFor(() => expect(writeText).toHaveBeenCalledWith('anna@example.com'))
     expect(await screen.findByText('Email address copied')).toBeInTheDocument()
+    // The icon turns into a tick, then back.
+    expect(copy.querySelector('[data-copied="true"]')).not.toBeNull()
+    await waitFor(() => expect(copy.querySelector('[data-copied="false"]')).not.toBeNull(), {
+      timeout: 2500,
+    })
     // Copying doesn't also open the composer under it.
     expect(within(panel).queryByRole('region', { name: 'New mail' })).toBeNull()
 
@@ -1177,6 +1183,22 @@ describe('the Emails tab (Figma 10670:730604)', () => {
     expect(within(thread).queryByText('Body of m1')).toBeNull()
     fireEvent.click(within(list).getByRole('button', { name: 'Case study update' }))
     expect(within(panel).getByText('Body of m2')).toBeInTheDocument()
+  })
+
+  it('opens and closes an email from anywhere on its header, or its arrow', async () => {
+    emails = [email('m1', 'Follow up mail', '2026-12-01T09:00:00Z')]
+    renderPage()
+    const panel = await openEmails()
+    const thread = await within(panel).findByRole('list', { name: 'Emails about Follow up mail' })
+    expect(within(thread).getByText('Body of m1')).toBeInTheDocument()
+    fireEvent.click(within(thread).getByText('To:'))
+    expect(within(thread).queryByText('Body of m1')).toBeNull()
+    // The arrow sits inside the header: one click must still toggle once.
+    fireEvent.click(within(thread).getByRole('button', { name: 'Open Follow up mail' }))
+    expect(within(thread).getByText('Body of m1')).toBeInTheDocument()
+    // Reading the message doesn't close it.
+    fireEvent.click(within(thread).getByText('Body of m1'))
+    expect(within(thread).getByText('Body of m1')).toBeInTheDocument()
   })
 
   it('replies under the thread with "Re:" and no subject field', async () => {

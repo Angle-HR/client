@@ -181,15 +181,19 @@ function CandidatesTable({
                 {column.label}
               </span>
             ))}
-            <span role="columnheader" className={`flex w-[32px] shrink-0 justify-center ${titles}`}>
-              <DashboardIcon name="ellipsis-horizontal-solid" size={11} />
+            {/* Over the rows' ··· buttons. Figma draws a ··· here too, which did
+                nothing, so it's gone (the user's call, 22 Dec); the width stays
+                so the columns line up. */}
+            <span role="columnheader" className={`w-[32px] shrink-0 ${titles}`}>
+              <span className="sr-only">Actions</span>
             </span>
           </div>
         </div>
         <div
           role="rowgroup"
           ref={body}
-          className="flex flex-col overflow-x-auto overscroll-x-contain"
+          // `relative` for the same reason as the page's scroller, sideways.
+          className="relative flex flex-col overflow-x-auto overscroll-x-contain"
         >
           <div className="flex min-w-[1055px] flex-col">
             {rows.map((row) => {

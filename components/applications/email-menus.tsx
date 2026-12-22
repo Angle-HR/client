@@ -9,7 +9,6 @@ import {
   FloatingInput,
   FloatingInputSearch,
   FloatingInputSection,
-  FloatingSubHeader,
 } from '@/components/ui/floating-input'
 import {
   VARIABLES,
@@ -47,8 +46,9 @@ interface VariablesMenuProps {
 }
 
 /**
- * Figma's Add variable menu (10670:731779): a small underlined sub-header, a
- * search, and the six groups; a group with more than one opens its own list
+ * Figma's Add variable menu (10670:731779): a search, and the six groups under
+ * their title. Figma has the title above the search; it moved down because the
+ * templates come between them (the user's call, 22 Dec); a group with more than one opens its own list
  * (Candidate Name, 10670:731811). With `templates` (typed `/`, not drawn in
  * Figma) the templates sit above them.
  */
@@ -102,11 +102,6 @@ function VariablesMenu({ onPick, templates, onTemplate }: VariablesMenuProps): R
     <FloatingInput
       key="groups"
       width={WIDTH}
-      subHeader={
-        <FloatingSubHeader size="small" underline>
-          Add variable
-        </FloatingSubHeader>
-      }
       search={
         <FloatingInputSearch
           placeholder="Search…"
@@ -132,7 +127,7 @@ function VariablesMenu({ onPick, templates, onTemplate }: VariablesMenuProps): R
           ))}
         </FloatingInputSection>
       ) : null}
-      <FloatingInputSection>
+      <FloatingInputSection title="Add variable">
         {searching ? (
           found.length ? (
             found.map((def) => (
