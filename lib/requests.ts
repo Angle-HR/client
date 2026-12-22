@@ -338,9 +338,9 @@ const requests = {
   submitApplication: async (
     job: CareersJob,
     answers: ApplicationAnswers,
+    declaration: { country?: string; privacyAcknowledged: boolean; consent: boolean },
     source?: string,
     market?: string,
-    declaration?: { country?: string; privacyAcknowledged?: boolean; consent?: boolean },
   ): Promise<void> => {
     const uploads: Record<string, string[]> = {}
     for (const question of job.questions) {
@@ -375,7 +375,6 @@ const requests = {
         uploads,
         markets: job.markets ?? [],
         market,
-        consentRequired: job.consentRequired ?? false,
         source,
         ...declaration,
       }),

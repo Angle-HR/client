@@ -268,7 +268,8 @@ describe('6979253: applications and verification send ISO country codes', () => 
           uploads: {},
           markets: list,
           market,
-          consentRequired: false,
+          privacyAcknowledged: true,
+          consent: false,
         })
         const sent = body.candidate_country
         if (sent !== undefined) expect(ISO).toContain(sent)
@@ -377,7 +378,8 @@ describe('4eed3cd: phone answers go out without the formatting people type', () 
       answers: { phone: value },
       uploads: {},
       markets: ['UK'],
-      consentRequired: false,
+      privacyAcknowledged: true,
+      consent: false,
     }).answers.q1
 
   it('no spaces, dashes, dots or brackets reach the API', () => {

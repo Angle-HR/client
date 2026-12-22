@@ -36,8 +36,8 @@ function useSubmitApplication(job: CareersJob, source?: string) {
     }: {
       answers: ApplicationAnswers
       market?: string
-      declaration?: { country?: string; privacyAcknowledged?: boolean; consent?: boolean }
-    }) => requests.submitApplication(job, answers, source, market, declaration),
+      declaration: { country?: string; privacyAcknowledged: boolean; consent: boolean }
+    }) => requests.submitApplication(job, answers, declaration, source, market),
   })
 }
 

@@ -73,7 +73,11 @@ describe('a CV upload', () => {
     })
     const file = new File(['%PDF'], 'cv.pdf', { type: 'application/pdf' })
 
-    await requests.submitApplication(job, { cv: [file] })
+    await requests.submitApplication(
+      job,
+      { cv: [file] },
+      { privacyAcknowledged: true, consent: false },
+    )
 
     expect(calls.map((call) => `${call.method} ${call.url}`)).toEqual([
       'post /public/jobs/job1/uploads',
@@ -96,7 +100,13 @@ describe('a CV upload', () => {
     )
     const file = new File(['%PDF'], 'cv.pdf', { type: 'application/pdf' })
 
-    await expect(requests.submitApplication(job, { cv: [file] })).rejects.toThrow()
+    await expect(
+      requests.submitApplication(
+        job,
+        { cv: [file] },
+        { privacyAcknowledged: true, consent: false },
+      ),
+    ).rejects.toThrow()
 
     expect(calls.map((call) => call.url)).toEqual(['/public/jobs/job1/uploads'])
   })

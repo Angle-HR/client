@@ -140,7 +140,7 @@ function JobPageView({ slug, company, job, preview = false }: JobPageViewProps):
               />
             </div>
             <div hidden={tab !== 'application'}>
-              <CandidateApplicationForm slug={slug} job={job} preview={preview} />
+              <CandidateApplicationForm companyName={company.name} job={job} preview={preview} />
             </div>
           </div>
         </div>
