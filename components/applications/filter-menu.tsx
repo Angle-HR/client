@@ -40,7 +40,7 @@ import {
   FLOATING_PANEL,
   FLOATING_SEARCH_LAYOUT,
 } from '@/components/ui/floating-input/floating-input.figma'
-import { NO_FILTERS, activeFilters } from '@/lib/applications/filters'
+import { NO_FILTERS, activeFilters, toggleFilter } from '@/lib/applications/filters'
 
 import type { AnchorRect } from '@/components/jobs/floating'
 import type { CandidateFilters } from '@/lib/applications/filters'
@@ -73,7 +73,9 @@ const TAGS_PLACE = { left: 'absolute right-full', right: 'absolute left-full', o
 const TOGGLES = [
   { key: 'followed', label: 'Following', icon: 'user-check-solid' },
   { key: 'starred', label: 'Starred', icon: 'star-solid' },
-  { key: 'unopened', label: 'New applicants', icon: 'eye-slash-solid' },
+  { key: 'unopened', label: 'New applicants', icon: 'circle-empty-solid' },
+  { key: 'reviewed', label: 'Reviewed', icon: 'eye-solid' },
+  { key: 'notReviewed', label: 'Not reviewed', icon: 'eye-slash-solid' },
   { key: 'withLinks', label: 'With links', icon: 'link-solid' },
 ] as const
 
@@ -322,7 +324,7 @@ function FilterPanel({
                 icon={<DashboardIcon name={toggle.icon} size={14} />}
                 mainText={toggle.label}
                 selected={value[toggle.key]}
-                onClick={() => onChange({ ...value, [toggle.key]: !value[toggle.key] })}
+                onClick={() => onChange(toggleFilter(value, toggle.key))}
               />
             ))}
           </FloatingInputSection>

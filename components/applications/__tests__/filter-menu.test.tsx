@@ -45,6 +45,8 @@ describe('candidates Filter menu', () => {
       'Following',
       'Starred',
       'New applicants',
+      'Reviewed',
+      'Not reviewed',
       'With links',
     ])
   })

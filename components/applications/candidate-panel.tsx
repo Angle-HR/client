@@ -5,7 +5,10 @@ import { useEffect, useEffectEvent, useRef, useState, type ReactElement } from '
 import { CandidateActivity } from '@/components/applications/candidate-activity'
 import { CandidateCommunications } from '@/components/applications/candidate-communications'
 import { CandidateNotes } from '@/components/applications/candidate-notes'
-import { CandidateOverview } from '@/components/applications/candidate-overview'
+import {
+  CandidateOverview,
+  CandidateOverviewLoading,
+} from '@/components/applications/candidate-overview'
 import { CandidateTags } from '@/components/applications/candidate-tags'
 import { ConnectMailboxDialog } from '@/components/applications/connect-mailbox-dialog'
 import { DisqualifyPopover } from '@/components/applications/disqualify-popover'
@@ -15,20 +18,13 @@ import { ScheduleInterviewDialog } from '@/components/applications/schedule-inte
 import { ShortcutsDialog } from '@/components/applications/shortcuts-dialog'
 import { StageChip } from '@/components/applications/stage-chip'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
-import {
-  Avatar,
-  Button,
-  Divider,
-  IconButton,
-  Overlay,
-  Tabs,
-  TextButton,
-  getInitials,
-} from '@/components/ui'
+import { Avatar, Button, Divider, IconButton, Tabs, TextButton, getInitials } from '@/components/ui'
 import { useDismiss } from '@/components/ui/shared/use-dismiss'
 import { useFocusTrap } from '@/components/ui/shared/use-focus-trap'
+import { Skeleton } from '@/components/ui/skeleton'
 import { currentRoleFromAnswers } from '@/lib/applications/contact'
 import { PROVIDER_NAMES, needsMailbox } from '@/lib/applications/mailbox'
+import { keepPanelView, readPanelView, type PanelTab } from '@/lib/applications/panel-view'
 import {
   disqualifyPlan,
   findStage,
@@ -44,8 +40,6 @@ import type { Applicant } from '@/lib/applications/api'
 import type { Interview, Offer } from '@/lib/applications/communications'
 import type { MailboxProvider } from '@/lib/applications/mailbox'
 import type { DisqualifyReason, PipelineStage } from '@/lib/applications/pipeline'
-
-type PanelTab = 'overview' | 'communications' | 'notes' | 'activity'
 
 /** The tabs as the design draws them. Communications waits for the email flow. */
 const PANEL_TABS: ReadonlyArray<{ key: PanelTab; label: string }> = [
@@ -68,6 +62,8 @@ function isTyping(target: EventTarget | null): boolean {
 }
 
 interface CandidatePanelProps {
+  /** False while the panel slides out: focus is back on the page, and its keys do nothing. */
+  active?: boolean
   jobId: string
   appId: string
   /** The loaded rows of the table, which the arrows and the count walk through. */
@@ -75,9 +71,13 @@ interface CandidatePanelProps {
   stages: ReadonlyArray<PipelineStage>
   reasons: ReadonlyArray<DisqualifyReason>
   /** The tab it opens on: Notes when it was opened from "Add note". */
+  /** The tab to open on. Left out, the one the panel was last left on. */
   initialTab?: PanelTab
   /** Opens this form at once: from a row's menu, or after choosing to send the offer when moving to Offer. */
   initialAction?: 'compose' | 'schedule' | 'offer'
+  /** Filling the window (PanelFrame), and the button that switches it. */
+  full: boolean
+  onFullChange: (full: boolean) => void
   onOpen: (appId: string) => void
   onClose: () => void
   onError: (cause: unknown) => void
@@ -115,7 +115,8 @@ type PanelDialog =
 /**
  * One candidate over the page: the stage, the actions, and the overview. The
  * arrows walk the loaded candidates in the same stage, and Escape closes it.
- * It is keyed by candidate, so each one opens on the Overview tab.
+ * It is keyed by candidate; the tab stays the same from one to the next
+ * (lib/applications/panel-view).
  */
 function CandidatePanel({
   jobId,
@@ -123,8 +124,10 @@ function CandidatePanel({
   rows,
   stages,
   reasons,
-  initialTab = 'overview',
+  initialTab,
   initialAction,
+  full,
+  onFullChange,
   onOpen,
   onClose,
   onError,
@@ -141,6 +144,7 @@ function CandidatePanel({
   jobTitle,
   onNotify,
   onToast,
+  active = true,
 }: CandidatePanelProps): ReactElement {
   const application = useApplication(jobId, appId)
   const detail = application.data
@@ -155,7 +159,7 @@ function CandidatePanel({
 
   const panelRef = useRef<HTMLElement>(null)
   // Focus moves into the panel, stays in it, and goes back to the row on close.
-  useFocusTrap(panelRef, true, () =>
+  useFocusTrap(panelRef, active, () =>
     walkedWith
       ? panelRef.current?.querySelector<HTMLElement>(`[aria-label="${walkedWith}"]:not([disabled])`)
       : null,
@@ -167,8 +171,10 @@ function CandidatePanel({
 
   // Email is written in the Communications tab, so Send email opens there.
   const [tab, setTab] = useState<PanelTab>(
-    initialAction === 'compose' ? 'communications' : initialTab,
+    initialAction === 'compose' ? 'communications' : (initialTab ?? readPanelView().tab),
   )
+  // Remembered for the next candidate, and for coming back.
+  useEffect(() => keepPanelView({ tab }), [tab])
   const [moveOpen, setMoveOpen] = useState(false)
   const [disqualifyOpen, setDisqualifyOpen] = useState(false)
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
@@ -267,6 +273,8 @@ function CandidatePanel({
     })
   }
 
+  // The row already has it, so it shows before the rest loads.
+  const appliedAt = detail?.submittedAt || row?.submittedAt
   const name = detail?.name || row?.name || row?.email || ''
   const role = detail ? currentRoleFromAnswers(detail.answers) : { role: '', company: '' }
   // The decision is made for this candidate; canDecide is only known once the detail loads.
@@ -282,7 +290,7 @@ function CandidatePanel({
 
   // Read at key time, so the listener is added once.
   const handleKey = useEffectEvent((event: KeyboardEvent): void => {
-    if (event.defaultPrevented) return
+    if (!active || event.defaultPrevented) return
     const typing = isTyping(event.target)
     // Ctrl/⌘ + / toggles the shortcuts dialog, typing or not (03).
     if ((event.ctrlKey || event.metaKey) && event.key === '/') {
@@ -319,7 +327,7 @@ function CandidatePanel({
   // Escape closes the panel once its menus and dialogs are closed (each takes
   // its own Escape first). Not while typing in one of its fields, as with the
   // other keys.
-  useDismiss(true, {
+  useDismiss(active, {
     outsidePress: false,
     onDismiss: close,
     takesEscape: (event) =>
@@ -328,20 +336,19 @@ function CandidatePanel({
 
   return (
     <>
-      {/* Figma 10670:729526: the shared overlay, black at 25%. */}
-      <Overlay onClick={close} />
       <aside
         ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-label={name || 'Candidate'}
         tabIndex={-1}
-        // Figma 10670:729527: 910px, bg/secondary, no shadow.
-        className="fixed inset-y-0 right-0 z-50 flex w-[min(910px,100%)] flex-col bg-bg-secondary outline-none"
+        // Figma 10670:729527: 910px (PanelFrame), bg/secondary, no shadow.
+        className="flex min-w-0 flex-1 flex-col bg-bg-secondary outline-none"
       >
         {/* Figma 10670:729528: 49px, 18px in, a 1px border/Transparent/light
             line inside. Where the candidate is in the stage, a 1px divider and
-            Shortcuts 12px apart; Close at the end. */}
+            Shortcuts 12px apart; at the end, full view (Figma 10670:730043:
+            "Zoom, fullview") and Close, 4px apart. */}
         <div className="flex h-[49px] shrink-0 items-center gap-[4px] border-b border-border-transparent-light px-[18px] py-[8px]">
           <div className="flex h-[22px] min-w-0 flex-1 items-center gap-[12px]">
             {index >= 0 && stage ? (
@@ -367,6 +374,16 @@ function CandidatePanel({
               Shortcuts
             </TextButton>
           </div>
+          {/* Not in Figma: what it opens (PanelFrame) and the arrows pointing
+              in to go back. Below 910px the panel already fills the window. */}
+          <IconButton
+            variant="tertiary"
+            size="sm"
+            className="max-[910px]:hidden"
+            aria-label={full ? 'Exit full view' : 'Full view'}
+            onClick={() => onFullChange(!full)}
+            icon={<DashboardIcon name={full ? 'zoom-exit-outline' : 'zoom-outline'} size={14} />}
+          />
           <IconButton
             variant="tertiary"
             size="sm"
@@ -537,128 +554,141 @@ function CandidatePanel({
           ref={scrollerRef}
           className="min-h-0 flex-1 scroll-pt-[44px] overflow-x-hidden overflow-y-auto px-[6px]"
         >
-          {/* Figma 10670:729557: 12px in and 10px down, then 6px more; the
+          {/* The panel's own width, 910px less the 6px each side, so in full
+              view it's a column in the middle. */}
+          <div className="mx-auto max-w-[898px]">
+            {/* Figma 10670:729557: 12px in and 10px down, then 6px more; the
               avatar, then 14px to the name, the date and the role, 8px apart. */}
-          <div ref={detailsRef} className="flex shrink-0 flex-col px-[12px] py-[10px]">
-            <div className="flex flex-col gap-[14px] px-[6px]">
-              <Avatar size={32} type="initials" colour="green" text={getInitials(name || '?')} />
-              <div className="flex flex-col items-start gap-[8px]">
-                <div className="flex max-w-full items-center gap-[6px]">
-                  <h2
-                    ref={nameRef}
-                    className="text-trim-cap truncate-cap text-body-xl font-semibold text-text-primary"
-                  >
-                    {name}
-                  </h2>
-                  {/* Not in Figma: Unfollow, with user-minus, once followed. */}
-                  <TextButton
-                    size="md"
-                    wrapped
-                    underline="never"
-                    className="shrink-0"
-                    iconLeft={
-                      <DashboardIcon
-                        name={followed ? 'user-minus-solid' : 'user-plus-solid'}
-                        size={11}
-                      />
-                    }
-                    onClick={() => onToggleFollow(appId, !followed)}
-                  >
-                    {followed ? 'Unfollow' : 'Follow'}
-                  </TextButton>
+            <div ref={detailsRef} className="flex shrink-0 flex-col px-[12px] py-[10px]">
+              <div className="flex flex-col gap-[14px] px-[6px]">
+                <Avatar size={32} type="initials" colour="green" text={getInitials(name || '?')} />
+                <div className="flex flex-col items-start gap-[8px]">
+                  <div className="flex max-w-full items-center gap-[6px]">
+                    <h2
+                      ref={nameRef}
+                      className="text-trim-cap truncate-cap text-body-xl font-semibold text-text-primary"
+                    >
+                      {name}
+                    </h2>
+                    {/* Not in Figma: Unfollow, with user-minus, once followed. */}
+                    <TextButton
+                      size="md"
+                      wrapped
+                      underline="never"
+                      className="shrink-0"
+                      iconLeft={
+                        <DashboardIcon
+                          name={followed ? 'user-minus-solid' : 'user-plus-solid'}
+                          size={11}
+                        />
+                      }
+                      onClick={() => onToggleFollow(appId, !followed)}
+                    >
+                      {followed ? 'Unfollow' : 'Follow'}
+                    </TextButton>
+                  </div>
+                  {appliedAt ? (
+                    <p className="flex items-center gap-[4px] text-caption-m text-text-secondary">
+                      <DashboardIcon name="clock-outline" size={10} />
+                      <span className="text-trim-cap">Applied {formatDateTime(appliedAt)}</span>
+                    </p>
+                  ) : null}
+                  {role.role || role.company ? (
+                    <p className="flex items-center gap-[4px] text-caption-m text-text-secondary">
+                      <DashboardIcon name="briefcase-outline" size={10} />
+                      <span className="text-trim-cap">
+                        {[role.role, role.company].filter(Boolean).join(' · ')}
+                      </span>
+                    </p>
+                  ) : application.isPending ? (
+                    // Not in Figma: the role and tags keep their place while they
+                    // load, so the tabs under them don't move.
+                    <Skeleton className="h-[10px] w-[170px]" />
+                  ) : null}
+                  {/* Not in Figma: the candidate's tags, and Add tag. */}
+                  {detail ? (
+                    <CandidateTags
+                      jobId={jobId}
+                      appId={appId}
+                      applied={detail.tags}
+                      canEdit={canDecide}
+                      canCreate={canCreateTags}
+                      onError={onError}
+                    />
+                  ) : application.isPending ? (
+                    // The height of Add tag.
+                    <span className="flex h-[23.5px] items-center">
+                      <Skeleton className="h-[14px] w-[56px]" />
+                    </span>
+                  ) : null}
                 </div>
-                {detail ? (
-                  <p className="flex items-center gap-[4px] text-caption-m text-text-secondary">
-                    <DashboardIcon name="clock-outline" size={10} />
-                    <span className="text-trim-cap">
-                      Applied {formatDateTime(detail.submittedAt)}
-                    </span>
-                  </p>
-                ) : null}
-                {role.role || role.company ? (
-                  <p className="flex items-center gap-[4px] text-caption-m text-text-secondary">
-                    <DashboardIcon name="briefcase-outline" size={10} />
-                    <span className="text-trim-cap">
-                      {[role.role, role.company].filter(Boolean).join(' · ')}
-                    </span>
-                  </p>
-                ) : null}
-                {/* Not in Figma: the candidate's tags, and Add tag. */}
-                {detail ? (
-                  <CandidateTags
-                    jobId={jobId}
-                    appId={appId}
-                    applied={detail.tags}
-                    canEdit={canDecide}
-                    canCreate={canCreateTags}
-                    onError={onError}
-                  />
-                ) : null}
               </div>
             </div>
-          </div>
-          {/* Figma ATS/Selection. Notes counts the candidate's notes; Figma's red
+            {/* Figma ATS/Selection. Notes counts the candidate's notes; Figma's red
               dot on Communications needs unread messages, which the API doesn't have.
               It sticks to the top once the details have scrolled away. */}
-          <div className="sticky top-0 z-10 bg-bg-secondary">
-            <Tabs
-              bar="selection"
-              tabs={PANEL_TABS.map((item) =>
-                item.key === 'notes' && (row?.noteCount ?? 0) > 0
-                  ? { ...item, count: row?.noteCount }
-                  : item,
-              )}
-              value={tab}
-              onValueChange={selectTab}
-              aria-label="Candidate details"
-            />
-          </div>
+            <div className="sticky top-0 z-10 bg-bg-secondary">
+              <Tabs
+                bar="selection"
+                tabs={PANEL_TABS.map((item) =>
+                  item.key === 'notes' && (row?.noteCount ?? 0) > 0
+                    ? { ...item, count: row?.noteCount }
+                    : item,
+                )}
+                value={tab}
+                onValueChange={selectTab}
+                aria-label="Candidate details"
+              />
+            </div>
 
-          {/* Figma 10670:729571: 18px under the tabs and 6px in. The Overview's
+            {/* Figma 10670:729571: 18px under the tabs and 6px in. The Overview's
               sections pad themselves; the other tabs keep their own 24px edge. */}
-          <div className="px-[6px] pt-[18px]">
-            {application.isError ? (
-              <p role="alert" className="px-[12px] text-body-s text-text-secondary">
-                We couldn&apos;t open this application.
-              </p>
-            ) : detail && tab === 'overview' ? (
-              <CandidateOverview
-                jobId={jobId}
-                detail={detail}
-                onError={onError}
-                onOpenEvents={() => selectTab('communications')}
-                onCompose={canDecide ? () => compose() : undefined}
-                canAssign={canDecide}
-                onNotify={onNotify}
-              />
-            ) : tab === 'communications' ? (
-              <CandidateCommunications
-                jobId={jobId}
-                appId={appId}
-                candidateName={name}
-                canAct={canDecide}
-                canOffer={status === 'in_review'}
-                draft={
-                  dialog?.kind === 'compose' && writerReady ? { replyTo: dialog.replyTo } : null
-                }
-                withCcAndBcc={Boolean(mailbox.data?.canEmail)}
-                onCompose={compose}
-                onCloseDraft={() => setDialog(null)}
-                onSent={(message) => {
-                  setDialog(null)
-                  onNotify(message)
-                }}
-                onToast={toast}
-                onSchedule={(interview) => setDialog({ kind: 'schedule', interview })}
-                onOffer={(draft) => setDialog({ kind: 'offer', draft })}
-                onNotify={onNotify}
-                onError={onError}
-              />
-            ) : tab === 'notes' ? (
-              <CandidateNotes jobId={jobId} appId={appId} onError={onError} />
-            ) : tab === 'activity' ? (
-              <CandidateActivity jobId={jobId} appId={appId} />
-            ) : null}
+            <div className="px-[6px] pt-[18px]">
+              {application.isError ? (
+                <p role="alert" className="px-[12px] text-body-s text-text-secondary">
+                  We couldn&apos;t open this application.
+                </p>
+              ) : detail && tab === 'overview' ? (
+                <CandidateOverview
+                  jobId={jobId}
+                  detail={detail}
+                  onError={onError}
+                  onOpenEvents={() => selectTab('communications')}
+                  onCompose={canDecide ? () => compose() : undefined}
+                  canAssign={canDecide}
+                  onNotify={onNotify}
+                />
+              ) : tab === 'overview' ? (
+                <CandidateOverviewLoading />
+              ) : tab === 'communications' ? (
+                <CandidateCommunications
+                  jobId={jobId}
+                  appId={appId}
+                  candidateName={name}
+                  canAct={canDecide}
+                  canOffer={status === 'in_review'}
+                  draft={
+                    dialog?.kind === 'compose' && writerReady ? { replyTo: dialog.replyTo } : null
+                  }
+                  withCcAndBcc={Boolean(mailbox.data?.canEmail)}
+                  onCompose={compose}
+                  onCloseDraft={() => setDialog(null)}
+                  onSent={(message) => {
+                    setDialog(null)
+                    onNotify(message)
+                  }}
+                  onToast={toast}
+                  onSchedule={(interview) => setDialog({ kind: 'schedule', interview })}
+                  onOffer={(draft) => setDialog({ kind: 'offer', draft })}
+                  onNotify={onNotify}
+                  onError={onError}
+                />
+              ) : tab === 'notes' ? (
+                <CandidateNotes jobId={jobId} appId={appId} onError={onError} />
+              ) : tab === 'activity' ? (
+                <CandidateActivity jobId={jobId} appId={appId} />
+              ) : null}
+            </div>
           </div>
         </div>
       </aside>

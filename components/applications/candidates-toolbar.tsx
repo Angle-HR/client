@@ -133,7 +133,12 @@ function CandidatesToolbar({
             onChange={(event) => onSearchChange(event.target.value)}
           />
         </div>
-        {selection ? <div className="pt-[12px]">{selection}</div> : null}
+        {selection ? (
+          // Scrolls sideways where the actions don't fit beside the search.
+          <div className="min-w-0 overflow-x-auto overflow-y-hidden overscroll-x-contain pt-[12px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {selection}
+          </div>
+        ) : null}
       </div>
       {/* 16px under the search, as on the jobs page, starting level with it. */}
       <div className="px-[20px] pt-[16px] empty:hidden">

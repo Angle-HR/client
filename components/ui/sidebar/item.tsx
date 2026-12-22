@@ -6,6 +6,7 @@ import { useState } from 'react'
 import { Notification } from '../notification/notification'
 import { Skeleton } from '../skeleton/skeleton'
 import { Tooltip } from '../tooltip/tooltip'
+import { TOOLTIP_TIMING, TOOLTIP_TRIGGER, useTooltipGroup } from '../tooltip/tooltip-motion'
 
 import { SIDEBAR_TOOLTIP } from './sidebar.figma'
 
@@ -68,7 +69,8 @@ function SidebarItem({
   // Where the collapsed rail's tooltip sits (kept after it hides, so it can
   // fade out in place), and whether it's showing.
   const [tooltipAt, setTooltipAt] = useState<{ top: number; left: number } | null>(null)
-  const [tooltipShown, setTooltipShown] = useState(false)
+  const [tooltipShown, setTooltipShown] = useState<TooltipShown>(false)
+  useTooltipGroup(collapsed)
 
   if (loading) {
     return (
@@ -162,23 +164,29 @@ function SidebarItem({
       {node}
     </span>
   )
-  const showTooltip = (element: HTMLElement) => {
+  const showTooltip = (element: HTMLElement, by: 'pointer' | 'key' = 'pointer') => {
     if (!collapsed) return
     const rect = element.getBoundingClientRect()
     setTooltipAt({ top: rect.top, left: rect.left })
-    setTooltipShown(true)
+    setTooltipShown(by)
   }
   const sharedProps: Pick<
     AnchorHTMLAttributes<HTMLAnchorElement> & ButtonHTMLAttributes<HTMLButtonElement>,
     'onClick' | 'onMouseEnter' | 'onMouseLeave' | 'onFocus' | 'onBlur'
   > & {
+    'data-has-tooltip'?: ''
     'aria-current'?: 'page'
     'aria-label'?: string
   } = {
+    ...(collapsed ? TOOLTIP_TRIGGER : {}),
     onClick: onClick as MouseEventHandler<HTMLAnchorElement & HTMLButtonElement>,
     onMouseEnter: (event) => showTooltip(event.currentTarget),
     onMouseLeave: () => setTooltipShown(false),
-    onFocus: (event) => showTooltip(event.currentTarget),
+    onFocus: (event) =>
+      showTooltip(
+        event.currentTarget,
+        event.currentTarget.matches(':focus-visible') ? 'key' : 'pointer',
+      ),
     onBlur: () => setTooltipShown(false),
     'aria-current': active ? 'page' : undefined,
     // Collapsed hides the text, so the name has to come from somewhere.
@@ -191,6 +199,7 @@ function SidebarItem({
     return frame(
       <span
         aria-disabled="true"
+        {...(collapsed ? TOOLTIP_TRIGGER : {})}
         aria-label={collapsed ? label : undefined}
         className={sharedClasses}
         onMouseEnter={(event) => showTooltip(event.currentTarget)}
@@ -218,9 +227,12 @@ function SidebarItem({
   )
 }
 
+/** Whether the tooltip shows, and what brought it: the keyboard's has no motion. */
+type TooltipShown = false | 'pointer' | 'key'
+
 /**
  * The closed rail's label: Figma's Tool tip, Small, Left (SIDEBAR_TOOLTIP),
- * fading with the item's hover.
+ * coming and going as every tooltip does.
  */
 function SidebarTooltip({
   label,
@@ -229,7 +241,7 @@ function SidebarTooltip({
 }: {
   label?: string
   at: { top: number; left: number }
-  shown: boolean
+  shown: TooltipShown
 }) {
   return (
     // Hidden from AT: the control already carries the label as its name. Fixed
@@ -241,8 +253,12 @@ function SidebarTooltip({
         top: at.top + SIDEBAR_TOOLTIP.offset.top,
         left: at.left + SIDEBAR_TOOLTIP.offset.left,
       }}
-      className={`pointer-events-none fixed z-50 flex transition-opacity duration-50 ${
-        shown ? 'opacity-100 ease-figma-in starting:opacity-0' : 'opacity-0 ease-figma-out'
+      // Its motion isn't Figma's 50ms fade (tooltip-motion.ts). Not shown, it
+      // waits at the start of its entrance, so it goes at once.
+      className={`pointer-events-none fixed z-50 flex origin-left ${
+        shown
+          ? `scale-100 opacity-100 starting:opacity-0 motion-safe:starting:scale-[0.97] ${shown === 'key' ? 'transition-none' : `transition-[opacity,scale] ${TOOLTIP_TIMING}`}`
+          : 'opacity-0 transition-none motion-safe:scale-[0.97]'
       }`}
     >
       <Tooltip size={SIDEBAR_TOOLTIP.size} direction={SIDEBAR_TOOLTIP.direction}>

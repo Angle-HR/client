@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 import { IconButton, type IconButtonVariant } from '../button'
 import { ICON_BUTTON_FIGMA, type IconStateSpec } from '../button/icon-button.figma'
+import { TOOLTIP_TIMING } from '../tooltip/tooltip-motion'
 import { ICON_BUTTON_TOOLTIP } from '../tooltip/tooltip.figma'
 
 import { expectedClasses, missingTokens, type States } from './figma-spec'
@@ -114,16 +115,18 @@ describe("Icon Button's Show Tooltip matches Figma", () => {
         `bottom-[calc(100%+1px+${ICON_BUTTON_TOOLTIP.gap}px)]`,
         'left-1/2',
         '-translate-x-1/2',
-        // Figma's Hover: 100ms, ease in on the way in, ease out on the way out.
+        // Not Figma's 100ms fade (tooltip-motion.ts): only the hover has a
+        // transition, after a wait, so it leaves at once.
         'opacity-0',
-        'transition-opacity',
-        'duration-100',
-        'ease-figma-out',
+        'transition-none',
         'group-hover/icon-button:opacity-100',
-        'group-hover/icon-button:ease-figma-in',
-        // Figma's Pressed and Disabled have no tooltip; press takes 50ms.
+        'group-hover/icon-button:transition-[opacity,scale]',
+        ...TOOLTIP_TIMING.split(' '),
+        // Keyboard focus never waits.
+        'group-focus-visible/icon-button:transition-none!',
+        // Figma's Pressed and Disabled have no tooltip.
         'group-active/icon-button:opacity-0',
-        'group-active/icon-button:duration-[50ms]',
+        'group-active/icon-button:transition-none!',
         'group-disabled/icon-button:hidden',
       ]),
     )

@@ -82,7 +82,12 @@ The shape is bg/black with a 0.5px inside stroke in border/Transparent/light, mi
 
 ## Motion
 
-Tool tip has no motion of its own in Figma. On an Icon Button it comes and goes with the Hover state: it fades in over 100ms with Figma's ease-in curve and out over 100ms with its ease-out curve, and goes in 50ms when you press. On the sidebar's closed rail it fades with the item's hover, in 50ms. Neither has a delay, as in Figma.
+Not in Figma, where a tooltip fades with its button's hover (100ms, or 50ms on the sidebar) and has no delay. Every tooltip here moves the same way:
+
+- The first one waits 300ms, so crossing a toolbar doesn't set them off. Then it fades in and grows from 97%, out of its arrow, over 125ms with the strong ease-out curve.
+- While one is showing, and for 300ms after, the next one is there at once, with no wait and no motion.
+- It goes at once when you leave or press, so two labels never overlap.
+- Keyboard focus shows it at once. With reduced motion it only fades.
 
 ## Figma oddities, kept
 

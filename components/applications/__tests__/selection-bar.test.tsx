@@ -78,6 +78,13 @@ function bar(props: Partial<React.ComponentProps<typeof BulkBar>> = {}) {
       disabled={false}
       onPick={() => {}}
       onClear={() => {}}
+      onSelect={() => {}}
+      onEmail={() => {}}
+      onDisqualify={() => {}}
+      allFollowed={false}
+      onFollow={() => {}}
+      allStarred={false}
+      onStar={() => {}}
       {...props}
     />
   )
@@ -132,25 +139,35 @@ describe('Candidates selection bar, in the header row', () => {
     for (const title of screen.getAllByRole('columnheader')) expect(hidden(title)).toBe(false)
   })
 
-  it('starts the count where "Candidate" starts, in the header’s label text', () => {
+  it('has the ▾, the count in the header’s label text, and the ✕, in that order', () => {
     renderTable(bar({ count: 3 }))
     const region = screen.getByRole('region', { name: 'Selected candidates' })
-    // The table places the bar 33px in; the count is its first thing.
     expect(classesOf(region)).toEqual(expect.arrayContaining(['h-[31px]', 'pr-[12px]']))
     expect(classesOf(region)).not.toContain('pl-[33px]')
     const count = screen.getByText('3 selected')
-    expect(region.firstElementChild).toBe(count)
+    const names = within(region)
+      .getAllByRole('button')
+      .map((button) => button.getAttribute('aria-label') ?? button.textContent)
+    expect(names).toEqual([
+      'Select candidates',
+      'Clear selection',
+      'Move to',
+      'Email',
+      'Disqualify',
+      'More actions',
+    ])
     expect(classesOf(count)).toEqual(
       expect.arrayContaining(['text-body-xs', 'font-medium', 'text-text-secondary']),
     )
   })
 
-  it('has Move to and Clear selection as wrapped Text buttons, as Filter and Sort are', () => {
+  it('has Move to, Email and Disqualify as wrapped Text buttons, as Filter and Sort are', () => {
     const onClear = vi.fn()
     renderTable(bar({ onClear }))
     const move = screen.getByRole('button', { name: 'Move to' })
     const clear = screen.getByRole('button', { name: 'Clear selection' })
-    for (const button of [move, clear]) {
+    const words = ['Email', 'Disqualify'].map((name) => screen.getByRole('button', { name }))
+    for (const button of [move, ...words]) {
       expect(classesOf(button)).toEqual(
         expect.arrayContaining(['group/text-button', 'p-[6px]', 'text-text-secondary']),
       )
@@ -165,6 +182,88 @@ describe('Candidates selection bar, in the header row', () => {
     expect(move).toHaveAttribute('aria-haspopup', 'listbox')
     fireEvent.click(clear)
     expect(onClear).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('scrolling the table sideways', () => {
+  it('pins the first column of the header and every row, and fades what slides under it', () => {
+    renderTable(undefined)
+    const table = screen.getByRole('table', { name: 'Candidates' })
+    const [header, ...rows] = within(table).getAllByRole('row')
+    expect(within(header!).getAllByRole('columnheader')[0]).toHaveClass('sticky')
+    expect(rows.length).toBeGreaterThan(0)
+    for (const row of rows) {
+      const [first, ...others] = within(row).getAllByRole('cell')
+      expect(first).toHaveClass('sticky')
+      for (const cell of others) expect(cell).not.toHaveClass('sticky')
+    }
+    const scroller = within(table).getAllByRole('rowgroup')[1]!
+    const fadeAt = (scrollLeft: number) => {
+      scroller.scrollLeft = scrollLeft
+      fireEvent.scroll(scroller)
+      return table.style.getPropertyValue('--table-pin-fade')
+    }
+    // It grows with the scroll, so nothing in the next column fades at rest.
+    expect(table.style.getPropertyValue('--table-pin-fade')).toBe('')
+    expect(fadeAt(10)).toBe('10px')
+    expect(fadeAt(400)).toBe('24px')
+    expect(fadeAt(0)).toBe('0px')
+  })
+})
+
+describe('the selection bar’s actions', () => {
+  it('ticks a group from the ▾', () => {
+    const onSelect = vi.fn()
+    renderTable(bar({ onSelect }))
+    fireEvent.click(screen.getByRole('button', { name: 'Select candidates' }))
+    const list = within(screen.getByRole('listbox', { name: 'Select candidates' }))
+    expect(list.getAllByRole('option').map((row) => row.textContent)).toEqual([
+      'All',
+      'New applicants',
+      'Starred',
+      'Following',
+      'None',
+    ])
+    fireEvent.click(list.getByRole('option', { name: 'New applicants' }))
+    expect(onSelect).toHaveBeenCalledWith('new')
+    expect(screen.queryByRole('listbox')).toBeNull()
+  })
+
+  it('says which group is ticked', () => {
+    const { unmount } = renderTable(bar({ count: 5, group: 'new' }))
+    expect(screen.getByText('5 new applicants selected')).toBeInTheDocument()
+    unmount()
+    renderTable(bar({ count: 1, group: 'new' }))
+    expect(screen.getByText('1 new applicant selected')).toBeInTheDocument()
+  })
+
+  it('emails and disqualifies, unless the person can’t decide on this job', () => {
+    const onEmail = vi.fn()
+    const onDisqualify = vi.fn()
+    const { unmount } = renderTable(bar({ onEmail, onDisqualify }))
+    fireEvent.click(screen.getByRole('button', { name: 'Email' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Disqualify' }))
+    expect(onEmail).toHaveBeenCalledTimes(1)
+    expect(onDisqualify).toHaveBeenCalledTimes(1)
+    unmount()
+    renderTable(bar({ disabled: true }))
+    for (const name of ['Move to', 'Email', 'Disqualify'])
+      expect(screen.getByRole('button', { name })).toBeDisabled()
+    // Following and starring are for everyone.
+    expect(screen.getByRole('button', { name: 'More actions' })).toBeEnabled()
+  })
+
+  it('follows and stars from the ⋯, or takes them off when all ticked have them', () => {
+    const onFollow = vi.fn()
+    const onStar = vi.fn()
+    renderTable(bar({ onFollow, onStar, allStarred: true }))
+    const open = () => fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
+    open()
+    fireEvent.click(screen.getByRole('option', { name: 'Follow' }))
+    expect(onFollow).toHaveBeenCalledWith(true)
+    open()
+    fireEvent.click(screen.getByRole('option', { name: 'Remove star' }))
+    expect(onStar).toHaveBeenCalledWith(false)
   })
 })
 

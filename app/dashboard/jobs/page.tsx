@@ -5,9 +5,10 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'rea
 
 import { DashboardErrorState } from '@/components/dashboard/dashboard-states'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
+import { NoMatches } from '@/components/dashboard/no-matches'
 import { ChooseTemplateModal, StartJobModal } from '@/components/jobs/create/start-modals'
 import { toAnchor } from '@/components/jobs/floating'
-import { FirstJobArt, FunnelArt } from '@/components/jobs/job-art'
+import { FirstJobArt } from '@/components/jobs/job-art'
 import { FilterBar, FilterPopovers } from '@/components/jobs/job-filters'
 import { ColumnMenu, JobRowMenu } from '@/components/jobs/job-menus'
 import {
@@ -452,33 +453,14 @@ function JobsPage() {
         <JobsLoading view={view} label="Loading jobs" />
       ) : groups.length === 0 ? (
         narrowed ? (
-          // The design sets the block 14px above the centre of the list area, and
-          // trims each line to its 9px cap height.
-          <div className="flex flex-1 flex-col items-center justify-center gap-[20px] pb-[28px] text-center">
-            <span className="flex size-[50px] items-center justify-center">
-              <FunnelArt />
-            </span>
-            <div className="flex flex-col gap-[14px]">
-              <p className="flex h-[9px] items-center justify-center text-body-s leading-none font-semibold whitespace-nowrap text-text-secondary">
-                No job matching the filters set
-              </p>
-              <p className="flex h-[9px] items-center justify-center text-body-s leading-none whitespace-nowrap text-text-tertiary">
-                {tabJobs.length - shownCount} {tabJobs.length - shownCount === 1 ? 'job' : 'jobs'}{' '}
-                hidden by filters
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                setSearch('')
-                setFilters([])
-              }}
-              className="flex h-[24px] items-center gap-[4px] rounded-sm-7 px-[8px] text-body-s leading-19_5 font-medium text-text-tertiary transition-colors hover:bg-bg-transparent-light hover:text-text-primary"
-            >
-              <DashboardIcon name="x-mark-solid" size={14} />
-              Clear Filters
-            </button>
-          </div>
+          <NoMatches
+            noun="job"
+            hidden={tabJobs.length - shownCount}
+            onClear={() => {
+              setSearch('')
+              setFilters([])
+            }}
+          />
         ) : (
           <div className="flex flex-1 items-center justify-center">
             <p className="text-body-s leading-19_5 font-medium text-text-tertiary">

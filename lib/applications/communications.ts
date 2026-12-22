@@ -462,7 +462,9 @@ function emailThreads(messages: readonly Message[]): EmailThread[] {
  * Which of Figma's file images an attachment gets. Figma has none for plain
  * text, so a .txt file shows Word's.
  */
-function attachmentFormat(file: Attachment): 'image' | 'pdf' | 'word' {
+function attachmentFormat(
+  file: Pick<Attachment, 'filename' | 'contentType'>,
+): 'image' | 'pdf' | 'word' {
   const name = file.filename.toLowerCase()
   if (file.contentType.startsWith('image/') || /\.(png|jpe?g|gif|webp)$/.test(name)) return 'image'
   if (file.contentType === 'application/pdf' || name.endsWith('.pdf')) return 'pdf'

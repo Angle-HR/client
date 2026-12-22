@@ -3,6 +3,7 @@
 import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from 'react'
 
 import { Tooltip } from '../tooltip/tooltip'
+import { TOOLTIP_TIMING, TOOLTIP_TRIGGER, useTooltipGroup } from '../tooltip/tooltip-motion'
 
 type IconButtonVariant = 'primary' | 'secondary' | 'tertiary' | 'light' | 'light-w-hover' | 'error'
 type IconButtonSize = 'xs' | 'sm' | 'md'
@@ -90,6 +91,8 @@ const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconB
   },
   ref,
 ) {
+  const hasTooltip = tooltip != null && tooltip !== false
+  useTooltipGroup(hasTooltip)
   const badgeVisible = showCounter && counter !== undefined && counter > 0
   const iconBox = iconSize ?? defaultIconSize[size]
   const displayCounter = counter !== undefined && counter > 99 ? '99+' : counter
@@ -116,15 +119,16 @@ const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconB
       >
         {icon}
       </span>
-      {tooltip != null && tooltip !== false && (
+      {hasTooltip && (
         // Figma's Show Tooltip (tooltip.figma.ts, ICON_BUTTON_TOOLTIP): centred,
         // the box's bottom 7px above the button. Only Hover has it in Figma, so
-        // it fades with the hover (100ms, ease in, out ease out) and goes on
-        // press (50ms) and when disabled. Keyboard focus shows it too: not in Figma.
+        // it goes on press and when disabled. Keyboard focus shows it too: not
+        // in Figma. Nor is its motion (tooltip-motion.ts): only the hover has
+        // a transition, so leaving, pressing and focus are instant.
         // 100% is the button inside its 1px border, so the border is added back.
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute bottom-[calc(100%+1px+7px)] left-1/2 z-10 flex -translate-x-1/2 opacity-0 transition-opacity duration-100 ease-figma-out group-hover/icon-button:opacity-100 group-hover/icon-button:ease-figma-in group-focus-visible/icon-button:opacity-100 group-active/icon-button:opacity-0 group-active/icon-button:duration-[50ms] group-disabled/icon-button:hidden"
+          className={`pointer-events-none absolute bottom-[calc(100%+1px+7px)] left-1/2 z-10 flex origin-bottom -translate-x-1/2 opacity-0 scale-[0.97] transition-none motion-reduce:scale-100 group-hover/icon-button:scale-100 group-hover/icon-button:opacity-100 group-hover/icon-button:transition-[opacity,scale] group-focus-visible/icon-button:scale-100 group-focus-visible/icon-button:opacity-100 group-focus-visible/icon-button:transition-none! group-active/icon-button:opacity-0 group-active/icon-button:transition-none! group-disabled/icon-button:hidden ${TOOLTIP_TIMING}`}
         >
           <Tooltip size="small" direction="down">
             {tooltip}
@@ -149,13 +153,21 @@ const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconB
         aria-label={props['aria-label']}
         title={props.title}
         className={classes}
+        {...(hasTooltip ? TOOLTIP_TRIGGER : {})}
       >
         {content}
       </a>
     )
 
   return (
-    <button ref={ref} type={type} disabled={disabled} className={classes} {...props}>
+    <button
+      ref={ref}
+      type={type}
+      disabled={disabled}
+      className={classes}
+      {...(hasTooltip ? TOOLTIP_TRIGGER : {})}
+      {...props}
+    >
       {content}
     </button>
   )

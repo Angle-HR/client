@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, type ReactElement, type ReactNode } from 'react'
+import { useEffect, useState, type ReactElement, type ReactNode } from 'react'
 
 import { EmailComposer } from '@/components/applications/email-composer'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
@@ -29,6 +29,7 @@ import {
   type Message,
   type Offer,
 } from '@/lib/applications/communications'
+import { keepPanelView, readPanelView, type CommsTab } from '@/lib/applications/panel-view'
 import { formatInterviewTime } from '@/lib/applications/time'
 import { formatDateTime } from '@/lib/dates'
 import { colourFor } from '@/lib/jobs/api'
@@ -44,8 +45,6 @@ import {
 import { requests } from '@/lib/requests'
 
 import type { JobToastState } from '@/components/jobs/job-toast'
-
-type CommsTab = 'emails' | 'events' | 'offers'
 
 /** Figma has Emails and Events (10670:730682); Offers is the code's own. */
 const SUB_TABS: ReadonlyArray<{ key: CommsTab; label: string }> = [
@@ -87,7 +86,11 @@ interface CandidateCommunicationsProps {
 
 /** What was sent to the candidate, what is planned with them, and the offers made to them. */
 function CandidateCommunications(props: CandidateCommunicationsProps): ReactElement {
-  const [tab, setTab] = useState<CommsTab>(props.initialTab ?? 'emails')
+  const [tab, setTab] = useState<CommsTab>(
+    () => props.initialTab ?? (props.draft ? 'emails' : readPanelView().comms),
+  )
+  // Remembered for the next candidate, and for coming back.
+  useEffect(() => keepPanelView({ comms: tab }), [tab])
   // Writing an email brings the Emails tab forward.
   const draftKey = props.draft ? `draft:${props.draft.replyTo ?? ''}` : null
   const [seenDraft, setSeenDraft] = useState(draftKey)

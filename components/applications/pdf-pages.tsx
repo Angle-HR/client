@@ -1,6 +1,8 @@
 'use client'
 
-import { useEffect, useRef, type ReactElement } from 'react'
+import { useEffect, useRef, useState, type ReactElement } from 'react'
+
+import { Skeleton } from '@/components/ui/skeleton'
 
 interface PdfPagesProps {
   /** The PDF's bytes, fetched by the caller. */
@@ -17,6 +19,11 @@ interface PdfPagesProps {
 const PAGE_CLASS =
   'relative shadow-[0_0.5px_1px_0_rgb(0_0_0/0.08)] after:pointer-events-none after:absolute after:inset-0 after:shadow-[inset_0_0_0_0.73px_var(--color-border-transparent-light)]'
 
+/** Not in Figma: an A4 page's room while the resume loads, so what's under it doesn't jump. */
+function ResumePlaceholder(): ReactElement {
+  return <Skeleton className="aspect-[210/297] w-full" />
+}
+
 /**
  * Draws every page of a PDF onto canvases, the full width of the box. The
  * browser's own PDF viewer is not used, so no toolbar or thumbnails show in
@@ -24,6 +31,8 @@ const PAGE_CLASS =
  */
 function PdfPages({ data, title }: PdfPagesProps): ReactElement {
   const containerRef = useRef<HTMLDivElement>(null)
+  // The first page is on screen, or the file couldn't be drawn.
+  const [settled, setSettled] = useState(false)
 
   useEffect(() => {
     const container = containerRef.current
@@ -56,29 +65,37 @@ function PdfPages({ data, title }: PdfPagesProps): ReactElement {
         const sheet = window.document.createElement('div')
         sheet.className = PAGE_CLASS
         sheet.appendChild(canvas)
-        target.appendChild(sheet)
+        // Drawn before it's shown, so a page never appears blank first.
         const context = canvas.getContext('2d')
         if (context) await page.render({ canvasContext: context, viewport }).promise
+        if (cancelled) return
+        target.appendChild(sheet)
+        setSettled(true)
       }
     }
 
-    void draw(container).catch(() => undefined)
+    void draw(container).catch(() => {
+      if (!cancelled) setSettled(true)
+    })
     return () => {
       cancelled = true
     }
   }, [data, title])
 
   return (
-    <div
-      ref={containerRef}
-      role="document"
-      aria-label={title}
-      // Not in Figma, which draws one page: pages are 8px apart. The panel
-      // scrolls, so the resume has no scroll of its own.
-      className="flex w-full flex-col gap-[8px]"
-    />
+    <>
+      <div
+        ref={containerRef}
+        role="document"
+        aria-label={title}
+        // Not in Figma, which draws one page: pages are 8px apart. The panel
+        // scrolls, so the resume has no scroll of its own.
+        className="flex w-full flex-col gap-[8px]"
+      />
+      {settled ? null : <ResumePlaceholder />}
+    </>
   )
 }
 
-export { PdfPages }
+export { PdfPages, ResumePlaceholder }
 export type { PdfPagesProps }

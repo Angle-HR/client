@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest'
 
 import { applicationListParams, toApplicant } from '../api'
-import { NO_FILTERS, activeFilters, filterQuery, filtersOnPage, passesOnPage } from '../filters'
+import {
+  NO_FILTERS,
+  activeFilters,
+  filterQuery,
+  filtersOnPage,
+  passesOnPage,
+  toggleFilter,
+} from '../filters'
 
 const row = toApplicant({ id: 'a1', tag_ids: ['t1'] })
 const NONE = new Set<string>()
@@ -34,6 +41,26 @@ describe('candidate filters', () => {
     expect(passesOnPage(row, filters, NONE)).toBe(false)
     const linked = toApplicant({ id: 'a2', links: [{ type: 'github', url: 'https://g.example' }] })
     expect(passesOnPage(linked, filters, NONE)).toBe(true)
+  })
+
+  it('splits Reviewed from Not reviewed by whether anyone opened it', () => {
+    const fresh = toApplicant({ id: 'a3', opened: false })
+    const reviewed = { ...NO_FILTERS, reviewed: true }
+    expect(filtersOnPage(reviewed)).toBe(true)
+    expect(passesOnPage(row, reviewed, NONE)).toBe(true)
+    expect(passesOnPage(fresh, reviewed, NONE)).toBe(false)
+    expect(applicationListParams(filterQuery({ ...NO_FILTERS, notReviewed: true }))).toEqual({
+      new: true,
+    })
+  })
+
+  it('never has Reviewed on with New applicants or Not reviewed', () => {
+    const waiting = toggleFilter(toggleFilter(NO_FILTERS, 'unopened'), 'notReviewed')
+    expect(activeFilters(waiting)).toBe(2)
+    const reviewed = toggleFilter(waiting, 'reviewed')
+    expect(reviewed).toEqual({ ...NO_FILTERS, reviewed: true })
+    expect(toggleFilter(reviewed, 'notReviewed')).toEqual({ ...NO_FILTERS, notReviewed: true })
+    expect(toggleFilter(reviewed, 'reviewed')).toEqual(NO_FILTERS)
   })
 
   it('matches stars on the page', () => {
