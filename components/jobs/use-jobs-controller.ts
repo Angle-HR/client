@@ -6,13 +6,15 @@ import { useCallback, useMemo, useRef, useState } from 'react'
 import { statusChangeMessage } from '@/lib/jobs/actions'
 import { BULK_ACTIONS, apiMessage, transitionFor } from '@/lib/jobs/api'
 import { changeJobs, shiftJobCounts } from '@/lib/jobs/optimistic'
-import { assignedMessage } from '@/lib/jobs/people'
+import { assignedMessage, listNames } from '@/lib/jobs/people'
+import { LEVEL_ROLE, splitInvites } from '@/lib/jobs/permissions-step'
 import { useJobs } from '@/lib/queries'
 import { queryKeys } from '@/lib/query-keys'
 import { requests, type JobMemberRole } from '@/lib/requests'
 
 import type { ExportFormat, ExportScope } from '@/components/jobs/job-modals'
 import type { JobToastState } from '@/components/jobs/job-toast'
+import type { AccessLevel } from '@/lib/jobs/permissions-step'
 import type { Job, JobManager, JobStatus } from '@/lib/jobs/types'
 
 /**
@@ -37,6 +39,12 @@ type JobDialog =
   | { type: 'closing-date'; jobIds: string[] }
   | { type: 'export'; jobIds: string[]; single?: boolean }
   | { type: 'assign'; jobIds: string[] }
+
+/** One person on a job's team, as the API saves it. */
+interface TeamRow {
+  userId: string
+  role: JobMemberRole
+}
 
 function download(filename: string, contents: string, mimeType: string) {
   const url = URL.createObjectURL(new Blob([contents], { type: mimeType }))
@@ -231,9 +239,54 @@ function useJobsController() {
     [jobs, moveJobs, notify, queryClient, reload, reportFailures, showJobs],
   )
 
-  // Changes to a job's managers wait for the one before on the same job, so
-  // each starts from the team the last one saved.
+  // Changes to a job's team wait for the one before on the same job, so each
+  // starts from the team the last one saved.
   const changing = useRef(new Map<string, Promise<unknown>>())
+
+  /**
+   * Saves a change to a job's team, in turn. `change` gets the team as the
+   * server has it, without the creator (the API refuses them), and gives back
+   * the whole team to save. `onFailed` puts back what was shown early.
+   */
+  const changeTeam = useCallback(
+    (
+      job: Job,
+      change: (team: TeamRow[]) => TeamRow[],
+      onFailed?: (error: unknown) => void,
+    ): Promise<void> => {
+      const before = changing.current.get(job.id)
+      const run = (before ?? Promise.resolve()).then(async () => {
+        const members = await requests.getJobMembers(job.id)
+        const team = members
+          .filter((row) => row.user_id && row.user_id !== job.createdBy.id)
+          .map((row) => ({
+            userId: row.user_id as string,
+            role: (row.role as JobMemberRole | undefined) ?? 'hiring_manager',
+          }))
+        // After a change before this one, the revision on the list is out of
+        // date, so the server is asked for it.
+        await requests.setJobMembers(job.id, change(team), before ? undefined : job.revision)
+      })
+      const settled = run.then(
+        // The job has a new revision now, so the next change asks the server for it.
+        () => showJobs(new Map([[job.id, { revision: undefined }]]), []),
+        (error: unknown) => onFailed?.(error),
+      )
+      changing.current.set(job.id, settled)
+      void settled.then(() => {
+        // The lists reload once the last change to this job is saved, so an
+        // earlier reload doesn't undo someone still being changed.
+        if (changing.current.get(job.id) !== settled) return
+        changing.current.delete(job.id)
+        // The job's own page shows the same people as its Team.
+        void queryClient.invalidateQueries({ queryKey: queryKeys.jobMembers(job.id) })
+        void queryClient.invalidateQueries({ queryKey: queryKeys.job(job.id) })
+        return reload()
+      })
+      return run
+    },
+    [queryClient, reload, showJobs],
+  )
 
   /**
    * Someone ticked or unticked in a job's Managed by list. They show on (or
@@ -262,28 +315,12 @@ function useJobsController() {
         ]),
         [],
       )
-      const before = changing.current.get(jobId)
-      const run = (before ?? Promise.resolve()).then(async () => {
-        const members = await requests.getJobMembers(jobId)
-        const others = members
-          .filter(
-            (row) => row.user_id && row.user_id !== personId && row.user_id !== job.createdBy.id,
-          )
-          .map((row) => ({
-            userId: row.user_id as string,
-            role: (row.role as JobMemberRole | undefined) ?? 'hiring_manager',
-          }))
-        // After a change before this one, the revision on the list is out of
-        // date, so the server is asked for it.
-        await requests.setJobMembers(
-          jobId,
-          managing ? [...others, { userId: personId, role: 'hiring_manager' }] : others,
-          before ? undefined : job.revision,
-        )
-      })
-      const settled = run.then(
-        // The job has a new revision now, so the next change asks the server for it.
-        () => showJobs(new Map([[jobId, { revision: undefined }]]), []),
+      void changeTeam(
+        job,
+        (team) => {
+          const others = team.filter((row) => row.userId !== personId)
+          return managing ? [...others, { userId: personId, role: 'hiring_manager' }] : others
+        },
         (error: unknown) => {
           // Only this person goes back: other changes since stay.
           queryClient.setQueriesData<Job[]>(
@@ -302,19 +339,8 @@ function useJobsController() {
           reportFailures([{ error }])
         },
       )
-      changing.current.set(jobId, settled)
-      void settled.then(() => {
-        // The lists reload once the last change to this job is saved, so an
-        // earlier reload doesn't undo someone still being changed.
-        if (changing.current.get(jobId) !== settled) return
-        changing.current.delete(jobId)
-        // The job's own page shows the same people as its Team.
-        void queryClient.invalidateQueries({ queryKey: queryKeys.jobMembers(jobId) })
-        void queryClient.invalidateQueries({ queryKey: queryKeys.job(jobId) })
-        return reload()
-      })
     },
-    [jobs, queryClient, reload, reportFailures, showJobs],
+    [changeTeam, jobs, queryClient, reportFailures, showJobs],
   )
   const addManager = useCallback(
     (jobId: string, person: JobManager) => setManaging(jobId, person, true),
@@ -324,6 +350,77 @@ function useJobsController() {
     (jobId: string, person: JobManager) => setManaging(jobId, person, false),
     [setManaging],
   )
+
+  // The jobs "Invite new team members" was opened from. Apart from `dialog`,
+  // because it can open over Assign Job to… and go back to it.
+  const [inviteJobIds, setInviteJobIds] = useState<string[] | null>(null)
+  const [sendingInvite, setSendingInvite] = useState(false)
+
+  /**
+   * Sends the invites typed in "Invite a new team member" (10910:443955). An
+   * address of someone already in the workspace joins the job's team at the
+   * chosen level; any other gets a company invite. The API can't tie an invite
+   * to a job or a level yet, so a newcomer has to be added to the job, with
+   * their level, after they join.
+   */
+  const sendInvite = async (typed: string[], level: AccessLevel, directory: JobManager[]) => {
+    if (!inviteJobIds || sendingInvite) return
+    const targets = jobs.filter((job) => inviteJobIds.includes(job.id))
+    const { people, emails } = splitInvites(typed, directory, undefined)
+    const joining = targets
+      .map((job) => ({ job, people: people.filter((person) => person.id !== job.createdBy.id) }))
+      .filter((item) => item.people.length > 0)
+    if (joining.length === 0 && emails.length === 0) {
+      // Only the job's creator was typed.
+      setInviteJobIds(null)
+      notify({
+        kind: 'info',
+        message: `${listNames(people.map((person) => person.name))} already has access`,
+      })
+      return
+    }
+
+    setSendingInvite(true)
+    const [joined, sent] = await Promise.all([
+      each(joining, (item) => {
+        const ids = new Set(item.people.map((person) => person.id))
+        return changeTeam(item.job, (team) => [
+          ...team.filter((row) => !ids.has(row.userId)),
+          ...item.people.map((person) => ({
+            userId: person.id as string,
+            role: LEVEL_ROLE[level],
+          })),
+        ])
+      }),
+      each(emails, (email) => requests.inviteTeammate({ email })),
+    ])
+    setSendingInvite(false)
+
+    const failed = [
+      ...joined.failed.map(({ item, error }) => ({
+        who: item.people.map((person) => person.name),
+        error,
+      })),
+      ...sent.failed.map(({ item, error }) => ({ who: [item], error })),
+    ]
+    const first = failed[0]
+    if (!first) {
+      setInviteJobIds(null)
+      notify({ kind: 'done', message: 'Invite sent' })
+      return
+    }
+    // Nothing went: the modal stays, with what was typed, to try again. When
+    // only some did it closes, so those aren't sent twice, and says who is left.
+    const someSent = joined.done.length + sent.done.length > 0
+    if (someSent) setInviteJobIds(null)
+    notify({
+      kind: 'error',
+      message: someSent
+        ? `Not sent to ${listNames([...new Set(failed.flatMap(({ who }) => who))])}`
+        : 'Invite not sent',
+      detail: apiMessage(first.error),
+    })
+  }
 
   /**
    * Only taking an open job off its job boards asks first (Figma: "Changing
@@ -502,6 +599,11 @@ function useJobsController() {
     jobs,
     addManager,
     removeManager,
+    inviting: inviteJobIds !== null,
+    sendingInvite,
+    openInvite: setInviteJobIds,
+    closeInvite: () => setInviteJobIds(null),
+    sendInvite,
     dialog,
     toast,
     notify,

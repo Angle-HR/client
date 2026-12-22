@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest'
 
 import {
   exportJobs,
-  needsRetentionNotice,
   parseFutureDate,
   searchJobs,
   statusChangeMessage,
@@ -119,18 +118,5 @@ describe('toIsoDate', () => {
   it('uses the local calendar day, not the UTC one', () => {
     expect(toIsoDate(new Date(2026, 9, 7, 0, 30))).toBe('2026-10-07')
     expect(toIsoDate(new Date(2026, 0, 5, 23, 59))).toBe('2026-01-05')
-  })
-})
-
-describe('needsRetentionNotice', () => {
-  it('is set by a US job that has applicants', () => {
-    expect(needsRetentionNotice([{ location: 'USA', totalApplicants: 3 }])).toBe(true)
-    expect(needsRetentionNotice([{ location: ' united states ', totalApplicants: 1 }])).toBe(true)
-  })
-
-  it('is not set by jobs elsewhere or by a US job nobody applied to', () => {
-    expect(needsRetentionNotice([{ location: 'UK', totalApplicants: 9 }])).toBe(false)
-    expect(needsRetentionNotice([{ location: 'USA', totalApplicants: 0 }])).toBe(false)
-    expect(needsRetentionNotice([])).toBe(false)
   })
 })

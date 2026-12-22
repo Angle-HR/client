@@ -61,6 +61,8 @@ interface Managing {
   people: ReadonlyArray<JobManager>
   onAdd: (jobId: string, person: JobManager) => void
   onRemove?: (jobId: string, person: JobManager) => void
+  /** "Invite new team members" picked in the job's list. */
+  onInvite?: (jobId: string) => void
 }
 
 // Card surfaces. Each state stacks a wash over the card's own background the
@@ -200,6 +202,7 @@ function JobCard(props: JobCardProps) {
           creatorId={job.createdBy.id}
           onAdd={(person) => live.managing?.onAdd(job.id, person)}
           onRemove={(person) => live.managing?.onRemove?.(job.id, person)}
+          onInvite={() => live.managing?.onInvite?.(job.id)}
         />
       ) : (
         <ManagersChip managers={job.managers} />

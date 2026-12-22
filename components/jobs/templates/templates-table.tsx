@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useRef, useState, type CSSProperties } from 'react'
 
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 import { useBoardDrag } from '@/components/jobs/board-drag'
@@ -64,6 +64,12 @@ const TEMPLATE_GROUP_META: Record<TemplateGroupKey, GroupMeta> = {
     hoverTintClass: 'hover:bg-bg-transparent-lighter',
   },
 }
+
+/** `tintClass` as a colour, for the rows' pinned cells (TABLE_PINNED_CELL). */
+const GROUP_TINT = {
+  pinned: { '--table-tint': 'color-mix(in oklab, var(--color-fuchsia-4) 10%, transparent)' },
+  others: { '--table-tint': 'var(--bg-transparent-lighter)' },
+} as Record<TemplateGroupKey, CSSProperties>
 
 interface TemplatesTableProps {
   groups: TemplateGroup[]
@@ -153,6 +159,8 @@ function TemplateRow({
       className={`cursor-pointer ${drag ? 'select-none' : ''}`}
     >
       <TableLeadCell
+        pinned
+        width="lead"
         selected={selected}
         control={
           <span
@@ -178,7 +186,7 @@ function TemplateRow({
           {template.title}
         </TableTitle>
       </TableLeadCell>
-      <TableCell>
+      <TableCell fill>
         <Chip
           tone="secondary"
           label={dotted(template.department, template.employmentType)}
@@ -242,8 +250,9 @@ function TemplatesTable({
   }
 
   return (
-    // Not in Figma: below 900px the table keeps its width and scrolls sideways.
-    <Table aria-label="Job templates" className="min-w-[900px]">
+    // Not in Figma (the user's call, 22 Dec): in a narrow window the table scrolls
+    // sideways and the titles stay in place, as the candidates' names do.
+    <Table aria-label="Job templates" pinned="templates">
       {groups.map((group, index) => {
         const isCollapsed = collapsed.has(group.key)
         const active = board.over === group.key || board.landed === group.key
@@ -251,9 +260,12 @@ function TemplatesTable({
           <TableGroup
             key={group.key}
             {...(onMove ? board.columnProps(group.key) : {})}
+            // The same wash for the pinned titles, which paint their own background.
+            style={active ? GROUP_TINT[group.key] : undefined}
             className={`flex flex-col transition-colors ${active ? TEMPLATE_GROUP_META[group.key].tintClass : ''}`}
           >
             <TableGroupHeader
+              pinned
               type={group.key === 'pinned' ? 'template-pinned' : 'template-others'}
               label={TEMPLATE_GROUP_META[group.key].label}
               count={group.templates.length}

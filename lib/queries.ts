@@ -4,6 +4,7 @@ import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-qu
 
 import { applicationListParams } from './applications/api'
 import { toJobPermissions } from './jobs/permissions'
+import { hasUsApplicants, type LocatedJob } from './jobs/us-applicants'
 import { queryKeys } from './query-keys'
 import { requests } from './requests'
 
@@ -134,6 +135,23 @@ function useApplications(jobId: string, query: ApplicationListQuery = {}, enable
     getNextPageParam: (page) => page.nextCursor,
     enabled: Boolean(jobId) && enabled,
     placeholderData: keepPreviousData,
+  })
+}
+
+/**
+ * Whether the company has applicants in the United States (see
+ * `lib/jobs/us-applicants`). Put the jobs most likely to answer it first.
+ * Asked again only when a job or its number of applicants changes.
+ */
+function useUsApplicants(jobs: ReadonlyArray<LocatedJob>, enabled: boolean) {
+  return useQuery({
+    queryKey: queryKeys.usApplicants(jobs.map((job) => `${job.id}:${job.totalApplicants}`).sort()),
+    queryFn: () =>
+      hasUsApplicants(jobs, (jobId, cursor) =>
+        requests.getApplications(jobId, { limit: 100 }, cursor),
+      ),
+    enabled,
+    staleTime: Infinity,
   })
 }
 
@@ -467,6 +485,7 @@ export {
   useAvailability,
   useOfferTemplates,
   usePublicOffer,
+  useUsApplicants,
   useApplicationNotes,
   useApplicationActivity,
   useTags,

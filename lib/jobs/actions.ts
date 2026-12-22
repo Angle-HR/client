@@ -143,24 +143,10 @@ function parseFutureDate(day: string, month: string, year: string, today: Date):
   return `${year}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`
 }
 
-const US_LOCATIONS = new Set(['usa', 'us', 'united states'])
-
-/**
- * Whether deleting these jobs would delete United States hiring records, which
- * is when the delete confirmation shows the EEOC retention notice. Until
- * applicants carry their own country, a job based in the US stands for it.
- */
-function needsRetentionNotice(jobs: Pick<Job, 'location' | 'totalApplicants'>[]): boolean {
-  return jobs.some(
-    (job) => job.totalApplicants > 0 && US_LOCATIONS.has(job.location.trim().toLowerCase()),
-  )
-}
-
 export {
   JOB_STATUS_ORDER,
   STATUS_TARGETS,
   exportJobs,
-  needsRetentionNotice,
   parseFutureDate,
   searchJobs,
   statusChangeMessage,

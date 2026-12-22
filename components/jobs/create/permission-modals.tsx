@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 import { EmailTagsInput } from '@/components/jobs/create/email-tags-input'
@@ -21,7 +21,8 @@ import type { JobManager } from '@/lib/jobs/types'
 /**
  * The modals of the Permissions step: invite people to the job, and confirm a
  * change of access or a removal. Figma: "Invite Team members to this job"
- * 9270:377053, 9270:376989 (opened from a suggested person), and the confirm
+ * 9270:377053, 9270:376989 (opened from a suggested person), the same modal on
+ * the jobs page as "Invite a new team member" (10910:443955), and the confirm
  * pop-ups in the dev-note sheet 9270:378362. Copy is the designer's.
  */
 
@@ -38,6 +39,8 @@ const LEVEL_DESCRIPTION: Record<AccessLevel, string> = {
 }
 
 interface InviteModalProps {
+  /** The jobs page calls it "Invite a new team member" (10910:446615). */
+  title?: string
   /** Set when opened from a suggested person: they are invited and no email is typed. */
   person: JobManager | null
   sending: boolean
@@ -45,7 +48,14 @@ interface InviteModalProps {
   onClose: () => void
 }
 
-function InviteModal({ person, sending, onSend, onClose }: InviteModalProps) {
+function InviteModal({
+  title = 'Invite Team members to this job',
+  person,
+  sending,
+  onSend,
+  onClose,
+}: InviteModalProps) {
+  const emailField = useRef<HTMLInputElement>(null)
   const [tags, setTags] = useState<EmailTag[]>([])
   const [draft, setDraft] = useState('')
   // A suggested person opens on Review, as drawn. An email starts with no level.
@@ -64,12 +74,14 @@ function InviteModal({ person, sending, onSend, onClose }: InviteModalProps) {
   return (
     <Modal
       open
-      title="Invite Team members to this job"
+      title={title}
       icon={<DashboardIcon name="user-plus-solid" size={14} />}
       onClose={onClose}
       width={500}
+      // Figma opens it with the email field focused.
+      initialFocus={emailField}
     >
-      <div className="flex flex-col gap-[24px]">
+      <div className="flex flex-col gap-[28px]">
         {person ? (
           <div className="flex items-center gap-[8px]">
             <PersonAvatar person={person} size={24} />
@@ -85,6 +97,7 @@ function InviteModal({ person, sending, onSend, onClose }: InviteModalProps) {
               Email address
             </span>
             <EmailTagsInput
+              inputRef={emailField}
               tags={tags}
               draft={draft}
               invalid={invalid}
@@ -92,7 +105,9 @@ function InviteModal({ person, sending, onSend, onClose }: InviteModalProps) {
               onDraftChange={setDraft}
             />
             {invalid ? (
-              <p className="text-body-xs text-text-error">Please provide a valid email address</p>
+              <p className="pl-[3px] text-body-xs text-trim-cap text-text-error">
+                Please provide a valid email address
+              </p>
             ) : null}
           </div>
         )}

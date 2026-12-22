@@ -110,7 +110,7 @@ The Templates tab's list and grid, Figma's "Job Template and secondary action" (
 
 - The group header sticks to the top of the scrolling area while its group is in view.
 - A row's checkbox takes clicks from the row's edge to the title, the row's full height, so it's easy to hit. The box itself doesn't move or grow; pointing anywhere in that area shows its hover.
-- Below 900px the jobs and templates tables keep their width and scroll sideways.
+- Not in Figma: in a narrow space (under 1040px for jobs, 988px for templates) the table scrolls sideways and the titles and group names stay in place, with a hairline at their edge while columns are under them. Titles keep at least 261px, 180px on a phone. Pass `pinned="jobs"` or `"templates"` to `Table`, `pinned` to `TableGroupHeader`, `pinned width="lead"` to `TableLeadCell`, and `fill` to the `TableCell` after it.
 - The arrow keys move between the template picker's rows, as native radios do.
 
 ## Figma oddities, kept

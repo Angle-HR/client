@@ -281,6 +281,20 @@ const routes = [
     },
   ],
 
+  // A company invite. As in the API, it carries an address only: no job, no level.
+  [
+    'POST',
+    '/organizations/invites',
+    (_p, _q, body) => {
+      const email = String(body.email ?? '')
+        .trim()
+        .toLowerCase()
+      if (!email.includes('@')) return fail(400, 'VALIDATION_FAILED', 'Enter a valid email address')
+      const expires = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
+      return ok({ email, expires_at: expires.toISOString() })
+    },
+  ],
+
   ['GET', '/organization/verification', () => ok(db.verification)],
   ['GET', '/organization/agreements', () => ok(db.companySetup)],
 

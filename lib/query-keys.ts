@@ -10,6 +10,8 @@ const queryKeys = {
   jobList: (query: object) => ['jobs', 'list', query] as const,
   /** Under the list's key, so whatever reloads the lists reloads the counts. */
   jobCounts: ['jobs', 'list', 'counts'] as const,
+  /** Whether the company has US applicants, worked out from these jobs and their counts. */
+  usApplicants: (jobs: ReadonlyArray<string>) => ['jobs', 'us-applicants', jobs] as const,
   job: (id: string) => ['jobs', 'one', id] as const,
   applicationForm: (id: string) => ['jobs', 'one', id, 'application-form'] as const,
   /** Every cached page of a job's applications: the key to invalidate after a change. */
