@@ -123,6 +123,8 @@ interface DisqualifyDialogProps {
   jobId: string
   /** Who is disqualified: one candidate, or every ticked one. */
   recipients: ReadonlyArray<DisqualifyRecipient>
+  /** For several: the ✕ on a name leaves them out, so they aren't disqualified either. */
+  onRemove?: (id: string) => void
   name: string
   reasons: ReadonlyArray<DisqualifyReason>
   sendEmails: boolean | undefined
@@ -142,6 +144,7 @@ interface DisqualifyDialogProps {
 function DisqualifyDialog({
   jobId,
   recipients,
+  onRemove,
   name,
   reasons,
   sendEmails,
@@ -182,6 +185,7 @@ function DisqualifyDialog({
           <ComposerWindow
             jobId={jobId}
             recipients={recipients.map((person) => person.name)}
+            onRemoveRecipient={onRemove && ((index) => onRemove(recipients[index]!.id))}
             data={recipients.length > 1 ? { ...shared, ...NAME_LABELS } : checks[0]!}
             subjectData={recipients.length > 1 ? shared : undefined}
             checks={checks}

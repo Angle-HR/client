@@ -40,6 +40,13 @@ describe('Icon Button matches Figma', () => {
     })
   }
 
+  it('keeps its hover look while its menu is open, except under keyboard focus', () => {
+    render(<IconButton variant="tertiary" icon={icon} aria-label="More" />)
+    const open = '[&[aria-haspopup][aria-expanded=true]:not(:focus-visible)]'
+    const { bg, border } = ICON_BUTTON_FIGMA.tertiary.hover
+    expect(screen.getByRole('button')).toHaveClass(`${open}:bg-${bg}`, `${open}:border-${border}`)
+  })
+
   it('has no outline on top of the Figma focus style', () => {
     render(<IconButton icon={icon} aria-label="Search" />)
     const classes = screen.getByRole('button').className

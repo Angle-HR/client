@@ -445,6 +445,11 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
     )
   }
 
+  /** Left out of a group email or decision: the count in the bar follows. */
+  function untick(id: string): void {
+    setChecked((current) => new Set([...current].filter((item) => item !== id)))
+  }
+
   /** The rows of everyone ticked, shown or not. */
   function checkedRows(): Applicant[] {
     return [...checked].flatMap((id) => known.current.get(id) ?? [])
@@ -861,6 +866,14 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
               ? disqualifyTarget.map((row) => ({ id: row.id, name: row.name || row.email }))
               : [{ id: disqualifyTarget.id, name: disqualifyTarget.name }]
           }
+          onRemove={
+            Array.isArray(disqualifyTarget)
+              ? (id) => {
+                  setDisqualifyTarget(disqualifyTarget.filter((row) => row.id !== id))
+                  untick(id)
+                }
+              : undefined
+          }
           reasons={reasons.data ?? []}
           sendEmails={sendEmails}
           pending={saving}
@@ -879,6 +892,10 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
           jobId={jobId}
           recipients={emailing}
           kept={keptEmail}
+          onRemove={(row) => {
+            setEmailing(emailing.filter((item) => item.id !== row.id))
+            untick(row.id)
+          }}
           onDiscard={(kept) => {
             const to = emailing
             setEmailing(null)

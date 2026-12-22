@@ -45,12 +45,19 @@ function wrap(ui: ReactElement) {
 }
 
 /** As the page keeps it: a partly sent email leaves only those still waiting. */
-function Page({ onSent }: { onSent: () => void }): ReactElement {
-  const [left, setLeft] = useState<ReadonlyArray<Applicant>>(ROWS)
+function Page({
+  onSent,
+  rows = ROWS,
+}: {
+  onSent: () => void
+  rows?: ReadonlyArray<Applicant>
+}): ReactElement {
+  const [left, setLeft] = useState(rows)
   return (
     <BulkEmailComposer
       jobId="j1"
       recipients={left}
+      onRemove={(gone) => setLeft((current) => current.filter((row) => row !== gone))}
       onDiscard={() => {}}
       onSent={onSent}
       onPartlySent={setLeft}
@@ -106,6 +113,41 @@ describe('emailing several candidates', () => {
     // Trying again is only for the one who didn't get it.
     post.mockClear()
     post.mockResolvedValue({} as never)
+    send('Send')
+    await waitFor(() => expect(onSent).toHaveBeenCalled())
+    expect(post.mock.calls.map(([, id]) => id)).toEqual(['a2'])
+  })
+})
+
+describe('who a group email goes to', () => {
+  const many = (count: number) =>
+    Array.from({ length: count }, (_, index) => row(`m${index + 1}`, `Person ${index + 1}`))
+  const names = () => screen.getAllByRole('button', { name: /^Remove Person/ }).length
+
+  it('lists everyone up to 20, and the rest on asking', () => {
+    wrap(<Page onSent={() => {}} rows={many(20)} />)
+    expect(names()).toBe(20)
+    expect(screen.queryByRole('button', { name: /more$/ })).toBeNull()
+    cleanup()
+    wrap(<Page onSent={() => {}} rows={many(23)} />)
+    expect(names()).toBe(20)
+    fireEvent.click(screen.getByRole('button', { name: 'and 3 more' }))
+    expect(names()).toBe(23)
+    expect(screen.getByRole('button', { name: 'Remove Person 21' })).toHaveFocus()
+  })
+
+  it('leaves out whoever is removed, down to the last one', async () => {
+    const post = vi.spyOn(requests, 'sendApplicationEmail').mockResolvedValue({} as never)
+    const onSent = vi.fn()
+    wrap(<Page onSent={onSent} />)
+    await pickTemplate()
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Zoe Hill' }))
+    // Focus stays in the list, on who is left.
+    expect(screen.getByRole('button', { name: 'Remove Liam Chen' })).toHaveFocus()
+    expect(screen.getByRole('button', { name: 'Send 2 emails' })).toBeEnabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Amara Okafor' }))
+    expect(screen.queryByRole('button', { name: /^Remove/ })).toBeNull()
+    expect(screen.getByRole('group', { name: 'To recipients' })).toHaveFocus()
     send('Send')
     await waitFor(() => expect(onSent).toHaveBeenCalled())
     expect(post.mock.calls.map(([, id]) => id)).toEqual(['a2'])
