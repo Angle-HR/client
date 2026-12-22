@@ -21,16 +21,16 @@ describe('job permissions', () => {
     expect(canChangeClosingDate(LIMITED_PERMISSIONS, open)).toBe(false)
   })
 
-  it('can be overridden from the URL until the API serves it', () => {
+  it('can be narrowed from the URL, never widened', () => {
     expect(withPermissionsOverride(FULL_PERMISSIONS, 'limited')).toEqual(LIMITED_PERMISSIONS)
-    expect(withPermissionsOverride(LIMITED_PERMISSIONS, 'full')).toEqual(FULL_PERMISSIONS)
+    expect(withPermissionsOverride(LIMITED_PERMISSIONS, 'full')).toEqual(LIMITED_PERMISSIONS)
     expect(withPermissionsOverride(LIMITED_PERMISSIONS, null)).toEqual(LIMITED_PERMISSIONS)
     expect(withPermissionsOverride(FULL_PERMISSIONS, 'nonsense')).toEqual(FULL_PERMISSIONS)
   })
 
-  it('previews each of the three tiers: only Tier 1 may change a closing date', () => {
+  it('previews the lower tiers: only Tier 1 may change a closing date', () => {
     // Tier 1 is Founder and HR 1; Tier 2 is HR 2; Tier 3 is Line manager.
-    expect(withPermissionsOverride(LIMITED_PERMISSIONS, 'tier1')).toEqual(FULL_PERMISSIONS)
+    expect(withPermissionsOverride(LIMITED_PERMISSIONS, 'tier1')).toEqual(LIMITED_PERMISSIONS)
     expect(withPermissionsOverride(FULL_PERMISSIONS, 'tier2')).toEqual(LIMITED_PERMISSIONS)
     expect(withPermissionsOverride(FULL_PERMISSIONS, 'tier3')).toEqual(LIMITED_PERMISSIONS)
     // Only the tiers' own names count, not anything an object happens to have.

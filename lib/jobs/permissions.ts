@@ -46,20 +46,18 @@ function toJobPermissions(granted: string[] | undefined): JobPermissions {
 }
 
 /**
- * Lets any tier be previewed whatever the API says: `?permissions=tier1`,
- * `tier2` or `tier3` on the jobs page (`full` and `limited` too, as Tier 1
- * and Tier 3). Anything else leaves what the server (or fixture) said.
+ * Previews a tier: `?permissions=tier2` or `tier3` on the jobs page (`limited`
+ * too, as Tier 3). It only takes away from what the API says, so an address
+ * can't offer anyone more than they have. Anything else changes nothing.
  */
 function withPermissionsOverride(
   permissions: JobPermissions,
   override: string | null,
 ): JobPermissions {
   if (override === 'limited') return LIMITED_PERMISSIONS
-  if (override === 'full') return FULL_PERMISSIONS
-  if (override && Object.hasOwn(TIER_PERMISSIONS, override)) {
-    return TIER_PERMISSIONS[override as JobTier]
-  }
-  return permissions
+  if (!override || !Object.hasOwn(TIER_PERMISSIONS, override)) return permissions
+  const tier = TIER_PERMISSIONS[override as JobTier]
+  return { canChangeClosingDate: permissions.canChangeClosingDate && tier.canChangeClosingDate }
 }
 
 /** Whether "Change closing date" shows for these jobs (the toolbar's selection, or a row's job). */

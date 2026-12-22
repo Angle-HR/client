@@ -2,6 +2,7 @@
 
 import { useState, type ReactElement } from 'react'
 
+import { PublicQuery } from '@/components/public-query'
 import { BannerSmall, Button, Checkbox, TextInput, Textarea } from '@/components/ui'
 import { getApiError, getFieldErrors } from '@/lib/api-error'
 import { useDeclineOffer, useSignOffer } from '@/lib/mutations'
@@ -19,22 +20,21 @@ function formatDate(value: string): string {
 
 /** The offer a candidate was sent: the letter, then signing or declining it. */
 function PublicOfferPage({ token }: { token: string }): ReactElement {
-  const offer = usePublicOffer(token)
-
-  if (offer.isPending) return <p role="status">Loading your offer…</p>
-  if (offer.isError || !offer.data) {
-    // Unknown, ended and withdrawn links all answer the same, so one message covers them.
-    return (
-      <div role="alert" className="flex flex-col gap-[8px] text-text-primary">
-        <h1 className="text-[25px] leading-[1.3] font-medium">This link is not available</h1>
-        <p className="text-text-secondary">
-          It may have ended, been replaced by a newer offer, or been withdrawn. If you were
-          expecting an offer, reply to the email you received and the team will help.
-        </p>
-      </div>
-    )
-  }
-  return <OfferView token={token} offer={offer.data} />
+  const query = usePublicOffer(token)
+  return (
+    <PublicQuery
+      query={query}
+      noun="offer"
+      // Unknown, ended and withdrawn links all answer the same, so one message covers them.
+      missing={{
+        title: 'This link is not available',
+        detail:
+          'It may have ended, been replaced by a newer offer, or been withdrawn. If you were expecting an offer, reply to the email you received and the team will help.',
+      }}
+    >
+      {(offer) => <OfferView token={token} offer={offer} />}
+    </PublicQuery>
+  )
 }
 
 function OfferView({ token, offer }: { token: string; offer: PublicOffer }): ReactElement {

@@ -22,6 +22,9 @@ function question(overrides: Partial<FormQuestion>): FormQuestion {
   }
 }
 
+/** What the server always sends, and the page refuses to guess. */
+const OPEN = { state: 'open', accepting: true, consent_required: false }
+
 describe('toCareersJobPage', () => {
   it('maps the public job onto the careers job', () => {
     const page = toCareersJobPage(
@@ -173,7 +176,7 @@ describe('toApplicationBody declaration', () => {
 
   it('reads the privacy notice url from the job', () => {
     const page = toCareersJobPage(
-      { job: { title: 'T' }, privacy_notice_url: 'https://x.test/privacy' },
+      { ...OPEN, job: { title: 'T' }, privacy_notice_url: 'https://x.test/privacy' },
       'abc',
     )
     expect(page?.job.privacyNoticeUrl).toBe('https://x.test/privacy')
@@ -196,6 +199,7 @@ describe('public job extras', () => {
   it('shows pay, seniority, experience and skills', () => {
     const page = toCareersJobPage(
       {
+        ...OPEN,
         job: {
           title: 'T',
           pay: { currency: 'GBP', min: 5000000, max: 7000000, period: 'year' },
@@ -213,7 +217,7 @@ describe('public job extras', () => {
   })
 
   it('leaves them out when absent', () => {
-    const job = toCareersJobPage({ job: { title: 'T' } }, 'x')?.job
+    const job = toCareersJobPage({ ...OPEN, job: { title: 'T' } }, 'x')?.job
     expect(job?.pay).toBeUndefined()
     expect(job?.skills).toBeUndefined()
   })

@@ -7,8 +7,10 @@ import {
   PoweredBy,
 } from '@/components/careers/candidate-application-form'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
+import { PublicQuery } from '@/components/public-query'
 import { SafeHtml } from '@/components/safe-html'
 import { Avatar, Button, Tabs, Tag, getInitials } from '@/components/ui'
+import { JOB_MISSING, NOT_TAKING_APPLICATIONS, takesApplications } from '@/lib/careers/application'
 import { usePublicJob } from '@/lib/queries'
 
 import type { CareersCompany, CareersJob } from '@/lib/careers/types'
@@ -31,10 +33,18 @@ interface PublicJobPageProps {
  * role" opens the application form tab. Figma: 9346:561642 (job description),
  * 9346:561694 (application form tab).
  */
-function PublicJobPage({ slug, jobId }: PublicJobPageProps): ReactElement | null {
-  const { data } = usePublicJob(slug, jobId)
-  if (!data) return null
-  return <JobPageView slug={slug} company={data.company} job={data.job} />
+function PublicJobPage({ slug, jobId }: PublicJobPageProps): ReactElement {
+  const query = usePublicJob(slug, jobId)
+  return (
+    <PublicQuery
+      query={query}
+      noun="job"
+      missing={JOB_MISSING}
+      className="mx-auto w-full max-w-[800px] px-[16px] py-[32px]"
+    >
+      {(data) => <JobPageView slug={slug} company={data.company} job={data.job} />}
+    </PublicQuery>
+  )
 }
 
 interface JobPageViewProps {
@@ -51,6 +61,9 @@ interface JobPageViewProps {
 /** The public job page itself, drawn from data already loaded. */
 function JobPageView({ slug, company, job, preview = false }: JobPageViewProps): ReactElement {
   const [tab, setTab] = useState<JobTab>('description')
+  const open = takesApplications(job)
+  // Not in Figma, which only draws open jobs.
+  const closed = <p className="text-[14px] text-text-secondary">{NOT_TAKING_APPLICATIONS}</p>
   // The Location row is left out when the job has none, as the design has no value for it.
   const meta = [
     { label: 'Location', value: job.location },
@@ -117,16 +130,20 @@ function JobPageView({ slug, company, job, preview = false }: JobPageViewProps):
             </dl>
             {/* Only the description tab offers it (9346:561642); the form tabs do not draw it. */}
             <div hidden={tab !== 'description'} className="px-[8px] py-[24px]">
-              <Button
-                type="button"
-                variant="primary"
-                accent="blue"
-                size="md"
-                className="w-full"
-                onClick={() => setTab('application')}
-              >
-                Apply for the role
-              </Button>
+              {open ? (
+                <Button
+                  type="button"
+                  variant="primary"
+                  accent="blue"
+                  size="md"
+                  className="w-full"
+                  onClick={() => setTab('application')}
+                >
+                  Apply for the role
+                </Button>
+              ) : (
+                closed
+              )}
             </div>
           </aside>
 
@@ -141,7 +158,11 @@ function JobPageView({ slug, company, job, preview = false }: JobPageViewProps):
               />
             </div>
             <div hidden={tab !== 'application'}>
-              <CandidateApplicationForm companyName={company.name} job={job} preview={preview} />
+              {open ? (
+                <CandidateApplicationForm companyName={company.name} job={job} preview={preview} />
+              ) : (
+                closed
+              )}
             </div>
           </div>
         </div>

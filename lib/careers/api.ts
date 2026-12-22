@@ -89,6 +89,12 @@ function payText(pay: ApiPublicPay | undefined): string | undefined {
 function toCareersJobPage(data: ApiPublicJobData, jobId: string): CareersJobPage | null {
   const job = data.job
   if (!job) return null
+  const { state, accepting, consent_required: consentRequired } = data
+  // Never guessed: without them a closed job would take applications, or a needed consent would
+  // not be asked for. The page says that the job couldn't be loaded.
+  if (!state || typeof accepting !== 'boolean' || typeof consentRequired !== 'boolean') {
+    throw new Error('The job came without its state, accepting or consent_required.')
+  }
   return {
     company: { name: job.company ?? '', about: '' },
     job: {
@@ -106,9 +112,9 @@ function toCareersJobPage(data: ApiPublicJobData, jobId: string): CareersJobPage
       questions: formFromApi({ questions: job.questions }).questions,
       placeholders: {},
       markets: data.markets ?? [],
-      consentRequired: data.consent_required ?? false,
-      state: (data.state as PublicJobState | undefined) ?? 'open',
-      accepting: data.accepting ?? true,
+      consentRequired,
+      state: state as PublicJobState,
+      accepting,
       privacyNoticeUrl: data.privacy_notice_url || undefined,
     },
   }

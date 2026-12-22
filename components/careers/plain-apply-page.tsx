@@ -5,10 +5,14 @@ import { useSearchParams } from 'next/navigation'
 import { useId, useMemo, useState, type FormEvent, type ReactElement } from 'react'
 
 import { QuestionControl } from '@/components/careers/question-field'
+import { PublicQuery } from '@/components/public-query'
 import { BannerSmall, HelperText } from '@/components/ui'
 import { getApiError, getFieldErrors } from '@/lib/api-error'
 import {
   allCountries,
+  JOB_MISSING,
+  NOT_TAKING_APPLICATIONS,
+  takesApplications,
   validateApplication,
   validateDeclaration,
   type AnswerValue,
@@ -20,26 +24,25 @@ import { useSubmitApplication } from '@/lib/mutations'
 import { usePublicJob } from '@/lib/queries'
 
 import type { Declaration } from '@/lib/careers/application'
+import type { CareersJobPage } from '@/lib/careers/types'
 
 /** A plain public application form built from the job's questions. The design comes later. */
 function PlainApplyPage({ publicId }: { publicId: string }): ReactElement {
-  const { data, isPending, isError } = usePublicJob('j', publicId)
-  if (isPending) return <p role="status">Loading job…</p>
-  if (isError) return <p role="alert">We could not load this job. Try again later.</p>
-  if (!data) return <p role="alert">This job does not exist or is no longer available.</p>
-  if (data.job.accepting === false || (data.job.state ?? 'open') !== 'open') {
-    return <p role="status">This job is not taking applications.</p>
-  }
-  return <ApplyForm publicId={publicId} data={data} />
+  const query = usePublicJob('j', publicId)
+  return (
+    <PublicQuery query={query} noun="job" missing={JOB_MISSING}>
+      {(data) =>
+        takesApplications(data.job) ? (
+          <ApplyForm publicId={publicId} data={data} />
+        ) : (
+          <p role="status">{NOT_TAKING_APPLICATIONS}</p>
+        )
+      }
+    </PublicQuery>
+  )
 }
 
-function ApplyForm({
-  publicId,
-  data,
-}: {
-  publicId: string
-  data: NonNullable<ReturnType<typeof usePublicJob>['data']>
-}): ReactElement {
+function ApplyForm({ publicId, data }: { publicId: string; data: CareersJobPage }): ReactElement {
   const { job, company } = data
   const idPrefix = useId()
   const src = useSearchParams().get('src') ?? undefined
