@@ -235,4 +235,12 @@ describe('Modals in the app match their Figma frames', () => {
       expect.arrayContaining(['text-text-error', 'px-[20px]']),
     )
   })
+
+  it('Delete selection: the EEOC notice only when asked for (8928:561260, 8928:556220)', () => {
+    const props = { applicantCount: 3, onConfirm: vi.fn(), onClose: vi.fn() }
+    const view = render(<DeleteJobsModal {...props} />)
+    expect(screen.queryByRole('note')).toBeNull()
+    view.rerender(<DeleteJobsModal {...props} showRetentionNotice />)
+    expect(screen.getByRole('note')).toHaveTextContent('US federal rules (EEOC recordkeeping)')
+  })
 })

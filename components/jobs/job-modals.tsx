@@ -182,10 +182,22 @@ interface AssignJobsModalProps {
   /** Who the jobs are assigned to now, pre-selected when they all agree. */
   current: JobManager[]
   onSave: (people: JobManager[]) => void
+  /** "Invite new team members" picked in the list: the invite modal takes this one's place. */
+  onInvite: () => void
+  /** While the invite modal is up. What was picked here stays for when it closes. */
+  hidden?: boolean
   onClose: () => void
 }
 
-function AssignJobsModal({ me, people: members, current, onSave, onClose }: AssignJobsModalProps) {
+function AssignJobsModal({
+  me,
+  people: members,
+  current,
+  onSave,
+  onInvite,
+  hidden = false,
+  onClose,
+}: AssignJobsModalProps) {
   const onlyMe = current.length === 1 && current[0]?.name === me.name
   const [mode, setMode] = useState<'me' | 'others'>(
     onlyMe || current.length === 0 ? 'me' : 'others',
@@ -201,7 +213,7 @@ function AssignJobsModal({ me, people: members, current, onSave, onClose }: Assi
 
   return (
     <Modal
-      open
+      open={!hidden}
       title="Assign Job to…"
       icon={<DashboardIcon name="user-circle-solid" size={14} />}
       onClose={onClose}
@@ -229,13 +241,12 @@ function AssignJobsModal({ me, people: members, current, onSave, onClose }: Assi
           listSearchPlaceholder="Search…"
           listSearchLabel="Search people"
           selectionStyle="chip"
-          // The design ends at this row: there is no invite flow behind it yet.
           // Its section title is Figma's placeholder "Menu section Title"
           // here; the Managed by list's Figma calls the same section "Add".
           footerAction={{
             label: 'Invite new team members',
             icon: <DashboardIcon name="user-plus-solid" size={14} />,
-            onClick: () => {},
+            onClick: onInvite,
             section: 'Add',
           }}
           options={people.map((person) => ({

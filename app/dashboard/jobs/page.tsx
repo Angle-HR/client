@@ -6,6 +6,7 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'rea
 import { DashboardErrorState } from '@/components/dashboard/dashboard-states'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 import { NoMatches } from '@/components/dashboard/no-matches'
+import { InviteModal } from '@/components/jobs/create/permission-modals'
 import { ChooseTemplateModal, StartJobModal } from '@/components/jobs/create/start-modals'
 import { toAnchor } from '@/components/jobs/floating'
 import { FirstJobArt } from '@/components/jobs/job-art'
@@ -28,7 +29,7 @@ import { TemplatesPanel } from '@/components/jobs/templates/templates-panel'
 import { useJobsController } from '@/components/jobs/use-jobs-controller'
 import { Button, Tabs, TextButton, TextInput } from '@/components/ui'
 import { isUnauthorized } from '@/lib/api-error'
-import { needsRetentionNotice, searchJobs, statusTargets } from '@/lib/jobs/actions'
+import { searchJobs, statusTargets } from '@/lib/jobs/actions'
 import { serverJobQuery } from '@/lib/jobs/api'
 import { applyFilters, applySort } from '@/lib/jobs/filters'
 import {
@@ -48,6 +49,7 @@ import {
   useJobTemplates,
   useJobs,
   useMe,
+  useUsApplicants,
   usePeople,
 } from '@/lib/queries'
 import { nextSelection } from '@/lib/selection'
@@ -234,6 +236,16 @@ function JobsPage() {
   }
   const menuJob = rowMenu ? jobs.find((job) => job.id === rowMenu.jobId) : undefined
   const dialogJobs = dialog ? jobs.filter((job) => dialog.jobIds.includes(job.id)) : []
+  // Figma's dev note on the delete modal: the EEOC notice is for a company with
+  // US applicants, whichever jobs are being deleted. Not in Figma: none when
+  // the jobs have no applicants, as no records go; and when the check fails it
+  // shows, rather than leave out a legal notice.
+  const deletesApplicants =
+    dialog?.type === 'delete' && dialogJobs.some((job) => job.totalApplicants > 0)
+  const usApplicants = useUsApplicants(
+    [...dialogJobs, ...jobs.filter((job) => !dialogJobs.includes(job))],
+    deletesApplicants,
+  )
 
   function handleRowAction(job: Job, action: JobRowAction) {
     if (action === 'duplicate') controller.duplicate([job.id])
@@ -469,7 +481,7 @@ function JobsPage() {
           </div>
         )
       ) : view === 'list' ? (
-        <div className="min-h-0 flex-1 overflow-auto">
+        <div className="min-h-0 flex-1 overflow-auto scroll-pt-[32px] scroll-pl-[279px] max-sm:scroll-pl-[198px]">
           <JobsTable
             groups={groups}
             selectedIds={selectedIds}
@@ -482,6 +494,7 @@ function JobsPage() {
             people={people}
             onAddManager={controller.addManager}
             onRemoveManager={controller.removeManager}
+            onInvite={(jobId) => controller.openInvite([jobId])}
             // A drop asks as the Change status menu does (the user's call, 20 Dec).
             onMoveJobs={changeStatus}
           />
@@ -498,7 +511,12 @@ function JobsPage() {
           onOpenColumnMenu={(status, rect) => setColumnMenu({ status, anchor: toAnchor(rect) })}
           // The list's job menu, opened at the pointer.
           menuJobId={rowMenu?.jobId ?? null}
-          managing={{ people, onAdd: controller.addManager, onRemove: controller.removeManager }}
+          managing={{
+            people,
+            onAdd: controller.addManager,
+            onRemove: controller.removeManager,
+            onInvite: (jobId) => controller.openInvite([jobId]),
+          }}
           onOpenJobMenu={(jobId, point) =>
             setRowMenu({ jobId, anchor: toAnchor(point), atPoint: true })
           }
@@ -597,7 +615,9 @@ function JobsPage() {
       {dialog?.type === 'delete' ? (
         <DeleteJobsModal
           applicantCount={dialogJobs.reduce((total, job) => total + job.totalApplicants, 0)}
-          showRetentionNotice={needsRetentionNotice(dialogJobs)}
+          showRetentionNotice={
+            deletesApplicants && (usApplicants.data === true || usApplicants.isError)
+          }
           onConfirm={controller.confirmDialog.delete}
           onClose={controller.closeDialog}
         />
@@ -623,7 +643,18 @@ function JobsPage() {
               : []
           }
           onSave={controller.confirmDialog.assign}
+          onInvite={() => controller.openInvite(dialog.jobIds)}
+          hidden={controller.inviting}
           onClose={controller.closeDialog}
+        />
+      ) : null}
+      {controller.inviting ? (
+        <InviteModal
+          title="Invite a new team member"
+          person={null}
+          sending={controller.sendingInvite}
+          onSend={(emails, level) => void controller.sendInvite(emails, level, people)}
+          onClose={controller.closeInvite}
         />
       ) : null}
       {dialog?.type === 'export' ? (

@@ -1,6 +1,13 @@
 'use client'
 
-import { useState, type HTMLAttributes, type MouseEvent, type ReactNode } from 'react'
+import {
+  useEffect,
+  useRef,
+  useState,
+  type HTMLAttributes,
+  type MouseEvent,
+  type ReactNode,
+} from 'react'
 
 import { TextButton } from '../button/text-button'
 import { MaskIcon } from '../icons/mask-icon'
@@ -17,7 +24,35 @@ const icon = (name: string) => `/dashboard/icons/${name}.svg`
 interface TableProps extends HTMLAttributes<HTMLDivElement> {
   /** Names the table for screen readers, e.g. "Jobs". */
   'aria-label': string
+  /**
+   * Keeps the first column in place while the rest scrolls sideways under it,
+   * at the widths for that table's columns. Give the group headers, the lead
+   * cells and the second cell their pinned props too.
+   */
+  pinned?: keyof typeof pinnedLayout
   children: ReactNode
+}
+
+/**
+ * Not in Figma (the user's call, 22 Dec): the first column never gets narrower
+ * than 261px, as in the candidates table (180px on a phone), nor the chip's
+ * than 200px. Below that total the table scrolls sideways. Above it the two
+ * share the free width, so the first column's edge is one straight line:
+ * 50% less half of what the fixed columns take over the chip's side.
+ * Whole pixels, or a hovered row shows a faint seam at that edge.
+ */
+const pinnedLayout = {
+  jobs: 'min-w-[1040px] max-sm:min-w-[959px] [--table-lead-width:round(down,50%_-_243px,1px)] max-sm:[--table-lead-width:180px]',
+  templates:
+    'min-w-[988px] max-sm:min-w-[907px] [--table-lead-width:round(down,50%_-_217px,1px)] max-sm:[--table-lead-width:180px]',
+} as const
+
+/** The nearest box around `el` that scrolls sideways. */
+function sidewaysScroller(el: HTMLElement | null): HTMLElement | null {
+  for (let node = el?.parentElement ?? null; node; node = node.parentElement) {
+    if (/auto|scroll/.test(getComputedStyle(node).overflowX)) return node
+  }
+  return null
 }
 
 /**
@@ -25,9 +60,25 @@ interface TableProps extends HTMLAttributes<HTMLDivElement> {
  * (Table/.Subcomponents/empty), which leaves room to scroll the last row
  * clear of the floating selection bar.
  */
-function Table({ children, className = '', ...props }: TableProps) {
+function Table({ pinned, children, className = '', ...props }: TableProps) {
+  const table = useRef<HTMLDivElement>(null)
+  // Marks the table while columns are under the pinned first one, for its
+  // edge line. Set on the element, so a scroll doesn't render every row again.
+  useEffect(() => {
+    const scroller = pinned ? sidewaysScroller(table.current) : null
+    if (!scroller) return
+    const mark = () => table.current?.toggleAttribute('data-scrolled', scroller.scrollLeft > 0)
+    mark()
+    scroller.addEventListener('scroll', mark, { passive: true })
+    return () => scroller.removeEventListener('scroll', mark)
+  }, [pinned])
   return (
-    <div role="table" className={`flex flex-col ${className}`} {...props}>
+    <div
+      ref={table}
+      role="table"
+      className={`group/table flex flex-col ${pinned ? pinnedLayout[pinned] : ''} ${className}`}
+      {...props}
+    >
       {children}
       <div aria-hidden="true" className="h-[56px] shrink-0" />
     </div>
@@ -118,6 +169,18 @@ const groupHairlineHover = {
   open: 'shadow-[inset_0_-1px_0_var(--color-border-transparent-lighter)]',
   collapsed: 'shadow-[inset_0_-1px_0_var(--color-border-transparent-light)]',
 }
+// The same line drawn over the header, for a pinned one: its label paints its
+// own background, which would cover the inset shadow.
+const LINE_OVER =
+  "after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:z-[2] after:h-px after:transition-colors after:[transition-duration:inherit] after:[transition-timing-function:inherit] after:content-['']"
+const groupHairlineOver = {
+  open: `relative ${LINE_OVER} hover:after:bg-border-transparent-lighter`,
+  collapsed: `relative ${LINE_OVER} hover:after:bg-border-transparent-light`,
+}
+const groupHairlineOverHover = {
+  open: `relative ${LINE_OVER} after:bg-border-transparent-lighter`,
+  collapsed: `relative ${LINE_OVER} after:bg-border-transparent-light`,
+}
 
 interface TableGroupLabelProps {
   type: TableGroupType
@@ -173,6 +236,8 @@ interface TableGroupHeaderProps {
    * that dragged rows are held over or were just dropped on.
    */
   state?: 'rest' | 'hover'
+  /** Keeps the label in place while the columns scroll sideways, in a `pinned` Table. */
+  pinned?: boolean
 }
 
 /**
@@ -187,31 +252,42 @@ function TableGroupHeader({
   collapsed,
   onToggle,
   columns,
-  state: pinned,
+  state: shown,
+  pinned = false,
 }: TableGroupHeaderProps) {
   // Figma: hover fades in and out over 50ms (ease in); the click that
   // collapses or opens the group takes 20ms (ease out). The click's timing
   // holds until the pointer leaves, so the next hover change is 50ms again.
   const [toggled, setToggled] = useState(false)
   const state = collapsed ? 'collapsed' : 'open'
+  const hovered = shown === 'hover'
+  const fill = (hovered ? groupFillHover : groupFill)[type][state]
+  const hairline = pinned
+    ? (hovered ? groupHairlineOverHover : groupHairlineOver)[state]
+    : (hovered ? groupHairlineHover : groupHairline)[state]
+  const toggle = () => {
+    setToggled(true)
+    onToggle()
+  }
 
   return (
     // Not in Figma: the header sticks to the top of the scrolling area while
     // its group is in view. The opaque bg/secondary under the wash (as in
-    // Figma) keeps rows from showing through.
-    <div role="row" className="sticky top-0 z-[1] shrink-0 bg-bg-secondary">
+    // Figma) keeps rows from showing through. Above the rows' pinned cells (1).
+    // It covers the group's drag wash, so its pinned label leaves that out.
+    <div
+      role="row"
+      className="sticky top-0 z-[2] shrink-0 bg-bg-secondary [--table-tint:transparent]"
+    >
       <div
         onPointerLeave={() => setToggled(false)}
-        className={`flex h-[32px] items-center gap-[2px] px-[16px] transition-[background-color,box-shadow] ${toggled ? 'duration-[20ms] ease-figma-out' : 'duration-[50ms] ease-figma-in'} ${pinned === 'hover' ? `${groupFillHover[type][state]} ${groupHairlineHover[state]}` : `${groupFill[type][state]} ${groupHairline[state]}`}`}
+        className={`flex h-[32px] items-center gap-[2px] px-[16px] [--table-row-pad:16px] transition-[background-color,box-shadow] ${toggled ? 'duration-[20ms] ease-figma-out' : 'duration-[50ms] ease-figma-in'} ${fill} ${hairline}`}
       >
         <button
           type="button"
           aria-expanded={!collapsed}
-          onClick={() => {
-            setToggled(true)
-            onToggle()
-          }}
-          className="flex h-full min-w-0 flex-1 items-center gap-[8px] px-[2px] text-left"
+          onClick={toggle}
+          className={`flex h-full items-center gap-[8px] px-[2px] text-left ${pinned ? `w-(--table-lead-width) shrink-0 ${TABLE_PINNED_CELL}` : 'min-w-0 flex-1'}`}
         >
           <MaskIcon
             src={icon(collapsed ? 'chev-right-solid' : 'chev-down-solid')}
@@ -224,6 +300,14 @@ function TableGroupHeader({
             count={collapsed && showCount ? count : undefined}
           />
         </button>
+        {/* The rest of the header toggles the group too, as it does unpinned. */}
+        {pinned ? (
+          <span
+            aria-hidden="true"
+            onClick={toggle}
+            className="h-full min-w-0 flex-1 cursor-pointer"
+          />
+        ) : null}
         {columns}
       </div>
     </div>
@@ -353,6 +437,8 @@ interface TableLeadCellProps {
   selected?: boolean
   /** Stays in place while the rest of the row scrolls sideways (TABLE_PINNED_CELL). */
   pinned?: boolean
+  /** `fill` takes the free width; `lead` a `pinned` Table's first-column width. */
+  width?: 'fill' | 'lead'
   /** `span` inside a row rendered as a button (no cell role). */
   as?: 'div' | 'span'
   children: ReactNode
@@ -370,21 +456,24 @@ const HIT_AREA =
  * row's edge. Once something is under it (`data-scrolled` on the table), a
  * hairline marks its edge, drawn inside so that text doesn't show through it.
  * The row needs `--table-row-pad`, and the table the group name `table`.
+ * `--table-tint` is a wash the group wears behind its rows (while rows are
+ * dragged over it); an inset shadow fades it in step with the group's own.
  */
 const TABLE_PINNED_CELL =
-  "sticky left-[var(--table-row-pad)] z-[1] [background:inherit] before:pointer-events-none before:absolute before:inset-y-0 before:right-0 before:left-[calc(var(--table-row-pad)*-1)] before:-z-1 before:bg-bg-secondary before:content-[''] after:pointer-events-none after:absolute after:inset-y-0 after:right-0 after:left-[calc(var(--table-row-pad)*-1)] after:-z-1 after:[background:inherit] after:content-[''] group-data-[scrolled]/table:after:shadow-[inset_-1px_0_0_var(--color-border-transparent-light)]"
+  "sticky left-[var(--table-row-pad)] z-[1] [background:inherit] before:pointer-events-none before:absolute before:inset-y-0 before:right-0 before:left-[calc(var(--table-row-pad)*-1)] before:-z-1 before:bg-bg-secondary before:shadow-[inset_0_0_0_100vmax_var(--table-tint,transparent)] before:transition-shadow before:content-[''] after:pointer-events-none after:absolute after:inset-y-0 after:right-0 after:left-[calc(var(--table-row-pad)*-1)] after:-z-1 after:[background:inherit] after:content-[''] group-data-[scrolled]/table:after:shadow-[inset_-1px_0_0_var(--color-border-transparent-light)]"
 
 function TableLeadCell({
   control,
   selected = false,
   pinned = false,
+  width = 'fill',
   as: Component = 'div',
   children,
 }: TableLeadCellProps) {
   return (
     <Component
       role={Component === 'div' ? 'cell' : undefined}
-      className={`flex h-full min-w-0 flex-1 items-center gap-[4px] ${pinned ? TABLE_PINNED_CELL : ''}`}
+      className={`flex h-full items-center gap-[4px] ${width === 'lead' ? 'w-(--table-lead-width) shrink-0' : 'min-w-0 flex-1'} ${pinned ? TABLE_PINNED_CELL : ''}`}
     >
       {/* Figma: 0% opacity at rest, 100% on hover or when selected, on the row's
         timing. It also shows while the row's menu is open, as the row's hover does.
@@ -424,6 +513,8 @@ function TableTitle({ children, onClick, width = 'fill' }: TableTitleProps) {
 interface TableCellProps {
   /** Fixed width in px. Without it the cell hugs its content. */
   width?: number
+  /** Takes the free width with its content at the end: the cell after a `lead`-width first one. */
+  fill?: boolean
   /** `span` inside a row rendered as a button (no cell role). */
   as?: 'div' | 'span'
   /** Plain text in Inter/Body/xS/Medium, text/Secondary, cut off with "…". */
@@ -432,12 +523,14 @@ interface TableCellProps {
 }
 
 /** Any other cell: full height, 12px each side. */
-function TableCell({ width, text, as: Component = 'div', children }: TableCellProps) {
+function TableCell({ width, fill = false, text, as: Component = 'div', children }: TableCellProps) {
   return (
     <Component
       role={Component === 'div' ? 'cell' : undefined}
       style={width ? { width } : undefined}
-      className="flex h-full min-w-0 shrink-0 items-center px-[12px]"
+      // `isolate`: stacked avatars have their own z-order, which would otherwise
+      // put them over the sticky header and the pinned first column.
+      className={`isolate flex h-full min-w-0 items-center px-[12px] ${fill ? 'flex-1 justify-end' : 'shrink-0'}`}
     >
       {text !== undefined ? (
         <span className="text-trim-cap truncate-cap text-body-xs font-medium text-text-secondary">
