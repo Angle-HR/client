@@ -82,7 +82,8 @@ function BarMenu({
         ref={trigger}
         variant="tertiary"
         size="sm"
-        className={ICON_BUTTON}
+        // Open, it keeps its hover look, as Move to does.
+        className={`${ICON_BUTTON} aria-expanded:border-border-btn-default-tet-hover aria-expanded:bg-bg-btn-default-tet-hover`}
         aria-label={label}
         aria-haspopup="listbox"
         aria-expanded={anchor !== null}
