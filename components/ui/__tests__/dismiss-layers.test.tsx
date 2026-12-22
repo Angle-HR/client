@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { FilterMenu } from '@/components/applications/filter-menu'
 import { SelectionToolbar } from '@/components/jobs/selection-toolbar'
+import { NO_FILTERS } from '@/lib/applications/filters'
 
 import { InputSelection } from '../input-selection/input-selection'
 import { Modal } from '../modal/modal'
@@ -104,10 +105,10 @@ describe('Escape goes to the newest layer', () => {
 
 describe('menus that closed only on a press outside now take Escape too', () => {
   it('the candidates Filter menu', () => {
-    render(<FilterMenu tags={[]} value={{ tag: '', followed: false }} onChange={() => {}} />)
+    render(<FilterMenu tags={[]} value={NO_FILTERS} onChange={() => {}} />)
     const trigger = screen.getByRole('button', { name: 'Filter' })
     fireEvent.click(trigger)
-    screen.getByRole('checkbox', { name: 'Following' }).focus()
+    screen.getByRole('listbox', { name: 'Filter by' }).focus()
 
     escape()
     expect(trigger).toHaveAttribute('aria-expanded', 'false')

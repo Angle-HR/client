@@ -61,6 +61,11 @@ let parsedResume: Record<string, unknown> | null = null
 /** Added to the job, e.g. its skills. */
 let jobExtra: Record<string, unknown> = {}
 
+/** Sends the list one candidate a page. */
+let paged = false
+/** Candidates nobody has opened; reading a record opens it. */
+const unopened = new Set<string>()
+
 function reply(config: Call): unknown {
   const url = config.url
   if (url === `/jobs/${JOB}`) return { ...(ROUTES[url] as object), ...jobExtra }
@@ -74,9 +79,16 @@ function reply(config: Call): unknown {
   if (url === `/jobs/${JOB}/applications`) {
     const q = (config.params.q ?? '').toLowerCase()
     const items = ROWS.filter((row) => row.name.toLowerCase().includes(q))
+      .map((row) => (unopened.has(row.id) ? { ...row, opened: false } : row))
+      .filter((row) => config.params.new !== 'true' || unopened.has(row.id))
+    if (paged) {
+      const at = Number(config.params.cursor ?? 0)
+      return { items: items.slice(at, at + 1), next_cursor: items[at + 1] ? String(at + 1) : '' }
+    }
     return { items, counts: { received: items.length }, stage_counts: { s1: items.length } }
   }
   const one = ROWS.find((row) => url === `/jobs/${JOB}/applications/${row.id}`)
+  if (one) unopened.delete(one.id)
   if (one) return { ...one, can_decide: true, tags: [], ...detailExtra }
   if (url.endsWith('/activity')) return { items: [] }
   if (url.endsWith('/interviews')) return interviews
@@ -146,6 +158,8 @@ function press(key: string, options: KeyboardEventInit = {}): void {
 }
 
 beforeEach(() => {
+  paged = false
+  unopened.clear()
   hold = null
   holdRead = null
   keptTags = null
@@ -212,6 +226,65 @@ describe('candidates page requests', () => {
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Ben Cole' })).toBeNull())
     const searches = listRequests().filter((call) => call.params.q)
     expect(searches.map((call) => call.params.q)).toEqual(['anna'])
+  })
+})
+
+describe('candidates page filters', () => {
+  const pick = (name: string): void => {
+    if (!screen.queryByRole('listbox', { name: 'Filter by' }))
+      fireEvent.click(screen.getByRole('button', { name: /^Filter/ }))
+    fireEvent.click(screen.getByRole('option', { name }))
+  }
+
+  it('asks the server for the applications nobody has opened', async () => {
+    renderPage()
+    await screen.findByRole('button', { name: 'Anna Bell' })
+    pick('New applicants')
+    await waitFor(() => expect(listRequests().at(-1)?.params.new).toBe('true'))
+  })
+
+  it('drops a New candidate from the filter once they were opened and closed', async () => {
+    for (const { id } of ROWS) unopened.add(id)
+    renderPage()
+    await screen.findByRole('button', { name: 'Anna Bell' })
+    pick('New applicants')
+    await waitFor(() => expect(listRequests().at(-1)?.params.new).toBe('true'))
+    press('Escape')
+    const panel = await openCandidate('Anna Bell')
+    await waitFor(() => expect(unopened.size).toBe(ROWS.length - 1))
+    await within(panel).findByRole('button', { name: 'Star' })
+    // Still listed while open, for the panel's arrows.
+    expect(screen.getByRole('button', { name: 'Anna Bell' })).toBeInTheDocument()
+    press('Escape')
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Anna Bell' })).toBeNull())
+    expect(screen.getByRole('button', { name: 'Ben Cole' })).toBeInTheDocument()
+  })
+
+  it('loads every page before it sorts by anything but newest first', async () => {
+    paged = true
+    renderPage()
+    await screen.findByRole('button', { name: 'Load more' })
+    expect(screen.queryByRole('button', { name: 'Ben Cole' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Sort' }))
+    fireEvent.click(screen.getByRole('option', { name: 'Stage' }))
+    expect(await screen.findByRole('button', { name: 'Ben Cole' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull())
+  })
+
+  it('finds a starred candidate on a page that was not loaded yet', async () => {
+    paged = true
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: 'Load more' }))
+    const ben = await screen.findByRole('button', { name: 'Ben Cole' })
+    fireEvent.click(ben)
+    fireEvent.click(await screen.findByRole('button', { name: 'Star' }))
+    cleanup()
+    renderPage()
+    await screen.findByRole('button', { name: 'Anna Bell' })
+    expect(screen.queryByRole('button', { name: 'Ben Cole' })).toBeNull()
+    pick('Starred')
+    expect(await screen.findByRole('button', { name: 'Ben Cole' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Anna Bell' })).toBeNull()
   })
 })
 
