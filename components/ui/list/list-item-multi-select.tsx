@@ -25,6 +25,8 @@ interface ListItemMultiSelectProps {
   tagColor?: TagColor
   /** Called by the tag's remove button. */
   onTagRemove?: () => void
+  /** Figma's tag has a remove button; off where the row only picks the tag. */
+  tagRemovable?: boolean
   selected?: boolean
   withCheckbox?: boolean
   /** Figma "🏗️ Height": 32 (default, 14px checkbox) or 24 (11px checkbox). */
@@ -59,6 +61,7 @@ const ListItemMultiSelect = forwardRef<HTMLLIElement, ListItemMultiSelectProps>(
       tagLabel,
       tagColor = LIST_ITEM_MULTI_SELECT.tag.color,
       onTagRemove,
+      tagRemovable = LIST_ITEM_MULTI_SELECT.tag.removable,
       selected = false,
       withCheckbox = true,
       size = 32,
@@ -121,7 +124,7 @@ const ListItemMultiSelect = forwardRef<HTMLLIElement, ListItemMultiSelectProps>(
               label={tagLabel}
               color={tagColor}
               size={LIST_ITEM_MULTI_SELECT.tag.size}
-              removable={LIST_ITEM_MULTI_SELECT.tag.removable}
+              removable={tagRemovable}
               onRemove={onTagRemove}
             />
           </span>

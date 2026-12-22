@@ -1,7 +1,7 @@
 'use client'
 
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useCallback, useMemo, useRef, useState, type ReactElement } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
 
 import { AddStageDialog } from '@/components/applications/add-stage-dialog'
 import { BulkBar } from '@/components/applications/bulk-bar'
@@ -20,11 +20,18 @@ import {
   type CandidatesView,
 } from '@/components/applications/candidates-toolbar'
 import { DisqualifyDialog } from '@/components/applications/disqualify-dialog'
-import { NO_FILTERS, type CandidateFilters } from '@/components/applications/filter-menu'
 import { OfferPromptDialog } from '@/components/applications/offer-dialog'
 import { JobToast, type JobToastState } from '@/components/jobs/job-toast'
 import { Button } from '@/components/ui'
 import { canDecideApplications } from '@/lib/applications/access'
+import {
+  NO_FILTERS,
+  activeFilters,
+  filterQuery,
+  filtersOnPage,
+  passesOnPage,
+} from '@/lib/applications/filters'
+import { DEFAULT_SORT, sortApplicants, sortsOnPage } from '@/lib/applications/sort'
 import {
   ALL_TAB,
   firstName,
@@ -63,7 +70,9 @@ import { useSettledValue } from '@/lib/use-settled-value'
 import type { PanelTab } from '@/components/applications/candidate-panel'
 import type { Applicant } from '@/lib/applications/api'
 import type { MessageBody } from '@/lib/applications/communications'
+import type { CandidateFilters } from '@/lib/applications/filters'
 import type { PipelineStage } from '@/lib/applications/pipeline'
+import type { CandidateSort } from '@/lib/applications/sort'
 import type { ApiJobMember } from '@/lib/jobs/api-types'
 import type { JobMemberRole } from '@/lib/requests'
 
@@ -94,7 +103,7 @@ function targetOfRow(row: Applicant): CandidateTarget {
 function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElement {
   const [tab, setTab] = useState<StageTab>('all')
   const [search, setSearch] = useState('')
-  const [oldestFirst, setOldestFirst] = useState(false)
+  const [sort, setSort] = useState<CandidateSort>(DEFAULT_SORT)
   const [layout, setLayout] = useState<CandidatesView>('list')
   // The pinned toolbar's height, so the grid's column titles pin just under it.
   const [pinnedHeight, setPinnedHeight] = useState(0)
@@ -143,21 +152,28 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
   const applications = useApplications(jobId, {
     stage: stageForTab(activeTab),
     q: settledSearch,
-    tag: filters.tag || undefined,
-    followed: filters.followed,
+    ...filterQuery(filters),
   })
+  // Some filters and orders are worked out here: every page is loaded, so a
+  // row further down the list isn't missed.
+  const onPage = filtersOnPage(filters) || sortsOnPage(sort)
+  const { hasNextPage, isFetching, isFetchNextPageError, fetchNextPage } = applications
+  const loadingRest = onPage && hasNextPage && !isFetchNextPageError
+  useEffect(() => {
+    if (loadingRest && !isFetching) void fetchNextPage()
+  }, [loadingRest, isFetching, fetchNextPage])
 
   const counts = summary.data?.pages[0]?.counts ?? {}
   const stageCounts = summary.data?.pages[0]?.stageCounts ?? {}
   const total = Object.values(counts).reduce((sum, count) => sum + count, 0)
   const tabs = stageTabs(stages, stageCounts, total)
-  // Newest first, as the server sends them, unless Sort has flipped the order.
   const rows = useMemo<Applicant[]>(() => {
-    const loaded = (applications.data?.pages ?? []).flatMap((page) => page.items)
-    const byDate = [...loaded].sort((a, b) => a.submittedAt.localeCompare(b.submittedAt))
-    return oldestFirst ? byDate : byDate.reverse()
-  }, [applications.data, oldestFirst])
-  const loading = applications.isPending
+    const loaded = (applications.data?.pages ?? [])
+      .flatMap((page) => page.items)
+      .filter((row) => passesOnPage(row, filters, stars.ids))
+    return sortApplicants(loaded, sort, stages)
+  }, [applications.data, sort, stages, filters, stars.ids])
+  const loading = applications.isPending || loadingRest
 
   const dismissToast = useCallback(() => setToast(null), [])
   const reportError = useCallback(
@@ -209,9 +225,19 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
     },
     [],
   )
-  const closeCandidate = useCallback(() => setOpenId(null), [])
-
   const queryClient = useQueryClient()
+  const closeCandidate = useCallback(() => {
+    setOpenId(null)
+    // Reading a record opens it on the server, so its row is no longer New.
+    // The list reloads now rather than on opening, which under the New filter
+    // would take the row away from the panel's arrows.
+    const read = rows.some(
+      (row) => row.isNew && queryClient.getQueryData(queryKeys.application(jobId, row.id)),
+    )
+    if (read)
+      void queryClient.invalidateQueries({ queryKey: [...queryKeys.applications(jobId), 'list'] })
+  }, [queryClient, jobId, rows])
+
   const settings = useApplicantSettings()
   const sendEmails = settings.data?.send_status_emails
   const move = useMoveApplicationStage(jobId)
@@ -521,8 +547,8 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
           onFiltersChange={setFilters}
           search={search}
           onSearchChange={setSearch}
-          oldestFirst={oldestFirst}
-          onSortChange={setOldestFirst}
+          sort={sort}
+          onSortChange={setSort}
           view={layout}
           onViewChange={setLayout}
           selection={layout === 'grid' ? bulkBar : undefined}
@@ -540,7 +566,7 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
             </p>
           ) : rows.length === 0 && !loading ? (
             <p className="px-[32px] text-body-s text-text-secondary">
-              {settledSearch.trim() || filters.tag || filters.followed
+              {settledSearch.trim() || activeFilters(filters) > 0
                 ? 'No candidates match. Clear the search or filters to see everyone.'
                 : 'No applications here yet.'}
             </p>
@@ -595,14 +621,14 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
             </>
           )}
 
-          {applications.hasNextPage ? (
+          {hasNextPage && !loadingRest ? (
             <Button
               type="button"
               variant="secondary"
               size="md"
               className="mx-[32px] w-fit"
               loading={applications.isFetchingNextPage}
-              onClick={() => void applications.fetchNextPage()}
+              onClick={() => void fetchNextPage()}
             >
               Load more
             </Button>
