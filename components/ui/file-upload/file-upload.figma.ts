@@ -144,6 +144,8 @@ const UPLOADED_ITEM = {
     gap: 8,
     radius: 7,
     image: 14,
+    /** PDF's red tile only (Figma 10670:733183); Word's image has no tile. */
+    pdfImage: { radius: 3, stroke: 0.5 },
     name: { style: 'Inter/Body/S/Regular', colour: 'text-secondary' },
     buttons: { variant: 'light-w-hover', size: 'sm', gap: 2, icons: ['arrow-down-tray', 'x-mark'] },
     wrappedBg: 'bg-transparent-light',
