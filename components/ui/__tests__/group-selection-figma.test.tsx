@@ -152,9 +152,8 @@ describe('GroupSelectionField matches Figma (1061:49770)', () => {
   it('the with-tags placeholder token exists in light and both dark blocks, and is mapped', () => {
     const name = GROUP_SELECTION_TAGS.placeholder
     expect(tokens.match(new RegExp(`--${name}:`, 'g'))?.length).toBe(3)
-    // Not in Figma (22 Dec): raised for 4.5:1 contrast. Figma has dark-grey-9 light / dark-grey-8 dark.
-    expect(tokens).toContain(`--${name}: var(--color-dark-grey-7)`)
-    expect(tokens.match(new RegExp(`--${name}: var\\(--color-dark-grey-9\\)`, 'g'))?.length).toBe(2)
+    expect(tokens).toContain(`--${name}: var(--color-dark-grey-9)`)
+    expect(tokens).toContain(`--${name}: var(--color-dark-grey-8)`)
     expect(globals).toContain(`--color-${name}: var(--${name})`)
   })
 

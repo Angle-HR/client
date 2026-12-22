@@ -199,9 +199,8 @@
   /* ── Text / Generic ── */
   --text-primary: var(--color-dark-grey-4);
   --text-secondary: var(--color-dark-grey-7);
-  /* Not in Figma (22 Dec): tertiary, light and placeholder text raised to dark-grey-7 so they reach 4.5:1 on white, #fafafa and #f7f7f7. Figma has dark-grey-9 / light-grey-7 (2.0–2.9:1). */
-  --text-tertiary: var(--color-dark-grey-7);
-  --text-light: var(--color-dark-grey-7);
+  --text-tertiary: var(--color-dark-grey-9);
+  --text-light: var(--color-light-grey-7);
   --text-error: var(--color-red-7);
   --text-blue-accent: var(--color-blue-7);
   --text-success: var(--color-green-5);
@@ -250,11 +249,10 @@
   --text-input-filled: var(--color-dark-grey-4);
   --text-input-focus: var(--color-dark-grey-4);
   --text-input-error: var(--color-dark-grey-4);
-  /* Not in Figma (22 Dec): tertiary, light and placeholder text raised to dark-grey-7 so they reach 4.5:1 on white, #fafafa and #f7f7f7. Figma has dark-grey-9 / light-grey-7 (2.0–2.9:1). */
-  --text-input-hover: var(--color-dark-grey-7);
-  --text-input-placeholder: var(--color-dark-grey-7);
+  --text-input-hover: var(--color-light-grey-7);
+  --text-input-placeholder: var(--color-light-grey-7);
   --text-input-sec-items: var(--color-dark-grey-9);
-  --text-input-with-tags-placeholder: var(--color-dark-grey-7);
+  --text-input-with-tags-placeholder: var(--color-dark-grey-9);
   --text-input-disabled: var(--color-black-8);
   --text-input-focus-selected: var(--color-blue-7);
   --text-input-icon-rest: var(--color-dark-grey-4);
@@ -589,9 +587,8 @@
     /* ── Text / Generic ── */
     --text-primary: var(--color-light-grey-4);
     --text-secondary: var(--color-light-grey-7);
-    /* Not in Figma (22 Dec): tertiary, light and placeholder text raised to dark-grey-9 so they reach 4.5:1 on #171717, #1d1d1d and #222. Figma has dark-grey-6 / -7 / -8 (1.9–4.6:1). */
-    --text-tertiary: var(--color-dark-grey-9);
-    --text-light: var(--color-dark-grey-9);
+    --text-tertiary: var(--color-dark-grey-8);
+    --text-light: var(--color-dark-grey-7);
     --text-error: var(--color-red-7);
     --text-blue-accent: var(--color-blue-8);
     --text-success: var(--color-green-5);
@@ -640,11 +637,10 @@
     --text-input-filled: var(--color-light-grey-4);
     --text-input-focus: var(--color-light-grey-4);
     --text-input-error: var(--color-light-grey-4);
-    /* Not in Figma (22 Dec): tertiary, light and placeholder text raised to dark-grey-9 so they reach 4.5:1 on #171717, #1d1d1d and #222. Figma has dark-grey-6 / -7 / -8 (1.9–4.6:1). */
-    --text-input-hover: var(--color-dark-grey-9);
-    --text-input-placeholder: var(--color-dark-grey-9);
+    --text-input-hover: var(--color-dark-grey-6);
+    --text-input-placeholder: var(--color-dark-grey-6);
     --text-input-sec-items: var(--color-light-grey-7);
-    --text-input-with-tags-placeholder: var(--color-dark-grey-9);
+    --text-input-with-tags-placeholder: var(--color-dark-grey-8);
     --text-input-disabled: var(--color-white-8);
     --text-input-focus-selected: var(--color-blue-8);
     --text-input-icon-rest: var(--color-light-grey-4);
@@ -978,9 +974,8 @@
     /* ── Text / Generic ── */
     --text-primary: var(--color-light-grey-4);
     --text-secondary: var(--color-light-grey-7);
-    /* Not in Figma (22 Dec): tertiary, light and placeholder text raised to dark-grey-9 so they reach 4.5:1 on #171717, #1d1d1d and #222. Figma has dark-grey-6 / -7 / -8 (1.9–4.6:1). */
-    --text-tertiary: var(--color-dark-grey-9);
-    --text-light: var(--color-dark-grey-9);
+    --text-tertiary: var(--color-dark-grey-8);
+    --text-light: var(--color-dark-grey-7);
     --text-error: var(--color-red-7);
     --text-blue-accent: var(--color-blue-8);
     --text-success: var(--color-green-5);
@@ -1029,11 +1024,10 @@
     --text-input-filled: var(--color-light-grey-4);
     --text-input-focus: var(--color-light-grey-4);
     --text-input-error: var(--color-light-grey-4);
-    /* Not in Figma (22 Dec): tertiary, light and placeholder text raised to dark-grey-9 so they reach 4.5:1 on #171717, #1d1d1d and #222. Figma has dark-grey-6 / -7 / -8 (1.9–4.6:1). */
-    --text-input-hover: var(--color-dark-grey-9);
-    --text-input-placeholder: var(--color-dark-grey-9);
+    --text-input-hover: var(--color-dark-grey-6);
+    --text-input-placeholder: var(--color-dark-grey-6);
     --text-input-sec-items: var(--color-light-grey-7);
-    --text-input-with-tags-placeholder: var(--color-dark-grey-9);
+    --text-input-with-tags-placeholder: var(--color-dark-grey-8);
     --text-input-disabled: var(--color-white-8);
     --text-input-focus-selected: var(--color-blue-8);
     --text-input-icon-rest: var(--color-light-grey-4);
