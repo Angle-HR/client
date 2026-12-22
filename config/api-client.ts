@@ -177,6 +177,16 @@ function parseBody(text: string, responseType: RequestOptions['responseType']): 
   }
 }
 
+/** Aborts when either does. AbortSignal.any does this, but Safari only has it from 17.4. */
+function either(first: AbortSignal, second: AbortSignal): AbortSignal {
+  const both = new AbortController()
+  for (const signal of [first, second]) {
+    if (signal.aborted) both.abort(signal.reason)
+    else signal.addEventListener('abort', () => both.abort(signal.reason), { once: true })
+  }
+  return both.signal
+}
+
 /** One request, nothing more: no session, token or retry. */
 async function sendRequest<T>({
   method,
@@ -206,7 +216,8 @@ async function sendRequest<T>({
     }
   }
 
-  const signal = stop ?? (timeout ? AbortSignal.timeout(timeout) : undefined)
+  const limit = timeout ? AbortSignal.timeout(timeout) : undefined
+  const signal = stop && limit ? either(stop, limit) : (stop ?? limit)
   let response: Response
   let text: string
   try {
@@ -224,7 +235,7 @@ async function sendRequest<T>({
     // The timeout covers the whole answer, as axios's did, not only its headers.
     text = await response.text()
   } catch (cause) {
-    const timedOut = !stop && signal?.aborted === true
+    const timedOut = limit?.aborted === true && !stop?.aborted
     throw new ApiError(timedOut ? `Timed out after ${timeout}ms` : 'Network Error', {
       method: upper,
       url,
