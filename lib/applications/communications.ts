@@ -5,6 +5,10 @@
  * `/hiring/email-templates`, `/hiring/offer-templates`).
  */
 
+import { EVENT_TYPES, defaultTitle, toAttendee, toProvider } from './events'
+
+import type { ApiEventAttendee, EventAttendeeData, EventType, MeetingProvider } from './events'
+
 /** scheduled | queued | sent | failed | cancelled */
 type MessageStatus = string
 
@@ -142,6 +146,11 @@ interface ApiInterview {
   interviewer_ids?: string[]
   status?: string
   created_by?: string
+  /** Not in the API yet, from here down: the mock keeps them (events.ts). */
+  title?: string
+  type?: string
+  provider?: string
+  attendees?: ApiEventAttendee[]
 }
 
 interface Interview {
@@ -160,6 +169,12 @@ interface Interview {
   interviewerIds: string[]
   /** scheduled | completed | cancelled */
   status: string
+  /** Its own title, or one worked out from its kind where the API has none. */
+  title: string
+  type: EventType
+  provider: MeetingProvider
+  /** Empty where the API doesn't send them; the interviewers are then `interviewerIds`. */
+  attendees: EventAttendeeData[]
 }
 
 /** What schedules or reschedules an interview. */
@@ -174,6 +189,12 @@ interface InterviewBody {
   /** Email the candidate a calendar invite. */
   invite?: boolean
   invite_note?: string
+  /** Not in the API yet, from here down: the mock keeps them (events.ts). */
+  title?: string
+  type?: EventType
+  provider?: MeetingProvider
+  /** People outside the company, by email. */
+  guest_emails?: string[]
 }
 
 interface ApiOffer {
@@ -306,6 +327,9 @@ function toEmailTemplate(row: ApiEmailTemplate): EmailTemplate {
 
 function toInterview(row: ApiInterview): Interview {
   const kind = (['video', 'phone', 'onsite'] as const).find((item) => item === row.kind) ?? 'video'
+  const type =
+    EVENT_TYPES.find((item) => item.key === row.type)?.key ??
+    (kind === 'phone' ? 'phone' : 'interview')
   return {
     id: row.id ?? '',
     jobId: row.job_id ?? '',
@@ -321,6 +345,10 @@ function toInterview(row: ApiInterview): Interview {
     timezone: row.timezone ?? '',
     interviewerIds: row.interviewer_ids ?? [],
     status: row.status ?? '',
+    title: row.title || defaultTitle(type, row.candidate_name || 'the candidate'),
+    type,
+    provider: toProvider(row.provider || (row.location ? 'custom' : undefined)),
+    attendees: (row.attendees ?? []).map(toAttendee),
   }
 }
 

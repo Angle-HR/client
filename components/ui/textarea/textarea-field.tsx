@@ -202,8 +202,8 @@ const TextareaField = forwardRef<HTMLTextAreaElement, TextareaFieldProps>(functi
   const fieldRef = useRef<HTMLDivElement>(null)
   useImperativeHandle(ref, () => textareaRef.current as HTMLTextAreaElement)
   const rich = showToolbar || richText
-  // Rich text has no cap of its own, so only the text area takes the modal's.
-  const capInModal = useInModal() && !richText
+  // Rich text has no cap of its own on a page, but takes the modal's too.
+  const capInModal = useInModal()
   // Uncontrolled fields track their own text, so only an empty field hovers.
   const [ownText, setOwnText] = useState(String(defaultValue ?? ''))
   const text = value !== undefined ? String(value) : ownText
@@ -425,7 +425,7 @@ const TextareaField = forwardRef<HTMLTextAreaElement, TextareaFieldProps>(functi
       ref={fieldRef}
       style={sized}
       onPointerLeave={() => (dragging.current ? null : setGrip(null))}
-      className={`group/textarea relative flex ${richText ? '' : capInModal ? 'max-h-[200px]' : 'max-h-[500px]'} min-h-[80px] w-full flex-col gap-[12px] rounded-sm-8 border p-[11px] transition-colors duration-100 ease-figma-out ${FIELD_STATES[look]} ${className}`}
+      className={`group/textarea relative flex ${capInModal ? 'max-h-[200px]' : richText ? '' : 'max-h-[500px]'} min-h-[80px] w-full flex-col gap-[12px] rounded-sm-8 border p-[11px] transition-colors duration-100 ease-figma-out ${FIELD_STATES[look]} ${className}`}
     >
       {rich ? (
         // The toolbar's row: the formatting buttons, and the action at its end

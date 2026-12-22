@@ -183,6 +183,32 @@ function useApplicationInterviews(jobId: string, appId: string | null, enabled =
   })
 }
 
+/** Booking links sent to a candidate; null where the API has none yet (lib/applications/events.ts). */
+function useSentLinks(jobId: string, appId: string) {
+  return useQuery({
+    queryKey: queryKeys.sentLinks(jobId, appId),
+    queryFn: () => requests.getSentLinks(jobId, appId),
+    retry: false,
+  })
+}
+
+/** The person's own booking links and hours, once something needs them. */
+function useBookingLinks(enabled: boolean) {
+  return useQuery({
+    queryKey: queryKeys.bookingLinks,
+    queryFn: requests.getBookingLinks,
+    enabled,
+  })
+}
+
+function useAvailability(enabled: boolean) {
+  return useQuery({
+    queryKey: queryKeys.availability,
+    queryFn: requests.getAvailability,
+    enabled,
+  })
+}
+
 function useApplicationOffers(jobId: string, appId: string | null, enabled = true) {
   return useQuery({
     queryKey: queryKeys.offers(jobId, appId ?? ''),
@@ -430,6 +456,9 @@ export {
   useEmailTemplates,
   useEmailSettings,
   useMailbox,
+  useSentLinks,
+  useBookingLinks,
+  useAvailability,
   useOfferTemplates,
   usePublicOffer,
   useApplicationNotes,

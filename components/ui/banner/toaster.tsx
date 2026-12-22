@@ -194,7 +194,8 @@ function ToastItem({
   const motion = MOTION[entry.position]
   return (
     <div
-      className={`absolute z-30 ${PLACE[entry.position]} ${removed ? 'pointer-events-none' : ''}`}
+      // Over the candidate panel and dialogs (z-50), or their Undo is hidden.
+      className={`absolute z-60 ${PLACE[entry.position]} ${removed ? 'pointer-events-none' : ''}`}
       // A leaving toast is a picture of one: it can't be clicked or read out again.
       inert={removed}
       aria-hidden={removed || undefined}

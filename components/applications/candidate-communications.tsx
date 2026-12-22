@@ -3,17 +3,10 @@
 import { useEffect, useState, type ReactElement, type ReactNode } from 'react'
 
 import { EmailComposer } from '@/components/applications/email-composer'
+import { EventsPane, type EventTask } from '@/components/applications/events/events-pane'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 import { PersonAvatar } from '@/components/jobs/person-avatar'
-import {
-  Button,
-  Checkbox,
-  Divider,
-  IconButton,
-  SidebarItem,
-  TextButton,
-  TextInput,
-} from '@/components/ui'
+import { Button, Divider, IconButton, SidebarItem, TextButton, TextInput } from '@/components/ui'
 import { FileUploadedItem } from '@/components/ui/file-upload'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { Status } from '@/components/ui/status'
@@ -25,15 +18,13 @@ import {
   messageState,
   offerEventLabel,
   type EmailThread,
-  type Interview,
   type Message,
   type Offer,
 } from '@/lib/applications/communications'
 import { keepPanelView, readPanelView, type CommsTab } from '@/lib/applications/panel-view'
-import { formatInterviewTime } from '@/lib/applications/time'
 import { formatDateTime } from '@/lib/dates'
 import { colourFor } from '@/lib/jobs/api'
-import { useCancelApplicationEmail, useInterviewActions, useOfferActions } from '@/lib/mutations'
+import { useCancelApplicationEmail, useOfferActions } from '@/lib/mutations'
 import {
   useApplicationEmails,
   useApplicationInterviews,
@@ -63,6 +54,8 @@ interface CandidateCommunicationsProps {
   jobId: string
   appId: string
   candidateName: string
+  /** The job's title, for a new booking link's name. */
+  jobTitle: string
   /** Whether the person may write, schedule and make offers (the same access as deciding). */
   canAct: boolean
   /** The application is still open, so an offer can be made. */
@@ -76,18 +69,21 @@ interface CandidateCommunicationsProps {
   onCompose: (replyTo?: string) => void
   onCloseDraft: () => void
   onSent: (message: string) => void
-  onSchedule: (interview?: Interview) => void
+  /** What is being done in the Events tab, once the panel has checked the calendar. */
+  task: EventTask | null
+  onTask: (task: EventTask | null) => void
   onOffer: (draft?: Offer) => void
   onNotify: (message: string) => void
   /** The panel's toasts, for the composer's "Template applied · Undo". */
-  onToast?: (toast: Omit<JobToastState, 'id'>) => void
+  onToast: (toast: Omit<JobToastState, 'id'>) => void
   onError: (cause: unknown) => void
 }
 
 /** What was sent to the candidate, what is planned with them, and the offers made to them. */
 function CandidateCommunications(props: CandidateCommunicationsProps): ReactElement {
   const [tab, setTab] = useState<CommsTab>(
-    () => props.initialTab ?? (props.draft ? 'emails' : readPanelView().comms),
+    () =>
+      props.initialTab ?? (props.draft ? 'emails' : props.task ? 'events' : readPanelView().comms),
   )
   // Remembered for the next candidate, and for coming back.
   useEffect(() => keepPanelView({ comms: tab }), [tab])
@@ -97,6 +93,12 @@ function CandidateCommunications(props: CandidateCommunicationsProps): ReactElem
   if (draftKey !== seenDraft) {
     setSeenDraft(draftKey)
     if (draftKey) setTab('emails')
+  }
+  // And an event, the Events tab.
+  const [seenTask, setSeenTask] = useState(props.task)
+  if (props.task !== seenTask) {
+    setSeenTask(props.task)
+    if (props.task) setTab('events')
   }
   const emails = useApplicationEmails(props.jobId, props.appId)
   const interviews = useApplicationInterviews(props.jobId, props.appId)
@@ -124,7 +126,29 @@ function CandidateCommunications(props: CandidateCommunicationsProps): ReactElem
       {tab === 'emails' ? (
         <EmailsPane {...props} messages={emails.data} failed={emails.isError} />
       ) : tab === 'events' ? (
-        <EventsPane {...props} items={interviews.data} failed={interviews.isError} />
+        // Figma: 28px under the control, 8 more than the emails.
+        <div className="pt-[8px] pb-[40px]">
+          <EventsPane
+            {...props}
+            onToast={props.onToast}
+            items={interviews.data}
+            failed={interviews.isError ? <Failed what="the events" /> : null}
+            empty={(create) => (
+              <Empty
+                icon="calendar-days-solid"
+                title="No event yet"
+                text="Schedule calls and interview will show here."
+                action={
+                  props.canAct ? (
+                    <Button variant="secondary" accent="blue" size="sm" onClick={create}>
+                      Create an event
+                    </Button>
+                  ) : undefined
+                }
+              />
+            )}
+          />
+        </div>
       ) : (
         <OffersPane {...props} items={offers.data} failed={offers.isError} />
       )}
@@ -357,7 +381,7 @@ function EmailsPane({
   onCompose,
   onCloseDraft,
   onSent,
-  onSchedule,
+  onTask,
   onNotify,
   onToast,
   onError,
@@ -514,7 +538,7 @@ function EmailsPane({
                     canAct={canAct}
                     replying={draft?.replyTo === selected.subject}
                     onReply={() => onCompose(selected.subject)}
-                    onSchedule={() => onSchedule()}
+                    onSchedule={() => onTask({ kind: 'form', mode: 'create' })}
                     cancelling={cancel.isPending}
                     onCancel={() =>
                       cancel.mutate(message.id, {
@@ -551,161 +575,6 @@ function EmailRow({ children }: { children: ReactNode }): ReactElement {
       </li>
       {children}
     </>
-  )
-}
-
-function EventsPane({
-  jobId,
-  appId,
-  canAct,
-  onSchedule,
-  onNotify,
-  onError,
-  items,
-  failed,
-}: CandidateCommunicationsProps & {
-  items: Interview[] | undefined
-  failed: boolean
-}): ReactElement {
-  const { close } = useInterviewActions(jobId, appId)
-  const [cancelling, setCancelling] = useState<string | null>(null)
-  const [notify, setNotify] = useState(true)
-
-  if (failed) return <Failed what="the interviews" />
-  if (!items) return <p className="text-body-s text-text-secondary">Loading…</p>
-  if (items.length === 0) {
-    return (
-      <Empty
-        icon="calendar-days-solid"
-        title="No event yet"
-        text="Schedule calls and interview will show here."
-        action={
-          canAct ? (
-            <Button variant="secondary" accent="blue" size="sm" onClick={() => onSchedule()}>
-              Create an event
-            </Button>
-          ) : undefined
-        }
-      />
-    )
-  }
-
-  return (
-    <div className="flex flex-col gap-[12px]">
-      {canAct ? (
-        <Button variant="secondary" size="sm" className="w-fit" onClick={() => onSchedule()}>
-          Schedule interview
-        </Button>
-      ) : null}
-      <ul className="flex flex-col gap-[10px]">
-        {items.map((item) => {
-          const open = item.status === 'scheduled'
-          return (
-            <li
-              key={item.id}
-              className="flex flex-col gap-[8px] rounded-lg-10 p-[12px] outline-[0.5px] -outline-offset-[0.5px] outline-border-transparent-medium"
-            >
-              <div className="flex items-center justify-between gap-[12px]">
-                <p className="text-body-s font-medium text-text-primary">
-                  {formatInterviewTime(item.startsAt, item.durationMinutes, item.timezone)}
-                </p>
-                <span
-                  className={`text-body-xs capitalize ${item.status === 'completed' ? 'text-text-success' : item.status === 'cancelled' ? 'text-text-tertiary' : 'text-text-secondary'}`}
-                >
-                  {item.status}
-                </span>
-              </div>
-              <p className="flex items-center gap-[4px] text-body-xs text-text-secondary">
-                <DashboardIcon
-                  name={
-                    item.kind === 'video'
-                      ? 'video-camera-solid'
-                      : item.kind === 'phone'
-                        ? 'phone-solid'
-                        : 'map-pin-solid'
-                  }
-                  size={11}
-                />
-                {item.kind === 'video' && item.location.startsWith('https://') ? (
-                  <a
-                    href={item.location}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="underline"
-                  >
-                    Join the call
-                  </a>
-                ) : (
-                  <span>{item.location || (item.kind === 'phone' ? 'Phone call' : '')}</span>
-                )}
-                <span>· {item.timezone.replace(/_/g, ' ')}</span>
-              </p>
-              {item.notes ? (
-                <p className="text-body-xs whitespace-pre-wrap text-text-secondary">{item.notes}</p>
-              ) : null}
-              {open && canAct ? (
-                cancelling === item.id ? (
-                  <div className="flex flex-wrap items-center gap-[12px]">
-                    <Checkbox
-                      label="Tell the candidate"
-                      checked={notify}
-                      onChange={(event) => setNotify(event.target.checked)}
-                    />
-                    <Button
-                      variant="primary"
-                      accent="red"
-                      size="sm"
-                      loading={close.isPending}
-                      onClick={() =>
-                        close.mutate(
-                          { id: item.id, action: 'cancel', body: { notify } },
-                          {
-                            onSuccess: () => {
-                              setCancelling(null)
-                              onNotify('Interview cancelled')
-                            },
-                            onError: onError,
-                          },
-                        )
-                      }
-                    >
-                      Cancel interview
-                    </Button>
-                    <TextButton size="sm" onClick={() => setCancelling(null)}>
-                      Keep it
-                    </TextButton>
-                  </div>
-                ) : (
-                  <div className="flex gap-[12px]">
-                    <TextButton size="sm" onClick={() => onSchedule(item)}>
-                      Reschedule
-                    </TextButton>
-                    <TextButton
-                      size="sm"
-                      disabled={close.isPending}
-                      onClick={() =>
-                        close.mutate(
-                          { id: item.id, action: 'complete' },
-                          {
-                            onSuccess: () => onNotify('Interview marked as held'),
-                            onError: onError,
-                          },
-                        )
-                      }
-                    >
-                      Mark as held
-                    </TextButton>
-                    <TextButton size="sm" onClick={() => setCancelling(item.id)}>
-                      Cancel
-                    </TextButton>
-                  </div>
-                )
-              ) : null}
-            </li>
-          )
-        })}
-      </ul>
-    </div>
   )
 }
 

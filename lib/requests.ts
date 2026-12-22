@@ -11,6 +11,7 @@ import {
   toOfferEvent,
   toOfferTemplate,
 } from './applications/communications'
+import { toAvailability, toBookingLink, toSentLink } from './applications/events'
 import { toMailbox } from './applications/mailbox'
 import { toPublicOffer } from './applications/offers'
 import { toActivity, toNote, toReason, toStage, toTag } from './applications/pipeline'
@@ -48,6 +49,15 @@ import type {
   OfferEvent,
   OfferTemplate,
 } from './applications/communications'
+import type {
+  ApiAvailability,
+  ApiBookingLink,
+  ApiSentLink,
+  Availability,
+  BookingLink,
+  BookingLinkBody,
+  SentLink,
+} from './applications/events'
 import type { ApiMailbox, Mailbox, MailboxProvider } from './applications/mailbox'
 import type { ApiPublicOffer, PublicOffer } from './applications/offers'
 import type {
@@ -59,6 +69,8 @@ import type {
   ApiTag,
   DisqualifyReason,
   Note,
+  NoteBody,
+  NoteList,
   PipelineStage,
   Tag,
 } from './applications/pipeline'
@@ -210,6 +222,17 @@ const ifMatch = async (jobId: string, revision?: number): Promise<Record<string,
     (await apiClient.get<ApiResponse<{ revision?: number }>>(ENDPOINTS.jobs.one(jobId))).data.data
       .revision
   return { 'If-Match': String(current ?? 0) }
+}
+
+/** A note as the API takes it: only its text for now, and all of it where the server keeps the rest. */
+function noteFields(note: NoteBody) {
+  if (!note.full) return { body: note.body }
+  return {
+    body: note.body,
+    visibility: note.visibility,
+    mentions: note.mentions.map((item) => ({ user_id: item.userId, name: item.name })),
+    attachment_ids: note.attachmentIds,
+  }
 }
 
 const requests = {
@@ -656,6 +679,96 @@ const requests = {
     return toInterview(data.data)
   },
 
+  /** Not in the API yet: brings a cancelled event back, or reminds everyone about one. */
+  followUpInterview: async (
+    jobId: string,
+    appId: string,
+    interviewId: string,
+    action: 'restore' | 'remind',
+  ): Promise<void> => {
+    await apiClient.post(
+      `${ENDPOINTS.jobs.applicationInterview(jobId, appId, interviewId)}/${action}`,
+      {},
+    )
+  },
+
+  /**
+   * Not in the API yet, down to saveAvailability: booking links and hours
+   * (lib/applications/events.ts). Null where the API has none (staging answers
+   * 404), so nothing offers to send one there.
+   */
+  getSentLinks: async (jobId: string, appId: string): Promise<SentLink[] | null> => {
+    try {
+      const { data } = await apiClient.get<ApiResponse<ApiSentLink[]>>(
+        ENDPOINTS.jobs.applicationBookingLinks(jobId, appId),
+      )
+      return (data.data ?? []).map(toSentLink)
+    } catch (error) {
+      if (apiStatus(error) === 404) return null
+      throw error
+    }
+  },
+
+  /** Records a link as sent to a candidate; the email that carries it goes on its own. */
+  addSentLink: async (jobId: string, appId: string, linkId: string): Promise<SentLink> => {
+    const { data } = await apiClient.post<ApiResponse<ApiSentLink>>(
+      ENDPOINTS.jobs.applicationBookingLinks(jobId, appId),
+      { link_id: linkId },
+    )
+    return toSentLink(data.data)
+  },
+
+  changeSentLink: async (
+    jobId: string,
+    appId: string,
+    sentId: string,
+    action: 'cancel' | 'restore' | 'remind',
+    note?: string,
+  ): Promise<void> => {
+    await apiClient.post(
+      `${ENDPOINTS.jobs.applicationBookingLink(jobId, appId, sentId)}/${action}`,
+      { note },
+    )
+  },
+
+  getBookingLinks: async (): Promise<BookingLink[]> => {
+    const { data } = await apiClient.get<ApiResponse<ApiBookingLink[]>>(
+      ENDPOINTS.hiring.bookingLinks(),
+    )
+    return (data.data ?? []).map(toBookingLink)
+  },
+
+  createBookingLink: async (body: BookingLinkBody): Promise<BookingLink> => {
+    const { data } = await apiClient.post<ApiResponse<ApiBookingLink>>(
+      ENDPOINTS.hiring.bookingLinks(),
+      body,
+    )
+    return toBookingLink(data.data)
+  },
+
+  updateBookingLink: async (id: string, body: BookingLinkBody): Promise<BookingLink> => {
+    const { data } = await apiClient.patch<ApiResponse<ApiBookingLink>>(
+      ENDPOINTS.hiring.bookingLink(id),
+      body,
+    )
+    return toBookingLink(data.data)
+  },
+
+  getAvailability: async (): Promise<Availability | null> => {
+    const { data } = await apiClient.get<ApiResponse<ApiAvailability | null>>(
+      ENDPOINTS.hiring.availability(),
+    )
+    return toAvailability(data.data)
+  },
+
+  saveAvailability: async (availability: Availability): Promise<Availability | null> => {
+    const { data } = await apiClient.put<ApiResponse<ApiAvailability>>(
+      ENDPOINTS.hiring.availability(),
+      availability,
+    )
+    return toAvailability(data.data)
+  },
+
   getApplicationOffers: async (jobId: string, appId: string): Promise<Offer[]> => {
     const { data } = await apiClient.get<ApiResponse<ApiOffer[]>>(
       ENDPOINTS.jobs.applicationOffers(jobId, appId),
@@ -844,17 +957,17 @@ const requests = {
     }))
   },
 
-  getApplicationNotes: async (jobId: string, appId: string): Promise<Note[]> => {
-    const { data } = await apiClient.get<ApiResponse<ApiNote[]>>(
+  getApplicationNotes: async (jobId: string, appId: string): Promise<NoteList> => {
+    const { data } = await apiClient.get<ApiResponse<ApiNote[]> & { meta?: { full?: boolean } }>(
       ENDPOINTS.jobs.applicationNotes(jobId, appId),
     )
-    return (data.data ?? []).map(toNote)
+    return { notes: (data.data ?? []).map(toNote), full: data.meta?.full === true }
   },
 
-  addApplicationNote: async (jobId: string, appId: string, body: string): Promise<Note> => {
+  addApplicationNote: async (jobId: string, appId: string, note: NoteBody): Promise<Note> => {
     const { data } = await apiClient.post<ApiResponse<ApiNote>>(
       ENDPOINTS.jobs.applicationNotes(jobId, appId),
-      { body },
+      noteFields(note),
     )
     return toNote(data.data)
   },
@@ -863,13 +976,39 @@ const requests = {
     jobId: string,
     appId: string,
     noteId: string,
-    body: string,
+    note: NoteBody,
   ): Promise<Note> => {
     const { data } = await apiClient.patch<ApiResponse<ApiNote>>(
       ENDPOINTS.jobs.applicationNote(jobId, appId, noteId),
-      { body },
+      noteFields(note),
     )
     return toNote(data.data)
+  },
+
+  /** Not in the API yet, down to getNoteFileLink: Undo after a delete, what was seen, and files. */
+  restoreApplicationNote: async (jobId: string, appId: string, noteId: string): Promise<void> => {
+    await apiClient.post(ENDPOINTS.jobs.applicationNoteRestore(jobId, appId, noteId), {})
+  },
+
+  readApplicationNotes: async (jobId: string, appId: string): Promise<void> => {
+    await apiClient.post(ENDPOINTS.jobs.applicationNotesRead(jobId, appId), {})
+  },
+
+  uploadNoteFile: async (jobId: string, appId: string, file: File): Promise<Attachment> => {
+    const form = new FormData()
+    form.append('file', file)
+    const { data } = await apiClient.post<ApiResponse<ApiAttachment>>(
+      ENDPOINTS.jobs.applicationNoteFiles(jobId, appId),
+      form,
+    )
+    return toAttachment(data.data)
+  },
+
+  getNoteFileLink: async (jobId: string, appId: string, fileId: string): Promise<ApiFileLink> => {
+    const { data } = await apiClient.get<ApiResponse<ApiFileLink>>(
+      ENDPOINTS.jobs.applicationNoteFile(jobId, appId, fileId),
+    )
+    return data.data
   },
 
   deleteApplicationNote: async (jobId: string, appId: string, noteId: string): Promise<void> => {

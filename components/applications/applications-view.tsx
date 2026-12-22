@@ -21,6 +21,7 @@ import {
   type CandidatesView,
 } from '@/components/applications/candidates-toolbar'
 import { DisqualifyDialog } from '@/components/applications/disqualify-dialog'
+import { DiscardNoteDialog } from '@/components/applications/notes/note-dialogs'
 import { OfferPromptDialog } from '@/components/applications/offer-dialog'
 import { PANEL_LEAVE_MS, PanelFrame } from '@/components/applications/panel-frame'
 import { NoMatches } from '@/components/dashboard/no-matches'
@@ -35,6 +36,7 @@ import {
   filtersOnPage,
   passesOnPage,
 } from '@/lib/applications/filters'
+import { NO_DRAFTS, hasUnsaved, type NoteDrafts } from '@/lib/applications/note-text'
 import { keepPanelView, readPanelView } from '@/lib/applications/panel-view'
 import { DEFAULT_SORT, sortApplicants, sortsOnPage } from '@/lib/applications/sort'
 import {
@@ -115,7 +117,11 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
   const [pinnedHeight, setPinnedHeight] = useState(0)
   const measurePinned = useCallback((node: HTMLDivElement | null) => {
     if (!node) return
-    const observer = new ResizeObserver(() => setPinnedHeight(node.getBoundingClientRect().height))
+    // Rounded down, so the titles tuck a hair under the toolbar: at a part
+    // pixel the rows behind could show between the two.
+    const observer = new ResizeObserver(() =>
+      setPinnedHeight(Math.floor(node.getBoundingClientRect().height)),
+    )
     observer.observe(node)
     return () => observer.disconnect()
   }, [])
@@ -278,6 +284,24 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
     if (read)
       void queryClient.invalidateQueries({ queryKey: [...queryKeys.applications(jobId), 'list'] })
   }, [queryClient, jobId, rows])
+
+  // A note being written in the panel: leaving the candidate asks first, and
+  // Undo opens them again with it (Figma 12472:145229).
+  const noteDrafts = useRef<NoteDrafts>(NO_DRAFTS)
+  const [leaving, setLeaving] = useState<{ next: () => void } | null>(null)
+  const [restoredNotes, setRestoredNotes] = useState<{
+    appId: string
+    drafts: NoteDrafts
+    at: number
+  } | null>(null)
+  function leaveNotes(next: () => void): void {
+    if (hasUnsaved(noteDrafts.current)) {
+      setLeaving({ next })
+      return
+    }
+    setRestoredNotes(null)
+    next()
+  }
 
   const settings = useApplicantSettings()
   const sendEmails = settings.data?.send_status_emails
@@ -740,7 +764,7 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
       </div>
 
       {panelMounted && openId ? (
-        <PanelFrame open={panelOpen} full={panelFull} onClose={closeCandidate}>
+        <PanelFrame open={panelOpen} full={panelFull} onClose={() => leaveNotes(closeCandidate)}>
           <CandidatePanel
             active={panelOpen}
             full={panelFull}
@@ -748,7 +772,11 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
               setPanelFull(full)
               keepPanelView({ full })
             }}
-            key={`${openId}:${openAction ?? ''}`}
+            key={`${openId}:${openAction ?? ''}:${restoredNotes?.at ?? ''}`}
+            initialNotes={restoredNotes?.appId === openId ? restoredNotes.drafts : undefined}
+            onNoteDrafts={(drafts) => {
+              noteDrafts.current = drafts
+            }}
             jobId={jobId}
             appId={openId}
             rows={rows}
@@ -759,8 +787,8 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
             jobTitle={view?.title ?? ''}
             onNotify={done}
             onToast={(next) => setToast({ ...next, id: Date.now() })}
-            onOpen={openCandidate}
-            onClose={closeCandidate}
+            onOpen={(id) => leaveNotes(() => openCandidate(id))}
+            onClose={() => leaveNotes(closeCandidate)}
             onError={reportError}
             sendEmails={sendEmails}
             pending={saving}
@@ -774,6 +802,29 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
             onDownloadCv={downloadCv}
           />
         </PanelFrame>
+      ) : null}
+      {leaving ? (
+        <DiscardNoteDialog
+          onClose={() => setLeaving(null)}
+          onDiscard={() => {
+            const appId = openId
+            const drafts = noteDrafts.current
+            setLeaving(null)
+            noteDrafts.current = NO_DRAFTS
+            leaving.next()
+            setToast({
+              id: Date.now(),
+              kind: 'warning',
+              message: 'Note discarded',
+              onUndo: appId
+                ? () => {
+                    setRestoredNotes({ appId, drafts, at: Date.now() })
+                    openCandidate(appId, 'notes')
+                  }
+                : undefined,
+            })
+          }}
+        />
       ) : null}
       {disqualifyTarget ? (
         <DisqualifyDialog

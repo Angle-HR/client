@@ -138,6 +138,11 @@ interface ComposerWindowProps {
    */
   onSend?: (draft: EmailDraft, fail: (cause: unknown) => void) => void
   sending?: boolean
+  /**
+   * In a dialog, as Figma's Event booking mail (12289:175184): the dialog has
+   * the title, and "Send mail" and Back take the place of Send and Schedule.
+   */
+  onBack?: () => void
   onDiscard?: () => void
   onToast?: (toast: Omit<JobToastState, 'id'>) => void
 }
@@ -454,6 +459,7 @@ function ComposerWindow({
   files,
   onSend,
   sending = false,
+  onBack,
   onDiscard,
   onToast,
 }: ComposerWindowProps): ReactElement {
@@ -636,7 +642,7 @@ function ComposerWindow({
       aria-label={title}
       className={`flex w-full flex-col gap-[12px] rounded-lg-10 px-[6px] pt-[10px] ${closed ? '' : 'pb-[10px]'} ${box}`}
     >
-      {onSend ? (
+      {onSend && !onBack ? (
         <div className="flex w-full items-center justify-between pr-[4px] pl-[10px]">
           <h3 className="min-w-0 flex-1 truncate text-body-s leading-19_5 font-medium text-text-primary">
             {title}
@@ -892,16 +898,24 @@ function ComposerWindow({
                     ? `${scheduling ? 'Schedule' : 'Send'} ${recipients.length} emails`
                     : scheduling
                       ? 'Schedule email'
-                      : 'Send'}
+                      : onBack
+                        ? 'Send mail'
+                        : 'Send'}
                 </Button>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  aria-pressed={scheduling}
-                  onClick={() => setScheduling((value) => !value)}
-                >
-                  {scheduling ? 'Send now instead' : 'Schedule'}
-                </Button>
+                {onBack ? (
+                  <Button variant="secondary" size="sm" disabled={sending} onClick={onBack}>
+                    Back
+                  </Button>
+                ) : (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    aria-pressed={scheduling}
+                    onClick={() => setScheduling((value) => !value)}
+                  >
+                    {scheduling ? 'Send now instead' : 'Schedule'}
+                  </Button>
+                )}
               </div>
             ) : null}
             <div className="flex min-w-0 items-center justify-end">
