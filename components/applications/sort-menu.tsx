@@ -29,6 +29,23 @@ const DIRECTIONS = [
   { direction: 'desc', label: 'Descending Order', icon: 'bars-arrow-down-solid' },
 ] as const
 
+/** Ascending and Descending, for the menu and for the sort chip's own list. */
+function DirectionRows({ sort, onChange }: Pick<SortMenuProps, 'sort' | 'onChange'>): ReactElement {
+  return (
+    <FloatingInputSection>
+      {DIRECTIONS.map((row) => (
+        <ListItemSelected
+          key={row.label}
+          icon={<DashboardIcon name={row.icon} size={14} />}
+          mainText={row.label}
+          selected={sort.direction === row.direction}
+          onClick={() => onChange({ ...sort, direction: row.direction })}
+        />
+      ))}
+    </FloatingInputSection>
+  )
+}
+
 /**
  * The toolbar's Sort. The trigger is Figma's Text button, Wrapped, never
  * underlined (Candidate-table-title 9596:450307). Figma has no sort menu for
@@ -90,17 +107,7 @@ function SortMenu({ sort, onChange, className = '' }: SortMenuProps): ReactEleme
                 />
               ))}
             </FloatingInputSection>
-            <FloatingInputSection>
-              {DIRECTIONS.map((row) => (
-                <ListItemSelected
-                  key={row.label}
-                  icon={<DashboardIcon name={row.icon} size={14} />}
-                  mainText={row.label}
-                  selected={sort.direction === row.direction}
-                  onClick={() => onChange({ ...sort, direction: row.direction })}
-                />
-              ))}
-            </FloatingInputSection>
+            <DirectionRows sort={sort} onChange={onChange} />
           </FloatingInput>
         </Floating>
       ) : null}
@@ -108,5 +115,5 @@ function SortMenu({ sort, onChange, className = '' }: SortMenuProps): ReactEleme
   )
 }
 
-export { SortMenu }
+export { DirectionRows, FIELDS as SORT_FIELDS, SortMenu }
 export type { SortMenuProps }

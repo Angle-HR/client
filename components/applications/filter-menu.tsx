@@ -8,6 +8,7 @@ import {
   type KeyboardEvent,
   type PointerEvent,
   type ReactElement,
+  type RefObject,
 } from 'react'
 
 import { TAG_UI_COLOR } from '@/components/applications/tag-pill'
@@ -15,6 +16,7 @@ import { DashboardIcon } from '@/components/dashboard/nav-config'
 import {
   FLYOUT_AIM_MS,
   Floating,
+  clampLeft,
   headingInto,
   sideListSide,
   toAnchor,
@@ -87,6 +89,14 @@ function belowRight(anchor: AnchorRect) {
   })
 }
 
+/** Under the trigger with the left edges level: the chip row's "Add filter", as on the jobs page. */
+function belowLeft(anchor: AnchorRect) {
+  return (size: { width: number }) => ({
+    top: anchor.bottom + 2,
+    left: clampLeft(anchor.left, size.width),
+  })
+}
+
 /**
  * The tick-list of tags beside the menu: the jobs filter's fly-out (Figma
  * 8440:566839), with the tags in their colours.
@@ -97,13 +107,16 @@ function TagsList({
   onChange,
   onKeyDown,
   onBack,
+  autoFocusSearch = false,
 }: {
   tags: ReadonlyArray<Tag>
   picked: ReadonlyArray<string>
   onChange: (picked: string[]) => void
-  onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => void
+  onKeyDown?: (event: KeyboardEvent<HTMLDivElement>) => void
   /** Given when the list takes the menu's place: adds the Back header. */
   onBack?: () => void
+  /** Off beside the menu: reaching the row with the pointer mustn't move focus; a click does. */
+  autoFocusSearch?: boolean
 }): ReactElement {
   const [query, setQuery] = useState('')
   const term = query.trim().toLowerCase()
@@ -117,8 +130,7 @@ function TagsList({
           <FloatingHeader size="small" navigation="back" title="Tag" onNavigate={onBack} />
         ) : undefined
       }
-      // Reaching the row with the pointer mustn't move focus; a click does.
-      autoFocusSearch={false}
+      autoFocusSearch={autoFocusSearch}
       search={
         <FloatingInputSearch
           value={query}
@@ -156,22 +168,38 @@ function TagsList({
   )
 }
 
+interface FilterPanelProps {
+  tags: ReadonlyArray<Tag>
+  value: CandidateFilters
+  onChange: (value: CandidateFilters) => void
+  anchor: AnchorRect
+  /** The button's edge the menu lines up with. */
+  align: 'left' | 'right'
+  /** The button that opened it: a press on it toggles, and focus goes back to it. */
+  trigger: RefObject<HTMLElement | null>
+  onClose: () => void
+}
+
 /**
- * The toolbar's Filter. Not in Figma, which has no filter for candidates: the
+ * The Filter menu. Not in Figma, which has no filter for candidates: the
  * jobs page's Filter menu (8440:566828) with this page's fields (the user's
  * call, 22 Dec). Tag opens its list beside the menu, as the jobs fields do;
- * the rest are on or off, so a click ticks them.
- * The trigger is Figma's Text button, Wrapped, never underlined
- * (Candidate-table-title 9596:450306). The menu is pinned to the window
- * (`Floating`), because the tab bar it sits in clips anything that hangs out.
+ * the rest are on or off, so a click ticks them. It is pinned to the window
+ * (`Floating`), because the tab bar clips anything that hangs out.
  */
-function FilterMenu({ tags, value, onChange, className = '' }: FilterMenuProps): ReactElement {
-  const [anchor, setAnchor] = useState<AnchorRect | null>(null)
+function FilterPanel({
+  tags,
+  value,
+  onChange,
+  anchor,
+  align,
+  trigger,
+  onClose,
+}: FilterPanelProps): ReactElement {
   const [tagList, setTagList] = useState<TagList | null>(null)
   // Bumped by a click, Enter or → on Tag, to move focus into its list.
   const [focusTags, setFocusTags] = useState(0)
   const [focusMenu, setFocusMenu] = useState(0)
-  const trigger = useRef<HTMLElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
   const tagsRef = useRef<HTMLDivElement>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
@@ -180,11 +208,6 @@ function FilterMenu({ tags, value, onChange, className = '' }: FilterMenuProps):
 
   const cancelTimer = (): void => clearTimeout(timer.current)
   useEffect(() => cancelTimer, [])
-  const close = useCallback(() => {
-    clearTimeout(timer.current)
-    setTagList(null)
-    setAnchor(null)
-  }, [])
 
   function openTags(row: HTMLElement): void {
     cancelTimer()
@@ -253,6 +276,99 @@ function FilterMenu({ tags, value, onChange, className = '' }: FilterMenuProps):
   }
 
   return (
+    <Floating
+      anchor={anchor}
+      place={align === 'right' ? belowRight(anchor) : belowLeft(anchor)}
+      inside={[trigger]}
+      returnFocus={() => trigger.current}
+      onClose={onClose}
+    >
+      <div ref={menuRef} hidden={tagList?.side === 'over'}>
+        <FloatingInput
+          width={MENU_WIDTH}
+          header={<FloatingHeader title="Filter" navigation="close" onNavigate={onClose} />}
+          listProps={{ 'aria-label': 'Filter by', 'aria-multiselectable': true }}
+          onPointerMove={followPointer}
+          onKeyDown={onMenuKeys}
+        >
+          <FloatingInputSection border={active > 0}>
+            <ListItemWithIcon
+              id={TAG_ROW}
+              icon={<DashboardIcon name="tag-solid" size={14} />}
+              mainText="Tag"
+              avatar={
+                value.tags.length > 0 ? (
+                  // The jobs filter's count (Figma 8440:567146).
+                  <Avatar
+                    size={14}
+                    circular
+                    colour="grey"
+                    type="initials"
+                    text={String(value.tags.length)}
+                    aria-label={`${value.tags.length} chosen`}
+                  />
+                ) : undefined
+              }
+              trailingIcon={<DashboardIcon name="chevron-right-solid" size={14} />}
+              state={tagList ? 'hover' : undefined}
+              onClick={(event) => {
+                openTags(event.currentTarget)
+                setFocusTags((count) => count + 1)
+              }}
+            />
+            {TOGGLES.map((toggle) => (
+              <ListItemSelected
+                key={toggle.key}
+                icon={<DashboardIcon name={toggle.icon} size={14} />}
+                mainText={toggle.label}
+                selected={value[toggle.key]}
+                onClick={() => onChange({ ...value, [toggle.key]: !value[toggle.key] })}
+              />
+            ))}
+          </FloatingInputSection>
+          {active > 0 ? (
+            <FloatingInputSection>
+              <ListItemDefault
+                icon={<DashboardIcon name="x-mark-solid" size={14} />}
+                mainText="Clear filters"
+                onClick={() => onChange(NO_FILTERS)}
+              />
+            </FloatingInputSection>
+          ) : null}
+        </FloatingInput>
+      </div>
+      {tagList ? (
+        // Boxless: it only stops a pending close once the pointer is in the list.
+        <div
+          ref={tagsRef}
+          onPointerEnter={cancelTimer}
+          className={TAGS_PLACE[tagList.side]}
+          style={tagList.side === 'over' ? undefined : { top: tagList.top }}
+        >
+          <TagsList
+            tags={tags}
+            picked={value.tags}
+            onChange={(picked) => onChange({ ...value, tags: picked })}
+            onKeyDown={onTagKeys}
+            onBack={tagList.side === 'over' ? backToMenu : undefined}
+          />
+        </div>
+      ) : null}
+    </Floating>
+  )
+}
+
+/**
+ * The toolbar's Filter. The trigger is Figma's Text button, Wrapped, never
+ * underlined (Candidate-table-title 9596:450306).
+ */
+function FilterMenu({ tags, value, onChange, className = '' }: FilterMenuProps): ReactElement {
+  const [anchor, setAnchor] = useState<AnchorRect | null>(null)
+  const trigger = useRef<HTMLElement>(null)
+  const active = activeFilters(value)
+  const close = useCallback(() => setAnchor(null), [])
+
+  return (
     <>
       <TextButton
         ref={trigger}
@@ -276,89 +392,19 @@ function FilterMenu({ tags, value, onChange, className = '' }: FilterMenuProps):
         {active > 0 ? active : null}
       </TextButton>
       {anchor ? (
-        <Floating
+        <FilterPanel
+          tags={tags}
+          value={value}
+          onChange={onChange}
           anchor={anchor}
-          place={belowRight(anchor)}
-          inside={[trigger]}
-          returnFocus={() => trigger.current}
+          align="right"
+          trigger={trigger}
           onClose={close}
-        >
-          <div ref={menuRef} hidden={tagList?.side === 'over'}>
-            <FloatingInput
-              width={MENU_WIDTH}
-              header={<FloatingHeader title="Filter" navigation="close" onNavigate={close} />}
-              listProps={{ 'aria-label': 'Filter by', 'aria-multiselectable': true }}
-              onPointerMove={followPointer}
-              onKeyDown={onMenuKeys}
-            >
-              <FloatingInputSection border={active > 0}>
-                <ListItemWithIcon
-                  id={TAG_ROW}
-                  icon={<DashboardIcon name="tag-solid" size={14} />}
-                  mainText="Tag"
-                  avatar={
-                    value.tags.length > 0 ? (
-                      // The jobs filter's count (Figma 8440:567146).
-                      <Avatar
-                        size={14}
-                        circular
-                        colour="grey"
-                        type="initials"
-                        text={String(value.tags.length)}
-                        aria-label={`${value.tags.length} chosen`}
-                      />
-                    ) : undefined
-                  }
-                  trailingIcon={<DashboardIcon name="chevron-right-solid" size={14} />}
-                  state={tagList ? 'hover' : undefined}
-                  onClick={(event) => {
-                    openTags(event.currentTarget)
-                    setFocusTags((count) => count + 1)
-                  }}
-                />
-                {TOGGLES.map((toggle) => (
-                  <ListItemSelected
-                    key={toggle.key}
-                    icon={<DashboardIcon name={toggle.icon} size={14} />}
-                    mainText={toggle.label}
-                    selected={value[toggle.key]}
-                    onClick={() => onChange({ ...value, [toggle.key]: !value[toggle.key] })}
-                  />
-                ))}
-              </FloatingInputSection>
-              {active > 0 ? (
-                <FloatingInputSection>
-                  <ListItemDefault
-                    icon={<DashboardIcon name="x-mark-solid" size={14} />}
-                    mainText="Clear filters"
-                    onClick={() => onChange(NO_FILTERS)}
-                  />
-                </FloatingInputSection>
-              ) : null}
-            </FloatingInput>
-          </div>
-          {tagList ? (
-            // Boxless: it only stops a pending close once the pointer is in the list.
-            <div
-              ref={tagsRef}
-              onPointerEnter={cancelTimer}
-              className={TAGS_PLACE[tagList.side]}
-              style={tagList.side === 'over' ? undefined : { top: tagList.top }}
-            >
-              <TagsList
-                tags={tags}
-                picked={value.tags}
-                onChange={(picked) => onChange({ ...value, tags: picked })}
-                onKeyDown={onTagKeys}
-                onBack={tagList.side === 'over' ? backToMenu : undefined}
-              />
-            </div>
-          ) : null}
-        </Floating>
+        />
       ) : null}
     </>
   )
 }
 
-export { FilterMenu, belowRight }
-export type { FilterMenuProps }
+export { FilterMenu, FilterPanel, TOGGLES, TagsList, belowLeft, belowRight }
+export type { FilterMenuProps, FilterPanelProps }

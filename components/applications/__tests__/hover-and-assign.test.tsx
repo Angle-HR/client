@@ -89,6 +89,31 @@ describe('HoverTooltip', () => {
     expect(tip.querySelector('[data-direction]')).toHaveAttribute('data-direction', 'top')
   })
 
+  it('goes under when the scrolling page would leave no room above', () => {
+    render(
+      <div data-testid="page" style={{ overflowY: 'auto' }}>
+        <HoverTooltip label="Published 02 Dec 2026">
+          <span>02 Dec 2026</span>
+        </HoverTooltip>
+      </div>,
+    )
+    const page = screen.getByTestId('page')
+    vi.spyOn(page, 'scrollHeight', 'get').mockReturnValue(2000)
+    vi.spyOn(page, 'clientHeight', 'get').mockReturnValue(700)
+    vi.spyOn(page, 'getBoundingClientRect').mockReturnValue({ top: 48 } as DOMRect)
+    const chip = screen.getByText('02 Dec 2026')
+    vi.spyOn(chip.parentElement!, 'getBoundingClientRect').mockReturnValue({
+      top: 60,
+      bottom: 80,
+      left: 100,
+      width: 90,
+    } as DOMRect)
+    fireEvent.pointerOver(chip)
+    const tip = document.querySelector('[data-hover-tooltip]') as HTMLElement
+    expect(tip.style.top).toBe('87px')
+    expect(tip.querySelector('[data-direction]')).toHaveAttribute('data-direction', 'top')
+  })
+
   it('shows on keyboard focus too', () => {
     render(
       <HoverTooltip label="Starred">

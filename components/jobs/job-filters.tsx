@@ -54,6 +54,8 @@ import {
   FILTER_FIELD_ORDER,
   SORT_FIELDS,
   SORT_FIELD_ORDER,
+  conditionLabel,
+  filterOperators,
   filterOptions,
   summariseValues,
 } from '@/lib/jobs/filters'
@@ -61,7 +63,6 @@ import {
 import type { AnchorRect } from '@/components/jobs/floating'
 import type {
   FilterField,
-  FilterOperator,
   FilterOption,
   JobFilter,
   JobSort,
@@ -75,6 +76,8 @@ import type { Job } from '@/lib/jobs/types'
  * pickers, and the chip row that appears under the search field once a filter
  * or sort is set.
  */
+
+const sentenceCase = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
 /** Which popover is open, and what it is anchored to. */
 type FilterPopover =
@@ -708,11 +711,7 @@ function FilterBar({
                   })
                 }
               >
-                {filter.operator === 'is'
-                  ? config.operatorLabel
-                  : filter.operator === 'and'
-                    ? 'and'
-                    : `not ${config.operatorLabel}`}
+                {conditionLabel(filter.field, filter.operator)}
               </FilterLogic>
               <FilterSelection
                 kind={only?.status ? 'icon' : 'avatar'}
@@ -827,33 +826,20 @@ function FilterPopovers({
     onFiltersChange(filters.map((f, i) => (i === popover.index ? { ...f, ...patch } : f)))
 
   if (popover.type === 'operator') {
-    const config = FILTER_FIELDS[filter.field]
-    // The design lists six conditions. "By", "To" and "On" are the plain
-    // match under each field's own preposition, so they behave as "Is".
-    const operators: { key: string; value: FilterOperator; label: string }[] = [
-      { key: 'is', value: 'is', label: 'Is' },
-      { key: 'isNot', value: 'isNot', label: 'Is not' },
-      { key: 'and', value: 'and', label: 'And' },
-      { key: 'by', value: 'is', label: 'By' },
-      { key: 'to', value: 'is', label: 'To' },
-      { key: 'on', value: 'is', label: 'On' },
-    ]
-    const activeKey =
-      filter.operator === 'is'
-        ? (operators.find((o) => o.label.toLowerCase() === config.operatorLabel)?.key ?? 'is')
-        : filter.operator
+    // Figma lists six conditions for every field; this lists the ones that
+    // differ for this field, worded as on its chip (see filterOperators).
     return (
       <Floating anchor={popover.anchor} place={belowSegment(popover.anchor)} onClose={onClose}>
         <FloatingInput width={220} listProps={{ 'aria-label': 'Condition' }}>
           <FloatingInputSection>
-            {operators.map((operator) => (
+            {filterOperators(filter.field).map((operator) => (
               <ListItemSelected
-                key={operator.key}
-                mainText={operator.label}
+                key={operator}
+                mainText={sentenceCase(conditionLabel(filter.field, operator))}
                 withIcon={false}
-                selected={activeKey === operator.key}
+                selected={filter.operator === operator}
                 onClick={() => {
-                  update({ operator: operator.value })
+                  update({ operator })
                   onClose()
                 }}
               />
