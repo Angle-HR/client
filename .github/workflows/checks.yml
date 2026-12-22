@@ -1,0 +1,65 @@
+# Runs on every pull request into staging or production, because a merge deploys straight away
+# (deploy-staging.yml, deploy-landing.yml). To stop a merge while one of these is red, make the three job names
+# below required checks in the branch's protection rules; the workflow alone only reports.
+# Uses no secrets, so pull requests from forks can run it.
+name: Checks
+
+on:
+  pull_request:
+    branches: [staging, production]
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  code:
+    name: Types and lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      # The docs pages import files this writes; without them types, lint and one test file fail.
+      - run: npm run docs:gen
+      - run: npm run typecheck
+      - run: npm run lint
+
+  tests:
+    name: Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run docs:gen
+      - run: npm run test:ci
+
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Build the app
+        run: npm run build
+        env:
+          NEXT_PUBLIC_API_BASE_URL: /api/v1
+      - name: Build the landing pages
+        run: npm run build:landing
