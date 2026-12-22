@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 
+import { SafeHtml } from '@/components/safe-html'
 import { usePublicJob } from '@/lib/queries'
 
 import type { ReactElement } from 'react'
@@ -48,9 +49,9 @@ function PlainJobPage({ publicId }: { publicId: string }): ReactElement {
       </dl>
 
       {job.descriptionHtml ? (
-        <div
+        <SafeHtml
           className="flex flex-col gap-[24px] text-[14px] leading-[24px] [&_h2]:font-semibold [&_h3]:font-semibold [&_li]:ml-[20px] [&_li]:list-disc [&_section]:flex [&_section]:flex-col [&_section]:gap-[8px] [&_strong]:font-semibold"
-          dangerouslySetInnerHTML={{ __html: job.descriptionHtml }}
+          html={job.descriptionHtml}
         />
       ) : null}
 

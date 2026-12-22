@@ -32,6 +32,8 @@ interface RichTextFieldProps {
   editorHeight?: { min?: number; max?: number }
   /** Toolbar buttons in place of the two lists, as in the Signatures dialog. */
   tools?: ReadonlyArray<ToolbarTool>
+  /** Cleans the HTML the field is given; see the text area's field. */
+  cleanHtml?: (html: string) => string
   /** The tallest the whole field gets, in px, in place of the modal's 200. */
   maxHeight?: number
   disabled?: boolean

@@ -8,7 +8,7 @@ import { Button, IconButton } from '@/components/ui'
 import { FloatingInputSearch } from '@/components/ui/floating-input'
 import { RichTextField } from '@/components/ui/rich-text-input'
 import { SIGNATURE_TOOLBAR } from '@/components/ui/textarea/textarea.figma'
-import { IMAGE_ACCEPT, linkAddresses, linkFor } from '@/lib/applications/signatures'
+import { IMAGE_ACCEPT, cleanSignature, linkAddresses, linkFor } from '@/lib/applications/signatures'
 
 import type { AnchorRect } from '@/components/jobs/floating'
 
@@ -133,6 +133,7 @@ function SignatureEditor({ html, onChange, error, onError }: SignatureEditorProp
         aria-describedby={error ? errorId : undefined}
         placeholder="Start typing your signature…"
         value={html}
+        cleanHtml={cleanSignature}
         onChange={(next) => {
           // Typing again: a picture that was being picked was cancelled.
           target.current = null

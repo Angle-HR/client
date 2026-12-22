@@ -7,6 +7,7 @@ import {
   PoweredBy,
 } from '@/components/careers/candidate-application-form'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
+import { SafeHtml } from '@/components/safe-html'
 import { Avatar, Button, Tabs, Tag, getInitials } from '@/components/ui'
 import { usePublicJob } from '@/lib/queries'
 
@@ -134,9 +135,9 @@ function JobPageView({ slug, company, job, preview = false }: JobPageViewProps):
 
             {/* The description is kept mounted so a half-filled application survives a tab switch. */}
             <div hidden={tab !== 'description'}>
-              <div
+              <SafeHtml
                 className="flex flex-col gap-[44px] text-[14px] leading-[26.5px] tracking-[0.2px] text-text-primary [&_section]:flex [&_section]:flex-col [&_section]:gap-[24px] [&_strong]:font-semibold [&_ol]:list-decimal [&_ol]:ps-[21px] [&_ul]:list-disc [&_ul]:ps-[21px]"
-                dangerouslySetInnerHTML={{ __html: job.descriptionHtml }}
+                html={job.descriptionHtml}
               />
             </div>
             <div hidden={tab !== 'application'}>
