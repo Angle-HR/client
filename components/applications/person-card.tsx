@@ -40,9 +40,11 @@ const CLOSE_DELAY = 150
 
 function localTime(timezone: string, now: Date): string | null {
   try {
-    return new Intl.DateTimeFormat(undefined, {
-      hour: 'numeric',
+    // 24-hour, as lib/dates writes times; the browser's own locale could say "10:39 PM".
+    return new Intl.DateTimeFormat('en-GB', {
+      hour: '2-digit',
       minute: '2-digit',
+      hourCycle: 'h23',
       timeZone: timezone,
     }).format(now)
   } catch {

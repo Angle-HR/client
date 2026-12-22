@@ -1,3 +1,5 @@
+import { formatDate } from '@/lib/dates'
+
 import type { Job, JobStatus, PersonColour } from './types'
 
 /**
@@ -141,14 +143,9 @@ const APPLICANT_RANGES: { value: string; label: string; max: number }[] = [
   { value: '26+', label: '26 or more', max: Infinity },
 ]
 
-/** "17 Jun 2026" for a yyyy-mm-dd date: how a Created on filter reads on its chip. */
+/** "17 Jun 2026" (or "01 Jun 2026") for a yyyy-mm-dd date: how a Created on filter reads on its chip. */
 function dateLabel(isoDate: string): string {
-  const [year, month, day] = isoDate.split('-').map(Number)
-  return new Date(year!, month! - 1, day!).toLocaleDateString('en-GB', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  })
+  return formatDate(isoDate)
 }
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/

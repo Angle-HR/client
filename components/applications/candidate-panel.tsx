@@ -5,7 +5,7 @@ import { useEffect, useEffectEvent, useRef, useState, type ReactElement } from '
 import { CandidateActivity } from '@/components/applications/candidate-activity'
 import { CandidateCommunications } from '@/components/applications/candidate-communications'
 import { CandidateNotes } from '@/components/applications/candidate-notes'
-import { CandidateOverview, formatDateTime } from '@/components/applications/candidate-overview'
+import { CandidateOverview } from '@/components/applications/candidate-overview'
 import { CandidateTags } from '@/components/applications/candidate-tags'
 import { ConnectMailboxDialog } from '@/components/applications/connect-mailbox-dialog'
 import { DisqualifyPopover } from '@/components/applications/disqualify-popover'
@@ -35,6 +35,7 @@ import {
   moveOptionsFor,
   type CandidateTarget,
 } from '@/lib/applications/stages'
+import { formatDateTime } from '@/lib/dates'
 import { useMailboxActions } from '@/lib/mutations'
 import { useApplication, useMailbox } from '@/lib/queries'
 

@@ -1,9 +1,11 @@
+import { Fragment, type ReactNode } from 'react'
+
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 import { ComplianceStatus } from '@/components/jobs/create/compliance-status'
 import { Button, Divider, TextButton, Toggle } from '@/components/ui'
+import { Status } from '@/components/ui/status'
 
 import type { ComplianceView } from '@/lib/jobs/publish-step'
-import type { ReactNode } from 'react'
 
 /**
  * The body of the Publish step: the compliance check, the publishing settings
@@ -17,6 +19,14 @@ interface PublishStepProps {
   backHref: string
   /** Null until the check has loaded. */
   view: ComplianceView | null
+  /**
+   * Why there is no view yet: the check is still running, or it failed.
+   * Not in Figma, which only draws a finished check (22 Dec): without it the
+   * section was blank and the publish buttons were off with no reason given.
+   */
+  checking?: 'loading' | 'failed'
+  /** Runs the check again after it failed. */
+  onRetryCheck?: () => void
   /** The gates to confirm, drawn under the status. */
   gates?: ReactNode
   /** Both publish buttons are off while a publish is in flight or can't publish yet. */
@@ -36,6 +46,8 @@ const rowText = 'min-w-0 truncate text-body-s leading-19_5 text-text-secondary'
 function PublishStep({
   backHref,
   view,
+  checking,
+  onRetryCheck,
   gates,
   publishDisabled,
   indexing,
@@ -84,6 +96,39 @@ function PublishStep({
             links={view.links}
             individual={view.individual}
           />
+        ) : checking === 'loading' ? (
+          <div role="status">
+            <Status
+              status="neutral"
+              icon="clock-solid"
+              subtext={['Publishing unlocks when it finishes.']}
+            >
+              Checking this job…
+            </Status>
+          </div>
+        ) : checking === 'failed' ? (
+          <div role="alert">
+            <Status
+              status="error"
+              subtext={[
+                <Fragment key="retry">
+                  The check couldn’t run, so the job can’t be published yet.{' '}
+                  {onRetryCheck ? (
+                    // As the status's "Fix this" links are drawn.
+                    <button
+                      type="button"
+                      onClick={onRetryCheck}
+                      className="cursor-pointer text-text-primary underline"
+                    >
+                      Try again
+                    </button>
+                  ) : null}
+                </Fragment>,
+              ]}
+            >
+              Compliance check failed
+            </Status>
+          </div>
         ) : null}
         {gates}
       </section>

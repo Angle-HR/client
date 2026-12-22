@@ -16,6 +16,7 @@ import {
   atPointer,
   clampLeft,
   headingInto,
+  sideListSide,
   usePointerTrail,
 } from '@/components/jobs/floating'
 import { JOB_STATUS_META } from '@/components/jobs/job-status'
@@ -237,13 +238,13 @@ function JobRowMenuB({
 
   // Beside the menu, its foot level with the menu's foot, so it rises from
   // the Change status row near the bottom rather than hanging below the menu
-  // (the user's call, 20 Dec). It opens on the left, the side the menu opened
-  // towards, unless the window has no room there.
+  // (the user's call, 20 Dec). It opens in front, on the right, unless the
+  // window has no room there (22 Dec).
   function openStatusList(row: HTMLElement) {
     cancelTimer()
     if (statusList) return
     const panel = row.closest('[data-floating-panel]')?.getBoundingClientRect()
-    setStatusList({ side: panel && panel.left - STATUS_LIST_WIDTH < 8 ? 'right' : 'left' })
+    setStatusList({ side: panel ? sideListSide(panel, STATUS_LIST_WIDTH) : 'right' })
   }
 
   function followPointer(event: PointerEvent<HTMLDivElement>) {

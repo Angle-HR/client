@@ -1,4 +1,5 @@
 import { DashboardIcon } from '@/components/dashboard/nav-config'
+import { formatDate } from '@/lib/dates'
 import { JOB_STATUS_ORDER } from '@/lib/jobs/actions'
 
 import type { JobStatus } from '@/lib/jobs/types'
@@ -100,15 +101,9 @@ function dotted(...parts: string[]): string {
   return parts.filter(Boolean).join(` ${DOT} `)
 }
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-
-/**
- * "2026-11-01" → "01 Nov 2026". Built by hand because `Intl` abbreviates
- * September as "Sept" in en-GB, and the design uses three-letter months.
- */
+/** "2026-11-01" → "01 Nov 2026", the app's one date format (lib/dates). */
 function formatPostedDate(isoDate: string): string {
-  const [year, month, day] = isoDate.split('-')
-  return `${day} ${MONTHS[Number(month) - 1]} ${year}`
+  return formatDate(isoDate)
 }
 
 export {

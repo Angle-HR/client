@@ -2,9 +2,9 @@
 
 import { useState, type ReactElement } from 'react'
 
-import { formatDateTime } from '@/components/applications/candidate-overview'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 import { Button, IconButton, TextButton, Textarea } from '@/components/ui'
+import { formatDateTime } from '@/lib/dates'
 import { useApplicationNoteActions } from '@/lib/mutations'
 import { useApplicationNotes } from '@/lib/queries'
 

@@ -200,6 +200,24 @@ interface Point {
 const FLYOUT_AIM_MS = 300
 
 /**
+ * Which side of an open menu a side list (Change status, Move to stage)
+ * opens on: in front, to the right, unless the window has no room for it
+ * there; then on the left, or wherever there is more room if neither fits
+ * (the user's call, 22 Dec). 8px is kept clear of the window's edge.
+ */
+function sideListSide(
+  panel: { left: number; right: number },
+  listWidth: number,
+  windowWidth = typeof window === 'undefined' ? Infinity : window.innerWidth,
+): 'left' | 'right' {
+  const roomRight = windowWidth - 8 - panel.right
+  const roomLeft = panel.left - 8
+  if (roomRight >= listWidth) return 'right'
+  if (roomLeft >= listWidth) return 'left'
+  return roomRight >= roomLeft ? 'right' : 'left'
+}
+
+/**
  * Whether a pointer moving `from` → `to` is heading into `list` (a side list
  * beside the menu), as macOS and Linear menus tell: carried on in a straight
  * line it would reach the list's near edge within its height. Moving straight
@@ -232,5 +250,14 @@ function usePointerTrail(): (event: { clientX: number; clientY: number }) => {
   }, [])
 }
 
-export { FLYOUT_AIM_MS, Floating, atPointer, clampLeft, headingInto, toAnchor, usePointerTrail }
+export {
+  FLYOUT_AIM_MS,
+  Floating,
+  atPointer,
+  clampLeft,
+  headingInto,
+  sideListSide,
+  toAnchor,
+  usePointerTrail,
+}
 export type { AnchorRect, FloatingProps }

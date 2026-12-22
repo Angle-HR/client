@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { TemplatesPanel } from '@/components/jobs/templates/templates-panel'
@@ -64,5 +64,54 @@ describe('the Templates panel', () => {
     fireEvent.click(box('Echo'))
     fireEvent.click(box('Charlie'), { shiftKey: true })
     expect(ticked()).toEqual(['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo'])
+  })
+  describe('the row menu', () => {
+    const rightClick = (title: string) => {
+      const row = screen
+        .getByRole('checkbox', { name: `Select ${title}` })
+        .closest('tr, [role="row"]')
+      fireEvent.contextMenu(row as HTMLElement, { clientX: 200, clientY: 200 })
+    }
+    const items = (name: string) =>
+      within(screen.getByRole('listbox', { name }))
+        .getAllByRole('option')
+        .map((option) => option.textContent?.trim())
+
+    it('on one template it has every action', () => {
+      renderPanel()
+      rightClick('Bravo')
+      expect(items('Actions for Bravo')).toEqual([
+        'Use',
+        'Edit',
+        'Rename',
+        'Duplicate',
+        'Pin',
+        'Export',
+        'Delete',
+      ])
+    })
+
+    it('on a row of a multi-selection it drops Use, Edit and Rename and names the count', () => {
+      renderPanel()
+      fireEvent.click(box('Alpha'))
+      fireEvent.click(box('Charlie'), { shiftKey: true })
+      rightClick('Bravo')
+      expect(items('Actions for 3 templates')).toEqual(['Duplicate', 'Pin', 'Export', 'Delete'])
+    })
+
+    it('on a row outside the selection it is that one row’s menu', () => {
+      renderPanel()
+      fireEvent.click(box('Alpha'))
+      fireEvent.click(box('Bravo'))
+      rightClick('Echo')
+      expect(items('Actions for Echo')).toContain('Use')
+    })
+
+    it('one ticked row is not a bulk selection', () => {
+      renderPanel()
+      fireEvent.click(box('Alpha'))
+      rightClick('Alpha')
+      expect(items('Actions for Alpha')).toContain('Rename')
+    })
   })
 })

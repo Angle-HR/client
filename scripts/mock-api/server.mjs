@@ -808,7 +808,7 @@ function applicationDetail(jobId, app) {
         })),
       {
         question_id: 'q-rtw',
-        label: 'Are you authorized to work in the UK?',
+        label: 'Are you authorised to work in the UK?',
         section: 'eligibility',
         type: 'single_choice',
         value: detail.right_to_work.startsWith('Yes') ? 'Yes' : 'No',

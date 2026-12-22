@@ -21,6 +21,7 @@ import {
   Floating,
   atPointer,
   headingInto,
+  sideListSide,
   toAnchor,
   usePointerTrail,
 } from '@/components/jobs/floating'
@@ -206,14 +207,14 @@ function CandidateRowMenu({
   const disqualify = options.find((option) => option.stage.kind === 'disqualified')
 
   /**
-   * Opens the stages beside the menu, on the side it opened towards (left
-   * from the ··· button) unless the window has no room there.
+   * Opens the stages beside the menu, in front on the right unless the window
+   * has no room there, as the jobs menu's Change status does (22 Dec).
    */
   function openStages({ focus, fromKeyboard }: { focus: boolean; fromKeyboard: boolean }): void {
     cancelTimer()
     if (!canDecide) return
     const panel = menuRef.current?.querySelector('[data-actions]')?.getBoundingClientRect()
-    const side = panel && panel.left - STATUS_LIST_WIDTH < 8 ? 'right' : 'left'
+    const side = panel ? sideListSide(panel, STATUS_LIST_WIDTH) : 'right'
     const first = options.find((option) => option.enabled)
     setStagesList((current) => ({
       side: current?.side ?? side,

@@ -39,7 +39,8 @@ describe('PersonCard', () => {
     const card = screen.getByRole('tooltip')
     expect(card.textContent).toContain('Jerry Demo')
     expect(card.textContent).toContain('designer@example.test')
-    expect(card.textContent).toMatch(/2:03.*local time/i)
+    // 24-hour, as lib/dates writes times.
+    expect(card.textContent).toMatch(/14:03.*local time/i)
     expect(card.textContent).toContain('Design')
   })
 

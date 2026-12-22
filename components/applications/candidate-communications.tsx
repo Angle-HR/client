@@ -2,7 +2,6 @@
 
 import { useState, type ReactElement, type ReactNode } from 'react'
 
-import { formatDateTime } from '@/components/applications/candidate-overview'
 import { EmailComposer } from '@/components/applications/email-composer'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 import { PersonAvatar } from '@/components/jobs/person-avatar'
@@ -31,6 +30,7 @@ import {
   type Offer,
 } from '@/lib/applications/communications'
 import { formatInterviewTime } from '@/lib/applications/time'
+import { formatDateTime } from '@/lib/dates'
 import { colourFor } from '@/lib/jobs/api'
 import { useCancelApplicationEmail, useInterviewActions, useOfferActions } from '@/lib/mutations'
 import {

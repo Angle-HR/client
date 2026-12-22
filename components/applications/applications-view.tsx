@@ -246,9 +246,11 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
 
   /**
    * Moves at once. `thenOffer` then opens the offer form on the candidate.
-   * Figma's toast is "Sofia → {Stage}" with Undo (11311:249927). Undo moves
-   * them back, when the stage they came from is one Move to can reach (not
-   * Applied, where everyone starts).
+   * The toast says it in words, "Sofia moved to Interview", with Undo;
+   * Undo then says "Sofia moved back to Shortlisted". Not in Figma, whose
+   * toast is "Sofia → {Stage}" (11311:249927): the user's call (22 Dec).
+   * Undo is offered when the stage they came from is one Move to can reach
+   * (not Applied, where everyone starts).
    */
   function moveTo(target: CandidateTarget, stage: PipelineStage, thenOffer = false): void {
     setOfferTarget(null)
@@ -261,13 +263,13 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
           setToast({
             id: Date.now(),
             kind: 'done',
-            message: `${firstName(target.name)} → ${stage.name}`,
+            message: `${firstName(target.name)} moved to ${stage.name}`,
             onUndo: canGoBack
               ? () =>
                   move.mutate(
                     { appId: target.id, stage_id: from.id },
                     {
-                      onSuccess: () => done(`${firstName(target.name)} → ${from.name}`),
+                      onSuccess: () => done(`${firstName(target.name)} moved back to ${from.name}`),
                       onError: reportError,
                     },
                   )
@@ -302,7 +304,7 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
         message: decision.message,
       },
       {
-        onSuccess: () => done(`${firstName(target.name)} Disqualified`),
+        onSuccess: () => done(`${firstName(target.name)} disqualified`),
         onError: reportError,
       },
     )
@@ -331,11 +333,12 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
             done(`${ids.length} candidate${ids.length === 1 ? '' : 's'} moved to ${stage.name}`)
             return
           }
+          const moved = ids.length - refused
           setToast({
             id: Date.now(),
             kind: 'error',
-            message: `${ids.length - refused} moved to ${stage.name}, ${refused} could not be moved`,
-            detail: 'Flagged applications and ended ones stay where they are.',
+            message: `${refused} of ${ids.length} candidates couldn’t be moved`,
+            detail: `${moved === 0 ? 'None' : `The other ${moved}`} moved to ${stage.name}. Flagged and ended applications stay where they are.`,
           })
         },
         onError: reportError,
