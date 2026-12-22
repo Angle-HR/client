@@ -265,6 +265,16 @@ describe('FileUploadedItem matches Figma (4927:10639)', () => {
     expect(screen.queryByRole('progressbar')).toBeNull()
   })
 
+  it('completed: only the PDF tile has rounded corners and a stroke', () => {
+    const icon = (fileType: 'pdf' | 'word') =>
+      render(<FileUploadedItem fileName="a" fileType={fileType} state="completed" />).container
+        .firstElementChild!.firstElementChild!
+    const { radius } = UPLOADED_ITEM.completed.pdfImage
+    expect(classes(icon('pdf'))).toContain(`[&>*]:rounded-[${radius}px]!`)
+    expect(icon('pdf').innerHTML).toContain('border-avatar-image')
+    expect(icon('word').innerHTML).not.toContain('border-avatar-image')
+  })
+
   it('completed, not wrapped: full width with no fill; no download button without onDownload', () => {
     const { container } = render(
       <FileUploadedItem fileName="a.pdf" fileType="pdf" state="completed" />,
