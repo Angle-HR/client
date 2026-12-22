@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } 
 
 import { AddStageDialog } from '@/components/applications/add-stage-dialog'
 import { BulkBar } from '@/components/applications/bulk-bar'
+import { BulkEmailComposer } from '@/components/applications/bulk-email-composer'
 import { findResume, openApplicationFile } from '@/components/applications/candidate-files'
 import { CandidatePanel } from '@/components/applications/candidate-panel'
 import { CandidatesBoard, boardOrder } from '@/components/applications/candidates-board'
@@ -21,8 +22,11 @@ import {
 } from '@/components/applications/candidates-toolbar'
 import { DisqualifyDialog } from '@/components/applications/disqualify-dialog'
 import { OfferPromptDialog } from '@/components/applications/offer-dialog'
+import { PANEL_LEAVE_MS, PanelFrame } from '@/components/applications/panel-frame'
+import { NoMatches } from '@/components/dashboard/no-matches'
 import { JobToast, type JobToastState } from '@/components/jobs/job-toast'
 import { Button } from '@/components/ui'
+import { usePresence } from '@/components/ui/shared/use-presence'
 import { canDecideApplications } from '@/lib/applications/access'
 import {
   NO_FILTERS,
@@ -31,6 +35,7 @@ import {
   filtersOnPage,
   passesOnPage,
 } from '@/lib/applications/filters'
+import { keepPanelView, readPanelView } from '@/lib/applications/panel-view'
 import { DEFAULT_SORT, sortApplicants, sortsOnPage } from '@/lib/applications/sort'
 import {
   ALL_TAB,
@@ -67,9 +72,10 @@ import { requests } from '@/lib/requests'
 import { nextSelection } from '@/lib/selection'
 import { useSettledValue } from '@/lib/use-settled-value'
 
+import type { SelectGroup } from '@/components/applications/bulk-bar'
 import type { PanelTab } from '@/components/applications/candidate-panel'
+import type { DisqualifyDecision } from '@/components/applications/disqualify-dialog'
 import type { Applicant } from '@/lib/applications/api'
-import type { MessageBody } from '@/lib/applications/communications'
 import type { CandidateFilters } from '@/lib/applications/filters'
 import type { PipelineStage } from '@/lib/applications/pipeline'
 import type { CandidateSort } from '@/lib/applications/sort'
@@ -114,17 +120,28 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
     return () => observer.disconnect()
   }, [])
   const [openId, setOpenId] = useState<string | null>(null)
-  const [openTab, setOpenTab] = useState<PanelTab>('overview')
+  // Closed at once; the panel stays mounted while it slides out (PanelFrame).
+  const [panelOpen, setPanelOpen] = useState(false)
+  const [panelFull, setPanelFull] = useState(false)
+  const panelMounted = usePresence(panelOpen, PANEL_LEAVE_MS)
+  const [openTab, setOpenTab] = useState<PanelTab | undefined>()
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set())
   // The last row ticked or unticked, where a Shift-click's run starts.
   const lastChecked = useRef<string | null>(null)
+  // The group ticked from the bar's ▾, and who was in it, for the bar's count.
+  const [ticked, setTicked] = useState<{ group: SelectGroup; ids: ReadonlySet<string> } | null>(
+    null,
+  )
   const clearChecked = (): void => {
     setChecked(new Set())
+    setTicked(null)
     lastChecked.current = null
   }
   const [addingStage, setAddingStage] = useState(false)
   const [filters, setFilters] = useState<CandidateFilters>(NO_FILTERS)
   const [openAction, setOpenAction] = useState<'compose' | 'schedule' | 'offer' | undefined>()
+  // The ticked candidates being written to, from the selection bar's Email.
+  const [emailing, setEmailing] = useState<Applicant[] | null>(null)
   // Moving to Offer asks whether to send the letter now.
   const [offerTarget, setOfferTarget] = useState<{
     target: CandidateTarget
@@ -174,6 +191,28 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
     return sortApplicants(loaded, sort, stages)
   }, [applications.data, sort, stages, filters, stars.ids])
   const loading = applications.isPending || loadingRest
+  // How many the open tab holds before the search and filters; unknown until the counts load.
+  const tabTotal = summary.data
+    ? (tabs.find((item) => item.key === activeTab)?.count ?? 0)
+    : undefined
+  // Nobody shown because of the search or filters, not because the tab is empty.
+  const noMatches =
+    rows.length === 0 &&
+    !loading &&
+    !applications.isError &&
+    (settledSearch.trim() !== '' || activeFilters(filters) > 0) &&
+    tabTotal !== 0
+
+  // Everyone loaded so far: a search or a tab can hide someone who is ticked.
+  const known = useRef(new Map<string, Applicant>())
+  // Which list is showing, so ticking a group stops if it changes meanwhile.
+  const listShown = JSON.stringify([activeTab, settledSearch, filters])
+  const listNow = useRef(listShown)
+  useEffect(() => {
+    listNow.current = listShown
+    for (const page of applications.data?.pages ?? [])
+      for (const row of page.items) known.current.set(row.id, row)
+  }, [applications.data, listShown])
 
   const dismissToast = useCallback(() => setToast(null), [])
   const reportError = useCallback(
@@ -218,16 +257,18 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
   })
 
   const openCandidate = useCallback(
-    (appId: string, panelTab: PanelTab = 'overview', action?: 'compose' | 'schedule' | 'offer') => {
+    (appId: string, panelTab?: PanelTab, action?: 'compose' | 'schedule' | 'offer') => {
       setOpenTab(panelTab)
       setOpenAction(action)
       setOpenId(appId)
+      setPanelFull(readPanelView().full)
+      setPanelOpen(true)
     },
     [],
   )
   const queryClient = useQueryClient()
   const closeCandidate = useCallback(() => {
-    setOpenId(null)
+    setPanelOpen(false)
     // Reading a record opens it on the server, so its row is no longer New.
     // The list reloads now rather than on opening, which under the New filter
     // would take the row away from the panel's arrows.
@@ -246,7 +287,9 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
   const follow = useFollowApplication(jobId)
   const createStage = useCreateStage(jobId)
   // Disqualify asks for a reason: for one candidate, or for every ticked one.
-  const [disqualifyTarget, setDisqualifyTarget] = useState<CandidateTarget | 'bulk' | null>(null)
+  const [disqualifyTarget, setDisqualifyTarget] = useState<CandidateTarget | Applicant[] | null>(
+    null,
+  )
   // A move shows at once and can be followed by another; Disqualify and bulk
   // moves wait for the server, which may refuse some.
   const saving = disqualify.isPending || bulk.isPending
@@ -302,9 +345,7 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
               : undefined,
           })
           if (thenOffer) {
-            setOpenTab('communications')
-            setOpenAction('offer')
-            setOpenId(target.id)
+            openCandidate(target.id, 'communications', 'offer')
           }
         },
         onError: reportError,
@@ -313,10 +354,7 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
   }
 
   /** Disqualifies with the chosen reason. The server cannot undo it, so there is no Undo. */
-  function disqualifyCandidate(
-    target: CandidateTarget,
-    decision: { reason: string; note: string; message?: MessageBody },
-  ): void {
+  function disqualifyCandidate(target: CandidateTarget, decision: DisqualifyDecision): void {
     if (!disqualifiedStage) return
     setDisqualifyTarget(null)
     disqualify.mutate(
@@ -327,7 +365,7 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
         stageId: disqualifiedStage.id,
         reason: decision.reason,
         note: decision.note || undefined,
-        message: decision.message,
+        message: decision.messages?.get(target.id),
       },
       {
         onSuccess: () => done(`${firstName(target.name)} disqualified`),
@@ -337,10 +375,7 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
   }
 
   /** Moves every ticked candidate. The server answers for each, so some may be refused. */
-  function moveChecked(
-    stage: PipelineStage,
-    decision?: { reason: string; note: string; message?: MessageBody },
-  ): void {
+  function moveChecked(stage: PipelineStage, decision?: DisqualifyDecision): void {
     const ids = [...checked]
     setDisqualifyTarget(null)
     bulk.mutate(
@@ -349,7 +384,7 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
         stage_id: stage.id,
         reason: decision?.reason,
         note: decision?.note || undefined,
-        message: decision?.message,
+        messages: decision?.messages,
       },
       {
         onSuccess: (results) => {
@@ -372,8 +407,13 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
     )
   }
 
+  /** The rows of everyone ticked, shown or not. */
+  function checkedRows(): Applicant[] {
+    return [...checked].flatMap((id) => known.current.get(id) ?? [])
+  }
+
   function pickBulkStage(stage: PipelineStage): void {
-    if (stage.kind === 'disqualified') setDisqualifyTarget('bulk')
+    if (stage.kind === 'disqualified') setDisqualifyTarget(checkedRows())
     else moveChecked(stage)
   }
 
@@ -382,6 +422,52 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
     const anchor = lastChecked.current
     setChecked((current) => nextSelection(order, current, anchor, id, range))
     lastChecked.current = id
+  }
+
+  /** Ticks a group of the list, in place of what was ticked. Loads every page first. */
+  async function selectGroup(group: SelectGroup): Promise<void> {
+    if (group === 'none') return clearChecked()
+    let { data, hasNextPage: more } = applications
+    while (more) {
+      const next = await fetchNextPage({ cancelRefetch: false })
+      if (listNow.current !== listShown) return
+      if (next.isError) return reportError(next.error)
+      data = next.data
+      more = next.hasNextPage
+    }
+    const wanted = (row: Applicant): boolean =>
+      group === 'all' ||
+      (group === 'new' && row.isNew) ||
+      (group === 'starred' && stars.ids.has(row.id)) ||
+      (group === 'followed' && row.followed)
+    const ids = (data?.pages ?? [])
+      .flatMap((page) => page.items)
+      .filter((row) => passesOnPage(row, filters, stars.ids) && wanted(row))
+      .map((row) => row.id)
+    lastChecked.current = null
+    setChecked(new Set(ids))
+    setTicked({ group, ids: new Set(ids) })
+    // The bar goes when nobody is ticked, so say why.
+    if (ids.length === 0)
+      setToast({ id: Date.now(), kind: 'info', message: 'No candidates to select' })
+  }
+
+  const howMany = (count: number): string => `${count} candidate${count === 1 ? '' : 's'}`
+
+  /** Follows or unfollows everyone ticked; they stay ticked. */
+  async function followChecked(next: boolean): Promise<void> {
+    const ids = [...checked].filter((id) => known.current.get(id)?.followed !== next)
+    const results = await Promise.allSettled(
+      ids.map((appId) => follow.mutateAsync({ appId, follow: next })),
+    )
+    const refused = results.find((result) => result.status === 'rejected')
+    if (refused) reportError(refused.reason)
+    else done(`${next ? 'Following' : 'Unfollowed'} ${howMany(checked.size)}`)
+  }
+
+  function starChecked(next: boolean): void {
+    for (const id of checked) stars.setStarred(id, next)
+    done(next ? `Starred ${howMany(checked.size)}` : `Star removed from ${howMany(checked.size)}`)
   }
 
   /** Figma's toast for following is "Following Sofia" (11311:249929); unfollowing has none. */
@@ -469,12 +555,14 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
   const gridStages =
     activeTab === ALL_TAB ? stages : stages.filter((stage) => stage.id === activeTab)
 
-  // How many are ticked, Move to and Clear: over the table's header row, or in
+  const checkedShown = rows.filter((row) => checked.has(row.id))
+  // The selection's count and actions: over the table's header row, or in
   // the grid's search row (the grid has no header row; see BulkBar).
   const bulkBar =
     checked.size > 0 ? (
       <BulkBar
         count={checked.size}
+        group={ticked && [...checked].every((id) => ticked.ids.has(id)) ? ticked.group : undefined}
         options={stages
           .filter((stage) => stage.kind !== 'applied')
           .map((stage) => ({ stage, enabled: canDecide }))}
@@ -482,6 +570,16 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
         disabled={!canDecide}
         onPick={pickBulkStage}
         onClear={clearChecked}
+        onSelect={(group) => void selectGroup(group)}
+        onEmail={() => setEmailing(checkedRows())}
+        onDisqualify={() => setDisqualifyTarget(checkedRows())}
+        // Someone ticked but hidden by a search may not be followed: offer Follow.
+        allFollowed={
+          checkedShown.length === checked.size && checkedShown.every((row) => row.followed)
+        }
+        onFollow={(next) => void followChecked(next)}
+        allStarred={[...checked].every((id) => stars.ids.has(id))}
+        onStar={stars.ready ? starChecked : undefined}
         place={layout === 'grid' ? 'toolbar' : 'header'}
       />
     ) : undefined
@@ -559,17 +657,22 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
             whole card, so "Candidate" and the names land on the title's line
             (12px + the 17px checkbox + 4px). The messages, the grid and Load
             more start on that line too (32px in). */}
-        <div className="flex flex-col gap-[20px] pb-[24px]">
+        <div className={`flex flex-col ${noMatches ? 'flex-1' : 'gap-[20px] pb-[24px]'}`}>
           {applications.isError ? (
             <p role="alert" className="px-[32px] text-body-s text-text-secondary">
               We couldn&apos;t load the applications. Try again in a moment.
             </p>
+          ) : noMatches ? (
+            <NoMatches
+              noun="candidate"
+              hidden={tabTotal}
+              onClear={() => {
+                setSearch('')
+                setFilters(NO_FILTERS)
+              }}
+            />
           ) : rows.length === 0 && !loading ? (
-            <p className="px-[32px] text-body-s text-text-secondary">
-              {settledSearch.trim() || activeFilters(filters) > 0
-                ? 'No candidates match. Clear the search or filters to see everyone.'
-                : 'No applications here yet.'}
-            </p>
+            <p className="px-[32px] text-body-s text-text-secondary">No applications here yet.</p>
           ) : (
             <>
               {layout === 'grid' ? (
@@ -578,7 +681,7 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
                     rows={rows}
                     // A stage tab shows that stage's column alone.
                     stages={gridStages}
-                    selectedId={openId}
+                    selectedId={panelOpen ? openId : null}
                     onOpen={openCandidate}
                     checked={checked}
                     onCheck={(id, { range }) => check(boardOrder(rows, gridStages), id, range)}
@@ -592,7 +695,7 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
                 <CandidatesTable
                   rows={rows}
                   stages={stages}
-                  selectedId={openId}
+                  selectedId={panelOpen ? openId : null}
                   checked={checked}
                   starred={stars.ids}
                   onCheck={(id, { range }) =>
@@ -636,52 +739,92 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
         </div>
       </div>
 
-      {openId ? (
-        <CandidatePanel
-          key={`${openId}:${openAction ?? ''}`}
-          jobId={jobId}
-          appId={openId}
-          rows={rows}
-          stages={stages}
-          reasons={reasons.data ?? []}
-          initialTab={openTab}
-          initialAction={openAction}
-          jobTitle={view?.title ?? ''}
-          onNotify={done}
-          onToast={(next) => setToast({ ...next, id: Date.now() })}
-          onOpen={openCandidate}
-          onClose={closeCandidate}
-          onError={reportError}
-          sendEmails={sendEmails}
-          pending={saving}
-          canDecide={canDecide}
-          canCreateTags={me.data?.permissions?.includes('job.manage_any') ?? false}
-          onPick={pickStage}
-          onDisqualify={disqualifyCandidate}
-          onToggleFollow={toggleFollow}
-          starred={stars.ids.has(openId)}
-          onToggleStar={stars.ready ? stars.setStarred : undefined}
-          onDownloadCv={downloadCv}
-        />
+      {panelMounted && openId ? (
+        <PanelFrame open={panelOpen} full={panelFull} onClose={closeCandidate}>
+          <CandidatePanel
+            active={panelOpen}
+            full={panelFull}
+            onFullChange={(full) => {
+              setPanelFull(full)
+              keepPanelView({ full })
+            }}
+            key={`${openId}:${openAction ?? ''}`}
+            jobId={jobId}
+            appId={openId}
+            rows={rows}
+            stages={stages}
+            reasons={reasons.data ?? []}
+            initialTab={openTab}
+            initialAction={openAction}
+            jobTitle={view?.title ?? ''}
+            onNotify={done}
+            onToast={(next) => setToast({ ...next, id: Date.now() })}
+            onOpen={openCandidate}
+            onClose={closeCandidate}
+            onError={reportError}
+            sendEmails={sendEmails}
+            pending={saving}
+            canDecide={canDecide}
+            canCreateTags={me.data?.permissions?.includes('job.manage_any') ?? false}
+            onPick={pickStage}
+            onDisqualify={disqualifyCandidate}
+            onToggleFollow={toggleFollow}
+            starred={stars.ids.has(openId)}
+            onToggleStar={stars.ready ? stars.setStarred : undefined}
+            onDownloadCv={downloadCv}
+          />
+        </PanelFrame>
       ) : null}
       {disqualifyTarget ? (
         <DisqualifyDialog
-          key={disqualifyTarget === 'bulk' ? 'bulk' : disqualifyTarget.id}
+          key={Array.isArray(disqualifyTarget) ? 'bulk' : disqualifyTarget.id}
+          jobId={jobId}
           name={
-            disqualifyTarget === 'bulk'
-              ? `${checked.size} candidate${checked.size === 1 ? '' : 's'}`
+            Array.isArray(disqualifyTarget)
+              ? howMany(disqualifyTarget.length)
               : disqualifyTarget.name
+          }
+          recipients={
+            Array.isArray(disqualifyTarget)
+              ? disqualifyTarget.map((row) => ({ id: row.id, name: row.name || row.email }))
+              : [{ id: disqualifyTarget.id, name: disqualifyTarget.name }]
           }
           reasons={reasons.data ?? []}
           sendEmails={sendEmails}
           pending={saving}
           onCancel={() => setDisqualifyTarget(null)}
           onConfirm={(decision) => {
-            if (disqualifyTarget === 'bulk') {
+            if (Array.isArray(disqualifyTarget)) {
               if (disqualifiedStage) moveChecked(disqualifiedStage, decision)
             } else {
               disqualifyCandidate(disqualifyTarget, decision)
             }
+          }}
+        />
+      ) : null}
+      {emailing ? (
+        <BulkEmailComposer
+          jobId={jobId}
+          recipients={emailing}
+          onDiscard={() => setEmailing(null)}
+          onToast={(next) => setToast({ ...next, id: Date.now() })}
+          onPartlySent={(left) => {
+            // Only those still waiting for theirs stay ticked.
+            setEmailing([...left])
+            setChecked(new Set(left.map((row) => row.id)))
+          }}
+          onSent={(scheduled) => {
+            const count = emailing.length
+            const sent = new Set(emailing.map((row) => row.id))
+            setEmailing(null)
+            // Anyone ticked while it was being written stays ticked.
+            setChecked((current) => new Set([...current].filter((id) => !sent.has(id))))
+            const emails = `${count} email${count === 1 ? '' : 's'}`
+            if (scheduled) done(`${emails} scheduled`)
+            else
+              done(
+                `${emails} ${count === 1 ? 'is' : 'are'} on ${count === 1 ? 'its' : 'their'} way`,
+              )
           }}
         />
       ) : null}

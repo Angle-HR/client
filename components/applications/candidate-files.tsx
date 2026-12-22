@@ -3,7 +3,7 @@
 import { useEffect, useState, type ReactElement, type ReactNode } from 'react'
 
 import { ParsedResumeView } from '@/components/applications/parsed-resume'
-import { PdfPages } from '@/components/applications/pdf-pages'
+import { PdfPages, ResumePlaceholder } from '@/components/applications/pdf-pages'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 import { TextButton } from '@/components/ui'
 import { SegmentedControl } from '@/components/ui/segmented-control'
@@ -21,18 +21,21 @@ async function openApplicationFile(jobId: string, appId: string, fileId: string)
 /**
  * The file's bytes, for drawing its pages. The storage link is signed as an
  * attachment, so a browser frame would download it instead of showing it.
+ * Null while it loads, false when it can't be fetched.
  */
-function useFileBytes(url: string | undefined): ArrayBuffer | null {
-  const [bytes, setBytes] = useState<ArrayBuffer | null>(null)
+function useFileBytes(url: string | undefined): ArrayBuffer | null | false {
+  const [bytes, setBytes] = useState<ArrayBuffer | null | false>(null)
   useEffect(() => {
     if (!url) return
     let cancelled = false
     void fetch(url)
-      .then((response) => (response.ok ? response.arrayBuffer() : null))
+      .then(async (response) => (response.ok ? response.arrayBuffer() : false))
       .then((buffer) => {
-        if (buffer && !cancelled) setBytes(buffer)
+        if (!cancelled) setBytes(buffer)
       })
-      .catch(() => undefined)
+      .catch(() => {
+        if (!cancelled) setBytes(false)
+      })
     return () => {
       cancelled = true
     }
@@ -131,6 +134,10 @@ function Resume({ jobId, appId, file, onError, footer }: ResumeProps): ReactElem
       ) : bytes ? (
         <div className="max-w-[700px]">
           <PdfPages data={bytes} title={file.filename} />
+        </div>
+      ) : bytes === null && !link.isError ? (
+        <div className="max-w-[700px]">
+          <ResumePlaceholder />
         </div>
       ) : null}
       {footer}

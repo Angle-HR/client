@@ -21,6 +21,7 @@ import {
   SIDEBAR_TOOLTIP,
 } from '../sidebar/sidebar.figma'
 import { SidebarTitle } from '../sidebar/title'
+import { TOOLTIP_TIMING } from '../tooltip/tooltip-motion'
 
 const globals = readFileSync(join(process.cwd(), 'app/globals.css'), 'utf8')
 const tokens = readFileSync(join(process.cwd(), 'styles/design-system/tokens.css'), 'utf8')
@@ -256,7 +257,7 @@ describe('Side-bar/Item matches Figma (3913:14767)', () => {
     )
   })
 
-  it(`closed hover: Tool tip, Small, Left, ${SIDEBAR_TOOLTIP.offset.left}px right and ${SIDEBAR_TOOLTIP.offset.top}px down, fading ${SIDEBAR_TOOLTIP.fade}ms`, () => {
+  it(`closed hover: Tool tip, Small, Left, ${SIDEBAR_TOOLTIP.offset.left}px right and ${SIDEBAR_TOOLTIP.offset.top}px down`, () => {
     render(<SidebarItem label="Inbox" icon={<i />} collapsed />)
     const item = screen.getByRole('button', { name: 'Inbox' })
     item.getBoundingClientRect = () => ({ top: 100, left: 10 }) as DOMRect
@@ -280,14 +281,13 @@ describe('Side-bar/Item matches Figma (3913:14767)', () => {
         'fixed',
         'pointer-events-none',
         'opacity-100',
-        `duration-${SIDEBAR_TOOLTIP.fade}`,
-        'ease-figma-in',
         'starting:opacity-0',
+        ...TOOLTIP_TIMING.split(' '),
       ]),
     )
-    // Fades out in place on leave.
+    // Gone at once on leave.
     fireEvent.mouseLeave(item)
-    expect(classes(place)).toEqual(expect.arrayContaining(['opacity-0', 'ease-figma-out']))
+    expect(classes(place)).toEqual(expect.arrayContaining(['opacity-0', 'transition-none']))
   })
 })
 

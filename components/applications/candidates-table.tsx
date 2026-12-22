@@ -1,12 +1,20 @@
 'use client'
 
-import { useRef, type ReactElement, type ReactNode } from 'react'
+import { useEffect, useRef, type ReactElement, type ReactNode } from 'react'
 
 import { CandidateLinks } from '@/components/applications/candidate-links'
 import { CandidateRowMenu, type RowMenuHandle } from '@/components/applications/candidate-row-menu'
 import { StageChip } from '@/components/applications/stage-chip'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
-import { Checkbox, TableLeadCell, TableRow, TableTitle, Tag } from '@/components/ui'
+import {
+  Checkbox,
+  TABLE_PINNED_CELL,
+  TABLE_PIN_FADE,
+  TableLeadCell,
+  TableRow,
+  TableTitle,
+  Tag,
+} from '@/components/ui'
 import { useLinkedScroll } from '@/components/ui/shared/use-linked-scroll'
 import { HoverTooltip } from '@/components/ui/tooltip'
 import { findStage } from '@/lib/applications/stages'
@@ -24,7 +32,8 @@ const cellText = 'text-body-xs leading-19_2 font-medium text-text-secondary'
  * them leaves the cell empty.
  */
 const COLUMNS = [
-  { label: 'Candidate', className: 'min-w-[261px] flex-1' },
+  // 180px on a phone (not in Figma), so the pinned column leaves room for the others.
+  { label: 'Candidate', className: 'min-w-[261px] flex-1 max-sm:min-w-[180px]' },
   { label: 'Stage', className: 'w-[124px]' },
   { label: 'Applied on', className: 'w-[110px]' },
   { label: 'Location', className: 'w-[130px]' },
@@ -32,6 +41,9 @@ const COLUMNS = [
   { label: 'Company', className: 'w-[100px]' },
   { label: 'Link', className: 'w-[120px]' },
 ] as const
+
+/** Every column with its gaps and the row's sides: less than this and the table scrolls sideways. */
+const MIN_WIDTH = 'min-w-[1055px] max-sm:min-w-[974px]'
 
 interface CandidatesTableProps {
   rows: Applicant[]
@@ -105,6 +117,23 @@ function CandidatesTable({
   const body = useRef<HTMLDivElement>(null)
   // The header row and the rows scroll sideways as one.
   useLinkedScroll(head, body)
+  // How far the columns are under the pinned first one, up to the fade's
+  // width. Set on the element, so a scroll doesn't render every row again.
+  const table = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const content = body.current
+    if (!content) return
+    let fade = 0
+    const mark = () => {
+      const next = Math.min(Math.max(content.scrollLeft, 0), TABLE_PIN_FADE)
+      if (next === fade) return
+      fade = next
+      table.current?.style.setProperty('--table-pin-fade', `${fade}px`)
+    }
+    mark()
+    content.addEventListener('scroll', mark, { passive: true })
+    return () => content.removeEventListener('scroll', mark)
+  }, [])
   const titles = selection ? 'opacity-0' : ''
   const anyChecked = rows.some((row) => checked.has(row.id))
   const allChecked = anyChecked && rows.every((row) => checked.has(row.id))
@@ -117,12 +146,13 @@ function CandidatesTable({
         // above its 1px line, so the count centres with the checkbox and titles.
         <div
           style={{ top: stickyTop }}
-          className="sticky z-[3] -mb-[31px] ml-[33px] h-[31px] w-fit self-start"
+          // On a phone the actions don't fit, so they scroll sideways in the slot.
+          className="sticky z-[3] -mb-[31px] ml-[33px] h-[31px] w-fit max-w-[calc(100%-33px)] self-start overflow-x-auto overflow-y-hidden overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           {selection}
         </div>
       ) : null}
-      <div role="table" aria-label="Candidates" className="flex flex-col">
+      <div ref={table} role="table" aria-label="Candidates" className="flex flex-col">
         {/* Not in Figma (the user's call, 20 Dec): the header row stays pinned
             under the stage bar and the search while the rows scroll. A sticky
             row can't sit inside the sideways scroller (that scroller would be
@@ -140,7 +170,7 @@ function CandidatesTable({
           {/* Figma Table/Candidates-Title (9616:457301): 32px, a line under it only. */}
           <div
             role="row"
-            className="group/table-head flex h-[32px] min-w-[1055px] items-center gap-[2px] border-b border-border-transparent-light bg-bg-transparent-lighter px-[12px]"
+            className={`group/table-head flex h-[32px] ${MIN_WIDTH} items-center gap-[2px] border-b border-border-transparent-light bg-bg-transparent-lighter px-[12px] [--table-row-pad:12px]`}
           >
             {/* Figma Table/Candidates-Title (9616:457301): the 17px checkbox at
               0% opacity (Hoverable), then the label, so "Candidate" starts 33px
@@ -153,7 +183,7 @@ function CandidatesTable({
               when some are, ticked when all are. */}
             <span
               role="columnheader"
-              className={`${COLUMNS[0].className} flex shrink-0 items-center gap-[4px] pr-[2px] ${cellText}`}
+              className={`${COLUMNS[0].className} ${TABLE_PINNED_CELL} flex h-full shrink-0 items-center gap-[4px] pr-[2px] ${cellText}`}
             >
               {onCheckAll && rows.length > 0 ? (
                 <span
@@ -193,9 +223,10 @@ function CandidatesTable({
           role="rowgroup"
           ref={body}
           // `relative` for the same reason as the page's scroller, sideways.
-          className="relative flex flex-col overflow-x-auto overscroll-x-contain"
+          // The scroll padding keeps a link reached with Tab clear of the pinned column and its fade.
+          className="relative flex scroll-pl-[297px] flex-col overflow-x-auto overscroll-x-contain max-sm:scroll-pl-[216px]"
         >
-          <div className="flex min-w-[1055px] flex-col">
+          <div className={`flex flex-col ${MIN_WIDTH}`}>
             {rows.map((row) => {
               const stage = findStage(stages, row.stageId)
               const isChecked = checked.has(row.id)
@@ -237,6 +268,7 @@ function CandidatesTable({
                   aria-current={open || undefined}
                 >
                   <TableLeadCell
+                    pinned
                     selected={isChecked}
                     control={
                       <Checkbox

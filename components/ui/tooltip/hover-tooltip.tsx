@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 
 import { Tooltip } from './tooltip'
+import { TOOLTIP_TIMING, TOOLTIP_TRIGGER, useTooltipGroup } from './tooltip-motion'
 
 interface HoverTooltipProps {
   /** The tooltip's words. Give the wrapped thing the same name for screen readers. */
@@ -39,12 +40,15 @@ function roomTop(element: HTMLElement): number {
  * user's call, 21 Dec). It goes under only when there's no room above: by the
  * window's top edge, or by the top of the page part it scrolls in, so it never
  * covers the bar over that (the user's call, 22 Dec).
- * Fades in over 100ms like Icon Button's; goes at once. Not in Figma, which
+ * Comes and goes like Icon Button's (tooltip-motion.ts). Not in Figma, which
  * only puts tooltips on Icon Buttons and the closed sidebar.
  */
 function HoverTooltip({ label, children, className = '' }: HoverTooltipProps) {
   const ref = useRef<HTMLSpanElement>(null)
   const [at, setAt] = useState<{ x: number; top: number; above: boolean } | null>(null)
+  // Reached with the keyboard: no wait and no motion.
+  const [byKey, setByKey] = useState(false)
+  useTooltipGroup()
 
   function show() {
     const element = ref.current
@@ -70,10 +74,17 @@ function HoverTooltip({ label, children, className = '' }: HoverTooltipProps) {
     <>
       <span
         ref={ref}
+        {...TOOLTIP_TRIGGER}
         className={`inline-flex ${className}`}
-        onPointerEnter={show}
+        onPointerEnter={() => {
+          setByKey(false)
+          show()
+        }}
         onPointerLeave={hide}
-        onFocus={show}
+        onFocus={(event) => {
+          setByKey(event.target.matches(':focus-visible'))
+          show()
+        }}
         onBlur={hide}
       >
         {children}
@@ -84,7 +95,7 @@ function HoverTooltip({ label, children, className = '' }: HoverTooltipProps) {
               aria-hidden="true"
               data-hover-tooltip=""
               style={{ left: at.x, top: at.top }}
-              className={`pointer-events-none fixed z-[60] flex -translate-x-1/2 transition-opacity duration-100 ease-figma-in starting:opacity-0 ${at.above ? '-translate-y-full' : ''}`}
+              className={`pointer-events-none fixed z-[60] flex -translate-x-1/2 starting:opacity-0 motion-safe:starting:scale-[0.97] ${byKey ? 'transition-none' : `transition-[opacity,scale] ${TOOLTIP_TIMING}`} ${at.above ? 'origin-bottom -translate-y-full' : 'origin-top'}`}
             >
               <Tooltip size="small" direction={at.above ? 'down' : 'top'}>
                 {label}

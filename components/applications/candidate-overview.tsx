@@ -13,6 +13,7 @@ import {
 import { LINK_META } from '@/components/applications/candidate-links'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 import { Divider, IconButton, ListItemButton, ListItemDefault, TextButton } from '@/components/ui'
+import { Skeleton } from '@/components/ui/skeleton'
 import { Status } from '@/components/ui/status'
 import { contactFromAnswers, type CandidateLink } from '@/lib/applications/contact'
 import { formatDate, formatDateTime, formatTime } from '@/lib/dates'
@@ -174,6 +175,39 @@ function Submitted({ at }: { at: string }): ReactElement {
       <DashboardIcon name="clock-outline" size={10} />
       <span className="text-trim-cap">Submitted {formatDateTime(at)}</span>
     </p>
+  )
+}
+
+/**
+ * Not in Figma: the Overview's shape while it loads, on the same two columns,
+ * so the answers and details arrive in place.
+ */
+function CandidateOverviewLoading(): ReactElement {
+  return (
+    <div
+      aria-busy="true"
+      aria-label="Loading application"
+      role="status"
+      className="flex gap-[44px]"
+    >
+      <div className="flex min-w-0 flex-1 flex-col gap-[28px] p-[12px]">
+        <Skeleton className="h-[14px] w-[150px]" />
+        <div className="flex max-w-[700px] flex-col gap-[32px]">
+          {['w-[60%]', 'w-[80%]', 'w-[30%]'].map((width) => (
+            <div key={width} className="flex flex-col gap-[24px]">
+              <Skeleton className="h-[10px] w-[140px]" />
+              <Skeleton className={`h-[14px] ${width}`} />
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="flex w-[301px] shrink-0 flex-col gap-[20px] px-[18px] py-[10px]">
+        <Skeleton className="h-[10px] w-[80px]" />
+        <Skeleton className="h-[14px] w-[130px]" />
+        <Skeleton className="h-[14px] w-[180px]" />
+        <Skeleton className="h-[14px] w-[160px]" />
+      </div>
+    </div>
   )
 }
 
@@ -407,5 +441,5 @@ function CandidateOverview({
   )
 }
 
-export { CandidateOverview }
+export { CandidateOverview, CandidateOverviewLoading }
 export type { CandidateOverviewProps }

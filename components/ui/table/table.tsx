@@ -351,6 +351,8 @@ interface TableLeadCellProps {
   control: ReactNode
   /** Keeps the control shown. */
   selected?: boolean
+  /** Stays in place while the rest of the row scrolls sideways (TABLE_PINNED_CELL). */
+  pinned?: boolean
   /** `span` inside a row rendered as a button (no cell role). */
   as?: 'div' | 'span'
   children: ReactNode
@@ -360,16 +362,31 @@ interface TableLeadCellProps {
 const HIT_AREA =
   "[&_label]:before:absolute [&_label]:before:content-[''] [&_label]:before:top-[calc(50%-20px)] [&_label]:before:h-[40px] [&_label]:before:left-[calc(var(--table-row-pad,0px)*-1)] [&_label]:before:-right-[4px]"
 
+/**
+ * Keeps a row's first cell in place while the rest scrolls sideways under it.
+ * Not in Figma (the user's call, 22 Dec). The rows' fills are see-through, so
+ * the cell paints the card's colour (`before`) and then the row's own fill,
+ * inherited so hover and ticked match to the frame (`after`), out to the
+ * row's edge. Both run on past the cell by `--table-pin-fade` and fade to
+ * nothing there, so what slides under it dissolves instead of being cut. The
+ * table sets that to how far it's scrolled, up to TABLE_PIN_FADE: nothing is
+ * faded until it moves. The row needs `--table-row-pad`.
+ */
+const TABLE_PIN_FADE = 24
+const TABLE_PINNED_CELL =
+  "sticky left-[var(--table-row-pad)] z-[1] [background:inherit] before:pointer-events-none before:absolute before:inset-y-0 before:right-[calc(var(--table-pin-fade,0px)*-1)] before:left-[calc(var(--table-row-pad)*-1)] before:-z-1 before:[mask-image:linear-gradient(to_left,transparent,#000_var(--table-pin-fade,0px))] before:bg-bg-secondary before:content-[''] after:pointer-events-none after:absolute after:inset-y-0 after:right-[calc(var(--table-pin-fade,0px)*-1)] after:left-[calc(var(--table-row-pad)*-1)] after:-z-1 after:[mask-image:linear-gradient(to_left,transparent,#000_var(--table-pin-fade,0px))] after:[background:inherit] after:content-['']"
+
 function TableLeadCell({
   control,
   selected = false,
+  pinned = false,
   as: Component = 'div',
   children,
 }: TableLeadCellProps) {
   return (
     <Component
       role={Component === 'div' ? 'cell' : undefined}
-      className="flex h-full min-w-0 flex-1 items-center gap-[4px]"
+      className={`flex h-full min-w-0 flex-1 items-center gap-[4px] ${pinned ? TABLE_PINNED_CELL : ''}`}
     >
       {/* Figma: 0% opacity at rest, 100% on hover or when selected, on the row's
         timing. It also shows while the row's menu is open, as the row's hover does.
@@ -476,6 +493,8 @@ function TableActionCell({ children }: { children: ReactNode }) {
 
 export {
   TABLE_COLUMNS,
+  TABLE_PINNED_CELL,
+  TABLE_PIN_FADE,
   Table,
   TableActionCell,
   TableCell,

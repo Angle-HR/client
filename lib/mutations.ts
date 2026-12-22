@@ -96,6 +96,60 @@ function useSendApplicationEmail(jobId: string, appId: string) {
   })
 }
 
+/** How many of a group's requests are in the air at once, where the API has none for a group. */
+const AT_ONCE = 5
+
+/** Runs `task` for every item, a few at a time, and answers in the same order. */
+async function inBatches<Item, Result>(
+  items: ReadonlyArray<Item>,
+  task: (item: Item) => Promise<Result>,
+): Promise<Result[]> {
+  const results: Result[] = []
+  for (let start = 0; start < items.length; start += AT_ONCE)
+    results.push(...(await Promise.all(items.slice(start, start + AT_ONCE).map(task))))
+  return results
+}
+
+/**
+ * One email per candidate (the API has no group email). A file is uploaded to
+ * each candidate's application first, and taken off again if their email then
+ * fails. Answers with the applications whose email failed; one failing
+ * doesn't stop the rest.
+ */
+function useSendBulkEmail(jobId: string) {
+  const refresh = useApplicationRefresh(jobId)
+  return useMutation({
+    mutationFn: async ({
+      emails,
+      files,
+    }: {
+      emails: ReadonlyArray<{ appId: string; body: MessageBody }>
+      files: ReadonlyArray<File>
+    }) => {
+      const failed = await inBatches(emails, async ({ appId, body }) => {
+        const uploaded: string[] = []
+        try {
+          for (const file of files)
+            uploaded.push((await requests.uploadApplicationAttachment(jobId, appId, file)).id)
+          await requests.sendApplicationEmail(
+            jobId,
+            appId,
+            uploaded.length ? { ...body, attachment_ids: uploaded } : body,
+          )
+          return null
+        } catch {
+          await Promise.allSettled(
+            uploaded.map((id) => requests.deleteApplicationAttachment(jobId, appId, id)),
+          )
+          return appId
+        }
+      })
+      return failed.filter((appId) => appId !== null)
+    },
+    onSuccess: () => void refresh(),
+  })
+}
+
 function usePreviewApplicationEmail(jobId: string, appId: string) {
   return useMutation({
     mutationFn: (body: MessageBody) => requests.previewApplicationEmail(jobId, appId, body),
@@ -483,13 +537,25 @@ function useDisqualifyApplication(jobId: string) {
 function useBulkMoveStage(jobId: string) {
   const refresh = usePipelineRefresh(jobId)
   return useMutation({
-    mutationFn: (body: {
+    mutationFn: async ({
+      messages,
+      ...body
+    }: {
       application_ids: string[]
       stage_id: string
       reason?: string
       note?: string
-      message?: MessageBody
-    }) => requests.bulkMoveStage(jobId, body),
+      /** Each candidate's own email, by application. The API takes one for all, so they go one by one. */
+      messages?: ReadonlyMap<string, MessageBody>
+    }) => {
+      if (!messages) return requests.bulkMoveStage(jobId, body)
+      const results = await inBatches(body.application_ids, (id) =>
+        requests
+          .bulkMoveStage(jobId, { ...body, application_ids: [id], message: messages.get(id) })
+          .catch(() => [{ applicationId: id, ok: false, reason: '' }]),
+      )
+      return results.flat()
+    },
     onSettled: refresh,
   })
 }
@@ -868,6 +934,7 @@ export {
   useReorderStages,
   useSetApplicationTags,
   useSendApplicationEmail,
+  useSendBulkEmail,
   usePreviewApplicationEmail,
   useCancelApplicationEmail,
   useUploadAttachment,

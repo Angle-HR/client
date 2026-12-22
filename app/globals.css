@@ -71,6 +71,10 @@ input:-webkit-autofill:active {
      dropdown), so it moves straight away and settles softly. */
   --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
 
+  /* Not in Figma: the iOS sheet's curve, for a panel sliding in from the edge
+     of the screen (the candidate panel). */
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+
   /* Not in Figma: a highlight sweeping across a loading Skeleton (and Chip). */
   --animate-shimmer: shimmer 1.4s ease-in-out infinite;
 

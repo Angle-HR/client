@@ -158,6 +158,7 @@ function press(key: string, options: KeyboardEventInit = {}): void {
 }
 
 beforeEach(() => {
+  window.sessionStorage.clear()
   paged = false
   unopened.clear()
   hold = null
@@ -301,13 +302,17 @@ describe('candidates page layout', () => {
     expect(sides.some((name) => /^p[xl]-/.test(name))).toBe(false)
   })
 
-  it('starts the empty message 32px in, on the title line', async () => {
+  it('shows the jobs page’s "nothing matches" when a search or filter hides everyone, and clears both', async () => {
     renderPage()
     await screen.findByRole('button', { name: 'Anna Bell' })
-    fireEvent.change(screen.getByPlaceholderText('Search'), { target: { value: 'nobody' } })
-    const message = await screen.findByText(/No candidates match/)
-    expect(message).toHaveClass('px-[32px]')
-    expect(listWrapper(message).some((name) => /^p[xl]-/.test(name))).toBe(false)
+    const search = screen.getByPlaceholderText('Search')
+    fireEvent.change(search, { target: { value: 'nobody' } })
+    expect(await screen.findByText('No candidate matching the filters set')).toBeInTheDocument()
+    expect(screen.getByText(/^\d+ candidates? hidden by filters$/)).toBeInTheDocument()
+    expect(screen.queryByRole('table', { name: 'Candidates' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Clear Filters' }))
+    expect(await screen.findByRole('button', { name: 'Anna Bell' })).toBeInTheDocument()
+    expect(search).toHaveValue('')
   })
 })
 
@@ -675,6 +680,52 @@ describe('candidate panel keyboard', () => {
 
     const panel = await screen.findByRole('dialog', { name: 'Ben Cole' })
     expect(document.activeElement).toBe(panel.querySelector('[aria-label="Next candidate"]'))
+  })
+})
+
+describe('the tab the panel was left on', () => {
+  const on = (name: string) => screen.getByRole('tab', { name }).getAttribute('aria-selected')
+
+  it('stays the same from one candidate to the next, Communications’ own tabs too', async () => {
+    renderPage()
+    await openCandidate('Anna Bell')
+    fireEvent.click(screen.getByRole('tab', { name: 'Communications' }))
+    fireEvent.click(await screen.findByRole('radio', { name: /Events/ }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Next candidate' }))
+    await screen.findByRole('dialog', { name: 'Ben Cole' })
+    expect(on('Communications')).toBe('true')
+    expect(screen.getByRole('radio', { name: /Events/ })).toBeChecked()
+  })
+
+  it('is there again when the panel is opened later', async () => {
+    renderPage()
+    await openCandidate('Anna Bell')
+    fireEvent.click(screen.getByRole('tab', { name: 'Activity log' }))
+    act(() => press('Escape'))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await openCandidate('Ben Cole')
+    expect(on('Activity log')).toBe('true')
+  })
+})
+
+describe('full view', () => {
+  it('fills the window and back, and stays that way for the next candidate and later', async () => {
+    renderPage()
+    const panel = await openCandidate('Anna Bell')
+    expect(panel.parentElement).not.toHaveClass('w-full')
+    fireEvent.click(screen.getByRole('button', { name: 'Full view' }))
+    expect(panel.parentElement).toHaveClass('w-full')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Next candidate' }))
+    const next = await screen.findByRole('dialog', { name: 'Ben Cole' })
+    expect(next.parentElement).toHaveClass('w-full')
+
+    act(() => press('Escape'))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    const again = await openCandidate('Anna Bell')
+    expect(again.parentElement).toHaveClass('w-full')
+    fireEvent.click(screen.getByRole('button', { name: 'Exit full view' }))
+    expect(again.parentElement).not.toHaveClass('w-full')
   })
 })
 
