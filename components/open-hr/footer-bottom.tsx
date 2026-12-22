@@ -1,5 +1,6 @@
 import Image from 'next/image'
 
+import { CookieSettingsButton } from './cookie-settings-button'
 import { SOCIAL_LINKS } from './social-links'
 
 function FooterBottom() {
@@ -20,6 +21,7 @@ function FooterBottom() {
           >
             Terms and Conditions
           </a>
+          <CookieSettingsButton />
         </div>
         <div className="order-1 flex items-center md:order-2">
           {/* Real anchors, not IconButton — IconButton only renders a
