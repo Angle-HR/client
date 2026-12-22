@@ -267,9 +267,12 @@ function CandidateNotes({
   const newest = Math.max(1, lead === -1 ? notes.length : lead)
 
   return (
-    <div className="mx-auto flex w-full max-w-[706px] flex-col gap-[12px] pb-[40px]">
+    // Figma centres a 706px column here. The user's call, 22 Dec: it fills the
+    // panel's own column instead (898px at most, see CandidatePanel), so the
+    // notes start under the tabs' labels.
+    <div className="flex w-full flex-col gap-[12px] pb-[40px]">
       {drafts.fresh ? (
-        <div className="px-[24px] py-[14px]">
+        <div className="px-[12px] py-[14px]">
           <NoteComposer
             {...composer}
             mode="add"
@@ -284,7 +287,7 @@ function CandidateNotes({
       ) : null}
       {notes.length > 0 ? (
         <>
-          <div className="flex items-center justify-between px-[18px]">
+          <div className="flex items-center justify-between">
             <h3 className="flex items-center gap-[4px] p-[12px]">
               <span className="text-body-m font-semibold text-trim-cap text-text-input-focus">
                 All
@@ -305,7 +308,7 @@ function CandidateNotes({
               </TextButton>
             )}
           </div>
-          <ul role="list" className="flex flex-col gap-[8px] px-[18px]">
+          <ul role="list" className="flex flex-col gap-[8px]">
             {notes.map((note, index) => {
               const author = personOf(note.authorId)
               const editing = drafts.edit?.noteId === note.id ? drafts.edit : null
