@@ -18,7 +18,11 @@ function QueryProvider({ children }: { children: React.ReactNode }): React.React
   return (
     <QueryClientProvider client={queryClient}>
       {children}
-      {process.env.NODE_ENV === 'development' && <ReactQueryDevtools initialIsOpen={false} />}
+      {/* Its round button covers the page's own buttons, so it is off unless asked for. */}
+      {process.env.NODE_ENV === 'development' &&
+      process.env.NEXT_PUBLIC_QUERY_DEVTOOLS === 'true' ? (
+        <ReactQueryDevtools initialIsOpen={false} />
+      ) : null}
     </QueryClientProvider>
   )
 }
