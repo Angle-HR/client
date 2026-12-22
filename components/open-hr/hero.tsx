@@ -1,12 +1,12 @@
 'use client'
 
-import { sendGAEvent } from '@next/third-parties/google'
 import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState, type FormEvent, type KeyboardEvent } from 'react'
 
 import { FlowButton } from '@/components/ui/button/flow-button'
 import { Input } from '@/components/ui/input/input'
+import { trackEvent } from '@/lib/analytics'
 import { applyApiError } from '@/lib/api-error'
 import { useJoinWaitlist } from '@/lib/waitlist/api'
 import { storeWaitlistToken } from '@/lib/waitlist-token'
@@ -52,7 +52,7 @@ function Hero() {
       // The join returns the survey token; /success links to /survey, which reads it
       // from sessionStorage. (No confirmation email is sent yet.)
       storeWaitlistToken(token)
-      sendGAEvent('event', 'waitlist_signup', { method: 'landing_hero' })
+      trackEvent('waitlist_signup', { method: 'landing_hero' })
       setJoined(true)
       router.push('/success')
     } catch (err) {
