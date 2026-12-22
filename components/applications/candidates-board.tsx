@@ -366,7 +366,7 @@ function CandidatesBoard({
       </div>
       {/* Columns sit side by side and the row scrolls sideways; it is as tall
           as its longest column, so every column's background reaches its last card. */}
-      <div ref={columns} className="overflow-x-auto overscroll-x-contain pb-[8px]">
+      <div ref={columns} className="relative overflow-x-auto overscroll-x-contain pb-[8px]">
         <div className="flex w-max items-stretch gap-[8px]">
           {stages.map((stage) => (
             <StageColumn

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, type ReactElement, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
 
 import { AssignedPeople } from '@/components/applications/assigned-people'
 import {
@@ -78,6 +78,31 @@ function toUrl(url: string): string {
   return /^https?:\/\//i.test(url) ? url : `https://${url}`
 }
 
+/** How long the Copy button shows it has copied before the copy icon returns. */
+const COPIED_MS = 1500
+
+/**
+ * The copy icon, turning into a clipboard with a tick once copied: the two sit on top of each
+ * other and cross over (fade, scale), so a quick second click never makes them
+ * jump. With reduced motion they only fade. Not in Figma: the user's call (22 Dec).
+ */
+function CopyIcon({ copied }: { copied: boolean }): ReactElement {
+  const icon = (shown: boolean): string =>
+    `col-start-1 row-start-1 inline-flex transition-[opacity,scale] duration-[160ms] ease-out-strong motion-reduce:scale-100 ${
+      shown ? 'scale-100 opacity-100' : 'scale-75 opacity-0'
+    }`
+  return (
+    <span className="inline-grid" data-copied={copied}>
+      <span className={icon(!copied)}>
+        <DashboardIcon name="document-duplicate-solid" size={14} />
+      </span>
+      <span className={icon(copied)}>
+        <DashboardIcon name="clipboard-document-check-solid" size={14} />
+      </span>
+    </span>
+  )
+}
+
 /**
  * Figma's List Item/Button hover button (2336:64713): a 24px light-w-hover
  * IconButton at the row's end, with no tooltip. The icon and the copying are
@@ -94,15 +119,23 @@ function CopyButton({
   onNotify?: (message: string) => void
 }): ReactElement {
   const label = `Copy ${what}`
+  const [copied, setCopied] = useState(false)
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  useEffect(() => () => clearTimeout(timer.current), [])
   return (
     <IconButton
       variant="light-w-hover"
       size="sm"
       aria-label={label}
-      icon={<DashboardIcon name="document-duplicate-solid" size={14} />}
+      icon={<CopyIcon copied={copied} />}
       onClick={() => {
         void navigator.clipboard.writeText(value).then(
-          () => onNotify?.(`${what.charAt(0).toUpperCase()}${what.slice(1)} copied`),
+          () => {
+            setCopied(true)
+            clearTimeout(timer.current)
+            timer.current = setTimeout(() => setCopied(false), COPIED_MS)
+            onNotify?.(`${what.charAt(0).toUpperCase()}${what.slice(1)} copied`)
+          },
           () => onNotify?.(`Couldn’t copy the ${what}`),
         )
       }}
