@@ -21,6 +21,8 @@ interface FileUploadedItemProps {
   /** Loading/success/error: a card. Completed: a grey chip that hugs the name. */
   wrapped?: boolean
   onRemove?: () => void
+  /** Completed only. False leaves out the ✕, as on a posted note (Figma 12472:131510). */
+  removable?: boolean
   onRetry?: () => void
   /** Completed only. Shows the download button (not in Figma without it). */
   onDownload?: () => void
@@ -113,6 +115,7 @@ function FileUploadedItem({
   progress = 0,
   wrapped = false,
   onRemove,
+  removable = true,
   onRetry,
   onDownload,
   className = '',
@@ -136,13 +139,15 @@ function FileUploadedItem({
               onClick={onDownload}
             />
           ) : null}
-          <IconButton
-            variant="light-w-hover"
-            size="sm"
-            icon={<MaskIcon src="/dashboard/icons/x-mark-solid.svg" size={14} />}
-            aria-label={`Remove ${fileName}`}
-            onClick={onRemove}
-          />
+          {removable ? (
+            <IconButton
+              variant="light-w-hover"
+              size="sm"
+              icon={<MaskIcon src="/dashboard/icons/x-mark-solid.svg" size={14} />}
+              aria-label={`Remove ${fileName}`}
+              onClick={onRemove}
+            />
+          ) : null}
         </span>
       </div>
     )

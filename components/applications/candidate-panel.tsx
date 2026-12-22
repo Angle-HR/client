@@ -14,7 +14,6 @@ import { ConnectMailboxDialog } from '@/components/applications/connect-mailbox-
 import { DisqualifyPopover } from '@/components/applications/disqualify-popover'
 import { MoveToMenu } from '@/components/applications/move-to-menu'
 import { OfferDialog } from '@/components/applications/offer-dialog'
-import { ScheduleInterviewDialog } from '@/components/applications/schedule-interview-dialog'
 import { ShortcutsDialog } from '@/components/applications/shortcuts-dialog'
 import { StageChip } from '@/components/applications/stage-chip'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
@@ -24,6 +23,7 @@ import { useFocusTrap } from '@/components/ui/shared/use-focus-trap'
 import { Skeleton } from '@/components/ui/skeleton'
 import { currentRoleFromAnswers } from '@/lib/applications/contact'
 import { PROVIDER_NAMES, needsMailbox } from '@/lib/applications/mailbox'
+import { EMPTY_NOTE, NO_DRAFTS, type NoteDrafts } from '@/lib/applications/note-text'
 import { keepPanelView, readPanelView, type PanelTab } from '@/lib/applications/panel-view'
 import {
   disqualifyPlan,
@@ -35,9 +35,11 @@ import { formatDateTime } from '@/lib/dates'
 import { useMailboxActions } from '@/lib/mutations'
 import { useApplication, useMailbox } from '@/lib/queries'
 
+import type { EmailDraft, RestoredDraft } from '@/components/applications/candidate-communications'
+import type { EventTask } from '@/components/applications/events/events-pane'
 import type { JobToastState } from '@/components/jobs/job-toast'
 import type { Applicant } from '@/lib/applications/api'
-import type { Interview, Offer } from '@/lib/applications/communications'
+import type { Offer } from '@/lib/applications/communications'
 import type { MailboxProvider } from '@/lib/applications/mailbox'
 import type { DisqualifyReason, PipelineStage } from '@/lib/applications/pipeline'
 
@@ -70,7 +72,6 @@ interface CandidatePanelProps {
   rows: Applicant[]
   stages: ReadonlyArray<PipelineStage>
   reasons: ReadonlyArray<DisqualifyReason>
-  /** The tab it opens on: Notes when it was opened from "Add note". */
   /** The tab to open on. Left out, the one the panel was last left on. */
   initialTab?: PanelTab
   /** Opens this form at once: from a row's menu, or after choosing to send the offer when moving to Offer. */
@@ -97,6 +98,14 @@ interface CandidatePanelProps {
   /** Stars or unstars them; omitted while there's nowhere to keep a star yet. */
   onToggleStar?: (appId: string, star: boolean) => void
   onDownloadCv: (appId: string) => void
+  /** Notes being written when it was last closed, brought back by Undo. */
+  initialNotes?: NoteDrafts
+  /** An email deleted here before, brought back by Undo; opens with `initialAction` compose. */
+  initialDraft?: RestoredDraft
+  /** Undo of a deleted email once this panel has gone: opens the candidate again with it. */
+  onRestoreDraft?: (draft: RestoredDraft) => void
+  /** Told what is being written, so leaving can ask first. */
+  onNoteDrafts?: (drafts: NoteDrafts) => void
   /** The job's title, for an offer's heading. */
   jobTitle: string
   /** Says something went well: a toast. */
@@ -108,8 +117,9 @@ interface CandidatePanelProps {
 /** The write-to-the-candidate dialogs the header buttons and the Communications tab open. */
 type PanelDialog =
   /** Written in the Emails tab, not a dialog (Figma 10670:730604); `replyTo` is a thread's subject. */
-  | { kind: 'compose'; replyTo?: string }
-  | { kind: 'schedule'; interview?: Interview }
+  | ({ kind: 'compose' } & EmailDraft)
+  /** Done in the Events tab (Figma 12289:338106). */
+  | { kind: 'schedule'; task: EventTask }
   | { kind: 'offer'; draft?: Offer }
 
 /**
@@ -144,6 +154,10 @@ function CandidatePanel({
   jobTitle,
   onNotify,
   onToast,
+  initialNotes,
+  initialDraft,
+  onRestoreDraft,
+  onNoteDrafts,
   active = true,
 }: CandidatePanelProps): ReactElement {
   const application = useApplication(jobId, appId)
@@ -171,15 +185,27 @@ function CandidatePanel({
 
   // Email is written in the Communications tab, so Send email opens there.
   const [tab, setTab] = useState<PanelTab>(
-    initialAction === 'compose' ? 'communications' : (initialTab ?? readPanelView().tab),
+    initialAction === 'compose' || initialAction === 'schedule'
+      ? 'communications'
+      : (initialTab ?? readPanelView().tab),
   )
   // Remembered for the next candidate, and for coming back.
   useEffect(() => keepPanelView({ tab }), [tab])
+  // "Add note" on a row opens the tab ready to write.
+  const [drafts, setDrafts] = useState<NoteDrafts>(
+    () => initialNotes ?? { ...NO_DRAFTS, fresh: initialTab === 'notes' ? EMPTY_NOTE : null },
+  )
+  const tellDrafts = useEffectEvent(() => onNoteDrafts?.(drafts))
+  useEffect(() => tellDrafts(), [drafts])
   const [moveOpen, setMoveOpen] = useState(false)
   const [disqualifyOpen, setDisqualifyOpen] = useState(false)
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
   const [dialog, setDialog] = useState<PanelDialog | null>(
-    initialAction ? { kind: initialAction } : null,
+    initialAction === 'schedule'
+      ? { kind: 'schedule', task: { kind: 'form', mode: 'create' } }
+      : initialAction
+        ? { kind: initialAction, ...(initialAction === 'compose' ? initialDraft : undefined) }
+        : null,
   )
   // Figma 10670:730369: once the name has scrolled away under the action bar,
   // it shows in the bar, before the stage chip.
@@ -228,6 +254,37 @@ function CandidatePanel({
   function compose(replyTo?: string): void {
     selectTab('communications')
     setDialog({ kind: 'compose', replyTo })
+  }
+
+  const here = useRef(true)
+  useEffect(() => {
+    here.current = true
+    return () => {
+      here.current = false
+    }
+  }, [])
+  /** Figma's "Draft deleted · Undo" (10670:735156). Not in Figma: only when something was written. */
+  function draftDeleted(draft: RestoredDraft | null): void {
+    setDialog(null)
+    if (!draft) return
+    toast({
+      kind: 'done',
+      message: 'Draft deleted',
+      onUndo: () => {
+        if (!here.current) return onRestoreDraft?.(draft)
+        selectTab('communications')
+        // Another email may have been started since: that one stays.
+        setDialog((current) =>
+          current?.kind === 'compose' ? current : { kind: 'compose', ...draft },
+        )
+      },
+    })
+  }
+
+  /** Events are planned in the Communications tab. */
+  function plan(task: EventTask | null): void {
+    if (task) selectTab('communications')
+    setDialog(task ? { kind: 'schedule', task } : null)
   }
 
   function toast(next: Omit<JobToastState, 'id'>): void {
@@ -459,7 +516,7 @@ function CandidatePanel({
                 aria-label="Schedule event"
                 tooltip="Schedule event"
                 disabled={!canDecide}
-                onClick={() => setDialog({ kind: 'schedule' })}
+                onClick={() => plan({ kind: 'form', mode: 'create' })}
                 icon={<DashboardIcon name="calendar-days-solid" size={14} />}
               />
               <IconButton
@@ -467,7 +524,10 @@ function CandidatePanel({
                 size="md"
                 aria-label="Add comment"
                 tooltip="Add comment"
-                onClick={() => selectTab('notes')}
+                onClick={() => {
+                  selectTab('notes')
+                  setDrafts((all) => ({ ...all, fresh: all.fresh ?? EMPTY_NOTE }))
+                }}
                 icon={<DashboardIcon name="chat-bubble-oval-left-solid" size={14} />}
               />
               <IconButton
@@ -653,7 +713,11 @@ function CandidatePanel({
                   jobId={jobId}
                   detail={detail}
                   onError={onError}
-                  onOpenEvents={() => selectTab('communications')}
+                  onOpenEvents={() => {
+                    // Next up is an event, so its tab opens, not the last one used.
+                    keepPanelView({ comms: 'events' })
+                    selectTab('communications')
+                  }}
                   onCompose={canDecide ? () => compose() : undefined}
                   canAssign={canDecide}
                   onNotify={onNotify}
@@ -665,26 +729,34 @@ function CandidatePanel({
                   jobId={jobId}
                   appId={appId}
                   candidateName={name}
+                  jobTitle={jobTitle}
                   canAct={canDecide}
                   canOffer={status === 'in_review'}
-                  draft={
-                    dialog?.kind === 'compose' && writerReady ? { replyTo: dialog.replyTo } : null
-                  }
+                  draft={dialog?.kind === 'compose' && writerReady ? dialog : null}
                   withCcAndBcc={Boolean(mailbox.data?.canEmail)}
                   onCompose={compose}
-                  onCloseDraft={() => setDialog(null)}
+                  onCloseDraft={draftDeleted}
                   onSent={(message) => {
                     setDialog(null)
                     onNotify(message)
                   }}
                   onToast={toast}
-                  onSchedule={(interview) => setDialog({ kind: 'schedule', interview })}
+                  task={dialog?.kind === 'schedule' && writerReady ? dialog.task : null}
+                  onTask={plan}
                   onOffer={(draft) => setDialog({ kind: 'offer', draft })}
                   onNotify={onNotify}
                   onError={onError}
                 />
               ) : tab === 'notes' ? (
-                <CandidateNotes jobId={jobId} appId={appId} onError={onError} />
+                <CandidateNotes
+                  jobId={jobId}
+                  appId={appId}
+                  canModerate={canCreateTags}
+                  drafts={drafts}
+                  onDrafts={setDrafts}
+                  onToast={toast}
+                  onError={onError}
+                />
               ) : tab === 'activity' ? (
                 <CandidateActivity jobId={jobId} appId={appId} />
               ) : null}
@@ -698,19 +770,6 @@ function CandidatePanel({
           connecting={mailboxActions.connect.isPending ? mailboxActions.connect.variables : null}
           onConnect={(provider) => connectMailbox(provider, writing)}
           onClose={() => setDialog(null)}
-        />
-      ) : null}
-      {dialog?.kind === 'schedule' && writerReady ? (
-        <ScheduleInterviewDialog
-          jobId={jobId}
-          appId={appId}
-          candidateName={name}
-          interview={dialog.interview}
-          onClose={() => setDialog(null)}
-          onDone={(message) => {
-            selectTab('communications')
-            onNotify(message)
-          }}
         />
       ) : null}
       {dialog?.kind === 'offer' ? (

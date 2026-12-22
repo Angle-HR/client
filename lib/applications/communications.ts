@@ -5,6 +5,11 @@
  * `/hiring/email-templates`, `/hiring/offer-templates`).
  */
 
+import { EVENT_TYPES, defaultTitle, toAttendee, toProvider } from './events'
+import { cleanSignature } from './signatures'
+
+import type { ApiEventAttendee, EventAttendeeData, EventType, MeetingProvider } from './events'
+
 /** scheduled | queued | sent | failed | cancelled */
 type MessageStatus = string
 
@@ -34,6 +39,8 @@ interface ApiMessage {
   sent_at?: string
   created_at?: string
   attachments?: ApiAttachment[]
+  /** Not in the API yet (lib/applications/signatures.ts). */
+  signature_html?: string
 }
 
 interface Message {
@@ -48,6 +55,8 @@ interface Message {
   sentAt: string
   createdAt: string
   attachments: Attachment[]
+  /** Cleaned HTML; empty without one. */
+  signatureHtml: string
 }
 
 /** What is sent to write a message: the template is optional, the recipient is never sent. */
@@ -64,6 +73,8 @@ interface MessageBody {
    */
   cc?: string[]
   bcc?: string[]
+  /** Not in the API yet: the signature it ends with (lib/applications/signatures.ts). */
+  signature_html?: string
 }
 
 interface ApiEmailTemplate {
@@ -142,6 +153,11 @@ interface ApiInterview {
   interviewer_ids?: string[]
   status?: string
   created_by?: string
+  /** Not in the API yet, from here down: the mock keeps them (events.ts). */
+  title?: string
+  type?: string
+  provider?: string
+  attendees?: ApiEventAttendee[]
 }
 
 interface Interview {
@@ -160,6 +176,12 @@ interface Interview {
   interviewerIds: string[]
   /** scheduled | completed | cancelled */
   status: string
+  /** Its own title, or one worked out from its kind where the API has none. */
+  title: string
+  type: EventType
+  provider: MeetingProvider
+  /** Empty where the API doesn't send them; the interviewers are then `interviewerIds`. */
+  attendees: EventAttendeeData[]
 }
 
 /** What schedules or reschedules an interview. */
@@ -174,6 +196,12 @@ interface InterviewBody {
   /** Email the candidate a calendar invite. */
   invite?: boolean
   invite_note?: string
+  /** Not in the API yet, from here down: the mock keeps them (events.ts). */
+  title?: string
+  type?: EventType
+  provider?: MeetingProvider
+  /** People outside the company, by email. */
+  guest_emails?: string[]
 }
 
 interface ApiOffer {
@@ -288,6 +316,7 @@ function toMessage(row: ApiMessage): Message {
     sentAt: row.sent_at ?? '',
     createdAt: row.created_at ?? '',
     attachments: (row.attachments ?? []).map(toAttachment),
+    signatureHtml: row.signature_html ? cleanSignature(row.signature_html) : '',
   }
 }
 
@@ -306,6 +335,9 @@ function toEmailTemplate(row: ApiEmailTemplate): EmailTemplate {
 
 function toInterview(row: ApiInterview): Interview {
   const kind = (['video', 'phone', 'onsite'] as const).find((item) => item === row.kind) ?? 'video'
+  const type =
+    EVENT_TYPES.find((item) => item.key === row.type)?.key ??
+    (kind === 'phone' ? 'phone' : 'interview')
   return {
     id: row.id ?? '',
     jobId: row.job_id ?? '',
@@ -321,6 +353,10 @@ function toInterview(row: ApiInterview): Interview {
     timezone: row.timezone ?? '',
     interviewerIds: row.interviewer_ids ?? [],
     status: row.status ?? '',
+    title: row.title || defaultTitle(type, row.candidate_name || 'the candidate'),
+    type,
+    provider: toProvider(row.provider || (row.location ? 'custom' : undefined)),
+    attendees: (row.attendees ?? []).map(toAttendee),
   }
 }
 

@@ -479,3 +479,7 @@ export const emailSettings = { reply_to: 'hiring@northwind.example.test' }
  * connect one.
  */
 export const mailbox = { provider: '', email: '', mail: false, calendar: false }
+
+/** Not in the API yet: booking links and hours (Figma: Communications/Events, 12289:338106). */
+export const bookingLinks = []
+export const availability = null

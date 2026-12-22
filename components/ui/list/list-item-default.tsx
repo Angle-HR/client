@@ -46,6 +46,11 @@ interface ListItemDefaultProps {
    * candidate panel's Next up.
    */
   as?: 'option' | 'button'
+  /**
+   * For `as="button"`: the row opens a list, and whether it's open. The hover
+   * fill stays while it is, as Figma draws the event form's call provider.
+   */
+  expanded?: boolean
   /** The row's id, e.g. for a combobox's aria-activedescendant. */
   id?: string
   className?: string
@@ -71,12 +76,13 @@ const ListItemDefault = forwardRef<HTMLElement, ListItemDefaultProps>(function L
     onClick,
     onPointerEnter,
     as = 'option',
+    expanded,
     id,
     className = '',
   },
   ref,
 ) {
-  const resolvedState = disabled ? 'disabled' : state || 'rest'
+  const resolvedState = disabled ? 'disabled' : state || (expanded ? 'hover' : 'rest')
   const isDisabled = resolvedState === 'disabled'
 
   // Full literal class names — Tailwind's JIT scanner cannot see interpolated strings.
@@ -136,6 +142,8 @@ const ListItemDefault = forwardRef<HTMLElement, ListItemDefaultProps>(function L
         ref={ref as Ref<HTMLButtonElement>}
         id={id}
         type="button"
+        aria-haspopup={expanded === undefined ? undefined : 'listbox'}
+        aria-expanded={expanded}
         disabled={disabled}
         onClick={onClick}
         onPointerEnter={onPointerEnter}

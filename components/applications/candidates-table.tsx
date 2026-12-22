@@ -163,12 +163,14 @@ function CandidatesTable({
           // Nothing in it takes focus, so Chrome would make the scroller a tab stop.
           tabIndex={-1}
           style={{ top: stickyTop }}
-          className="linked-scroll-head sticky z-[2] overflow-x-auto overscroll-x-contain bg-bg-secondary outline-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          // The line under it is drawn over the row, not as the row's border, so
+          // the pinned cell reaches the bottom and nothing shows through there.
+          className="linked-scroll-head sticky z-[2] overflow-x-auto overscroll-x-contain bg-bg-secondary outline-none after:pointer-events-none after:sticky after:left-0 after:z-[2] after:-mt-px after:block after:h-px after:bg-border-transparent-light after:content-[''] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           {/* Figma Table/Candidates-Title (9616:457301): 32px, a line under it only. */}
           <div
             role="row"
-            className={`group/table-head linked-scroll-row flex h-[32px] ${MIN_WIDTH} items-center gap-[2px] border-b border-border-transparent-light bg-bg-transparent-lighter px-[12px] [--table-row-pad:12px]`}
+            className={`group/table-head linked-scroll-row flex h-[32px] ${MIN_WIDTH} items-center gap-[2px] bg-bg-transparent-lighter px-[12px] [--table-row-pad:12px]`}
           >
             {/* Figma Table/Candidates-Title (9616:457301): the 17px checkbox at
               0% opacity (Hoverable), then the label, so "Candidate" starts 33px
@@ -181,7 +183,7 @@ function CandidatesTable({
               when some are, ticked when all are. */}
             <span
               role="columnheader"
-              className={`${COLUMNS[0].className} ${TABLE_PINNED_CELL} linked-scroll-pinned flex h-full shrink-0 items-center gap-[4px] pr-[2px] ${cellText} ${
+              className={`${COLUMNS[0].className} ${TABLE_PINNED_CELL} linked-scroll-pinned flex h-full shrink-0 items-center gap-[4px] pr-[2px] pb-px ${cellText} ${
                 // The selection bar runs across the column's edge, so no line there.
                 selection ? 'after:shadow-none!' : ''
               }`}
@@ -207,7 +209,7 @@ function CandidatesTable({
               <span
                 key={column.label}
                 role="columnheader"
-                className={`${column.className} shrink-0 px-[12px] ${cellText} ${titles}`}
+                className={`${column.className} shrink-0 px-[12px] pb-px ${cellText} ${titles}`}
               >
                 {column.label}
               </span>

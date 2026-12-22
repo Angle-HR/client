@@ -2,6 +2,8 @@ import { getCsrfToken, setCsrfToken } from '@/lib/csrf'
 import { ENDPOINTS } from '@/lib/endpoints'
 import { confirmSession, sessionEpoch, sessionGone } from '@/lib/session'
 
+import { uploadFetch } from './upload-fetch'
+
 import type { ApiErrorBody, ApiResponse, AuthMeData } from '@/lib/types'
 
 /**
@@ -28,6 +30,10 @@ interface RequestOptions {
   headers?: Record<string, string>
   /** `text` keeps the body as the text it is, e.g. a CSV export. */
   responseType?: 'json' | 'text'
+  /** Told how much of the body has gone, 0 to 100. */
+  onUploadProgress?: (percent: number) => void
+  /** Stops the request. */
+  signal?: AbortSignal
 }
 
 interface SendOptions extends RequestOptions {
@@ -182,6 +188,8 @@ async function sendRequest<T>({
   responseType,
   credentials = false,
   timeout,
+  onUploadProgress,
+  signal: stop,
 }: SendOptions): Promise<ClientResponse<T>> {
   const upper = method.toUpperCase()
   const headers = new Headers(given)
@@ -198,21 +206,25 @@ async function sendRequest<T>({
     }
   }
 
-  const signal = timeout ? AbortSignal.timeout(timeout) : undefined
+  const signal = stop ?? (timeout ? AbortSignal.timeout(timeout) : undefined)
   let response: Response
   let text: string
   try {
-    response = await fetch(buildUrl(baseURL, url, params), {
+    const target = buildUrl(baseURL, url, params)
+    const init = {
       method: upper,
       headers,
       body: payload,
-      credentials: credentials ? 'include' : 'same-origin',
+      credentials: credentials ? ('include' as const) : ('same-origin' as const),
       signal,
-    })
+    }
+    response = await (onUploadProgress
+      ? uploadFetch(target, init, onUploadProgress)
+      : fetch(target, init))
     // The timeout covers the whole answer, as axios's did, not only its headers.
     text = await response.text()
   } catch (cause) {
-    const timedOut = signal?.aborted === true
+    const timedOut = !stop && signal?.aborted === true
     throw new ApiError(timedOut ? `Timed out after ${timeout}ms` : 'Network Error', {
       method: upper,
       url,

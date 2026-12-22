@@ -17,10 +17,12 @@ import type {
   MessageBody,
   OfferBody,
 } from './applications/communications'
+import type { Availability, BookingLinkBody } from './applications/events'
 import type { MailboxProvider } from './applications/mailbox'
 import type { PublicOffer } from './applications/offers'
 import type { ApplicantPages, ListFilters } from './applications/optimistic'
-import type { Tag } from './applications/pipeline'
+import type { NoteBody, Tag } from './applications/pipeline'
+import type { SignatureBody } from './applications/signatures'
 import type { ApplicationAnswers } from './careers/application'
 import type { ApplicationAttempt } from './careers/attempt'
 import type { CareersJob } from './careers/types'
@@ -173,7 +175,14 @@ function useCancelApplicationEmail(jobId: string, appId: string) {
 function useUploadAttachment(jobId: string, appId: string) {
   const refresh = useApplicationRefresh(jobId)
   return useMutation({
-    mutationFn: (file: File) => requests.uploadApplicationAttachment(jobId, appId, file),
+    mutationFn: ({
+      file,
+      ...options
+    }: {
+      file: File
+      onUploadProgress?: (percent: number) => void
+      signal?: AbortSignal
+    }) => requests.uploadApplicationAttachment(jobId, appId, file, options),
     onSuccess: refresh,
   })
 }
@@ -211,7 +220,59 @@ function useInterviewActions(jobId: string, appId: string) {
     }) => requests.closeInterview(jobId, appId, id, action, body),
     onSuccess: refresh,
   })
-  return { schedule, update, close }
+  /** Not in the API yet: Undo after a cancellation, and Send reminder. */
+  const followUp = useMutation({
+    mutationFn: ({ id, action }: { id: string; action: 'restore' | 'remind' }) =>
+      requests.followUpInterview(jobId, appId, id, action),
+    onSuccess: refresh,
+  })
+  return { schedule, update, close, followUp }
+}
+
+/** Not in the API yet: the person's booking links and hours, and the links sent to a candidate. */
+function useBookingActions(jobId: string, appId: string) {
+  const queryClient = useQueryClient()
+  const refresh = useApplicationRefresh(jobId)
+  const refreshLinks = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: queryKeys.bookingLinks }),
+      // A sent link shows the link's own title and length.
+      queryClient.invalidateQueries({ queryKey: queryKeys.sentLinks(jobId, appId) }),
+    ])
+  const saveHours = useMutation({
+    mutationFn: (availability: Availability) => requests.saveAvailability(availability),
+    onSuccess: (saved) => queryClient.setQueryData(queryKeys.availability, saved),
+  })
+  const createLink = useMutation({
+    mutationFn: (body: BookingLinkBody) => requests.createBookingLink(body),
+    onSuccess: refreshLinks,
+  })
+  const updateLink = useMutation({
+    mutationFn: ({ id, body }: { id: string; body: BookingLinkBody }) =>
+      requests.updateBookingLink(id, body),
+    onSuccess: refreshLinks,
+  })
+  /** The email goes first: a link the candidate never got isn't pending. */
+  const send = useMutation({
+    mutationFn: async ({ linkId, message }: { linkId: string; message: MessageBody }) => {
+      await requests.sendApplicationEmail(jobId, appId, message)
+      return requests.addSentLink(jobId, appId, linkId)
+    },
+    onSuccess: refresh,
+  })
+  const change = useMutation({
+    mutationFn: ({
+      id,
+      action,
+      note,
+    }: {
+      id: string
+      action: 'cancel' | 'restore' | 'remind'
+      note?: string
+    }) => requests.changeSentLink(jobId, appId, id, action, note),
+    onSuccess: refresh,
+  })
+  return { saveHours, createLink, updateLink, send, change }
 }
 
 /** Makes, edits, sends and withdraws offers of one application. */
@@ -257,6 +318,26 @@ function useEmailTemplateActions() {
     onSuccess: refresh,
   })
   return { save, remove }
+}
+
+/** The person's own signatures: save (new or existing), delete, and Undo of a delete. */
+function useSignatureActions() {
+  const queryClient = useQueryClient()
+  const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.signatures })
+  const save = useMutation({
+    mutationFn: ({ id, body }: { id: string | null; body: SignatureBody }) =>
+      requests.saveSignature(id, body),
+    onSuccess: refresh,
+  })
+  const remove = useMutation({
+    mutationFn: (id: string) => requests.deleteSignature(id),
+    onSuccess: refresh,
+  })
+  const restore = useMutation({
+    mutationFn: (id: string) => requests.restoreSignature(id),
+    onSuccess: refresh,
+  })
+  return { save, remove, restore }
 }
 
 function useOfferTemplateActions() {
@@ -605,19 +686,27 @@ function useApplicationNoteActions(jobId: string, appId: string) {
   const queryClient = useQueryClient()
   const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.applications(jobId) })
   const add = useMutation({
-    mutationFn: (body: string) => requests.addApplicationNote(jobId, appId, body),
+    mutationFn: (note: NoteBody) => requests.addApplicationNote(jobId, appId, note),
     onSuccess: refresh,
   })
   const edit = useMutation({
-    mutationFn: ({ noteId, body }: { noteId: string; body: string }) =>
-      requests.editApplicationNote(jobId, appId, noteId, body),
+    mutationFn: ({ noteId, note }: { noteId: string; note: NoteBody }) =>
+      requests.editApplicationNote(jobId, appId, noteId, note),
     onSuccess: refresh,
   })
   const remove = useMutation({
     mutationFn: (noteId: string) => requests.deleteApplicationNote(jobId, appId, noteId),
     onSuccess: refresh,
   })
-  return { add, edit, remove }
+  /** Not in the API yet: Undo after a delete, and a file to go with a note. */
+  const restore = useMutation({
+    mutationFn: (noteId: string) => requests.restoreApplicationNote(jobId, appId, noteId),
+    onSuccess: refresh,
+  })
+  const upload = useMutation({
+    mutationFn: (file: File) => requests.uploadNoteFile(jobId, appId, file),
+  })
+  return { add, edit, remove, restore, upload }
 }
 
 /** Replaces an application's tags. They show at once; the answer then says which were kept. */
@@ -946,8 +1035,10 @@ export {
   useUploadAttachment,
   useDeleteAttachment,
   useInterviewActions,
+  useBookingActions,
   useOfferActions,
   useEmailTemplateActions,
+  useSignatureActions,
   useOfferTemplateActions,
   useSetEmailSettings,
   useMailboxActions,

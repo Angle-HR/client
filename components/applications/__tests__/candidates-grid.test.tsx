@@ -262,7 +262,10 @@ describe('Candidates table lead cells, as in Figma', () => {
     expect(blank).toHaveClass('size-[17px]')
     expect(blank.getAttribute('aria-hidden')).toBe('true')
     // A line under it only, 32px, 12px in each side.
-    expect(header).toHaveClass('h-[32px]', 'px-[12px]', 'border-b')
+    expect(header).toHaveClass('h-[32px]', 'px-[12px]')
+    // The line is over the row, so the pinned cell covers it to the bottom.
+    expect(header).not.toHaveClass('border-b')
+    expect(header.parentElement).toHaveClass('after:h-px', 'after:bg-border-transparent-light')
     expect(header.className).not.toContain('border-y')
   })
 

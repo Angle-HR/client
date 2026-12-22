@@ -35,13 +35,18 @@ const queryKeys = {
     ['jobs', 'one', jobId, 'applications', 'one', appId, 'attachments'] as const,
   interviews: (jobId: string, appId: string) =>
     ['jobs', 'one', jobId, 'applications', 'one', appId, 'interviews'] as const,
+  sentLinks: (jobId: string, appId: string) =>
+    ['jobs', 'one', jobId, 'applications', 'one', appId, 'booking-links'] as const,
   offers: (jobId: string, appId: string) =>
     ['jobs', 'one', jobId, 'applications', 'one', appId, 'offers'] as const,
   offerAudit: (jobId: string, appId: string, offerId: string) =>
     ['jobs', 'one', jobId, 'applications', 'one', appId, 'offers', offerId, 'audit'] as const,
   emailTemplates: ['hiring', 'email-templates'] as const,
+  signatures: ['hiring', 'signatures'] as const,
   emailSettings: ['hiring', 'email-settings'] as const,
   mailbox: ['hiring', 'mailbox'] as const,
+  bookingLinks: ['hiring', 'booking-links'] as const,
+  availability: ['hiring', 'availability'] as const,
   offerTemplates: ['hiring', 'offer-templates'] as const,
   disqualificationReasons: ['hiring', 'disqualification-reasons'] as const,
   compliance: (id: string) => ['jobs', 'one', id, 'compliance'] as const,

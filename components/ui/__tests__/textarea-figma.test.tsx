@@ -165,6 +165,24 @@ describe('TextareaField matches Figma (946:25327)', () => {
     expect((field() as HTMLElement).style.height).toBe('131px')
   })
 
+  it('rich text stops at 200px inside a modal too, and has no cap on a page', () => {
+    const { unmount } = render(
+      <Modal open title="Create booking link" onClose={() => {}}>
+        <TextareaField aria-label="Notes" richText />
+      </Modal>,
+    )
+    expect(field()).toHaveClass('max-h-[200px]')
+    const handle = field().querySelector<HTMLElement>('[data-resize-handle]')!
+    Object.assign(handle, { setPointerCapture: () => {}, hasPointerCapture: () => true })
+    vi.spyOn(field(), 'getBoundingClientRect').mockReturnValue({ height: 81 } as DOMRect)
+    fireEvent.pointerDown(handle, { clientY: 100, pointerId: 1 })
+    fireEvent.pointerMove(handle, { clientY: 900, pointerId: 1 })
+    expect((field() as HTMLElement).style.height).toBe('200px')
+    unmount()
+    render(<TextareaField aria-label="Notes" richText />)
+    expect(field().className).not.toContain('max-h-[')
+  })
+
   it('outside a modal it keeps the 500px cap', () => {
     render(<TextareaField aria-label="Notes" showToolbar={false} />)
     expect(field()).toHaveClass('max-h-[500px]')

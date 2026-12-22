@@ -184,6 +184,8 @@ beforeEach(() => {
     if (url.endsWith('/parsed-resume') && !parsedResume) {
       return json({ error: { code: 'NOT_FOUND' } }, 404)
     }
+    // Not in the API yet, so staging has none.
+    if (url === '/hiring/signatures') return json({ error: { code: 'NOT_FOUND' } }, 404)
     if (url === '/hiring/mailbox') {
       if (request.method === 'get') {
         return mailbox ? json({ data: mailbox }) : json({ error: { code: 'NOT_FOUND' } }, 404)
@@ -660,7 +662,8 @@ describe('candidate panel keyboard', () => {
     renderPage()
     const panel = await openCandidate('Anna Bell')
     fireEvent.click(screen.getByRole('tab', { name: 'Notes' }))
-    const note = await screen.findByPlaceholderText('Add context for your team')
+    fireEvent.click(await screen.findByRole('button', { name: 'Write a note' }))
+    const note = screen.getByPlaceholderText('Add context for your team')
     note.focus()
 
     act(() => press('Escape'))
@@ -669,6 +672,24 @@ describe('candidate panel keyboard', () => {
     note.blur()
     act(() => press('Escape'))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it('asks before leaving a note unposted, and Undo brings it back', async () => {
+    renderPage()
+    await openCandidate('Anna Bell')
+    fireEvent.click(screen.getByRole('tab', { name: 'Notes' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Write a note' }))
+    fireEvent.change(screen.getByPlaceholderText('Add context for your team'), {
+      target: { value: 'Half a thought' },
+    })
+    // Another tab keeps it.
+    fireEvent.click(screen.getByRole('tab', { name: 'Overview' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Next candidate' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Discard' }))
+    expect(await screen.findByRole('dialog', { name: 'Ben Cole' })).toBeInTheDocument()
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }))
+    await screen.findByRole('dialog', { name: 'Anna Bell' })
+    expect(await screen.findByDisplayValue('Half a thought')).toBeInTheDocument()
   })
 
   it('the arrow used to walk to the next candidate keeps focus', async () => {
@@ -814,7 +835,7 @@ describe('stage bar and search while scrolling', () => {
     expect(list.className).not.toMatch(/(^|\s)(pt|py|p)-/)
   })
 
-  it('pin the grid column titles just under that block, at its measured height', async () => {
+  it('pin the grid column titles just under that block, at its measured height rounded down', async () => {
     // jsdom lays nothing out: report a size for the pinned block alone.
     const observed = new Map<Element, () => void>()
     vi.stubGlobal(
@@ -840,7 +861,7 @@ describe('stage bar and search while scrolling', () => {
     const title = document.getElementById(applied.getAttribute('aria-describedby') ?? '')
     const titles = title?.parentElement?.parentElement as HTMLElement
     expect(titles.className).toMatch(/\bsticky\b/)
-    expect(titles.style.top).toBe('101.5px')
+    expect(titles.style.top).toBe('101px')
   })
 })
 
@@ -1143,7 +1164,7 @@ describe('the Emails tab (Figma 10670:730604)', () => {
     )
   })
 
-  it("has Figma's header buttons, subject placeholder and Signatures (12807:184134)", async () => {
+  it("has Figma's header buttons, subject placeholder and Signature (12807:184134)", async () => {
     renderPage()
     const panel = await openEmails()
     fireEvent.click(await within(panel).findByRole('button', { name: 'Send email' }))
@@ -1157,8 +1178,8 @@ describe('the Emails tab (Figma 10670:730604)', () => {
     expect(within(composer).queryByText('Subject:')).toBeNull()
     fireEvent.change(subject, { target: { value: 'Hello' } })
     expect(within(composer).getByText('Subject:')).toBeInTheDocument()
-    // Signatures adds the templates' sign-off, once.
-    const signatures = within(composer).getByRole('button', { name: 'Signatures' })
+    // With no signatures in the API (staging), it adds the templates' sign-off, once.
+    const signatures = within(composer).getByRole('button', { name: 'Signature' })
     expect(signatures).toBeEnabled()
     fireEvent.click(signatures)
     fireEvent.click(signatures)

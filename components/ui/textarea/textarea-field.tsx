@@ -27,6 +27,14 @@ import { TEXTAREA_LAYOUT, TEXTAREA_TOOLBAR, type TextareaState } from './textare
 type TextareaFieldState = TextareaState
 type TextFormat = (typeof TEXTAREA_TOOLBAR.items)[number]['format']
 
+/** A toolbar button that does something of its own, such as adding a link. */
+interface ToolbarTool {
+  label: string
+  /** An icon file's name. */
+  icon: string
+  onClick: (editor: HTMLElement, button: HTMLElement) => void
+}
+
 interface TextareaFieldProps extends Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'children'> {
   /** Pins a Figma state (for docs and tests). Normally the field follows hover, focus and its text. */
   state?: TextareaFieldState
@@ -51,6 +59,10 @@ interface TextareaFieldProps extends Omit<TextareaHTMLAttributes<HTMLTextAreaEle
    * order, and there's no 500px cap. See rich-text.figma.ts.
    */
   richText?: boolean
+  /** Toolbar buttons in place of the two lists, as in the Signatures dialog. Rich text only. */
+  tools?: ReadonlyArray<ToolbarTool>
+  /** The tallest the whole field gets, in px, in place of the modal's 200. */
+  maxHeight?: number
   'aria-invalid'?: boolean | 'true' | 'false'
 }
 
@@ -182,6 +194,8 @@ const TextareaField = forwardRef<HTMLTextAreaElement, TextareaFieldProps>(functi
     onValueChange,
     action,
     richText = false,
+    tools,
+    maxHeight,
     editorHeight,
     disabled,
     readOnly,
@@ -202,8 +216,9 @@ const TextareaField = forwardRef<HTMLTextAreaElement, TextareaFieldProps>(functi
   const fieldRef = useRef<HTMLDivElement>(null)
   useImperativeHandle(ref, () => textareaRef.current as HTMLTextAreaElement)
   const rich = showToolbar || richText
-  // Rich text has no cap of its own, so only the text area takes the modal's.
-  const capInModal = useInModal() && !richText
+  // Rich text has no cap of its own on a page, but takes the modal's too.
+  const inModal = useInModal()
+  const capInModal = inModal && maxHeight === undefined
   // Uncontrolled fields track their own text, so only an empty field hovers.
   const [ownText, setOwnText] = useState(String(defaultValue ?? ''))
   const text = value !== undefined ? String(value) : ownText
@@ -374,7 +389,7 @@ const TextareaField = forwardRef<HTMLTextAreaElement, TextareaFieldProps>(functi
     const field = fieldRef.current
     if (!field || !event.currentTarget.hasPointerCapture?.(event.pointerId)) return
     const next = Math.min(
-      capInModal ? MODAL_MAX_HEIGHT : Infinity,
+      maxHeight ?? (capInModal ? MODAL_MAX_HEIGHT : Infinity),
       Math.max(
         TEXTAREA_LAYOUT.minHeight,
         Math.round(drag.current.startHeight + event.clientY - drag.current.startY),
@@ -382,7 +397,7 @@ const TextareaField = forwardRef<HTMLTextAreaElement, TextareaFieldProps>(functi
     )
     drag.current.height = next
     field.style.height = `${next}px`
-    field.style.maxHeight = 'none'
+    field.style.maxHeight = maxHeight ? `${maxHeight}px` : 'none'
   }
 
   function onHandleUp() {
@@ -396,7 +411,7 @@ const TextareaField = forwardRef<HTMLTextAreaElement, TextareaFieldProps>(functi
     const field = fieldRef.current
     if (field) {
       field.style.height = ''
-      field.style.maxHeight = ''
+      field.style.maxHeight = maxHeight ? `${maxHeight}px` : ''
     }
     drag.current.height = 0
     setHeight(null)
@@ -418,14 +433,18 @@ const TextareaField = forwardRef<HTMLTextAreaElement, TextareaFieldProps>(functi
   const textBox = `${richText ? BLOCKS : TEXT_BOX} ${state === 'selected' ? 'bg-bg-input-highlighted' : 'bg-transparent'} selection:bg-bg-input-highlighted ${richText ? (look === 'disabled' ? TEXT_STATES.disabled : 'text-text-input-focus') : TEXT_STATES[look]}`
   // A dragged height replaces the 500px cap (in a modal it stays under 200px);
   // double-clicking the handle undoes it.
-  const sized: CSSProperties | undefined = height ? { height, maxHeight: 'none' } : undefined
+  const sized: CSSProperties | undefined = height
+    ? { height, maxHeight: maxHeight ?? 'none' }
+    : maxHeight
+      ? { maxHeight }
+      : undefined
 
   return (
     <div
       ref={fieldRef}
       style={sized}
       onPointerLeave={() => (dragging.current ? null : setGrip(null))}
-      className={`group/textarea relative flex ${richText ? '' : capInModal ? 'max-h-[200px]' : 'max-h-[500px]'} min-h-[80px] w-full flex-col gap-[12px] rounded-sm-8 border p-[11px] transition-colors duration-100 ease-figma-out ${FIELD_STATES[look]} ${className}`}
+      className={`group/textarea relative flex ${capInModal ? 'max-h-[200px]' : richText ? '' : 'max-h-[500px]'} min-h-[80px] w-full flex-col gap-[12px] rounded-sm-8 border p-[11px] transition-colors duration-100 ease-figma-out ${FIELD_STATES[look]} ${className}`}
     >
       {rich ? (
         // The toolbar's row: the formatting buttons, and the action at its end
@@ -434,27 +453,47 @@ const TextareaField = forwardRef<HTMLTextAreaElement, TextareaFieldProps>(functi
         // covering them (not in Figma).
         <div className="flex flex-wrap items-center justify-between gap-x-[8px] gap-y-[6px]">
           <div role="group" aria-label="Formatting" className="flex h-[20px] items-center">
-            {TEXTAREA_TOOLBAR.items.map(({ format: name, label, icon }) => {
-              const pressed = !!formats[name]
-              return (
-                <button
-                  key={name}
-                  type="button"
-                  aria-label={label}
-                  aria-pressed={pressed}
-                  // Figma keeps the icons at rest in a disabled field, so the
-                  // buttons aren't `disabled` (that greys them); they leave the tab order.
-                  aria-disabled={locked || undefined}
-                  tabIndex={locked ? -1 : undefined}
-                  // Keeps the cursor and selection in the text.
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => format(name)}
-                  className={`inline-flex size-[20px] items-center justify-center p-[4px] ${pressed ? 'text-text-input-icon-hover' : 'text-text-input-icon-rest hover:text-text-input-icon-hover'} ${TOOLBAR_FOCUS}`}
-                >
-                  <MaskIcon src={`/dashboard/icons/${icon}.svg`} size={12} />
-                </button>
-              )
-            })}
+            {(tools ? TEXTAREA_TOOLBAR.items.slice(0, 3) : TEXTAREA_TOOLBAR.items).map(
+              ({ format: name, label, icon }) => {
+                const pressed = !!formats[name]
+                return (
+                  <button
+                    key={name}
+                    type="button"
+                    aria-label={label}
+                    aria-pressed={pressed}
+                    // Figma keeps the icons at rest in a disabled field, so the
+                    // buttons aren't `disabled` (that greys them); they leave the tab order.
+                    aria-disabled={locked || undefined}
+                    tabIndex={locked ? -1 : undefined}
+                    // Keeps the cursor and selection in the text.
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => format(name)}
+                    className={`inline-flex size-[20px] items-center justify-center p-[4px] ${pressed ? 'text-text-input-icon-hover' : 'text-text-input-icon-rest hover:text-text-input-icon-hover'} ${TOOLBAR_FOCUS}`}
+                  >
+                    <MaskIcon src={`/dashboard/icons/${icon}.svg`} size={12} />
+                  </button>
+                )
+              },
+            )}
+            {tools?.map((tool) => (
+              <button
+                key={tool.label}
+                type="button"
+                aria-label={tool.label}
+                aria-disabled={locked || undefined}
+                tabIndex={locked ? -1 : undefined}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={(event) =>
+                  !locked &&
+                  editorRef.current &&
+                  tool.onClick(editorRef.current, event.currentTarget)
+                }
+                className={`inline-flex size-[20px] items-center justify-center p-[4px] text-text-input-icon-rest hover:text-text-input-icon-hover ${TOOLBAR_FOCUS}`}
+              >
+                <MaskIcon src={`/dashboard/icons/${tool.icon}.svg`} size={12} />
+              </button>
+            ))}
           </div>
           {action ? (
             <span data-textarea-action className="-my-[2px] -mr-[2px] ml-auto inline-flex">
@@ -582,4 +621,4 @@ const TextareaField = forwardRef<HTMLTextAreaElement, TextareaFieldProps>(functi
 })
 
 export { TextareaField }
-export type { TextareaFieldProps, TextareaFieldState, TextFormat }
+export type { TextareaFieldProps, TextareaFieldState, TextFormat, ToolbarTool }

@@ -4,6 +4,7 @@ import { TextareaField } from '../textarea/textarea-field'
 
 import { RICH_TEXT_LAYOUT, type RichTextState } from './rich-text.figma'
 
+import type { ToolbarTool } from '../textarea/textarea-field'
 import type { FocusEventHandler, ReactNode } from 'react'
 
 type RichTextFieldState = RichTextState
@@ -29,6 +30,10 @@ interface RichTextFieldProps {
    * for long text such as a job description. Rich text only.
    */
   editorHeight?: { min?: number; max?: number }
+  /** Toolbar buttons in place of the two lists, as in the Signatures dialog. */
+  tools?: ReadonlyArray<ToolbarTool>
+  /** The tallest the whole field gets, in px, in place of the modal's 200. */
+  maxHeight?: number
   disabled?: boolean
   readOnly?: boolean
   required?: boolean

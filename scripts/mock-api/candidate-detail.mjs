@@ -128,8 +128,14 @@ function makeCandidateDetail({ app, rng, people, meId, stageName, stageKey }) {
       mine: author.user_id === meId,
       created_at: at,
       updated_at: at,
+      visibility: 'everyone',
+      mentions: [],
+      attachments: [],
+      unread: false,
     }
-  })
+  }).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
+  // The newest is new to you, when someone else wrote it.
+  if (notes[0] && !notes[0].mine) notes[0].unread = true
 
   const past = !['applied'].includes(stageKey)
   const sender = pick(rng, people)
@@ -186,6 +192,27 @@ function makeCandidateDetail({ app, rng, people, meId, stageName, stageKey }) {
       status: upcoming ? 'scheduled' : 'completed',
       created_by: sender.user_id,
     })
+    // Not in the API yet: titles, types and everyone's replies (lib/applications/events.ts).
+    for (const event of interviews) {
+      const asked = event.interviewer_ids.filter((id) => id !== event.created_by)
+      event.type = event.kind === 'phone' ? 'phone' : 'interview'
+      event.provider = 'google_meet'
+      event.title = `${event.kind === 'phone' ? 'Recruiter call' : 'Interview'} with ${app.name}`
+      const person = (id, role, reply) => {
+        const found = people.find((p) => p.user_id === id)
+        return { user_id: id, name: found.name, email: found.email, role, reply }
+      }
+      event.attendees = [
+        person(event.created_by, 'organizer', 'accepted'),
+        {
+          name: app.name,
+          email: app.email,
+          role: 'candidate',
+          reply: upcoming && rng() < 0.4 ? 'awaiting' : 'accepted',
+        },
+        ...asked.map((id) => person(id, 'member', 'accepted')),
+      ]
+    }
   }
 
   // The timeline, newest first, as the server sends it.
