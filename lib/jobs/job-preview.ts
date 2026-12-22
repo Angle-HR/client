@@ -72,6 +72,8 @@ function previewPageFrom(
       descriptionHtml: draft.description.trim() ? `<section>${draft.description}</section>` : '',
       questions: form.questions,
       placeholders: {},
+      // So the preview shows the consent tick-box candidates will see.
+      consentRequired: draft.lawfulBasis === 'consent',
     },
   }
 }

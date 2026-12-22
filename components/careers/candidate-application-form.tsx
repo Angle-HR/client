@@ -1,13 +1,14 @@
 'use client'
 
 import { useSearchParams } from 'next/navigation'
-import { useId, useState, type FormEvent, type ReactElement } from 'react'
+import { useId, useState, type FormEvent, type ReactElement, type ReactNode } from 'react'
 
 import { QuestionControl } from '@/components/careers/question-field'
-import { Button, BannerSmall, Check, HelperText } from '@/components/ui'
+import { Button, BannerSmall, Check, Checkbox, HelperText } from '@/components/ui'
 import { getApiError, getFieldErrors } from '@/lib/api-error'
 import {
   validateApplication,
+  validateConsents,
   type AnswerValue,
   type ApplicationAnswers,
   type ApplicationErrors,
@@ -19,7 +20,8 @@ import type { CareersJob } from '@/lib/careers/types'
 import type { FormQuestion } from '@/lib/jobs/application-form'
 
 interface CandidateApplicationFormProps {
-  slug: string
+  /** Named in the consent tick-box. */
+  companyName: string
   job: CareersJob
   /** The job creation flow's preview: the form can be tried, but not sent. Not in Figma. */
   preview?: boolean
@@ -34,6 +36,7 @@ const LEGAL_TEXT =
  * 9346:561739 (the received state).
  */
 function CandidateApplicationForm({
+  companyName,
   job,
   preview = false,
 }: CandidateApplicationFormProps): ReactElement {
@@ -45,6 +48,11 @@ function CandidateApplicationForm({
   const markets = job.markets ?? []
   const [market, setMarket] = useState('')
   const [marketMissing, setMarketMissing] = useState(false)
+  // Both start unticked: agreeing has to be the candidate's own act.
+  const [privacyAcknowledged, setPrivacyAcknowledged] = useState(false)
+  const [consent, setConsent] = useState(false)
+  const [consentErrors, setConsentErrors] = useState<ReturnType<typeof validateConsents>>({})
+  const consentRequired = job.consentRequired ?? false
   const [formError, setFormError] = useState('')
   const submit = useSubmitApplication(job, useSearchParams().get('src') ?? undefined)
 
@@ -84,10 +92,16 @@ function CandidateApplicationForm({
     setErrors(found)
     const needsMarket = markets.length > 1 && !market
     setMarketMissing(needsMarket)
-    if (Object.keys(found).length > 0 || needsMarket) return
+    const unticked = validateConsents({ privacyAcknowledged, consent }, consentRequired)
+    setConsentErrors(unticked)
+    if (Object.keys(found).length > 0 || needsMarket || Object.keys(unticked).length > 0) return
     setFormError('')
     submit.mutate(
-      { answers, market: market || undefined },
+      {
+        answers,
+        market: market || undefined,
+        declaration: { privacyAcknowledged, consent: consentRequired && consent },
+      },
       { onSuccess: () => setReceived(true), onError: showSubmitError },
     )
   }
@@ -163,6 +177,45 @@ function CandidateApplicationForm({
       </div>
 
       <div className="flex flex-col gap-[16px] py-[20px]">
+        <div className="flex flex-col gap-[8px]">
+          <ConsentTick
+            id={`${idPrefix}-privacy`}
+            checked={privacyAcknowledged}
+            error={consentErrors.privacyAcknowledged}
+            onChange={(checked) => {
+              setPrivacyAcknowledged(checked)
+              setConsentErrors((previous) => ({ ...previous, privacyAcknowledged: undefined }))
+            }}
+          >
+            I have read the{' '}
+            {job.privacyNoticeUrl ? (
+              <a
+                href={job.privacyNoticeUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-text-primary underline"
+              >
+                privacy notice
+              </a>
+            ) : (
+              'privacy notice'
+            )}{' '}
+            and understand how my data is used.
+          </ConsentTick>
+          {consentRequired ? (
+            <ConsentTick
+              id={`${idPrefix}-consent`}
+              checked={consent}
+              error={consentErrors.consent}
+              onChange={(checked) => {
+                setConsent(checked)
+                setConsentErrors((previous) => ({ ...previous, consent: undefined }))
+              }}
+            >
+              I consent to {companyName || 'the employer'} processing my application data.
+            </ConsentTick>
+          ) : null}
+        </div>
         {formError ? (
           <BannerSmall state="error" showCloseButton={false}>
             {formError}
@@ -186,6 +239,54 @@ function CandidateApplicationForm({
         <p className="text-[9.6px] leading-[15.36px] text-text-tertiary">{LEGAL_TEXT}</p>
       </div>
     </form>
+  )
+}
+
+interface ConsentTickProps {
+  id: string
+  checked: boolean
+  error?: string
+  onChange: (checked: boolean) => void
+  children: ReactNode
+}
+
+/**
+ * A required tick-box above the submit button. Not in Figma, whose form has
+ * only the legal line: consent must be given by the candidate, so it is asked
+ * for, as on the plain apply page. The label sits outside Checkbox because it
+ * can hold a link.
+ */
+function ConsentTick({ id, checked, error, onChange, children }: ConsentTickProps): ReactElement {
+  const errorId = `${id}-error`
+  return (
+    <div className="flex flex-col gap-[6px]">
+      <div className="flex items-start gap-[4px]">
+        <Checkbox
+          id={id}
+          size={15}
+          textPosition="none"
+          checked={checked}
+          required
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? errorId : undefined}
+          onChange={(event) => onChange(event.target.checked)}
+        />
+        <label
+          htmlFor={id}
+          className="min-w-0 cursor-pointer pt-[1px] text-[12px] leading-[19.2px] text-text-secondary"
+        >
+          {children}
+          <span aria-hidden="true" className="ml-[4px] text-[9px] text-text-error">
+            *
+          </span>
+        </label>
+      </div>
+      {error ? (
+        <HelperText id={errorId} state="error">
+          {error}
+        </HelperText>
+      ) : null}
+    </div>
   )
 }
 
