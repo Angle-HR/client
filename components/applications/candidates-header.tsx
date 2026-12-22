@@ -7,7 +7,7 @@ import { formatPostedDate } from '@/components/jobs/job-status'
 import { PersonAvatar } from '@/components/jobs/person-avatar'
 import { Avatar, AvatarStack, Button, Chip, Stepper, TextButton } from '@/components/ui'
 import { Divider } from '@/components/ui/notification'
-import { Tooltip } from '@/components/ui/tooltip'
+import { HoverTooltip } from '@/components/ui/tooltip'
 import { listNames, shortNames } from '@/lib/jobs/people'
 
 import { PersonCard } from './person-card'
@@ -199,9 +199,9 @@ function JobHeader({
           ) : null}
           {publishedOn ? (
             // The date alone in the row; hovering shows the full "Published …"
-            // in our Tooltip, placed like Icon Button's (centred, 7px above,
-            // 100ms fade in, ease out on the way out).
-            <span className="group/published relative inline-flex">
+            // in our Tooltip: above it, or under it when the page is scrolled
+            // so that there's no room above.
+            <HoverTooltip label={`Published ${formatPostedDate(publishedOn)}`}>
               <Chip
                 fill="transparent"
                 // Not in Figma (the user's call, 19 Dec): Figma's transparent
@@ -215,15 +215,7 @@ function JobHeader({
                   </span>
                 }
               />
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute bottom-[calc(100%+7px)] left-1/2 z-10 flex -translate-x-1/2 opacity-0 transition-opacity duration-100 ease-figma-out group-hover/published:opacity-100 group-hover/published:ease-figma-in"
-              >
-                <Tooltip size="small" direction="down">
-                  Published {formatPostedDate(publishedOn)}
-                </Tooltip>
-              </span>
-            </span>
+            </HoverTooltip>
           ) : null}
         </div>
       </div>

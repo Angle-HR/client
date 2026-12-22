@@ -269,7 +269,11 @@ function serverJobQuery({ search, filters, sort, people }: ServerQueryInput): Jo
   const query: JobListQuery = {}
   if (search.trim()) query.q = search.trim()
 
-  const userId = (name: string) => people.find((person) => person.name === name)?.id
+  // Two people with one name are one filter value, so the API can't be asked for either.
+  const userId = (name: string) => {
+    const named = people.filter((person) => person.name === name)
+    return named.length === 1 ? named[0]?.id : undefined
+  }
 
   for (const filter of filters) {
     if (filter.operator !== 'is' || filter.values.length === 0) continue

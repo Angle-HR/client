@@ -1,7 +1,14 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
 
-import { applyFilters, applySort, filterOptions, summariseValues } from '../jobs/filters'
+import {
+  applyFilters,
+  applySort,
+  conditionLabel,
+  filterOperators,
+  filterOptions,
+  summariseValues,
+} from '../jobs/filters'
 
 import type { Job } from '../jobs/types'
 
@@ -112,6 +119,40 @@ describe('applyFilters', () => {
   })
 })
 
+describe('conditions', () => {
+  it('reads as the menu does: "is not", never "not is"', () => {
+    expect(conditionLabel('location', 'is')).toBe('is')
+    expect(conditionLabel('location', 'isNot')).toBe('is not')
+    expect(conditionLabel('createdBy', 'isNot')).toBe('not by')
+    expect(conditionLabel('assignee', 'and')).toBe('and')
+  })
+
+  it('offers "and" only where a job can have several values', () => {
+    expect(filterOperators('team')).toEqual(['is', 'isNot'])
+    expect(filterOperators('managedBy')).toEqual(['is', 'isNot', 'and'])
+  })
+})
+
+describe('jobs open in several places', () => {
+  const places = [
+    job({ id: 'both', location: 'UK, IE' }),
+    job({ id: 'uk', location: 'UK' }),
+    job({ id: 'none', location: '' }),
+  ]
+  const by = (operator: 'is' | 'isNot' | 'and', values: string[]) =>
+    ids(applyFilters(places, [{ field: 'location', operator, values }]))
+
+  it('matches each place by itself', () => {
+    expect(by('is', ['UK'])).toEqual(['both', 'uk'])
+    expect(by('isNot', ['IE'])).toEqual(['uk', 'none'])
+    expect(by('and', ['UK', 'IE'])).toEqual(['both'])
+  })
+
+  it('lists each place once, and no blank one', () => {
+    expect(filterOptions(places, 'location').map((o) => o.label)).toEqual(['IE', 'UK'])
+  })
+})
+
 describe('filterOptions', () => {
   it('lists every status in a fixed order', () => {
     expect(filterOptions(jobs, 'status').map((o) => o.value)).toEqual([
@@ -163,6 +204,17 @@ describe('applySort', () => {
       'c',
     ])
     expect(ids(applySort(jobs, { field: 'managedBy', direction: 'asc' }))).toEqual(['a', 'b', 'c'])
+  })
+
+  it('sorts an accented name with its letter', () => {
+    const named = ['Zoe', 'Élodie', 'Bob'].map((name) =>
+      job({ id: name, createdBy: { name, colour: 'green' } }),
+    )
+    expect(ids(applySort(named, { field: 'createdBy', direction: 'asc' }))).toEqual([
+      'Bob',
+      'Élodie',
+      'Zoe',
+    ])
   })
 
   it('keeps jobs without a closing date last', () => {

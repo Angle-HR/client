@@ -157,7 +157,9 @@ function JobsPage() {
 
   // What the API can narrow by itself goes to it; the page then applies the
   // whole search, filter and sort to what comes back, so anything the API
-  // cannot express still works. Typing waits a moment before it asks.
+  // cannot express still works. The loaded jobs stay in, because the page can
+  // match more than the API does: its search also looks at the team's name.
+  // Typing waits a moment before it asks.
   const settledSearch = useSettledValue(search)
   const serverQuery = useMemo(
     () => serverJobQuery({ search: settledSearch, filters, sort, people }),
@@ -166,7 +168,9 @@ function JobsPage() {
   const narrowedByServer = Object.keys(serverQuery).length > 0
   const narrowedJobs = useJobs(serverQuery).data
   const listJobs = useMemo(() => {
-    const source = narrowedByServer ? (narrowedJobs ?? jobs) : jobs
+    const found = narrowedByServer ? (narrowedJobs ?? []) : []
+    const foundIds = new Set(found.map((job) => job.id))
+    const source = [...found, ...jobs.filter((job) => !foundIds.has(job.id))]
     return source.filter((job) => TAB_STATUSES[tab].includes(job.status))
   }, [narrowedByServer, narrowedJobs, jobs, tab])
 

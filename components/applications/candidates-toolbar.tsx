@@ -2,6 +2,7 @@
 
 import { type ReactElement, type ReactNode, type Ref } from 'react'
 
+import { FilterChips } from '@/components/applications/filter-chips'
 import { FilterMenu } from '@/components/applications/filter-menu'
 import { SortMenu } from '@/components/applications/sort-menu'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
@@ -133,6 +134,16 @@ function CandidatesToolbar({
           />
         </div>
         {selection ? <div className="pt-[12px]">{selection}</div> : null}
+      </div>
+      {/* 16px under the search, as on the jobs page, starting level with it. */}
+      <div className="px-[20px] pt-[16px] empty:hidden">
+        <FilterChips
+          tags={tags}
+          filters={filters}
+          onFiltersChange={onFiltersChange}
+          sort={sort}
+          onSortChange={onSortChange}
+        />
       </div>
     </div>
   )

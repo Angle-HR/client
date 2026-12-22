@@ -101,6 +101,8 @@ const FilterSelection = forwardRef<HTMLButtonElement, FilterSelectionProps>(
 interface FilterLogicProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'> {
   /** The condition, Body/S in text/Tetiary. Figma's is "by". */
   children?: ReactNode
+  /** Not in Figma's Filter-logic: No draws a plain label, where there's only one condition. */
+  hoverable?: boolean
   /** Pin Rest, Hover or Open, to show states side by side. */
   state?: FilterSegmentState
   /** Whether the menu is open (Figma's ▼ Open). */
