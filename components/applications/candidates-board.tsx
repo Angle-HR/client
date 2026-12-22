@@ -340,7 +340,7 @@ function CandidatesBoard({
   const isActive = (stage: PipelineStage) => board.over === stage.id || board.landed === stage.id
 
   return (
-    <div>
+    <div className="linked-scroll">
       {/* Not in Figma (the user's call, 19 Dec): the column titles stay pinned
           under the stage bar and the search while the cards scroll. A sticky
           row can't sit inside the sideways scroller (that scroller would be
@@ -349,9 +349,9 @@ function CandidatesBoard({
       <div
         ref={titles}
         style={{ top: stickyTop }}
-        className="sticky z-[5] overflow-x-auto overscroll-x-contain bg-bg-secondary [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="linked-scroll-head sticky z-[5] overflow-x-auto overscroll-x-contain bg-bg-secondary [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
-        <div className="flex w-max gap-[8px]">
+        <div className="linked-scroll-row flex w-max gap-[8px]">
           {stages.map((stage) => (
             <StageHeader
               key={stage.id}
@@ -366,7 +366,11 @@ function CandidatesBoard({
       </div>
       {/* Columns sit side by side and the row scrolls sideways; it is as tall
           as its longest column, so every column's background reaches its last card. */}
-      <div ref={columns} className="relative overflow-x-auto overscroll-x-contain pb-[8px]">
+      <div
+        ref={columns}
+        // No bounce at the ends: the titles can't follow one.
+        className="linked-scroll-content relative overflow-x-auto overscroll-x-none pb-[8px]"
+      >
         <div className="flex w-max items-stretch gap-[8px]">
           {stages.map((stage) => (
             <StageColumn

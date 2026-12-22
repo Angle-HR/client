@@ -42,7 +42,8 @@ const COLUMNS = [
 ] as const
 
 /** Every column with its gaps and the row's sides: less than this and the table scrolls sideways. */
-const MIN_WIDTH = 'min-w-[1055px] max-sm:min-w-[974px]'
+const MIN_WIDTH =
+  '[--linked-scroll-width:1055px] max-sm:[--linked-scroll-width:974px] min-w-(--linked-scroll-width)'
 
 interface CandidatesTableProps {
   rows: Applicant[]
@@ -144,7 +145,12 @@ function CandidatesTable({
           {selection}
         </div>
       ) : null}
-      <div ref={table} role="table" aria-label="Candidates" className="group/table flex flex-col">
+      <div
+        ref={table}
+        role="table"
+        aria-label="Candidates"
+        className="linked-scroll group/table flex flex-col"
+      >
         {/* Not in Figma (the user's call, 20 Dec): the header row stays pinned
             under the stage bar and the search while the rows scroll. A sticky
             row can't sit inside the sideways scroller (that scroller would be
@@ -157,12 +163,12 @@ function CandidatesTable({
           // Nothing in it takes focus, so Chrome would make the scroller a tab stop.
           tabIndex={-1}
           style={{ top: stickyTop }}
-          className="sticky z-[2] overflow-x-auto overscroll-x-contain bg-bg-secondary outline-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="linked-scroll-head sticky z-[2] overflow-x-auto overscroll-x-contain bg-bg-secondary outline-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           {/* Figma Table/Candidates-Title (9616:457301): 32px, a line under it only. */}
           <div
             role="row"
-            className={`group/table-head flex h-[32px] ${MIN_WIDTH} items-center gap-[2px] border-b border-border-transparent-light bg-bg-transparent-lighter px-[12px] [--table-row-pad:12px]`}
+            className={`group/table-head linked-scroll-row flex h-[32px] ${MIN_WIDTH} items-center gap-[2px] border-b border-border-transparent-light bg-bg-transparent-lighter px-[12px] [--table-row-pad:12px]`}
           >
             {/* Figma Table/Candidates-Title (9616:457301): the 17px checkbox at
               0% opacity (Hoverable), then the label, so "Candidate" starts 33px
@@ -175,7 +181,7 @@ function CandidatesTable({
               when some are, ticked when all are. */}
             <span
               role="columnheader"
-              className={`${COLUMNS[0].className} ${TABLE_PINNED_CELL} flex h-full shrink-0 items-center gap-[4px] pr-[2px] ${cellText} ${
+              className={`${COLUMNS[0].className} ${TABLE_PINNED_CELL} linked-scroll-pinned flex h-full shrink-0 items-center gap-[4px] pr-[2px] ${cellText} ${
                 // The selection bar runs across the column's edge, so no line there.
                 selection ? 'after:shadow-none!' : ''
               }`}
@@ -219,7 +225,8 @@ function CandidatesTable({
           ref={body}
           // `relative` for the same reason as the page's scroller, sideways.
           // The scroll padding keeps a link reached with Tab clear of the pinned column.
-          className="relative flex scroll-pl-[273px] flex-col overflow-x-auto overscroll-x-contain max-sm:scroll-pl-[192px]"
+          // No bounce at the ends: the header can't follow one.
+          className="linked-scroll-content relative flex scroll-pl-[273px] flex-col overflow-x-auto overscroll-x-none max-sm:scroll-pl-[192px]"
         >
           <div className={`flex flex-col ${MIN_WIDTH}`}>
             {rows.map((row) => {

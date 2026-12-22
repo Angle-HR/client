@@ -611,6 +611,26 @@ describe('Candidates grid column titles while scrolling', () => {
     expect(columns.scrollLeft).toBe(40)
   })
 
+  it('tied to the columns in CSS where the browser can, a swipe on the titles moves the columns', () => {
+    renderBoard()
+    const { titles, columns } = rowsOf()
+    expect(titles.parentElement).toHaveClass('linked-scroll')
+    expect(titles).toHaveClass('linked-scroll-head')
+    expect(titles.firstElementChild).toHaveClass('linked-scroll-row')
+    expect(columns).toHaveClass('linked-scroll-content')
+
+    // Clipped by the CSS, so it isn't a scroller and can't take the swipe itself.
+    titles.style.overflowX = 'clip'
+    expect(fireEvent.wheel(titles, { deltaX: 90, deltaY: 4 })).toBe(false)
+    expect(columns.scrollLeft).toBe(90)
+    // Up and down is the page's.
+    expect(fireEvent.wheel(titles, { deltaX: 4, deltaY: 90 })).toBe(true)
+    expect(columns.scrollLeft).toBe(90)
+    fireEvent.touchStart(titles, { touches: [{ clientX: 200 }] })
+    fireEvent.touchMove(titles, { touches: [{ clientX: 170 }] })
+    expect(columns.scrollLeft).toBe(120)
+  })
+
   it('don’t pull the columns back when the title row’s scroll arrives a frame late', () => {
     renderBoard()
     const { titles, columns } = rowsOf()
