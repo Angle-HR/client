@@ -143,7 +143,7 @@ function PublishPage() {
             gates={
               <ComplianceGates
                 gates={gates}
-                pendingId={confirmGate.isPending ? confirmGate.variables?.gateId : undefined}
+                saving={confirmGate.isPending}
                 onChange={(gate, confirmed) =>
                   confirmGate.mutate(
                     { gateId: gate.id ?? '', confirmed, revision: job?.revision },
