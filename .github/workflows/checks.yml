@@ -40,7 +40,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          # Not 20 like the other jobs: there vitest's VM workers load the ES module copy of
+          # @swc/helpers, and every test that imports next/link or next/navigation fails to start.
+          node-version: 24
           cache: npm
       - run: npm ci
       - run: npm run docs:gen
