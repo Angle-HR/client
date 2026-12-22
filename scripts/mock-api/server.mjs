@@ -12,6 +12,9 @@
  * shows which endpoints it still needs: add a route below (or data in
  * data.mjs). Unknown writes answer 200 with an empty object so forms can be
  * clicked through.
+ *
+ * Changes to a job need its current revision in If-Match, as on the real API
+ * (revisions.mjs): an old one answers 409.
  */
 import { randomUUID } from 'node:crypto'
 import { createServer } from 'node:http'
@@ -19,6 +22,7 @@ import { createServer } from 'node:http'
 import { hash, seeded } from './applications.mjs'
 import { makeCandidateDetail, makeParsedResume, makeResumePdf } from './candidate-detail.mjs'
 import * as seed from './data.mjs'
+import { refuseJobWrite } from './revisions.mjs'
 
 const PORT = Number(process.env.MOCK_API_PORT ?? 4010)
 /** Milliseconds added to every answer, to see loading states. MOCK_API_DELAY=600 */
@@ -59,9 +63,9 @@ const ok = (data, meta = {}) => ({
   status: 200,
   body: { data, meta: { request_id: rid(), ...meta } },
 })
-const fail = (status, code, message) => ({
+const fail = (status, code, message, details) => ({
   status,
-  body: { error: { code, message }, meta: { request_id: rid() } },
+  body: { error: { code, message, details }, meta: { request_id: rid() } },
 })
 const rid = () => randomUUID().replaceAll('-', '').slice(0, 24)
 const now = () => new Date().toISOString()
@@ -973,8 +977,13 @@ createServer(async (req, res) => {
     }
   }
 
+  const refused = refuseJobWrite(req.method, path, req.headers['if-match'], db.jobs)
   const found = match(req.method, path)
-  let result = found ? found.handler(found.params, url.searchParams, body ?? {}) : null
+  let result = refused
+    ? fail(refused.status, refused.code, refused.message, refused.details)
+    : found
+      ? found.handler(found.params, url.searchParams, body ?? {})
+      : null
   if (!result) {
     result = req.method === 'GET' ? fail(404, 'NOT_MOCKED', `no mock for GET ${path}`) : ok({})
     console.log(colour(33, `${req.method} ${path}${url.search} → ${result.status} (not mocked)`))
