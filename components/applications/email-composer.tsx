@@ -22,6 +22,8 @@ import {
   type TemplateStage,
 } from '@/components/applications/email-template-dialogs'
 import { MessageEditor, type MessageEditorHandle } from '@/components/applications/message-editor'
+import { SignatureView } from '@/components/applications/signatures/signature-view'
+import { SignaturesDialog } from '@/components/applications/signatures/signatures-dialog'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 import { Floating, clampLeft, toAnchor } from '@/components/jobs/floating'
 import { PersonAvatar } from '@/components/jobs/person-avatar'
@@ -55,21 +57,23 @@ import {
   type VariableData,
   type VariableProblem,
 } from '@/lib/applications/email-variables'
+import { signatureOf, type Signature } from '@/lib/applications/signatures'
 import { localInput } from '@/lib/applications/time'
 import { apiMessage, colourFor } from '@/lib/jobs/api'
 import {
   useDeleteAttachment,
   useEmailTemplateActions,
   useSendApplicationEmail,
+  useSignatureActions,
   useUploadAttachment,
 } from '@/lib/mutations'
 import {
-  useApplicationAttachments,
   useApplicationInterviews,
   useEmailTemplates,
   useHiringMe,
   useJob,
   usePeople,
+  useSignatures,
   useStages,
 } from '@/lib/queries'
 
@@ -97,12 +101,29 @@ interface EmailDraft extends EmailText {
   scheduleAt?: string
   cc: string[]
   bcc: string[]
+  /** The signature it ends with, cleaned. */
+  signatureHtml?: string
+}
+
+/** A draft as it was when it was deleted, for Undo (Figma's "Draft deleted", 10670:735156). */
+interface KeptDraft {
+  text: EmailText
+  cc: string[]
+  bcc: string[]
+  scheduling: boolean
+  when: string
+  /** The signature picked: none (null), or whichever is the default (undefined). */
+  signature: string | null | undefined
 }
 
 interface ComposerFile {
   id: string
   filename: string
   contentType: string
+  /** The file itself, while this window still has it: what Download saves. */
+  file?: File
+  /** Still on its way, or stopped on the way. */
+  upload?: { progress: number; onRetry?: () => void }
 }
 
 interface ComposerFiles {
@@ -143,8 +164,16 @@ interface ComposerWindowProps {
    * the title, and "Send mail" and Back take the place of Send and Schedule.
    */
   onBack?: () => void
-  onDiscard?: () => void
+  /** The bin. Told what was written, so it can be brought back; null when nothing was. */
+  onDiscard?: (kept: KeptDraft | null) => void
+  /** A deleted draft to go on with. */
+  kept?: KeptDraft
   onToast?: (toast: Omit<JobToastState, 'id'>) => void
+}
+
+/** A deleted email to one candidate: its files are still on the server. */
+interface KeptEmail extends KeptDraft {
+  files: ComposerFile[]
 }
 
 interface EmailComposerProps {
@@ -165,8 +194,9 @@ interface EmailComposerProps {
   /** A subject and body to start from. */
   initial?: { subject: string; body: string }
   onSent: (message: string) => void
-  /** The bin: the draft is thrown away. */
-  onDiscard: () => void
+  /** The bin: the draft is thrown away, unless Undo brings it back as `kept`. */
+  onDiscard: (kept: KeptEmail | null) => void
+  kept?: KeptEmail
   /** Figma's "Template applied · Undo" and "Template saved" (10670:731537, 10670:733050). */
   onToast?: (toast: Omit<JobToastState, 'id'>) => void
 }
@@ -241,11 +271,22 @@ const TEMPLATE_ICONS: Record<string, string> = {
   offer: 'document-check-solid',
 }
 
-/** The sign-off the templates end with, which Signatures adds. */
+/** The sign-off the templates end with, which Signature adds where there are no signatures yet. */
 const SIGN_OFF = 'Best,\n{{sender_name}}\n{{sender_title}}'
 
 function templateIcon(template: EmailTemplate): string {
   return TEMPLATE_ICONS[template.name.trim().toLowerCase()] ?? 'envelope-solid'
+}
+
+/** Saves a file this window still has. */
+function download(file: File): void {
+  const url = URL.createObjectURL(file)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = file.name
+  link.click()
+  // The browser has read it by then; Safari hasn't at once.
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -461,6 +502,7 @@ function ComposerWindow({
   sending = false,
   onBack,
   onDiscard,
+  kept,
   onToast,
 }: ComposerWindowProps): ReactElement {
   const router = useRouter()
@@ -486,20 +528,28 @@ function ComposerWindow({
   const replying = replyTo !== undefined
   const group = recipients.length > 1
   const [ownText, setOwnText] = useState<EmailText>(
-    () => initial ?? { subject: replying ? replySubject(replyTo) : '', body: '' },
+    () => kept?.text ?? initial ?? { subject: replying ? replySubject(replyTo) : '', body: '' },
   )
   const text = value ?? ownText
   const setText = onValueChange ?? setOwnText
   const { subject, body } = text
   const setBody = (next: string): void => setText({ ...text, body: next })
-  const [cc, setCc] = useState<string[]>([])
-  const [bcc, setBcc] = useState<string[]>([])
-  const [scheduling, setScheduling] = useState(false)
-  const [when, setWhen] = useState(() => localInput(new Date(Date.now() + 60 * 60 * 1000)))
+  const [cc, setCc] = useState<string[]>(kept?.cc ?? [])
+  const [bcc, setBcc] = useState<string[]>(kept?.bcc ?? [])
+  const [scheduling, setScheduling] = useState(kept?.scheduling ?? false)
+  const [when, setWhen] = useState(
+    () => kept?.when ?? localInput(new Date(Date.now() + 60 * 60 * 1000)),
+  )
   const [closed, setClosed] = useState(false)
   const [error, setError] = useState('')
   const [menu, setMenu] = useState<ComposerMenu | null>(null)
-  const [dialog, setDialog] = useState<'save' | 'all' | null>(null)
+  const [dialog, setDialog] = useState<'save' | 'all' | 'signatures' | null>(null)
+  // Their signature ends every email they send themselves. The Disqualify
+  // form's goes out with the decision, which can't carry one yet.
+  const signatures = useSignatures()
+  const signatureActions = useSignatureActions()
+  const [picked, setPicked] = useState(kept?.signature)
+  const signature = onSend ? signatureOf(signatures.data, picked) : null
   const [saveError, setSaveError] = useState('')
   const [recent, setRecent] = useState<string[]>(() =>
     typeof window === 'undefined' ? [] : readRecent(),
@@ -528,16 +578,62 @@ function ComposerWindow({
   }
 
   /**
-   * Not in Figma, which draws Signatures with no flow, and there is no
-   * signatures API yet: it ends the message with the sign-off every template
-   * has, your name and job title as variables. Once is enough.
+   * Figma's Signatures dialog. Where the API has no signatures yet (staging),
+   * and in the Disqualify form, it ends the message with the sign-off every
+   * template has, your name and job title as variables. Once is enough.
    */
   function addSignature(): void {
+    if (onSend && signatures.data) {
+      setMenu(null)
+      setDialog('signatures')
+      return
+    }
     if (!body.includes(SIGN_OFF)) {
       const text = body.trimEnd()
       setBody(text ? `${text}\n\n${SIGN_OFF}` : SIGN_OFF)
     }
     editor.current?.focus()
+  }
+
+  /** Figma's "Signature saved · Undo" (10670:735001): a new one also ends this email. */
+  function signatureSaved(saved: Signature, before: Signature | null): void {
+    const pickedBefore = picked
+    setDialog(null)
+    if (!before) setPicked(saved.id)
+    onToast?.({
+      kind: 'done',
+      message: 'Signature saved',
+      onUndo: () => {
+        if (before) {
+          signatureActions.save.mutate(
+            { id: before.id, body: { name: before.name, html: before.html } },
+            { onError: fail },
+          )
+          return
+        }
+        setPicked(pickedBefore)
+        signatureActions.remove.mutate(saved.id, { onError: fail })
+      },
+    })
+  }
+
+  function signatureDeleted(deleted: Signature): void {
+    onToast?.({
+      kind: 'done',
+      message: 'Signature deleted',
+      onUndo: () => signatureActions.restore.mutate(deleted.id, { onError: fail }),
+    })
+  }
+
+  function discard(): void {
+    const start = initial ?? { subject: replying ? replySubject(replyTo) : '', body: '' }
+    const written =
+      subject.trim() !== start.subject.trim() ||
+      body.trim() !== start.body.trim() ||
+      cc.length > 0 ||
+      bcc.length > 0 ||
+      attached.length > 0
+    onDiscard?.(written ? { text, cc, bcc, scheduling, when, signature: picked } : null)
   }
 
   function applyTemplate(template: EmailTemplate): void {
@@ -604,24 +700,37 @@ function ComposerWindow({
     )
   }
 
-  function chooseFile(file: File | undefined): void {
-    if (!file || !files) return
+  function chooseFiles(chosen: ReadonlyArray<File>): void {
+    if (!files) return
     setError('')
-    if (file.size > ATTACHMENT_MAX_BYTES) {
-      setError(`${file.name} is over ${formatFileSize(ATTACHMENT_MAX_BYTES)}.`)
-      return
+    let count = attached.length
+    for (const file of chosen) {
+      if (file.size > ATTACHMENT_MAX_BYTES) {
+        setError(`${file.name} is over ${formatFileSize(ATTACHMENT_MAX_BYTES)}.`)
+      } else if (count >= MAX_ATTACHMENTS_PER_MESSAGE) {
+        setError(`Attach at most ${MAX_ATTACHMENTS_PER_MESSAGE} files to one email.`)
+        return
+      } else {
+        count += 1
+        files.onAdd(file, fail)
+      }
     }
-    if (attached.length >= MAX_ATTACHMENTS_PER_MESSAGE) {
-      setError(`Attach at most ${MAX_ATTACHMENTS_PER_MESSAGE} files to one email.`)
-      return
-    }
-    files.onAdd(file, fail)
   }
 
   function submit(): void {
+    if (attached.some((file) => file.upload?.onRetry)) {
+      setError('Retry or remove the file that didn’t upload.')
+      return
+    }
     setError('')
     onSend?.(
-      { ...text, cc, bcc, scheduleAt: scheduling ? new Date(when).toISOString() : undefined },
+      {
+        ...text,
+        cc,
+        bcc,
+        scheduleAt: scheduling ? new Date(when).toISOString() : undefined,
+        signatureHtml: signature?.html,
+      },
       fail,
     )
   }
@@ -664,7 +773,7 @@ function ComposerWindow({
                 size="sm"
                 aria-label={`Close ${title.toLowerCase()}`}
                 tooltip="Close"
-                onClick={onDiscard}
+                onClick={discard}
                 icon={<DashboardIcon name="x-mark-solid" size={14} />}
               />
             </div>
@@ -778,7 +887,9 @@ function ComposerWindow({
               setMenu({ kind: 'variables', at, below: true, slash: trigger === '/' })
             }
             onVariable={(index, at) => setMenu({ kind: 'fallback', at, index })}
-            className="block min-h-[176px] w-full text-body-s leading-19_5 text-text-primary"
+            // Not in Figma: with a signature under it, the text starts two lines
+            // tall once it has begun, so the signature isn't far below a short one.
+            className={`block w-full text-body-s leading-19_5 text-text-primary ${signature && body ? 'min-h-[39px]' : 'min-h-[176px]'}`}
           />
           {body === '' ? (
             // Figma's empty message: a hint, and the first templates to start from.
@@ -818,21 +929,59 @@ function ComposerWindow({
               ) : null}
             </div>
           ) : null}
+          {signature ? (
+            // Figma 10670:735001: the signature ends the message. Not in Figma:
+            // it can be opened by clicking it, and left out of this email.
+            <div className="group/signature relative mt-[20px] flex items-start gap-[8px]">
+              <SignatureView html={signature.html} className="min-w-0 flex-1" />
+              <IconButton
+                variant="light-w-hover"
+                size="sm"
+                aria-label="Leave out signature"
+                tooltip="Leave out"
+                onClick={() => setPicked(null)}
+                icon={<DashboardIcon name="x-mark-solid" size={14} />}
+                className="shrink-0 pointer-fine:opacity-0 pointer-fine:group-hover/signature:opacity-100 pointer-fine:focus-visible:opacity-100"
+              />
+            </div>
+          ) : null}
+          {attached.length > 0 ? (
+            // Figma 10670:733203 (on its way, 152px) and 10670:733330 (there),
+            // 14px under the text. Not in Figma: ✕ beside Download, so a wrong
+            // file can be taken off again.
+            <ul
+              className="mt-[14px] flex flex-wrap items-center gap-[4px] py-[6px] pr-[16px] pl-[2px]"
+              aria-label="Attachments"
+            >
+              {attached.map((item) => {
+                const { file, upload } = item
+                return (
+                  <li key={item.id} className={upload ? 'w-[152px]' : 'max-w-full'}>
+                    <FileUploadedItem
+                      fileName={item.filename}
+                      fileType={attachmentFormat(item)}
+                      state={upload ? (upload.onRetry ? 'error' : 'loading') : 'completed'}
+                      wrapped={!upload}
+                      progress={upload?.progress}
+                      onRetry={
+                        upload?.onRetry &&
+                        (() => {
+                          setError('')
+                          upload.onRetry?.()
+                        })
+                      }
+                      onDownload={file ? () => download(file) : undefined}
+                      onRemove={() => {
+                        setError('')
+                        files?.onRemove(item.id, fail)
+                      }}
+                    />
+                  </li>
+                )
+              })}
+            </ul>
+          ) : null}
         </div>
-
-        {attached.length > 0 ? (
-          <ul className="flex flex-wrap gap-[4px] px-[10px]" aria-label="Attachments">
-            {attached.map((file) => (
-              <li key={file.id}>
-                <FileUploadedItem
-                  fileName={file.filename}
-                  fileType={attachmentFormat(file)}
-                  onRemove={() => files?.onRemove(file.id, fail)}
-                />
-              </li>
-            ))}
-          </ul>
-        ) : null}
 
         {scheduling ? (
           // Not in Figma: when a scheduled email goes.
@@ -968,7 +1117,6 @@ function ComposerWindow({
                   size="md"
                   aria-label="Attachment"
                   tooltip="Attachment"
-                  disabled={files.uploading}
                   onClick={() => fileInput.current?.click()}
                   icon={<DashboardIcon name="paper-clip-solid" size={14} />}
                 />
@@ -976,8 +1124,8 @@ function ComposerWindow({
               <IconButton
                 variant="tertiary"
                 size="md"
-                aria-label="Signatures"
-                tooltip="Signatures"
+                aria-label="Signature"
+                tooltip="Signature"
                 onClick={addSignature}
                 icon={<DashboardIcon name="pencil-solid" size={14} />}
               />
@@ -992,7 +1140,7 @@ function ComposerWindow({
                     aria-label="Delete draft"
                     tooltip="Delete"
                     disabled={sending}
-                    onClick={onDiscard}
+                    onClick={discard}
                     icon={<DashboardIcon name="trash-solid" size={14} />}
                   />
                 </>
@@ -1074,15 +1222,29 @@ function ComposerWindow({
           onSave={saveTemplate}
           onClose={() => setDialog(null)}
         />
+      ) : dialog === 'signatures' && signatures.data ? (
+        <SignaturesDialog
+          signatures={signatures.data}
+          usedId={signature?.id ?? null}
+          actions={signatureActions}
+          onUse={(id) => {
+            setPicked(id)
+            setDialog(null)
+          }}
+          onSaved={signatureSaved}
+          onDeleted={signatureDeleted}
+          onClose={() => setDialog(null)}
+        />
       ) : null}
 
       <input
         ref={fileInput}
         type="file"
         hidden
+        multiple
         accept={ATTACHMENT_ACCEPT}
         onChange={(event) => {
-          chooseFile(event.target.files?.[0])
+          chooseFiles([...(event.target.files ?? [])])
           event.target.value = ''
         }}
       />
@@ -1097,17 +1259,56 @@ function EmailComposer({
   candidateName,
   withCcAndBcc,
   onSent,
+  onDiscard,
+  kept,
   ...window
 }: EmailComposerProps): ReactElement {
   const shared = useSharedVariables(jobId)
   const people = usePeople()
   const interviews = useApplicationInterviews(jobId, appId)
-  const waiting = useApplicationAttachments(jobId, appId)
   const send = useSendApplicationEmail(jobId, appId)
   const upload = useUploadAttachment(jobId, appId)
   const removeFile = useDeleteAttachment(jobId, appId)
-  const [picked, setPicked] = useState<string[]>([])
-  const attached = (waiting.data ?? []).filter((file) => picked.includes(file.id))
+  const [attached, setAttached] = useState<ComposerFile[]>(kept?.files ?? [])
+  const stops = useRef(new Map<string, AbortController>())
+  const nextFile = useRef(0)
+
+  function uploadFile(id: string, file: File, fail: (cause: unknown) => void): void {
+    const stop = new AbortController()
+    stops.current.set(id, stop)
+    const show = (next: ComposerFile): void =>
+      setAttached((current) => current.map((item) => (item.id === id ? next : item)))
+    const item = { id, filename: file.name, contentType: file.type, file }
+    let progress = 0
+    show({ ...item, upload: { progress } })
+    upload
+      .mutateAsync({
+        file,
+        signal: stop.signal,
+        onUploadProgress: (percent) => {
+          progress = percent
+          show({ ...item, upload: { progress } })
+        },
+      })
+      .then(
+        (saved) => {
+          // Removed as it landed: it isn't wanted on the server either.
+          if (stop.signal.aborted) removeFile.mutate(saved.id)
+          else show({ ...item, ...saved })
+        },
+        (cause: unknown) => {
+          if (stop.signal.aborted) return
+          show({ ...item, upload: { progress, onRetry: () => uploadFile(id, file, fail) } })
+          fail(cause)
+        },
+      )
+      .finally(() => stops.current.delete(id))
+  }
+
+  function discard(draft: KeptDraft | null): void {
+    for (const stop of stops.current.values()) stop.abort()
+    onDiscard(draft && { ...draft, files: attached.filter((file) => !file.upload) })
+  }
 
   // What the variables are filled with (lib/applications/email-variables.ts).
   const interview = nextInterview(interviews.data)
@@ -1133,17 +1334,25 @@ function EmailComposer({
       withCcAndBcc={withCcAndBcc}
       files={{
         attached,
-        uploading: upload.isPending,
-        onAdd: (file, fail) =>
-          upload.mutate(file, {
-            onSuccess: (attachment) => setPicked((current) => [...current, attachment.id]),
-            onError: fail,
-          }),
+        uploading: attached.some((file) => file.upload && !file.upload.onRetry),
+        onAdd: (file, fail) => {
+          nextFile.current += 1
+          const id = `upload-${nextFile.current}`
+          setAttached((current) => [
+            ...current,
+            { id, filename: file.name, contentType: file.type, file, upload: { progress: 0 } },
+          ])
+          uploadFile(id, file, fail)
+        },
         onRemove: (id, fail) => {
-          setPicked((current) => current.filter((item) => item !== id))
-          removeFile.mutate(id, { onError: fail })
+          const item = attached.find((file) => file.id === id)
+          setAttached((current) => current.filter((file) => file.id !== id))
+          if (item?.upload) stops.current.get(id)?.abort()
+          else removeFile.mutate(id, { onError: fail })
         },
       }}
+      kept={kept}
+      onDiscard={discard}
       sending={send.isPending}
       onSend={(draft, fail) =>
         send.mutate(
@@ -1151,6 +1360,7 @@ function EmailComposer({
             ...filledEmail(draft, data),
             attachment_ids: attached.length ? attached.map((file) => file.id) : undefined,
             schedule_at: draft.scheduleAt,
+            signature_html: draft.signatureHtml,
             cc: withCcAndBcc && draft.cc.length ? draft.cc : undefined,
             bcc: withCcAndBcc && draft.bcc.length ? draft.bcc : undefined,
           },
@@ -1179,4 +1389,4 @@ export {
   textBlocked,
   useSharedVariables,
 }
-export type { ComposerSurface, EmailComposerProps, EmailText }
+export type { ComposerSurface, EmailComposerProps, EmailText, KeptDraft, KeptEmail }

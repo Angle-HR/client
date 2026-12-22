@@ -5,7 +5,10 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } 
 
 import { AddStageDialog } from '@/components/applications/add-stage-dialog'
 import { BulkBar } from '@/components/applications/bulk-bar'
-import { BulkEmailComposer } from '@/components/applications/bulk-email-composer'
+import {
+  BulkEmailComposer,
+  type KeptBulkEmail,
+} from '@/components/applications/bulk-email-composer'
 import { findResume, openApplicationFile } from '@/components/applications/candidate-files'
 import { CandidatePanel } from '@/components/applications/candidate-panel'
 import { CandidatesBoard, boardOrder } from '@/components/applications/candidates-board'
@@ -75,6 +78,7 @@ import { nextSelection } from '@/lib/selection'
 import { useSettledValue } from '@/lib/use-settled-value'
 
 import type { SelectGroup } from '@/components/applications/bulk-bar'
+import type { RestoredDraft } from '@/components/applications/candidate-communications'
 import type { PanelTab } from '@/components/applications/candidate-panel'
 import type { DisqualifyDecision } from '@/components/applications/disqualify-dialog'
 import type { Applicant } from '@/lib/applications/api'
@@ -148,6 +152,8 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
   const [openAction, setOpenAction] = useState<'compose' | 'schedule' | 'offer' | undefined>()
   // The ticked candidates being written to, from the selection bar's Email.
   const [emailing, setEmailing] = useState<Applicant[] | null>(null)
+  /** A deleted group email that Undo brought back. */
+  const [keptEmail, setKeptEmail] = useState<KeptBulkEmail | undefined>()
   // Moving to Offer asks whether to send the letter now.
   const [offerTarget, setOfferTarget] = useState<{
     target: CandidateTarget
@@ -266,6 +272,7 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
     (appId: string, panelTab?: PanelTab, action?: 'compose' | 'schedule' | 'offer') => {
       setOpenTab(panelTab)
       setOpenAction(action)
+      setRestoredDraft(null)
       setOpenId(appId)
       setPanelFull(readPanelView().full)
       setPanelOpen(true)
@@ -292,6 +299,13 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
   const [restoredNotes, setRestoredNotes] = useState<{
     appId: string
     drafts: NoteDrafts
+    at: number
+  } | null>(null)
+  // A deleted email whose Undo came after leaving its candidate: it opens them
+  // again with it.
+  const [restoredDraft, setRestoredDraft] = useState<{
+    appId: string
+    draft: RestoredDraft
     at: number
   } | null>(null)
   function leaveNotes(next: () => void): void {
@@ -772,8 +786,15 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
               setPanelFull(full)
               keepPanelView({ full })
             }}
-            key={`${openId}:${openAction ?? ''}:${restoredNotes?.at ?? ''}`}
+            key={`${openId}:${openAction ?? ''}:${restoredNotes?.at ?? ''}:${restoredDraft?.at ?? ''}`}
             initialNotes={restoredNotes?.appId === openId ? restoredNotes.drafts : undefined}
+            initialDraft={restoredDraft?.appId === openId ? restoredDraft.draft : undefined}
+            onRestoreDraft={(draft) =>
+              leaveNotes(() => {
+                openCandidate(openId, 'communications', 'compose')
+                setRestoredDraft({ appId: openId, draft, at: Date.now() })
+              })
+            }
             onNoteDrafts={(drafts) => {
               noteDrafts.current = drafts
             }}
@@ -857,7 +878,22 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
         <BulkEmailComposer
           jobId={jobId}
           recipients={emailing}
-          onDiscard={() => setEmailing(null)}
+          kept={keptEmail}
+          onDiscard={(kept) => {
+            const to = emailing
+            setEmailing(null)
+            setKeptEmail(undefined)
+            if (!kept) return
+            setToast({
+              id: Date.now(),
+              kind: 'done',
+              message: 'Draft deleted',
+              onUndo: () => {
+                setKeptEmail(kept)
+                setEmailing(to)
+              },
+            })
+          }}
           onToast={(next) => setToast({ ...next, id: Date.now() })}
           onPartlySent={(left) => {
             // Only those still waiting for theirs stay ticked.
@@ -868,6 +904,7 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
             const count = emailing.length
             const sent = new Set(emailing.map((row) => row.id))
             setEmailing(null)
+            setKeptEmail(undefined)
             // Anyone ticked while it was being written stays ticked.
             setChecked((current) => new Set([...current].filter((id) => !sent.has(id))))
             const emails = `${count} email${count === 1 ? '' : 's'}`

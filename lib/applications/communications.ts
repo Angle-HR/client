@@ -6,6 +6,7 @@
  */
 
 import { EVENT_TYPES, defaultTitle, toAttendee, toProvider } from './events'
+import { cleanSignature } from './signatures'
 
 import type { ApiEventAttendee, EventAttendeeData, EventType, MeetingProvider } from './events'
 
@@ -38,6 +39,8 @@ interface ApiMessage {
   sent_at?: string
   created_at?: string
   attachments?: ApiAttachment[]
+  /** Not in the API yet (lib/applications/signatures.ts). */
+  signature_html?: string
 }
 
 interface Message {
@@ -52,6 +55,8 @@ interface Message {
   sentAt: string
   createdAt: string
   attachments: Attachment[]
+  /** Cleaned HTML; empty without one. */
+  signatureHtml: string
 }
 
 /** What is sent to write a message: the template is optional, the recipient is never sent. */
@@ -68,6 +73,8 @@ interface MessageBody {
    */
   cc?: string[]
   bcc?: string[]
+  /** Not in the API yet: the signature it ends with (lib/applications/signatures.ts). */
+  signature_html?: string
 }
 
 interface ApiEmailTemplate {
@@ -309,6 +316,7 @@ function toMessage(row: ApiMessage): Message {
     sentAt: row.sent_at ?? '',
     createdAt: row.created_at ?? '',
     attachments: (row.attachments ?? []).map(toAttachment),
+    signatureHtml: row.signature_html ? cleanSignature(row.signature_html) : '',
   }
 }
 

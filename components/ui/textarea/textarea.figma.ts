@@ -55,6 +55,15 @@ const TEXTAREA_TOOLBAR = {
 } as const
 
 /**
+ * The same toolbar in the Signatures dialog (10670:733873): link and picture
+ * take the lists' places. (Figma's 10670:734490 has the numbered list there.)
+ */
+const SIGNATURE_TOOLBAR = {
+  link: { label: 'Link', icon: 'link-solid' },
+  image: { label: 'Picture', icon: 'photo-outline' },
+} as const
+
+/**
  * Figma's ✨ show-sec_actions: one Button (24px, Tertiary, Blue) pinned to the
  * top right, 10px in, swappable through 🔄 Swap-buttons. Hidden by default.
  */
@@ -142,6 +151,7 @@ const TEXT_AREA_FIGMA = {
  */
 
 export {
+  SIGNATURE_TOOLBAR,
   TEXT_AREA_FIGMA,
   TEXTAREA_ACTION,
   TEXTAREA_LAYOUT,

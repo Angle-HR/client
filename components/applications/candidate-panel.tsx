@@ -35,6 +35,7 @@ import { formatDateTime } from '@/lib/dates'
 import { useMailboxActions } from '@/lib/mutations'
 import { useApplication, useMailbox } from '@/lib/queries'
 
+import type { EmailDraft, RestoredDraft } from '@/components/applications/candidate-communications'
 import type { EventTask } from '@/components/applications/events/events-pane'
 import type { JobToastState } from '@/components/jobs/job-toast'
 import type { Applicant } from '@/lib/applications/api'
@@ -99,6 +100,10 @@ interface CandidatePanelProps {
   onDownloadCv: (appId: string) => void
   /** Notes being written when it was last closed, brought back by Undo. */
   initialNotes?: NoteDrafts
+  /** An email deleted here before, brought back by Undo; opens with `initialAction` compose. */
+  initialDraft?: RestoredDraft
+  /** Undo of a deleted email once this panel has gone: opens the candidate again with it. */
+  onRestoreDraft?: (draft: RestoredDraft) => void
   /** Told what is being written, so leaving can ask first. */
   onNoteDrafts?: (drafts: NoteDrafts) => void
   /** The job's title, for an offer's heading. */
@@ -112,7 +117,7 @@ interface CandidatePanelProps {
 /** The write-to-the-candidate dialogs the header buttons and the Communications tab open. */
 type PanelDialog =
   /** Written in the Emails tab, not a dialog (Figma 10670:730604); `replyTo` is a thread's subject. */
-  | { kind: 'compose'; replyTo?: string }
+  | ({ kind: 'compose' } & EmailDraft)
   /** Done in the Events tab (Figma 12289:338106). */
   | { kind: 'schedule'; task: EventTask }
   | { kind: 'offer'; draft?: Offer }
@@ -150,6 +155,8 @@ function CandidatePanel({
   onNotify,
   onToast,
   initialNotes,
+  initialDraft,
+  onRestoreDraft,
   onNoteDrafts,
   active = true,
 }: CandidatePanelProps): ReactElement {
@@ -197,7 +204,7 @@ function CandidatePanel({
     initialAction === 'schedule'
       ? { kind: 'schedule', task: { kind: 'form', mode: 'create' } }
       : initialAction
-        ? { kind: initialAction }
+        ? { kind: initialAction, ...(initialAction === 'compose' ? initialDraft : undefined) }
         : null,
   )
   // Figma 10670:730369: once the name has scrolled away under the action bar,
@@ -247,6 +254,31 @@ function CandidatePanel({
   function compose(replyTo?: string): void {
     selectTab('communications')
     setDialog({ kind: 'compose', replyTo })
+  }
+
+  const here = useRef(true)
+  useEffect(() => {
+    here.current = true
+    return () => {
+      here.current = false
+    }
+  }, [])
+  /** Figma's "Draft deleted · Undo" (10670:735156). Not in Figma: only when something was written. */
+  function draftDeleted(draft: RestoredDraft | null): void {
+    setDialog(null)
+    if (!draft) return
+    toast({
+      kind: 'done',
+      message: 'Draft deleted',
+      onUndo: () => {
+        if (!here.current) return onRestoreDraft?.(draft)
+        selectTab('communications')
+        // Another email may have been started since: that one stays.
+        setDialog((current) =>
+          current?.kind === 'compose' ? current : { kind: 'compose', ...draft },
+        )
+      },
+    })
   }
 
   /** Events are planned in the Communications tab. */
@@ -700,12 +732,10 @@ function CandidatePanel({
                   jobTitle={jobTitle}
                   canAct={canDecide}
                   canOffer={status === 'in_review'}
-                  draft={
-                    dialog?.kind === 'compose' && writerReady ? { replyTo: dialog.replyTo } : null
-                  }
+                  draft={dialog?.kind === 'compose' && writerReady ? dialog : null}
                   withCcAndBcc={Boolean(mailbox.data?.canEmail)}
                   onCompose={compose}
-                  onCloseDraft={() => setDialog(null)}
+                  onCloseDraft={draftDeleted}
                   onSent={(message) => {
                     setDialog(null)
                     onNotify(message)

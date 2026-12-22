@@ -42,6 +42,7 @@ const queryKeys = {
   offerAudit: (jobId: string, appId: string, offerId: string) =>
     ['jobs', 'one', jobId, 'applications', 'one', appId, 'offers', offerId, 'audit'] as const,
   emailTemplates: ['hiring', 'email-templates'] as const,
+  signatures: ['hiring', 'signatures'] as const,
   emailSettings: ['hiring', 'email-settings'] as const,
   mailbox: ['hiring', 'mailbox'] as const,
   bookingLinks: ['hiring', 'booking-links'] as const,

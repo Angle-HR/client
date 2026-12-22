@@ -154,6 +154,7 @@ function BookingMailDialog({
               linkId: link.id,
               message: {
                 ...filledEmail(draft, data),
+                signature_html: draft.signatureHtml,
                 cc: withCcAndBcc && draft.cc.length ? draft.cc : undefined,
                 bcc: withCcAndBcc && draft.bcc.length ? draft.bcc : undefined,
               },

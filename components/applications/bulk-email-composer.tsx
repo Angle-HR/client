@@ -11,13 +11,21 @@ import {
 } from '@/components/applications/email-composer'
 import { useSendBulkEmail } from '@/lib/mutations'
 
+import type { KeptDraft } from '@/components/applications/email-composer'
 import type { JobToastState } from '@/components/jobs/job-toast'
 import type { Applicant } from '@/lib/applications/api'
+
+/** A deleted group email, with the files picked for it. */
+interface KeptBulkEmail extends KeptDraft {
+  files: ReadonlyArray<{ id: string; file: File }>
+}
 
 interface BulkEmailComposerProps {
   jobId: string
   recipients: ReadonlyArray<Applicant>
-  onDiscard: () => void
+  /** The bin. Told what was written, so Undo can bring it back as `kept`. */
+  onDiscard: (kept: KeptBulkEmail | null) => void
+  kept?: KeptBulkEmail
   /** Every email went, or will at the time picked. */
   onSent: (scheduled: boolean) => void
   /** Some didn't go: only these are left to send to. */
@@ -41,6 +49,7 @@ function BulkEmailComposer({
   jobId,
   recipients,
   onDiscard,
+  kept,
   onSent,
   onPartlySent,
   onToast,
@@ -49,8 +58,8 @@ function BulkEmailComposer({
   const shared = useSharedVariables(jobId)
   const send = useSendBulkEmail(jobId)
   // Kept here until it's sent: a file is uploaded to each candidate's application.
-  const [files, setFiles] = useState<ReadonlyArray<{ id: string; file: File }>>([])
-  const nextFile = useRef(0)
+  const [files, setFiles] = useState<ReadonlyArray<{ id: string; file: File }>>(kept?.files ?? [])
+  const nextFile = useRef(Math.max(0, ...files.map(({ id }) => Number(id))))
 
   // It opens away from the button that opened it, so focus goes along.
   useEffect(() => {
@@ -79,6 +88,7 @@ function BulkEmailComposer({
             id,
             filename: file.name,
             contentType: file.type,
+            file,
           })),
           uploading: false,
           onAdd: (file) => {
@@ -89,14 +99,19 @@ function BulkEmailComposer({
           onRemove: (id) => setFiles((current) => current.filter((item) => item.id !== id)),
         }}
         sending={send.isPending}
-        onDiscard={onDiscard}
+        kept={kept}
+        onDiscard={(draft) => onDiscard(draft && { ...draft, files })}
         onToast={onToast}
         onSend={(draft, fail) =>
           send.mutate(
             {
               emails: recipients.map((row) => ({
                 appId: row.id,
-                body: { ...filledEmail(draft, dataFor(row)), schedule_at: draft.scheduleAt },
+                body: {
+                  ...filledEmail(draft, dataFor(row)),
+                  schedule_at: draft.scheduleAt,
+                  signature_html: draft.signatureHtml,
+                },
               })),
               files: files.map(({ file }) => file),
             },
@@ -120,4 +135,4 @@ function BulkEmailComposer({
 }
 
 export { BulkEmailComposer }
-export type { BulkEmailComposerProps }
+export type { BulkEmailComposerProps, KeptBulkEmail }

@@ -229,6 +229,11 @@ function useEmailTemplates() {
   return useQuery({ queryKey: queryKeys.emailTemplates, queryFn: requests.getEmailTemplates })
 }
 
+/** The person's email signatures; null where the API has none yet (lib/applications/signatures.ts). */
+function useSignatures() {
+  return useQuery({ queryKey: queryKeys.signatures, queryFn: requests.getSignatures, retry: false })
+}
+
 function useEmailSettings() {
   return useQuery({ queryKey: queryKeys.emailSettings, queryFn: requests.getEmailSettings })
 }
@@ -454,6 +459,7 @@ export {
   useApplicationOffers,
   useOfferAudit,
   useEmailTemplates,
+  useSignatures,
   useEmailSettings,
   useMailbox,
   useSentLinks,

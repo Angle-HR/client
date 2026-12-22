@@ -144,6 +144,10 @@ const ENDPOINTS = {
     tag: (id: string) => `/hiring/tags/${seg(id)}`,
     disqualificationReasons: () => '/hiring/disqualification-reasons',
     emailTemplates: () => '/hiring/email-templates',
+    /** Not in the API yet: the person's email signatures (mock only). */
+    signatures: () => '/hiring/signatures',
+    signature: (id: string) => `/hiring/signatures/${seg(id)}`,
+    signatureRestore: (id: string) => `/hiring/signatures/${seg(id)}/restore`,
     emailTemplate: (id: string) => `/hiring/email-templates/${seg(id)}`,
     emailSettings: () => '/hiring/email-settings',
     /** Not in the API yet: only the local mock API answers it (lib/applications/mailbox.ts). */

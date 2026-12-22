@@ -2,8 +2,9 @@
 
 import { useEffect, useState, type ReactElement, type ReactNode } from 'react'
 
-import { EmailComposer } from '@/components/applications/email-composer'
+import { EmailComposer, type KeptEmail } from '@/components/applications/email-composer'
 import { EventsPane, type EventTask } from '@/components/applications/events/events-pane'
+import { SignatureView } from '@/components/applications/signatures/signature-view'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 import { PersonAvatar } from '@/components/jobs/person-avatar'
 import { Button, Divider, IconButton, SidebarItem, TextButton, TextInput } from '@/components/ui'
@@ -48,7 +49,12 @@ const SUB_TABS: ReadonlyArray<{ key: CommsTab; label: string }> = [
 interface EmailDraft {
   /** The subject of the thread being answered. */
   replyTo?: string
+  /** A deleted email Undo brought back, and whether it was popped out. */
+  kept?: KeptEmail
+  poppedOut?: boolean
 }
+
+type RestoredDraft = Required<Pick<EmailDraft, 'kept'>> & EmailDraft
 
 interface CandidateCommunicationsProps {
   jobId: string
@@ -67,7 +73,8 @@ interface CandidateCommunicationsProps {
   withCcAndBcc: boolean
   /** Asks to write: a new email, or a reply to the thread with this subject. */
   onCompose: (replyTo?: string) => void
-  onCloseDraft: () => void
+  /** The bin. Told what was deleted, for Undo; null when nothing was written. */
+  onCloseDraft: (deleted: RestoredDraft | null) => void
   onSent: (message: string) => void
   /** What is being done in the Events tab, once the panel has checked the calendar. */
   task: EventTask | null
@@ -295,6 +302,10 @@ function EmailItem({
             {message.error ? (
               <p className="w-full px-[2px] text-body-xs text-text-error">{message.error}</p>
             ) : null}
+            {message.signatureHtml ? (
+              // Figma 10670:735001. Not in the API yet (lib/applications/signatures.ts).
+              <SignatureView html={message.signatureHtml} className="w-full px-[2px]" />
+            ) : null}
             {message.attachments.length > 0 ? (
               // Not in the API yet: downloading a sent file (Figma has a download button).
               <ul
@@ -303,7 +314,13 @@ function EmailItem({
               >
                 {message.attachments.map((file) => (
                   <li key={file.id} title={formatFileSize(file.sizeBytes)}>
-                    <FileUploadedItem fileName={file.filename} fileType={attachmentFormat(file)} />
+                    <FileUploadedItem
+                      fileName={file.filename}
+                      fileType={attachmentFormat(file)}
+                      state="completed"
+                      wrapped
+                      removable={false}
+                    />
                   </li>
                 ))}
               </ul>
@@ -394,7 +411,16 @@ function EmailsPane({
   const cancel = useCancelApplicationEmail(jobId, appId)
   const [query, setQuery] = useState('')
   const [selectedKey, setSelectedKey] = useState<string | null>(null)
-  const [poppedOut, setPoppedOut] = useState(false)
+  const [poppedOut, setPoppedOut] = useState(draft?.poppedOut ?? false)
+  // Undo of a deleted draft: it opens where it was, a reply in its thread.
+  const [seenKept, setSeenKept] = useState<KeptEmail | undefined>()
+  if (draft?.kept !== seenKept) {
+    setSeenKept(draft?.kept)
+    if (draft?.kept) {
+      setPoppedOut(draft.poppedOut ?? false)
+      setSelectedKey(null)
+    }
+  }
   const [isOpen, setOpen] = useOpenEmails()
 
   if (failed) return <Failed what="the emails" />
@@ -433,7 +459,11 @@ function EmailsPane({
           thread.messages.some((message) => message.body.toLowerCase().includes(needle)),
       )
     : threads
-  const selected = threads.find((thread) => thread.key === selectedKey) ?? threads[0]
+  const selected =
+    threads.find((thread) => thread.key === selectedKey) ??
+    // Brought back in a panel opened again: the thread it answers.
+    threads.find((thread) => draft?.kept && thread.subject === draft.replyTo) ??
+    threads[0]
   const docked = writingNew && !poppedOut
 
   function composer(surface: 'plain' | 'card', replyTo?: string): ReactNode {
@@ -452,9 +482,10 @@ function EmailsPane({
           setPoppedOut(false)
           onSent(message)
         }}
-        onDiscard={() => {
+        kept={draft?.kept}
+        onDiscard={(kept) => {
           setPoppedOut(false)
-          onCloseDraft()
+          onCloseDraft(kept && { kept, replyTo, poppedOut })
         }}
         onToast={onToast}
       />
@@ -747,4 +778,4 @@ function OffersPane({
 }
 
 export { CandidateCommunications }
-export type { CandidateCommunicationsProps, CommsTab }
+export type { CandidateCommunicationsProps, CommsTab, EmailDraft, RestoredDraft }

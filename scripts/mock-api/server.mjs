@@ -42,6 +42,9 @@ const db = structuredClone({
   applicantSettings: seed.applicantSettings,
   emailTemplates: seed.emailTemplates,
   emailSettings: seed.emailSettings,
+  /** Not in the API yet: the person's email signatures. Empty until they make one. */
+  signatures: [],
+  deletedSignatures: [],
   mailbox: seed.mailbox,
   /** Not in the API yet: the person's booking links and hours. Empty until they make one. */
   bookingLinks: seed.bookingLinks,
@@ -188,6 +191,33 @@ const routes = [
     ({ id }) => {
       db.emailTemplates = db.emailTemplates.filter((t) => t.id !== id)
       return ok({})
+    },
+  ],
+  // Not in the API yet: the person's own email signatures.
+  ['GET', '/hiring/signatures', () => ok(db.signatures)],
+  ['POST', '/hiring/signatures', (_p, _q, body) => saveSignature(null, body)],
+  ['PATCH', '/hiring/signatures/:id', ({ id }, _q, body) => saveSignature(id, body)],
+  [
+    'DELETE',
+    '/hiring/signatures/:id',
+    ({ id }) => {
+      const at = db.signatures.findIndex((s) => s.id === id)
+      if (at < 0) return fail(404, 'NOT_FOUND', 'signature not found')
+      db.deletedSignatures.push({ at, signature: db.signatures.splice(at, 1)[0] })
+      return ok({})
+    },
+  ],
+  [
+    'POST',
+    '/hiring/signatures/:id/restore',
+    ({ id }) => {
+      const found = db.deletedSignatures.find((d) => d.signature.id === id)
+      if (!found) return fail(404, 'NOT_FOUND', 'signature not found')
+      db.deletedSignatures = db.deletedSignatures.filter((d) => d !== found)
+      // Another may have been made the default since.
+      if (db.signatures.some((s) => s.is_default)) found.signature.is_default = false
+      db.signatures.splice(found.at, 0, found.signature)
+      return ok(found.signature)
     },
   ],
   ['GET', '/hiring/email-settings', () => ok(db.emailSettings)],
@@ -629,6 +659,36 @@ function candidateRoutes() {
       }),
     ],
     ['GET', '/jobs/:id/applications/:appId/emails', withExtras((x) => ok(x.emails))],
+    // Files uploaded for an email that hasn't gone yet.
+    [
+      'GET',
+      '/jobs/:id/applications/:appId/email-attachments',
+      withExtras((x) => ok(x.mailFiles ?? [])),
+    ],
+    [
+      'POST',
+      '/jobs/:id/applications/:appId/email-attachments',
+      withExtras((x, app, _p, body) => {
+        const file = body.form?.get('file')
+        if (!file) return fail(422, 'VALIDATION_FAILED', 'no file')
+        const saved = {
+          id: `${app.id}-mailfile-${randomUUID().slice(0, 8)}`,
+          filename: file.name,
+          content_type: file.type,
+          size: file.size,
+        }
+        x.mailFiles = [...(x.mailFiles ?? []), saved]
+        return ok(saved)
+      }),
+    ],
+    [
+      'DELETE',
+      '/jobs/:id/applications/:appId/email-attachments/:fileId',
+      withExtras((x, _app, { fileId }) => {
+        x.mailFiles = (x.mailFiles ?? []).filter((f) => f.id !== fileId)
+        return ok({})
+      }),
+    ],
     [
       'POST',
       '/jobs/:id/applications/:appId/emails',
@@ -644,8 +704,13 @@ function candidateRoutes() {
           scheduled_at: body.schedule_at ?? '',
           sent_at: body.schedule_at ? '' : now(),
           created_at: now(),
-          attachments: [],
+          attachments: (body.attachment_ids ?? [])
+            .map((id) => x.mailFiles?.find((f) => f.id === id))
+            .filter(Boolean),
+          // Not in the API yet.
+          signature_html: String(body.signature_html ?? ''),
         }
+        x.mailFiles = (x.mailFiles ?? []).filter((f) => !message.attachments.includes(f))
         x.emails.unshift(message)
         logEvent(x, 'message_queued')
         return ok(message)
@@ -1086,6 +1151,23 @@ function membersOf(id) {
       })
   }
   return db.members[id]
+}
+
+/** One signature at most is the default; the first one made is it. */
+function saveSignature(id, body) {
+  const found = db.signatures.find((s) => s.id === id)
+  if (id && !found) return fail(404, 'NOT_FOUND', 'signature not found')
+  const name = String(body.name ?? found?.name ?? '').trim()
+  if (!name) return fail(422, 'VALIDATION_FAILED', 'name is required')
+  if (name.length > 50) return fail(422, 'VALIDATION_FAILED', 'name is over 50 characters')
+  const isDefault = body.is_default ?? found?.is_default ?? db.signatures.length === 0
+  const fields = { name, html: String(body.html ?? found?.html ?? ''), is_default: isDefault }
+  if (isDefault) for (const other of db.signatures) other.is_default = false
+  if (found) return ok(Object.assign(found, fields))
+  const signature = { id: `sig-${randomUUID().slice(0, 8)}`, ...fields }
+  const after = db.signatures.findIndex((s) => s.id === body.after)
+  db.signatures.splice(after + 1, 0, signature)
+  return ok(signature)
 }
 
 function saveEmailTemplate(id, body) {

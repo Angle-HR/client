@@ -16,6 +16,7 @@ import { toMailbox } from './applications/mailbox'
 import { toPublicOffer } from './applications/offers'
 import { toActivity, toNote, toReason, toStage, toTag } from './applications/pipeline'
 import { toParsedResume } from './applications/resume'
+import { toSignature } from './applications/signatures'
 import { toApplicationBody, toCareersJobPage, toUploadBody } from './careers/api'
 import { ENDPOINTS } from './endpoints'
 import { countsByStatus, jobListParams, toJob, toManager, toTemplate } from './jobs/api'
@@ -75,6 +76,7 @@ import type {
   Tag,
 } from './applications/pipeline'
 import type { ApiParsedResume, ParsedResume } from './applications/resume'
+import type { ApiSignature, Signature, SignatureBody } from './applications/signatures'
 import type { ApiApplicationReceipt, ApiPublicJobData, ApiUploadTarget } from './careers/api-types'
 import type { ApplicationAnswers } from './careers/application'
 import type { CareersJob, CareersJobPage, CareersPage } from './careers/types'
@@ -534,6 +536,7 @@ const requests = {
     jobId: string,
     appId: string,
     file: File,
+    options: { onUploadProgress?: (percent: number) => void; signal?: AbortSignal } = {},
   ): Promise<Attachment> => {
     const form = new FormData()
     form.append('file', file)
@@ -541,6 +544,7 @@ const requests = {
       ENDPOINTS.jobs.applicationAttachments(jobId, appId),
       // Sent as a form: the browser writes its type, with the boundary.
       form,
+      options,
     )
     return toAttachment(data.data)
   },
@@ -569,6 +573,37 @@ const requests = {
 
   deleteEmailTemplate: async (id: string): Promise<void> => {
     await apiClient.delete(ENDPOINTS.hiring.emailTemplate(id))
+  },
+
+  /**
+   * Not in the API yet, down to restoreSignature: the person's own email
+   * signatures. Null where the API has none (staging answers 404).
+   */
+  getSignatures: async (): Promise<Signature[] | null> => {
+    try {
+      const { data } = await apiClient.get<ApiResponse<ApiSignature[]>>(
+        ENDPOINTS.hiring.signatures(),
+      )
+      return (data.data ?? []).map(toSignature)
+    } catch (error) {
+      if (apiStatus(error) === 404) return null
+      throw error
+    }
+  },
+
+  saveSignature: async (id: string | null, body: SignatureBody): Promise<Signature> => {
+    const { data } = id
+      ? await apiClient.patch<ApiResponse<ApiSignature>>(ENDPOINTS.hiring.signature(id), body)
+      : await apiClient.post<ApiResponse<ApiSignature>>(ENDPOINTS.hiring.signatures(), body)
+    return toSignature(data.data)
+  },
+
+  deleteSignature: async (id: string): Promise<void> => {
+    await apiClient.delete(ENDPOINTS.hiring.signature(id))
+  },
+
+  restoreSignature: async (id: string): Promise<void> => {
+    await apiClient.post(ENDPOINTS.hiring.signatureRestore(id), {})
   },
 
   getEmailSettings: async (): Promise<{ replyTo: string }> => {

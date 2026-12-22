@@ -21,6 +21,7 @@ import type { MailboxProvider } from './applications/mailbox'
 import type { PublicOffer } from './applications/offers'
 import type { ApplicantPages, ListFilters } from './applications/optimistic'
 import type { NoteBody, Tag } from './applications/pipeline'
+import type { SignatureBody } from './applications/signatures'
 import type { ApplicationAnswers } from './careers/application'
 import type { CareersJob } from './careers/types'
 import type { ApiRulesBody } from './compliance/api-types'
@@ -168,7 +169,14 @@ function useCancelApplicationEmail(jobId: string, appId: string) {
 function useUploadAttachment(jobId: string, appId: string) {
   const refresh = useApplicationRefresh(jobId)
   return useMutation({
-    mutationFn: (file: File) => requests.uploadApplicationAttachment(jobId, appId, file),
+    mutationFn: ({
+      file,
+      ...options
+    }: {
+      file: File
+      onUploadProgress?: (percent: number) => void
+      signal?: AbortSignal
+    }) => requests.uploadApplicationAttachment(jobId, appId, file, options),
     onSuccess: refresh,
   })
 }
@@ -304,6 +312,26 @@ function useEmailTemplateActions() {
     onSuccess: refresh,
   })
   return { save, remove }
+}
+
+/** The person's own signatures: save (new or existing), delete, and Undo of a delete. */
+function useSignatureActions() {
+  const queryClient = useQueryClient()
+  const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.signatures })
+  const save = useMutation({
+    mutationFn: ({ id, body }: { id: string | null; body: SignatureBody }) =>
+      requests.saveSignature(id, body),
+    onSuccess: refresh,
+  })
+  const remove = useMutation({
+    mutationFn: (id: string) => requests.deleteSignature(id),
+    onSuccess: refresh,
+  })
+  const restore = useMutation({
+    mutationFn: (id: string) => requests.restoreSignature(id),
+    onSuccess: refresh,
+  })
+  return { save, remove, restore }
 }
 
 function useOfferTemplateActions() {
@@ -1004,6 +1032,7 @@ export {
   useBookingActions,
   useOfferActions,
   useEmailTemplateActions,
+  useSignatureActions,
   useOfferTemplateActions,
   useSetEmailSettings,
   useMailboxActions,

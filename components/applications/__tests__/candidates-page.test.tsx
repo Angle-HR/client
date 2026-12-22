@@ -184,6 +184,8 @@ beforeEach(() => {
     if (url.endsWith('/parsed-resume') && !parsedResume) {
       return json({ error: { code: 'NOT_FOUND' } }, 404)
     }
+    // Not in the API yet, so staging has none.
+    if (url === '/hiring/signatures') return json({ error: { code: 'NOT_FOUND' } }, 404)
     if (url === '/hiring/mailbox') {
       if (request.method === 'get') {
         return mailbox ? json({ data: mailbox }) : json({ error: { code: 'NOT_FOUND' } }, 404)
@@ -1162,7 +1164,7 @@ describe('the Emails tab (Figma 10670:730604)', () => {
     )
   })
 
-  it("has Figma's header buttons, subject placeholder and Signatures (12807:184134)", async () => {
+  it("has Figma's header buttons, subject placeholder and Signature (12807:184134)", async () => {
     renderPage()
     const panel = await openEmails()
     fireEvent.click(await within(panel).findByRole('button', { name: 'Send email' }))
@@ -1176,8 +1178,8 @@ describe('the Emails tab (Figma 10670:730604)', () => {
     expect(within(composer).queryByText('Subject:')).toBeNull()
     fireEvent.change(subject, { target: { value: 'Hello' } })
     expect(within(composer).getByText('Subject:')).toBeInTheDocument()
-    // Signatures adds the templates' sign-off, once.
-    const signatures = within(composer).getByRole('button', { name: 'Signatures' })
+    // With no signatures in the API (staging), it adds the templates' sign-off, once.
+    const signatures = within(composer).getByRole('button', { name: 'Signature' })
     expect(signatures).toBeEnabled()
     fireEvent.click(signatures)
     fireEvent.click(signatures)
