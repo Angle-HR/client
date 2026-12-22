@@ -9,6 +9,8 @@ import DashboardLayout from '@/app/dashboard/layout'
 import DashboardPage from '@/app/dashboard/page'
 import { TemplatesPanel } from '@/components/jobs/templates/templates-panel'
 import { fakeFetch, json } from '@/lib/__tests__/fake-fetch'
+import { sessionLeft } from '@/lib/session'
+import { SessionWatcher } from '@/providers/session'
 
 import type { FakeRequest } from '@/lib/__tests__/fake-fetch'
 import type { ReactNode } from 'react'
@@ -58,6 +60,7 @@ beforeEach(() => {
   waiting = []
   unauthorized = false
   replace.mockReset()
+  window.history.replaceState(null, '', '/dashboard/jobs')
   calls = fakeFetch(async ({ url }) => {
     if (hold.has(url)) await new Promise<void>((go) => waiting.push(go))
     if (unauthorized && url === '/auth/me') return json({ error: { message: 'Signed out' } }, 401)
@@ -66,6 +69,8 @@ beforeEach(() => {
 })
 afterEach(() => {
   cleanup()
+  // The router is faked, so a test that signs out never reaches sign-in, which ends it.
+  sessionLeft()
   vi.unstubAllGlobals()
 })
 
@@ -73,6 +78,7 @@ function renderInShell(page: ReactNode) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={client}>
+      <SessionWatcher />
       <DashboardLayout>{page}</DashboardLayout>
     </QueryClientProvider>,
   )

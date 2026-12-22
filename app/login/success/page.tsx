@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { clearLoginEmail } from '@/components/auth/flow-storage'
 import { LoginShell } from '@/components/auth/login-shell'
 import { StepLoginSuccess } from '@/components/auth/steps/step-login-success'
+import { takeReturnPath } from '@/lib/session'
 
 function LoginSuccessPage() {
   const router = useRouter()
@@ -14,7 +15,7 @@ function LoginSuccessPage() {
       <StepLoginSuccess
         onDone={() => {
           clearLoginEmail()
-          router.push('/dashboard')
+          router.push(takeReturnPath())
         }}
       />
     </LoginShell>

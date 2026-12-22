@@ -5,7 +5,7 @@ import { useForm } from 'react-hook-form'
 
 import { ArrowRightIcon } from '@/components/auth/icons'
 import { loginEmailSchema } from '@/components/auth/schemas'
-import { FlowButton, TextArrow, TextButton, TextInput } from '@/components/ui'
+import { BannerSmall, FlowButton, TextArrow, TextButton, TextInput } from '@/components/ui'
 
 import type * as z from 'zod/mini'
 
@@ -13,10 +13,12 @@ type LoginEmailValues = z.infer<typeof loginEmailSchema>
 
 interface StepLoginEmailProps {
   defaultEmail?: string
+  /** They were sent here because their session ended. */
+  expired?: boolean
   onContinue: (values: LoginEmailValues) => void
 }
 
-function StepLoginEmail({ defaultEmail = '', onContinue }: StepLoginEmailProps) {
+function StepLoginEmail({ defaultEmail = '', expired = false, onContinue }: StepLoginEmailProps) {
   const {
     register,
     handleSubmit,
@@ -36,6 +38,13 @@ function StepLoginEmail({ defaultEmail = '', onContinue }: StepLoginEmailProps) 
           Open-Source HR solution for Startups and Small Businesses
         </p>
       </header>
+
+      {/* Not in Figma. */}
+      {expired ? (
+        <BannerSmall state="info" showCloseButton={false}>
+          Your session ended. Sign in again.
+        </BannerSmall>
+      ) : null}
 
       <form onSubmit={handleSubmit(onContinue)} className="flex w-full flex-col gap-[24px]">
         <TextInput
