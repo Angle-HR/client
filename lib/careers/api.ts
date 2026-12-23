@@ -1,6 +1,7 @@
 import { formFromApi, isChoiceType } from '../jobs/application-form'
 import { toCountryCode } from '../markets'
 
+import { isoDate, linkUrl } from './application'
 import { toE164 } from './phone'
 
 import type {
@@ -129,6 +130,9 @@ function answerToApi(
   if (typeof value === 'number') return value
   // The server wants E.164 ("+447700900123"); people type national numbers, spaces, dashes and brackets.
   if (question.type === 'phone_number' && typeof value === 'string') return toE164(value, country)
+  if (question.type === 'number' && typeof value === 'string') return Number(value)
+  if (question.type === 'link' && typeof value === 'string') return linkUrl(value)
+  if (question.type === 'date' && typeof value === 'string') return isoDate(value) ?? value
   if (!isChoiceType(question.type)) return value
   // The form holds the option labels the candidate saw; the API wants the option ids.
   const idOf = (label: string): string =>

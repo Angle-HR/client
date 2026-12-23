@@ -76,7 +76,7 @@ beforeEach(() => {
           revision: 1,
         },
       })
-    if (/departments|templates|people|timezones|skills/.test(url)) return json({ data: [] })
+    if (/departments|templates|people|timezones|skills|members/.test(url)) return json({ data: [] })
     return json({ data: {} })
   })
 })

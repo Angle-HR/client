@@ -1,26 +1,19 @@
 'use client'
 
-import { useState, type ReactElement } from 'react'
+import { useId, useState, type ReactElement } from 'react'
 
-import {
-  CandidateApplicationForm,
-  PoweredBy,
-} from '@/components/careers/candidate-application-form'
+import { CandidateApplicationForm } from '@/components/careers/candidate-application-form'
+import { CompanyMark } from '@/components/careers/company-mark'
+import { JobTabs, type JobTab } from '@/components/careers/job-tabs'
+import { PoweredBy } from '@/components/careers/powered-by'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 import { PublicQuery } from '@/components/public-query'
 import { SafeHtml } from '@/components/safe-html'
-import { Avatar, Button, Tabs, Tag, getInitials } from '@/components/ui'
+import { FlowButton, Tag, TextButton } from '@/components/ui'
 import { JOB_MISSING, NOT_TAKING_APPLICATIONS, takesApplications } from '@/lib/careers/application'
 import { usePublicJob } from '@/lib/queries'
 
 import type { CareersCompany, CareersJob } from '@/lib/careers/types'
-
-type JobTab = 'description' | 'application'
-
-const JOB_TABS: ReadonlyArray<{ key: JobTab; label: string }> = [
-  { key: 'description', label: 'Job description' },
-  { key: 'application', label: 'Application form' },
-]
 
 interface PublicJobPageProps {
   /** The company's careers page; empty when the job was reached by its share link alone. */
@@ -31,7 +24,10 @@ interface PublicJobPageProps {
 /**
  * One public job: the company, the job's meta and its tabs. "Apply for the
  * role" opens the application form tab. Figma: 9346:561642 (job description),
- * 9346:561694 (application form tab).
+ * 9346:561694 (application form tab), 9346:561739 (application received).
+ *
+ * Figma narrows the details from 250 to 232px and moves the tabs 8px out on the
+ * form's tab. Both keep the description's sizes here, so nothing jumps between tabs.
  */
 function PublicJobPage({ slug, jobId }: PublicJobPageProps): ReactElement {
   const query = usePublicJob(slug, jobId)
@@ -58,9 +54,20 @@ interface JobPageViewProps {
   preview?: boolean
 }
 
+/**
+ * Sections 44px apart, and each one's heading and text 24px apart, measured
+ * between the capitals and the baselines as Figma's trimmed text is.
+ */
+const DESCRIPTION =
+  'flex flex-col gap-[44px] text-[14px] leading-[26.5px] tracking-[0.2px] text-text-primary [overflow-wrap:anywhere] ' +
+  '[&_section]:flex [&_section]:flex-col [&_section]:gap-[24px] [&_section>*]:text-trim-cap-lines ' +
+  '[&_:is(h1,h2,h3,h4)]:font-semibold [&_strong]:font-semibold ' +
+  '[&_ol]:list-decimal [&_ol]:ps-[21px] [&_ul]:list-disc [&_ul]:ps-[21px]'
+
 /** The public job page itself, drawn from data already loaded. */
 function JobPageView({ slug, company, job, preview = false }: JobPageViewProps): ReactElement {
   const [tab, setTab] = useState<JobTab>('description')
+  const tabsId = useId()
   const open = takesApplications(job)
   // Not in Figma, which only draws open jobs.
   const closed = <p className="text-[14px] text-text-secondary">{NOT_TAKING_APPLICATIONS}</p>
@@ -78,100 +85,110 @@ function JobPageView({ slug, company, job, preview = false }: JobPageViewProps):
   ].filter((row): row is { label: string; value: string } => Boolean(row.value))
 
   return (
-    <div className="mx-auto flex w-full max-w-[800px] flex-col gap-[64px] px-[16px] pt-[18px] pb-[48px]">
-      <header className="flex items-center gap-[4px] py-[12px]">
-        <Avatar
-          type="initials"
-          text={getInitials(company.name)}
-          size={20}
-          src={company.logo}
-          alt={company.name}
-        />
-        <span className="text-[15.9px] leading-[24px] font-semibold text-text-primary">
-          {company.name}
-        </span>
-      </header>
+    <div className="mx-auto flex min-h-dvh w-full max-w-[832px] flex-col px-[16px] pt-[17.5px] pb-[53px]">
+      <div className="flex flex-col gap-[64px]">
+        <header className="flex items-center gap-[4px] py-[12px]">
+          <CompanyMark name={company.name} logo={company.logo} size={20} />
+          <span className="min-w-0 text-[15.9px] leading-[24px] font-semibold text-trim-cap-lines [overflow-wrap:anywhere] text-text-primary">
+            {company.name}
+          </span>
+        </header>
 
-      <div className="flex flex-col gap-[44px]">
-        <div className="flex flex-col gap-[28px]">
-          {preview ? (
-            <Tag label="Preview" color="yellow" size="lg" className="w-fit" />
-          ) : slug ? (
-            <a
-              href={`/company/${slug}`}
-              className="inline-flex w-fit items-center gap-[2px] px-[6px] py-[6px] text-[12px] leading-[19.2px] text-text-secondary"
-            >
-              {/* The design's icon/arrow-left variant is unverified; the outline arrow is used. */}
-              <DashboardIcon name="arrow-left-outline" size={10} />
-              View all Jobs
-            </a>
-          ) : null}
-          <h1 className="px-[8px] text-[25.3px] leading-[39.7px] font-medium text-text-primary">
-            {job.title}
-          </h1>
-        </div>
+        <div className="flex flex-col gap-[44px]">
+          <div className="flex flex-col items-start gap-[28px] py-[12px]">
+            {preview ? (
+              <Tag label="Preview" color="yellow" size="lg" />
+            ) : slug ? (
+              <TextButton
+                href={`/company/${slug}`}
+                size="sm"
+                underline="never"
+                wrapped
+                iconLeft={<DashboardIcon name="arrow-left-solid" size={10} />}
+              >
+                View all Jobs
+              </TextButton>
+            ) : null}
+            <h1 className="max-w-full px-[8px] text-[25.3px] leading-[39.7px] font-medium text-trim-cap-lines [overflow-wrap:anywhere] text-text-primary">
+              {job.title}
+            </h1>
+          </div>
 
-        <div className="flex flex-col gap-[64px] md:flex-row">
-          <aside className="flex flex-col md:w-[250px] md:shrink-0">
-            <dl className="flex flex-col">
-              {meta.map((row) => (
-                <div
-                  key={row.label}
-                  className="flex flex-col gap-[16px] border-b border-border-transparent-light px-[8px] py-[12px]"
-                >
-                  <dt className="text-[12px] leading-[19.2px] font-medium text-text-tertiary">
-                    {row.label}
-                  </dt>
-                  <dd className="text-[13.8px] leading-[21px] font-semibold text-text-secondary">
-                    {row.value}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-            {/* Only the description tab offers it (9346:561642); the form tabs do not draw it. */}
-            <div hidden={tab !== 'description'} className="px-[8px] py-[24px]">
-              {open ? (
-                <Button
-                  type="button"
-                  variant="primary"
-                  accent="blue"
-                  size="md"
-                  className="w-full"
-                  onClick={() => setTab('application')}
-                >
-                  Apply for the role
-                </Button>
-              ) : (
-                closed
-              )}
-            </div>
-          </aside>
+          <div className="flex flex-col gap-[32px] md:flex-row md:gap-[64px]">
+            <aside className="flex flex-col gap-[18px] px-[8px] py-[12px] md:w-[250px] md:shrink-0">
+              <dl className="flex flex-col gap-[18px]">
+                {meta.map((row) => (
+                  <div
+                    key={row.label}
+                    className="flex flex-col gap-[16px] py-[12px] shadow-[inset_0_-0.5px_0_0_var(--color-border-transparent-light)]"
+                  >
+                    <dt className="text-[12px] font-medium text-trim-cap text-text-tertiary">
+                      {row.label}
+                    </dt>
+                    <dd className="text-[13.8px] leading-[21px] font-semibold text-trim-cap-lines [overflow-wrap:anywhere] text-text-secondary">
+                      {row.value}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+              {/* Only the description tab offers it (9346:561642); the form tabs do not draw it. */}
+              <div hidden={tab !== 'description'} className="py-[24px]">
+                {open ? (
+                  // Figma: the 25px Flow Button, drawn 32px high.
+                  <FlowButton
+                    type="button"
+                    variant="primary"
+                    size="xs"
+                    className="h-[32px]! w-full"
+                    onClick={() => setTab('application')}
+                  >
+                    Apply for the role
+                  </FlowButton>
+                ) : (
+                  closed
+                )}
+              </div>
+            </aside>
 
-          <div className="flex min-w-0 flex-1 flex-col gap-[18px]">
-            <Tabs tabs={JOB_TABS} value={tab} onValueChange={setTab} aria-label="Job" />
+            <div className="flex min-w-0 flex-1 flex-col gap-[18px]">
+              <JobTabs idPrefix={tabsId} value={tab} onValueChange={setTab} />
 
-            {/* The description is kept mounted so a half-filled application survives a tab switch. */}
-            <div hidden={tab !== 'description'}>
-              <SafeHtml
-                className="flex flex-col gap-[44px] text-[14px] leading-[26.5px] tracking-[0.2px] text-text-primary [&_section]:flex [&_section]:flex-col [&_section]:gap-[24px] [&_strong]:font-semibold [&_ol]:list-decimal [&_ol]:ps-[21px] [&_ul]:list-disc [&_ul]:ps-[21px]"
-                html={job.descriptionHtml}
-              />
-            </div>
-            <div hidden={tab !== 'application'}>
-              {open ? (
-                <CandidateApplicationForm companyName={company.name} job={job} preview={preview} />
-              ) : (
-                closed
-              )}
+              {/* The description is kept mounted so a half-filled application survives a tab switch. */}
+              <div
+                role="tabpanel"
+                id={`${tabsId}-description-panel`}
+                aria-labelledby={`${tabsId}-description`}
+                hidden={tab !== 'description'}
+                className="px-[8px] py-[16px] md:px-[18px]"
+              >
+                <SafeHtml className={DESCRIPTION} html={job.descriptionHtml} />
+              </div>
+              <div
+                role="tabpanel"
+                id={`${tabsId}-application-panel`}
+                aria-labelledby={`${tabsId}-application`}
+                hidden={tab !== 'application'}
+              >
+                {open ? (
+                  <CandidateApplicationForm
+                    companyName={company.name}
+                    job={job}
+                    preview={preview}
+                  />
+                ) : (
+                  <div className="px-[8px] py-[16px] md:px-[18px]">{closed}</div>
+                )}
+              </div>
             </div>
           </div>
         </div>
-        {tab === 'application' ? (
-          <div className="flex justify-center py-[48px]">
-            <PoweredBy />
-          </div>
-        ) : null}
       </div>
+      {tab === 'application' ? (
+        // At the foot of the window when the page is short, as the received state has it.
+        <footer className="mt-auto flex justify-center pt-[82px]">
+          <PoweredBy />
+        </footer>
+      ) : null}
     </div>
   )
 }

@@ -25,6 +25,10 @@ describe('previewJobFrom', () => {
       workplace: 'Hybrid',
       employmentType: 'Full-time',
       team: 'Design',
+      pay: '',
+      seniority: '',
+      experience: '',
+      skills: '',
       descriptionHtml: '<p>Own the design system.</p>',
     })
   })
@@ -35,6 +39,57 @@ describe('previewJobFrom', () => {
       '',
     )
     expect(asObject.descriptionHtml).toBe('<p>Hi</p>')
+  })
+
+  it('reads pay, seniority, experience and skills', () => {
+    const job = previewJobFrom(
+      {
+        ...view,
+        pay: {
+          type: 'range',
+          currency: 'GBP',
+          period: 'year',
+          min: 4000000,
+          max: 5000000,
+          visible: true,
+        },
+        seniority_level_id: 's1',
+        experience_range_id: 'e1',
+        skills: [{ skill_id: 'k1', name: 'Figma' }, { custom_label: 'Research' }],
+      },
+      '',
+      {
+        catalog: {
+          seniority_levels: [{ id: 's1', name: 'Senior' }],
+          experience_ranges: [{ id: 'e1', name: '3-5 years' }],
+        },
+      },
+    )
+    expect(job.pay).toMatch(/^GBP 40,000 - 50,000 per year$/)
+    expect([job.seniority, job.experience, job.skills]).toEqual([
+      'Senior',
+      '3-5 years',
+      'Figma, Research',
+    ])
+  })
+
+  it('leaves out the location and pay the job hides from candidates', () => {
+    const job = previewJobFrom(
+      {
+        ...view,
+        show_on_career_page: false,
+        pay: {
+          type: 'exact',
+          currency: 'GBP',
+          period: 'year',
+          min: 4000000,
+          max: null,
+          visible: false,
+        },
+      },
+      '',
+    )
+    expect([job.location, job.pay]).toEqual(['', ''])
   })
 
   it('shows Anywhere when the job can be done from anywhere', () => {

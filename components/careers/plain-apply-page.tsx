@@ -79,7 +79,11 @@ function ApplyForm({ publicId, data }: { publicId: string; data: CareersJobPage 
       {questions.map((question) => {
         const { control, error } = form.fieldOf(question)
         return (
-          <div key={question.key} className="flex flex-col gap-[6px]">
+          <div
+            key={question.key}
+            data-question-key={question.key}
+            className="flex flex-col gap-[6px]"
+          >
             <label htmlFor={control.inputId} className="text-body-s font-medium">
               {question.label}
               {question.required ? (

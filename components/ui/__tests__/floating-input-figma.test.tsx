@@ -3,7 +3,7 @@ import { join } from 'node:path'
 
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   FloatingHeader,
@@ -660,6 +660,86 @@ describe('Floating Input panel: keyboard (not in Figma)', () => {
     fireEvent.keyDown(list, { key: 'ArrowDown' })
     fireEvent.keyDown(list, { key: ' ' })
     expect(picked).toEqual(['Is', 'Is not'])
+  })
+
+  describe('typing in a list without a search', () => {
+    function open(onKeyDownBehind = vi.fn()) {
+      const picked: string[] = []
+      render(
+        <FloatingInput listProps={{ 'aria-label': 'Type' }} maxHeight={100}>
+          <FloatingInputSection>
+            {['Short text', 'Number', 'Single choice', 'Multiple choice', 'Section'].map(
+              (label) => (
+                <ListItemDefault key={label} mainText={label} onClick={() => picked.push(label)} />
+              ),
+            )}
+          </FloatingInputSection>
+        </FloatingInput>,
+      )
+      document.addEventListener('keydown', onKeyDownBehind)
+      const list = screen.getByRole('listbox', { name: 'Type' })
+      return { picked, list, press: (key: string) => fireEvent.keyDown(list, { key }) }
+    }
+    beforeEach(() => void vi.useFakeTimers())
+    afterEach(() => void vi.useRealTimers())
+
+    it.each(['m', 'M'])('%s goes to the row that starts with it, and Enter picks it', (key) => {
+      const { picked, press, list } = open()
+      press(key)
+      expect(active()).toEqual(['Multiple choice'])
+      expect(list).toHaveAttribute(
+        'aria-activedescendant',
+        screen.getByRole('option', { name: 'Multiple choice' }).id,
+      )
+      press('Enter')
+      expect(picked).toEqual(['Multiple choice'])
+    })
+
+    it('the same letter again goes to the next match, and round; two letters narrow it', () => {
+      const { press } = open()
+      const seen = ['s', 's', 's', 's'].map((key) => {
+        press(key)
+        return active()[0]
+      })
+      expect(seen).toEqual(['Short text', 'Single choice', 'Section', 'Short text'])
+      vi.advanceTimersByTime(1100)
+      press('s')
+      press('e')
+      expect(active()).toEqual(['Section'])
+    })
+
+    it('scrolls the list to show the row clear of the bottom fade', () => {
+      const { press, list } = open()
+      const rect = (top: number, bottom: number) => ({ top, bottom }) as DOMRect
+      list.getBoundingClientRect = () => rect(0, 100)
+      screen.getByRole('option', { name: 'Multiple choice' }).getBoundingClientRect = () =>
+        rect(102, 134)
+      press('m')
+      expect(list.scrollTop).toBe(134 - (100 - 23))
+    })
+
+    it('a letter no row starts with changes nothing, and never reaches the page behind', () => {
+      const behind = vi.fn((event: KeyboardEvent) => event.defaultPrevented)
+      const { press } = open(behind)
+      press('m')
+      press('j')
+      expect(active()).toEqual(['Multiple choice'])
+      expect(behind.mock.results.map((result) => result.value)).toEqual([true, true])
+      document.removeEventListener('keydown', behind)
+    })
+
+    it('leaves shortcuts alone', () => {
+      const { list } = open()
+      expect(fireEvent.keyDown(list, { key: 'm', metaKey: true })).toBe(true)
+      expect(active()).toEqual([])
+    })
+
+    it('Space picks the row, even straight after a letter', () => {
+      const { picked, press } = open()
+      press('m')
+      press(' ')
+      expect(picked).toEqual(['Multiple choice'])
+    })
   })
 })
 

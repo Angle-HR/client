@@ -78,6 +78,24 @@ const ADDRESSES = [
 
 const type = (label: RegExp, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } })
+/** The picker of either address: the design system's searchable list, or a plain select. */
+const picker = (label: RegExp) => screen.getByRole('combobox', { name: label, hidden: true })
+function countries(label: RegExp): string[] {
+  const field = picker(label)
+  if (field instanceof HTMLSelectElement) return [...field.options].map((option) => option.text)
+  fireEvent.click(field)
+  return screen.getAllByRole('option', { hidden: true }).map((option) => option.textContent)
+}
+function pickCountry(label: RegExp, name: string): void {
+  const field = picker(label)
+  if (field instanceof HTMLSelectElement) {
+    const found = [...field.options].find((option) => option.text === name)!
+    fireEvent.change(field, { target: { value: found.value } })
+    return
+  }
+  fireEvent.click(field)
+  fireEvent.click(screen.getByRole('option', { name, hidden: true }))
+}
 const tick = (name: RegExp) => fireEvent.click(screen.getByRole('checkbox', { name, hidden: true }))
 
 describe.each(ADDRESSES)('the application form at $address', (at) => {
@@ -148,7 +166,7 @@ describe.each(ADDRESSES)('the application form at $address', (at) => {
     type(/Email/, 'ada@example.com')
     tick(/privacy notice/)
     tick(/I consent/)
-    expect(screen.getByLabelText(/Full name/)).toHaveAttribute('aria-invalid', 'false')
+    expect(screen.getByLabelText(/Full name/)).not.toHaveAttribute('aria-invalid', 'true')
     expect(screen.queryByText(wrong.email)).toBeNull()
     expect(screen.queryByText(wrong.privacy)).toBeNull()
     expect(screen.queryByText(wrong.consent)).toBeNull()
@@ -236,12 +254,10 @@ describe.each(ADDRESSES)('the application form at $address', (at) => {
     type(/Phone/, '0803 123 4567')
     tick(/privacy notice/)
     send()
-    expect(screen.getByLabelText(at.country)).toHaveAttribute('aria-invalid', 'true')
+    expect(picker(at.country)).toHaveAttribute('aria-invalid', 'true')
     expect(sent()).toHaveLength(0)
-    const picker = screen.getByLabelText<HTMLSelectElement>(at.country)
-    const nigeria = [...picker.options].find((option) => option.text === 'Nigeria')!
-    type(at.country, nigeria.value)
-    expect(picker).toHaveAttribute('aria-invalid', 'false')
+    pickCountry(at.country, 'Nigeria')
+    expect(picker(at.country)).not.toHaveAttribute('aria-invalid', 'true')
     send()
     await screen.findByText(at.received)
     expect(sentBody()).toMatchObject({
@@ -258,25 +274,20 @@ describe('what differs between the two addresses', () => {
     )
     await screen.findByLabelText(/privacy notice/)
   }
-  const countries = () =>
-    [...screen.getByRole<HTMLSelectElement>('combobox', { hidden: true }).options].map(
-      (o) => o.text,
-    )
-
   it('/company asks for a country only to tell the job’s own apart, with no message', async () => {
     await show(0)
     expect(screen.queryByRole('combobox', { hidden: true })).toBeNull()
     cleanup()
     markets = ['UK', 'NG']
     await show(0)
-    expect(countries()).toEqual(['Select a country', 'United Kingdom', 'Nigeria'])
+    expect(countries(ADDRESSES[0]!.country)).toEqual(['United Kingdom', 'Nigeria'])
     fireEvent.click(screen.getByRole('button', { name: 'SUBMIT APPLICATION', hidden: true }))
     expect(screen.queryByText('Select the country you live in.')).toBeNull()
   })
 
   it('/j always asks, from every country, filled in when the job has one', async () => {
     await show(1)
-    expect(countries().length).toBeGreaterThan(190)
+    expect(countries(ADDRESSES[1]!.country).length).toBeGreaterThan(190)
     expect(screen.getByRole('combobox')).toHaveValue('GB')
     cleanup()
     markets = []

@@ -14,13 +14,17 @@ const JOB = {
   workplace: 'Remote',
   employmentType: 'Full-time',
   team: 'Design',
+  pay: 'GBP 40,000 - 50,000 per year',
+  seniority: 'Senior',
+  experience: '',
+  skills: 'Figma, Research',
   descriptionHtml: '<p>Lead the team</p>',
 }
 
-function show(tab: 'overview' | 'application', onTabChange = vi.fn()) {
+function show(tab: 'overview' | 'application', onTabChange = vi.fn(), job = JOB) {
   render(
     <ApplicationPreview
-      job={JOB}
+      job={job}
       questions={defaultApplicationForm().questions}
       tab={tab}
       onTabChange={onTabChange}
@@ -57,12 +61,32 @@ describe('the phone beside the application form (Figma 9270:378222)', () => {
     expect(screen.getByRole('tablist').closest('[inert]')).toBeNull()
   })
 
-  it('goes from the company straight to the tabs on Overview', () => {
+  it('not in Figma: shows on Overview what was filled in on Job details', () => {
     show('overview')
-    expect(screen.queryByText('Lead')).toBeNull()
-    expect(document.querySelector('dl')).toBeNull()
+    expect(screen.getByRole('heading', { name: 'Lead' })).toBeTruthy()
+    // Experience is empty, so its row is left out.
+    expect([...document.querySelectorAll('dt')].map((row) => row.textContent)).toEqual([
+      'Location',
+      'Employment type',
+      'Department',
+      'Workplace type',
+      'Pay',
+      'Seniority',
+      'Skills',
+    ])
+    expect(screen.getByText('GBP 40,000 - 50,000 per year')).toBeTruthy()
+    expect(screen.getByText('Lead the team')).toBeTruthy()
+    expect(screen.queryByText(/No description yet/)).toBeNull()
     expect(screen.getByText('Apply for the Job')).toBeTruthy()
   })
+
+  it.each(['', '<p></p>', '<p>&nbsp;</p>'])(
+    'not in Figma: says when the job has no description yet (%j)',
+    (descriptionHtml) => {
+      show('overview', undefined, { ...JOB, descriptionHtml })
+      expect(screen.getByText('No description yet. Add one in Job details.')).toBeTruthy()
+    },
+  )
 
   it('not in Figma: keeps the tabs at the top while the rest scrolls under them', () => {
     show('application')

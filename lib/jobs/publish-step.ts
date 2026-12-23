@@ -1,4 +1,4 @@
-import { LEVEL_LABEL, levelOfRole } from './permissions-step'
+import { levelOfRole } from './permissions-step'
 
 import type { ApiPublishCheck, ApiPublishIssue } from './api-types'
 import type { AccessLevel, AccessMember } from './permissions-step'
@@ -100,10 +100,5 @@ function headerTeam(creator: JobManager | null, members: AccessMember[]): Header
   return [...creatorRow, ...memberRows]
 }
 
-/** The header tooltip's second line, e.g. "Can manage this job". */
-function accessSentence(level: AccessLevel): string {
-  return `Can ${LEVEL_LABEL[level].toLowerCase()} this job`
-}
-
-export { UNVERIFIED_CODE, accessSentence, canPublish, complianceView, headerTeam }
+export { UNVERIFIED_CODE, canPublish, complianceView, headerTeam }
 export type { ComplianceState, ComplianceView, HeaderMember }

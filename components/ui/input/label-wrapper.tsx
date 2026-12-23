@@ -23,7 +23,7 @@ interface LabelWrapperProps {
 
 /**
  * The field label used above every input (text input, selection, date, …).
- * The line is 12px text trimmed to its 9px cap height and inset 3px; the
+ * The line is 12px text (13px with `prod`) trimmed to its 9px cap height and inset 3px; the
  * required asterisk sits 2px after it. The 9px height and the subtext's 8px
  * gap and padding are in rem, so from 1600px wide (globals.css, "Wide
  * screens") they grow with the text and the label keeps its spacing.
@@ -48,7 +48,7 @@ function LabelWrapper({
       id={id}
       htmlFor={htmlFor}
       // Figma: 9px tall, or 10px with the icon, the label centred in it.
-      className={`flex ${withIcon ? 'min-h-[0.625rem]' : 'min-h-[0.5625rem]'} items-start gap-[2px] text-body-xs leading-none font-medium-550 ${prod ? 'text-text-primary' : 'pl-[3px] text-text-tertiary'}`}
+      className={`flex ${withIcon ? 'min-h-[0.625rem]' : 'min-h-[0.5625rem]'} items-start gap-[2px] leading-none ${prod ? 'text-body-s font-semibold text-text-primary' : 'pl-[3px] text-body-xs font-medium-550 text-text-tertiary'}`}
     >
       {/* Trimmed to its capitals and centred on the first line's 9px (or 10px). */}
       <span

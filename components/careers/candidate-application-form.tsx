@@ -2,9 +2,17 @@
 
 import { type ReactElement, type ReactNode } from 'react'
 
-import { QuestionControl, type QuestionControlProps } from '@/components/careers/question-field'
+import { QuestionField } from '@/components/careers/question-field'
 import { useCandidateApplication } from '@/components/careers/use-candidate-application'
-import { Button, BannerSmall, Check, Checkbox, HelperText } from '@/components/ui'
+import {
+  BannerSmall,
+  Check,
+  Checkbox,
+  FlowButton,
+  HelperText,
+  InputSelection,
+} from '@/components/ui'
+import { LabelWrapper } from '@/components/ui/input/label-wrapper'
 import { LEGAL_TEXT } from '@/lib/careers/legal-text'
 import { marketName, toCountryCode } from '@/lib/markets'
 
@@ -47,10 +55,10 @@ function CandidateApplicationForm({
           <Check className="h-[11.61px] w-[12.69px] text-text-inverted" />
         </span>
         <div className="flex flex-col gap-[14px]">
-          <p className="text-[15.9px] leading-[24px] font-semibold text-text-primary">
+          <p className="text-[15.9px] leading-[24px] font-semibold text-trim-cap-lines text-text-primary">
             Your application was received successfully.
           </p>
-          <p className="text-[14px] leading-[26.5px] tracking-[0.2px] text-text-secondary">
+          <p className="text-[14px] leading-[26.5px] tracking-[0.2px] text-trim-cap-lines text-text-secondary">
             We&apos;ll contact you if there are next steps.
           </p>
         </div>
@@ -59,36 +67,42 @@ function CandidateApplicationForm({
   }
 
   return (
-    <form noValidate onSubmit={form.handleSubmit} className="flex flex-col gap-[16px]">
-      <div className="flex flex-col gap-[20px] py-[16px]">
-        {job.questions.map((question) => (
-          <FormField key={question.key} {...form.fieldOf(question)} />
-        ))}
+    <form
+      noValidate
+      onSubmit={form.handleSubmit}
+      className="flex flex-col gap-[20px] px-[8px] py-[16px] md:px-[18px]"
+    >
+      {/* Figma: 20px between questions, and 16px more after Autofill. */}
+      <div className="flex flex-col gap-[20px] [&>[data-question^=autofill]]:mb-[16px]">
+        {job.questions.map((question) => {
+          const { control, error } = form.fieldOf(question)
+          return <QuestionField key={question.key} {...control} error={error} />
+        })}
         {asksCountry ? (
+          // Not in Figma: asked only when the job is open in more than one country.
           <div className="flex flex-col gap-[6px]">
-            <label
+            <LabelWrapper
+              prod
+              required
+              label="Country you are applying from"
               htmlFor={`${form.idPrefix}-country`}
-              className="flex h-[9px] items-center pl-[3px] text-body-xs leading-none font-medium-550 text-text-primary"
-            >
-              Country you are applying from
-              <span aria-hidden="true" className="ml-[4px] text-[9px] text-text-error">
-                *
-              </span>
-            </label>
-            <select
+            />
+            <InputSelection
               id={`${form.idPrefix}-country`}
+              label="Country you are applying from"
+              showLabel={false}
+              aria-label="Country you are applying from"
+              searchable
+              required
+              placeholder="Select a country"
+              invalid={Boolean(declarationErrors.country)}
               value={declaration.country}
-              aria-invalid={Boolean(declarationErrors.country)}
-              onChange={(event) => declare({ country: event.target.value })}
-              className="h-[40px] rounded-[10px] border border-border-transparent-light bg-transparent px-[8px] text-body-s text-text-primary"
-            >
-              <option value="">Select a country</option>
-              {markets.map((code) => (
-                <option key={code} value={toCountryCode(code)}>
-                  {marketName(code)}
-                </option>
-              ))}
-            </select>
+              options={markets.map((code) => ({
+                value: toCountryCode(code),
+                label: marketName(code),
+              }))}
+              onChange={(next) => declare({ country: Array.isArray(next) ? next[0] : next })}
+            />
           </div>
         ) : null}
       </div>
@@ -132,22 +146,23 @@ function CandidateApplicationForm({
             {form.formError}
           </BannerSmall>
         ) : null}
-        <Button
+        <FlowButton
           type="submit"
           variant="primary"
-          accent="blue"
           size="md"
           disabled={preview || form.sending}
-          className="h-[40px]! w-full rounded-[10px]!"
+          className="w-full"
         >
           SUBMIT APPLICATION
-        </Button>
+        </FlowButton>
         {preview ? (
           <p className="text-body-xs text-text-tertiary">
             This is a preview, so applications can&apos;t be sent.
           </p>
         ) : null}
-        <p className="text-[9.6px] leading-[15.36px] text-text-tertiary">{LEGAL_TEXT}</p>
+        <p className="text-[9.6px] leading-[15.36px] text-trim-cap-lines text-text-tertiary">
+          {LEGAL_TEXT}
+        </p>
       </div>
     </form>
   )
@@ -201,60 +216,5 @@ function ConsentTick({ id, checked, error, onChange, children }: ConsentTickProp
   )
 }
 
-interface FormFieldProps {
-  control: QuestionControlProps
-  error?: string
-}
-
-/** One question: its label with the required mark, its description, the input and any error. */
-function FormField({ control, error }: FormFieldProps): ReactElement {
-  const { question, inputId } = control
-  // Autofill has no input of its own, so its label is not tied to one.
-  const isButtonOnly = question.type === 'autofill_resume'
-  return (
-    <div className="flex flex-col gap-[6px]">
-      <div className="flex flex-col gap-[2px]">
-        {isButtonOnly ? (
-          <span className="flex h-[9px] items-center pl-[3px] text-body-xs leading-none font-medium-550 text-text-primary">
-            {question.label}
-          </span>
-        ) : (
-          <label
-            htmlFor={inputId}
-            className="flex h-[9px] items-center pl-[3px] text-body-xs leading-none font-medium-550 text-text-primary"
-          >
-            {question.label}
-            {question.required ? (
-              <span aria-hidden="true" className="ml-[4px] text-[9px] text-text-error">
-                *
-              </span>
-            ) : null}
-          </label>
-        )}
-        {question.description ? (
-          <span className="text-[12px] leading-[19.2px] text-text-secondary">
-            {question.description}
-          </span>
-        ) : null}
-      </div>
-      <QuestionControl {...control} />
-      {error ? <HelperText state="error">{error}</HelperText> : null}
-    </div>
-  )
-}
-
-/**
- * The page footer on the application tab, centred under the content (9346:561694,
- * 9346:561739). The OPEN HR mark is a vector in the design and is not drawn here.
- */
-function PoweredBy(): ReactElement {
-  return (
-    <div className="flex items-center gap-[8px]">
-      <span className="text-[12px] leading-[19.2px] text-text-tertiary">Powered by</span>
-      <span className="text-[13px] leading-[19.5px] font-semibold text-text-primary">OPEN HR</span>
-    </div>
-  )
-}
-
-export { CandidateApplicationForm, PoweredBy }
+export { CandidateApplicationForm }
 export type { CandidateApplicationFormProps }

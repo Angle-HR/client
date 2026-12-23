@@ -62,6 +62,10 @@ const PLACES: Record<string, (html: string) => ReactElement> = {
         workplace: '',
         employmentType: '',
         team: '',
+        pay: '',
+        seniority: '',
+        experience: '',
+        skills: '',
         descriptionHtml: html,
       }}
       questions={[]}

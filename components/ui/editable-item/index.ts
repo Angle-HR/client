@@ -1,3 +1,5 @@
+export { ChoiceItem } from './choice-item'
+export type { ChoiceItemProps } from './choice-item'
 export { DropdownItem } from './dropdown-item'
 export type { DropdownItemProps } from './dropdown-item'
 export { EditableItem, EditableItemAdd } from './editable-item'

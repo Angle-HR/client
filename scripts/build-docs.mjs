@@ -96,6 +96,7 @@ const documented = [
   { file: 'components/ui/editable-item/editable-item.tsx', name: 'EditableItem' },
   { file: 'components/ui/editable-item/editable-item.tsx', name: 'EditableItemAdd' },
   { file: 'components/ui/editable-item/editable-item-list.tsx', name: 'EditableItemList' },
+  { file: 'components/ui/editable-item/choice-item.tsx', name: 'ChoiceItem' },
   { file: 'components/ui/editable-item/dropdown-item.tsx', name: 'DropdownItem' },
   { file: 'components/ui/linear-scale/linear-scale.tsx', name: 'LinearScale' },
   { file: 'components/ui/linear-scale/linear-selection-item.tsx', name: 'LinearSelectionItem' },

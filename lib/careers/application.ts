@@ -19,12 +19,73 @@ type AttachmentKind = 'image' | 'excel' | 'csv' | 'json' | 'word' | 'pdf'
 /** The message the auth forms already use for a malformed email. */
 const EMAIL_ERROR_MESSAGE = 'Please enter a valid email address.'
 
+const PHONE_ERROR_MESSAGE = 'Enter a full phone number.'
+const LINK_ERROR_MESSAGE = 'Enter a full web address, like www.example.com.'
+const DATE_ERROR_MESSAGE = 'Enter the day, month and year.'
+
 const DEFAULT_MAX_MB = 5
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 function isValidEmail(value: string): boolean {
   return EMAIL_PATTERN.test(value.trim())
+}
+
+/** The number with its country's code, as the server takes it (E.164). */
+function isValidPhone(value: string): boolean {
+  return /^\+[1-9]\d{6,14}$/.test(value)
+}
+
+/** A pasted address without its protocol: the field already shows https://. */
+function withoutProtocol(value: string): string {
+  return value.replace(/^\s*https?:\/\//i, '')
+}
+
+/** A link answer as the server takes it: always https://. */
+function linkUrl(value: string): string {
+  return `https://${withoutProtocol(value).trim()}`
+}
+
+function isValidLink(value: string): boolean {
+  try {
+    const { hostname } = new URL(linkUrl(value))
+    return /^[^.\s]+(\.[^.\s]+)+$/.test(hostname)
+  } catch {
+    return false
+  }
+}
+
+interface DateAnswer {
+  day: string
+  month: string
+  year: string
+}
+
+/** A date answer is kept as "year-month-day", so a part typed so far survives ("--4" is only a day). */
+function datePartsOf(value: string): DateAnswer {
+  const [year = '', month = '', day = ''] = value.split('-')
+  return { day, month, year }
+}
+
+/** Empty once every part is. */
+function dateText({ day, month, year }: DateAnswer): string {
+  return day || month || year ? `${year}-${month}-${day}` : ''
+}
+
+/** The date as the server takes it (yyyy-mm-dd), or null while a part is missing. */
+function isoDate(value: string): string | null {
+  const { day, month, year } = datePartsOf(value)
+  if (year.length !== 4 || !Number(day) || !Number(month)) return null
+  return `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`
+}
+
+/** What is wrong with a typed answer, for the types the server checks the form of. */
+function formatError(type: FormQuestion['type'], value: string): string | undefined {
+  if (type === 'email' && !isValidEmail(value)) return EMAIL_ERROR_MESSAGE
+  if (type === 'phone_number' && !isValidPhone(value)) return PHONE_ERROR_MESSAGE
+  if (type === 'link' && !isValidLink(value)) return LINK_ERROR_MESSAGE
+  if (type === 'date' && !isoDate(value)) return DATE_ERROR_MESSAGE
+  return undefined
 }
 
 /** A choice, text or upload has an answer; a scale value always does. */
@@ -38,7 +99,8 @@ function isAnswered(value: AnswerValue | undefined): boolean {
 /**
  * The invalid questions of a form. A required question with no answer is
  * invalid with no message, since the design has no copy for it. A malformed
- * email gets the auth forms' message.
+ * email gets the auth forms' message; a phone number, link or date the server
+ * would refuse says what is missing.
  */
 function validateApplication(
   questions: readonly FormQuestion[],
@@ -51,8 +113,9 @@ function validateApplication(
       errors[question.key] = null
       continue
     }
-    if (question.type === 'email' && typeof value === 'string' && value.trim() !== '') {
-      if (!isValidEmail(value)) errors[question.key] = EMAIL_ERROR_MESSAGE
+    if (typeof value === 'string' && value.trim() !== '') {
+      const message = formatError(question.type, value)
+      if (message) errors[question.key] = message
     }
   }
   return errors
@@ -164,8 +227,16 @@ export {
   JOB_MISSING,
   NOT_TAKING_APPLICATIONS,
   takesApplications,
+  DATE_ERROR_MESSAGE,
   EMAIL_ERROR_MESSAGE,
+  LINK_ERROR_MESSAGE,
+  PHONE_ERROR_MESSAGE,
   allCountries,
+  datePartsOf,
+  dateText,
+  isoDate,
+  linkUrl,
+  withoutProtocol,
   validateDeclaration,
   attachmentKind,
   isAcceptedFile,

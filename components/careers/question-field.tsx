@@ -1,43 +1,46 @@
 'use client'
 
-import { useState, type ChangeEvent, type DragEvent, type ReactElement } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent, type ReactElement } from 'react'
 
-import { DashboardIcon } from '@/components/dashboard/nav-config'
 import {
-  Button,
   Checkbox,
-  FileDropzoneText,
-  FileUploadedItem,
+  DateInput,
+  FileUpload,
   GroupInput,
   GroupInputField,
   GroupInputLeftText,
+  HelperText,
+  ImageUpload,
   Input,
   InputSelection,
-  RadioButton,
   Textarea,
 } from '@/components/ui'
+import { ChoiceItem } from '@/components/ui/editable-item'
+import { DROPZONE_TEXT } from '@/components/ui/file-upload/file-upload.figma'
 import { UploadDropzone } from '@/components/ui/file-upload/upload-dropzone'
-import { attachmentKind, isAcceptedFile } from '@/lib/careers/application'
+import { LabelWrapper } from '@/components/ui/input/label-wrapper'
+import { LinearScale } from '@/components/ui/linear-scale'
+import {
+  attachmentKind,
+  datePartsOf,
+  dateText,
+  isAcceptedFile,
+  withoutProtocol,
+} from '@/lib/careers/application'
+
+import { PhoneField } from './phone-field'
 
 import type { AnswerValue } from '@/lib/careers/application'
 import type { FormQuestion, QuestionType } from '@/lib/jobs/application-form'
 
 /**
- * The input for each question type. The builder's phone preview and the
- * candidate form both render through it. Figma: 9346:562575 (each type's
- * states), 9346:561694 (the candidate form's inputs).
+ * A question as a candidate sees it. Figma: Inputs/Form blocks 🧱 (5402:57613),
+ * Live on the website = yes. The builder's phone preview and the candidate
+ * form both draw it, so they can't differ.
  */
-
-/**
- * `card` is the builder's phone preview (display only); `page` is the candidate
- * form. The card's controls are drawn at full size: the phone shrinks them to
- * 80%, as Figma does (9270:378250).
- */
-type QuestionSurface = 'card' | 'page'
 
 interface QuestionControlProps {
   question: FormQuestion
-  surface: QuestionSurface
   /** The id the control's input takes, so a label can point at it. Defaults to the question key. */
   inputId?: string
   placeholder?: string
@@ -46,27 +49,18 @@ interface QuestionControlProps {
   onChange?: (value: AnswerValue) => void
   /** The field is invalid: its error state shows, without copy. */
   invalid?: boolean
+  /** The candidate's country (ISO), which a phone question starts on. */
+  country?: string
+  /** The id of the text that describes the control. */
+  describedBy?: string
 }
 
-/** Upload formats the design shows under the dropzone. Figma: 9346:561694, 9346:562575. */
-const IMAGE_FORMATS: readonly string[] = ['SVG', 'WebP', 'PNG', 'JPEG']
-const FILE_FORMATS: readonly string[] = ['DOCX', 'DOTX', 'PDF']
 const DEFAULT_MAX_UPLOAD_MB = 5
 /** The linear scale when the question has no scale of its own. */
 const DEFAULT_SCALE_MIN = 1
 const DEFAULT_SCALE_MAX = 10
 
-const INPUT_TYPES: Partial<Record<QuestionType, string>> = {
-  email: 'email',
-  phone_number: 'tel',
-  number: 'number',
-}
-
-/**
- * Figma draws the phone's empty fields in the input's Hover colours
- * (9270:378252), which gives them a darker edge than Rest.
- */
-const CARD_FIELD = 'border-border-input-hover! bg-bg-input-hover!'
+const INPUT_TYPES: Partial<Record<QuestionType, string>> = { email: 'email', number: 'number' }
 
 const nothing = () => {}
 
@@ -80,36 +74,41 @@ function textOf(value: AnswerValue | undefined): string {
   return typeof value === 'string' ? value : ''
 }
 
-/** The input for one question. Figma: 9346:562575. */
+/** The input for one question. */
 function QuestionControl({
   question,
-  surface,
   inputId,
   placeholder,
   value,
   onChange,
   invalid = false,
+  country,
+  describedBy,
 }: QuestionControlProps): ReactElement {
-  const page = surface === 'page'
   const interactive = onChange !== undefined
   const id = inputId ?? question.key
+  const required = question.required || undefined
+  const field = {
+    'aria-invalid': invalid || undefined,
+    'aria-required': required,
+    'aria-describedby': describedBy,
+  }
+  const group = { 'aria-label': question.label, 'aria-describedby': describedBy }
 
   switch (question.type) {
     case 'autofill_resume':
       // Inert: no resume parsing service exists yet, so the button is drawn and does nothing.
       return (
-        <div>
-          <Button
-            type="button"
-            variant={page ? 'secondary' : 'primary'}
-            accent="default"
-            size="md"
-            iconPrefix={<DashboardIcon name="arrow-up-tray-solid" size={14} />}
-            className={page ? '' : 'w-full'}
-          >
-            Upload file
-          </Button>
-        </div>
+        <UploadDropzone
+          size="button"
+          buttonLabel="Upload file"
+          smallIcon="arrow-up-tray-solid"
+          mediumIcon="arrow-up-tray-solid"
+          error={false}
+          controlLabel={question.label}
+          onOpen={nothing}
+          onDropFiles={nothing}
+        />
       )
 
     case 'long_text':
@@ -117,30 +116,31 @@ function QuestionControl({
         <Textarea
           id={id}
           placeholder={placeholder}
-          showToolbar={!page}
+          {...field}
           {...(interactive
-            ? {
-                value: textOf(value),
-                // With the toolbar on the field is rich text; onValueChange covers both.
-                onValueChange: (text: string) => onChange(text),
-              }
+            ? { value: textOf(value), onValueChange: (text: string) => onChange(text) }
             : {})}
         />
       )
 
     case 'single_choice':
       return (
-        <div className="flex flex-col gap-[6px]">
+        <div
+          role="radiogroup"
+          {...group}
+          aria-required={required}
+          aria-invalid={invalid || undefined}
+          className="flex flex-col gap-[6px]"
+        >
           {question.options.map((option, index) => (
-            <RadioButton
+            <ChoiceItem
               key={`${index}-${option.label}`}
-              name={question.key}
+              type="radio"
+              // The id is unique on the page; two forms could share a question's key.
+              name={id}
               label={option.label}
               {...(interactive
-                ? {
-                    checked: value === option.label,
-                    onChange: () => onChange(option.label),
-                  }
+                ? { checked: value === option.label, onChange: () => onChange(option.label) }
                 : {})}
             />
           ))}
@@ -150,13 +150,20 @@ function QuestionControl({
     case 'multiple_choice':
     case 'checkbox': {
       const picked = pickedLabels(value)
+      // Figma: Multiple choice puts each 18px box in its own card, 6px apart;
+      // Checkbox is a bare list of 15px boxes, 8px apart.
+      const cards = question.type === 'multiple_choice'
       return (
-        <div className="flex flex-col gap-[6px]">
-          {question.options.map((option, index) => (
-            <Checkbox
-              key={`${index}-${option.label}`}
-              label={option.label}
-              {...(interactive
+        <div
+          role="group"
+          {...group}
+          className={`flex flex-col ${cards ? 'gap-[6px]' : 'items-start gap-[8px]'}`}
+        >
+          {question.options.map((option, index) => {
+            const answer = {
+              label: option.label,
+              'aria-invalid': invalid || undefined,
+              ...(interactive
                 ? {
                     checked: picked.includes(option.label),
                     onChange: (event: ChangeEvent<HTMLInputElement>) =>
@@ -166,9 +173,15 @@ function QuestionControl({
                           : picked.filter((item) => item !== option.label),
                       ),
                   }
-                : {})}
-            />
-          ))}
+                : {}),
+            }
+            const key = `${index}-${option.label}`
+            return cards ? (
+              <ChoiceItem key={key} type="checkbox" {...answer} />
+            ) : (
+              <Checkbox key={key} size={15} hoverable={false} {...answer} />
+            )
+          })}
         </div>
       )
     }
@@ -176,8 +189,17 @@ function QuestionControl({
     case 'dropdown':
       return (
         <InputSelection
-          options={question.options.map((option) => ({ value: option.label, label: option.label }))}
+          id={id}
+          label={question.label}
+          showLabel={false}
+          aria-label={question.label}
+          aria-describedby={describedBy}
+          // Figma's placeholder says the options can be searched, so they can.
+          searchable
           placeholder="Search for an option..."
+          required={question.required}
+          invalid={invalid}
+          options={question.options.map((option) => ({ value: option.label, label: option.label }))}
           {...(interactive
             ? {
                 value: textOf(value),
@@ -188,110 +210,90 @@ function QuestionControl({
         />
       )
 
-    case 'linear_scale': {
-      const from = question.scale?.min ?? DEFAULT_SCALE_MIN
-      const to = question.scale?.max ?? DEFAULT_SCALE_MAX
-      const values = Array.from({ length: Math.max(0, to - from + 1) }, (_, index) => from + index)
+    case 'linear_scale':
       return (
-        <div className="flex flex-wrap gap-[4px]">
-          {values.map((item) => {
-            const selected = interactive && value === item
-            return (
-              <button
-                key={item}
-                type="button"
-                aria-pressed={interactive ? selected : undefined}
-                onClick={interactive ? () => onChange(item) : undefined}
-                className={`flex h-[25px] min-w-[25px] flex-1 items-center justify-center rounded-[6px] border bg-bg-input-filled text-[10px] text-text-secondary ${selected ? 'border-border-input-focus' : 'border-transparent'}`}
-              >
-                {item}
-              </button>
-            )
-          })}
-        </div>
+        <LinearScale
+          id={id}
+          {...group}
+          aria-invalid={invalid || undefined}
+          min={question.scale?.min ?? DEFAULT_SCALE_MIN}
+          max={question.scale?.max ?? DEFAULT_SCALE_MAX}
+          required={question.required}
+          {...(interactive ? { value: typeof value === 'number' ? value : null, onChange } : {})}
+        />
       )
-    }
 
     case 'image_upload':
     case 'file_upload':
-      if (!page) {
-        const image = question.type === 'image_upload'
-        // Figma 9270:378255: the large upload box, with the live site's Attach button.
-        return (
-          <UploadDropzone
-            size="large"
-            fill
-            live
-            buttonLabel="Upload file"
-            smallIcon="arrow-up-tray-solid"
-            mediumIcon="arrow-up-tray-solid"
-            tiles={image ? 'image' : 'document'}
-            formats={[...(image ? IMAGE_FORMATS : FILE_FORMATS)]}
-            maxSizeMb={question.config.max_mb ?? DEFAULT_MAX_UPLOAD_MB}
-            error={false}
-            controlLabel={question.label}
-            onOpen={nothing}
-            onDropFiles={nothing}
-          />
-        )
-      }
       return (
-        <FileDropzone
+        <UploadControl
           question={question}
           inputId={id}
           invalid={invalid}
-          files={
-            Array.isArray(value) && value.every((item) => item instanceof File) ? value : undefined
-          }
-          onFilesChange={interactive ? (files) => onChange(files) : undefined}
+          file={Array.isArray(value) && value[0] instanceof File ? value[0] : undefined}
+          onChange={onChange}
         />
       )
 
     case 'link':
-      if (page) {
-        return (
-          <div
-            className={`flex h-[40px] items-center gap-[4px] rounded-lg-10 border px-[12px] transition-colors ${invalid ? 'border-border-input-error bg-bg-input-error' : 'border-border-input-placeholder bg-bg-input-placeholder hover:border-border-input-hover hover:bg-bg-input-hover focus-within:border-border-input-focus! focus-within:bg-bg-input-focus!'}`}
-          >
-            {/* The protocol is fixed; the candidate types the rest of the link. */}
-            <span className="shrink-0 text-[13.8px] leading-[21px] text-text-tertiary">
-              https://
-            </span>
-            <input
-              id={id}
-              type="text"
-              placeholder={placeholder}
-              aria-invalid={invalid}
-              {...(interactive
-                ? {
-                    value: textOf(value),
-                    onChange: (event: ChangeEvent<HTMLInputElement>) =>
-                      onChange(event.target.value),
-                  }
-                : {})}
-              className="min-w-0 flex-1 bg-transparent text-body-m text-text-input-filled placeholder:text-text-input-placeholder outline-none max-md:pointer-coarse:text-[1rem]"
-            />
-          </div>
-        )
-      }
-      // Figma 9270:378256: https:// in a panel beside the field.
       return (
-        <GroupInput id={id} size="md">
+        <GroupInput id={id} size="md" required={question.required}>
           <GroupInputLeftText text="https://" />
-          <GroupInputField placeholder={placeholder} />
+          <GroupInputField
+            inputMode="url"
+            autoCapitalize="none"
+            placeholder={placeholder}
+            {...field}
+            {...(interactive
+              ? {
+                  value: textOf(value),
+                  // The panel already says https://, so a pasted address drops its own.
+                  onChange: (event: ChangeEvent<HTMLInputElement>) =>
+                    onChange(withoutProtocol(event.target.value)),
+                }
+              : {})}
+          />
         </GroupInput>
       )
 
+    case 'phone_number':
+      return (
+        <PhoneField
+          id={id}
+          label={question.label}
+          defaultCountry={country}
+          placeholder={placeholder}
+          invalid={invalid}
+          required={question.required}
+          aria-describedby={describedBy}
+          {...(interactive ? { value: textOf(value), onChange } : {})}
+        />
+      )
+
+    case 'date':
+      return (
+        <DateInput
+          id={id}
+          label={question.label}
+          showLabel={false}
+          required={question.required}
+          invalid={invalid}
+          aria-describedby={describedBy}
+          value={datePartsOf(textOf(value))}
+          onChange={(parts) => onChange?.(dateText(parts))}
+          className="self-start"
+        />
+      )
+
     default:
-      // Short text, number, email, phone and date all show one line.
+      // Short text, number and email show one line.
       return (
         <Input
           id={id}
-          size={page ? 'lg' : 'md'}
-          className={page ? '' : CARD_FIELD}
+          size="md"
           type={INPUT_TYPES[question.type] ?? 'text'}
           placeholder={placeholder}
-          aria-invalid={invalid}
+          {...field}
           {...(interactive
             ? {
                 value: textOf(value),
@@ -303,107 +305,195 @@ function QuestionControl({
   }
 }
 
-interface FileDropzoneProps {
+interface UploadControlProps {
   question: FormQuestion
   inputId: string
   invalid: boolean
-  /** The files kept for the question. Absent on the card preview. */
-  files?: File[]
-  onFilesChange?: (files: File[]) => void
+  /** The file kept for the question. */
+  file?: File
+  onChange?: (files: File[]) => void
 }
 
 /**
- * The dropzone for an upload question. One file is kept; a file the question
- * does not accept shows the design's error state. Files are held in state only:
- * there is no upload endpoint yet.
+ * An upload question: Figma's Large ImageUpload or File Upload, with the live
+ * site's Attach button. One file is kept, and takes the box's place; one the
+ * question does not accept shows the design's error state.
  */
-function FileDropzone({
+function UploadControl({
   question,
   inputId,
   invalid,
-  files,
-  onFilesChange,
-}: FileDropzoneProps): ReactElement {
+  file,
+  onChange,
+}: UploadControlProps): ReactElement {
   const [rejected, setRejected] = useState(false)
-  const interactive = onFilesChange !== undefined
-  const formats = question.type === 'image_upload' ? IMAGE_FORMATS : FILE_FORMATS
-  const maxSizeMb = question.config.max_mb ?? DEFAULT_MAX_UPLOAD_MB
-  const chosen = files ?? []
+  const [imageUrl, setImageUrl] = useState('')
+  const shownUrl = useRef('')
 
-  function pick(list: FileList | null): void {
-    if (!onFilesChange || !list || list.length === 0) return
-    const picked = Array.from(list)
-    const accepted = picked.filter((file) => isAcceptedFile(file, question.config))
-    setRejected(accepted.length !== picked.length)
-    const [first] = accepted
-    if (first) onFilesChange([first])
+  function showImage(next: string): void {
+    if (shownUrl.current) URL.revokeObjectURL(shownUrl.current)
+    shownUrl.current = next
+    setImageUrl(next)
   }
-
-  function handleDrop(event: DragEvent<HTMLDivElement>): void {
-    if (!interactive) return
-    event.preventDefault()
-    pick(event.dataTransfer.files)
-  }
-
-  const dropzone = (
-    <FileDropzoneText
-      state={rejected ? 'error' : 'rest'}
-      formats={[...formats]}
-      maxSizeMb={maxSizeMb}
-      // A button inside a <label> doesn't open its input, so Attach opens it itself.
-      onAttach={interactive ? () => document.getElementById(inputId)?.click() : undefined}
-      disabled={!interactive}
-    />
+  useEffect(
+    () => () => {
+      if (shownUrl.current) URL.revokeObjectURL(shownUrl.current)
+    },
+    [],
   )
 
+  const isImage = question.type === 'image_upload'
+
+  function pick(picked: File | undefined): void {
+    if (!picked || !onChange) return
+    const accepted = isAcceptedFile(picked, question.config)
+    setRejected(!accepted)
+    if (!accepted) return
+    if (isImage) showImage(URL.createObjectURL(picked))
+    onChange([picked])
+  }
+  function remove(): void {
+    setRejected(false)
+    if (isImage) showImage('')
+    onChange?.([])
+  }
+
+  const shared = {
+    id: inputId,
+    size: 'large' as const,
+    label: question.label,
+    showLabel: false,
+    live: true,
+    // Figma: 300px in the block (5402:57602), the whole width on a phone (9270:378255).
+    fill: 'narrow' as const,
+    maxSizeMb: question.config.max_mb ?? DEFAULT_MAX_UPLOAD_MB,
+    accept: question.config.accept?.join(','),
+    // Figma has one error text. Not in Figma: a missing file says so instead.
+    errorText: rejected
+      ? DROPZONE_TEXT.error.text
+      : invalid && !file
+        ? `Attach a file for "${question.label}".`
+        : undefined,
+  }
+
+  const upload = isImage ? (
+    <ImageUpload
+      {...shared}
+      accept={shared.accept ?? 'image/*'}
+      imageUrl={file ? imageUrl : undefined}
+      imageName={file?.name}
+      onImageSelected={pick}
+      onRemoveImage={remove}
+    />
+  ) : (
+    <FileUpload
+      {...shared}
+      fileType="document"
+      multiple={false}
+      addMore={false}
+      files={file ? [{ id: file.name, name: file.name, type: attachmentKind(file.name) }] : []}
+      onFilesSelected={(files) => pick(files[0])}
+      onRemoveFile={remove}
+    />
+  )
+  return <div className="@container">{upload}</div>
+}
+
+/** The types whose field shows the description as its placeholder, as Figma draws them. */
+const PLACEHOLDER_TYPES: ReadonlySet<QuestionType> = new Set([
+  'short_text',
+  'long_text',
+  'number',
+  'email',
+  'phone_number',
+  'link',
+])
+
+/** Types with no single input for a label to point at; their group is named instead. */
+const GROUP_TYPES: ReadonlySet<QuestionType> = new Set([
+  'autofill_resume',
+  'single_choice',
+  'multiple_choice',
+  'checkbox',
+  'linear_scale',
+])
+
+/**
+ * The longest description a field can show whole as its placeholder, at phone
+ * width. Not in Figma: a longer one goes under the title, as the other types'
+ * do (and as 9346:561728 has it), so none of it is cut off.
+ */
+const PLACEHOLDER_LIMIT = 36
+
+/** Not in Figma: these have no red field to show a missing answer, so words say it. */
+const CHOICE_TYPES: ReadonlySet<QuestionType> = new Set([
+  'single_choice',
+  'multiple_choice',
+  'checkbox',
+  'linear_scale',
+])
+const CHOICE_ERROR = 'Choose an answer.'
+
+/** Figma 5402:57594, capitals as drawn. */
+const PHONE_HELPER = 'Don’t add Your Country Code'
+
+interface QuestionFieldProps extends QuestionControlProps {
+  inputId: string
+  /** The error's words. Null or undefined shows the helper text. */
+  error?: string | null
+}
+
+/**
+ * One question: its title, the control and the helper text, 6px apart (8px
+ * before Autofill's button), as Figma's live Form blocks have them.
+ */
+function QuestionField({
+  question,
+  inputId,
+  placeholder,
+  error,
+  ...control
+}: QuestionFieldProps): ReactElement {
+  const { type, description, helper_text: helperText } = question
+  const inField = PLACEHOLDER_TYPES.has(type) && description.length <= PLACEHOLDER_LIMIT
+  const problem = error ?? (control.invalid && CHOICE_TYPES.has(type) ? CHOICE_ERROR : undefined)
+  const helper = problem ?? (helperText || (type === 'phone_number' ? PHONE_HELPER : ''))
+  const helperId = `${inputId}-help`
   return (
-    <div className="flex flex-col gap-[8px]">
-      <div
-        onDragOver={(event) => {
-          if (interactive) event.preventDefault()
-        }}
-        onDrop={handleDrop}
-        className={`rounded-[10px] border border-dashed p-[12px] ${invalid ? 'border-border-input-error' : 'border-border-transparent-medium'}`}
-      >
-        {interactive ? (
-          <label htmlFor={inputId} className="block cursor-pointer">
-            {dropzone}
-          </label>
-        ) : (
-          dropzone
-        )}
-        {interactive ? (
-          <input
-            id={inputId}
-            type="file"
-            className="sr-only"
-            accept={
-              question.config.accept?.join(',') ??
-              (question.type === 'image_upload' ? 'image/*' : undefined)
-            }
-            onChange={(event) => {
-              pick(event.target.files)
-              // Clear the picker so the same file can be picked again after a removal.
-              event.target.value = ''
-            }}
-          />
-        ) : null}
-      </div>
-      {chosen.map((file) => (
-        <FileUploadedItem
-          key={file.name}
-          fileName={file.name}
-          fileType={attachmentKind(file.name)}
-          state="completed"
-          onRemove={() => {
-            setRejected(false)
-            onFilesChange?.([])
-          }}
-        />
-      ))}
+    <div
+      data-question={type}
+      data-question-key={question.key}
+      className={`flex min-w-0 flex-col ${type === 'autofill_resume' ? 'gap-[8px]' : 'gap-[6px]'}`}
+    >
+      <LabelWrapper
+        prod
+        label={question.label}
+        required={question.required && type !== 'autofill_resume'}
+        subtext={(!inField && description) || undefined}
+        htmlFor={GROUP_TYPES.has(type) ? undefined : inputId}
+      />
+      <QuestionControl
+        {...control}
+        question={question}
+        inputId={inputId}
+        placeholder={(inField && description) || placeholder}
+        describedBy={helper ? helperId : undefined}
+      />
+      {helper ? (
+        <div role={problem ? 'alert' : undefined} className="flex">
+          {/* Figma's text area has no inset on its helper. */}
+          <HelperText
+            id={helperId}
+            state={problem ? 'error' : 'neutral'}
+            inset={type !== 'long_text'}
+          >
+            {helper}
+          </HelperText>
+        </div>
+      ) : null}
     </div>
   )
 }
 
-export { QuestionControl, IMAGE_FORMATS, FILE_FORMATS }
-export type { QuestionControlProps, QuestionSurface }
+export { QuestionControl, QuestionField }
+export type { QuestionControlProps, QuestionFieldProps }
