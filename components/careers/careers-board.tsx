@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 
+import { PublicQuery } from '@/components/public-query'
 import { Avatar, Checkbox, InputSelection, TextButton, getInitials } from '@/components/ui'
 import {
   EMPLOYMENT_TYPES,
@@ -17,7 +18,7 @@ import { useCareersPage } from '@/lib/queries'
 import { CareersRoleList } from './careers-role-list'
 
 import type { CareersFilters } from '@/lib/careers/filters'
-import type { CareersRole } from '@/lib/careers/types'
+import type { CareersPage, CareersRole } from '@/lib/careers/types'
 
 interface CareersBoardProps {
   slug: string
@@ -35,11 +36,25 @@ function toList(value: string | string[]): string[] {
  * with filters (the design draws no search box). Figma: 9346:561510 (default), 9346:561540
  * (Location open), 9346:561580 (no results), 9346:561611 (filtered).
  */
-function CareersBoard({ slug }: CareersBoardProps): React.ReactElement | null {
-  const { data: page } = useCareersPage(slug)
-  const [filters, setFilters] = useState<CareersFilters>(NO_FILTERS)
+function CareersBoard({ slug }: CareersBoardProps): React.ReactElement {
+  const query = useCareersPage(slug)
+  return (
+    <PublicQuery
+      query={query}
+      noun="careers page"
+      missing={{
+        title: 'This careers page isn’t available',
+        detail: 'The link may be wrong, or the page may have been taken down.',
+      }}
+      className="mx-auto w-full max-w-[800px] px-[16px] py-[32px]"
+    >
+      {(page) => <CareersPageView slug={slug} page={page} />}
+    </PublicQuery>
+  )
+}
 
-  if (!page) return null
+function CareersPageView({ slug, page }: { slug: string; page: CareersPage }): React.ReactElement {
+  const [filters, setFilters] = useState<CareersFilters>(NO_FILTERS)
 
   const roles: CareersRole[] = page.roles
   const shown = filterRoles(roles, filters)

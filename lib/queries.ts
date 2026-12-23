@@ -20,12 +20,17 @@ function useCareersPage(slug: string) {
   })
 }
 
-/** One public job, by its public id. The company slug is only part of the careers URL. */
+/**
+ * One public job, by its public id. The company slug is only part of the careers URL.
+ * Once loaded, never loaded again by itself: a job that closed meanwhile would take away a half-filled
+ * application, or the receipt of one. The server refuses an application that comes too late.
+ */
 function usePublicJob(slug: string, jobId: string) {
   return useQuery({
     queryKey: queryKeys.publicJob(slug, jobId),
     queryFn: () => requests.getPublicJob(slug, jobId),
     enabled: Boolean(jobId),
+    staleTime: Infinity,
   })
 }
 
@@ -155,14 +160,17 @@ function useUsApplicants(jobs: ReadonlyArray<LocatedJob>, enabled: boolean) {
   })
 }
 
-/** An offer by its link token. A 404 means the link is unknown or has ended, so it is not retried. */
+/**
+ * An offer by its link token, null when the link is unknown or has ended.
+ * Once loaded, never loaded again by itself: the link ends when the offer is signed or declined, so
+ * asking again would replace the answer with "not available".
+ */
 function usePublicOffer(token: string) {
   return useQuery({
     queryKey: queryKeys.publicOffer(token),
     queryFn: () => requests.getPublicOffer(token),
     enabled: Boolean(token),
-    retry: false,
-    refetchOnWindowFocus: false,
+    staleTime: Infinity,
   })
 }
 

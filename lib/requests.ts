@@ -216,6 +216,12 @@ interface CursorMeta {
   meta?: { has_more?: boolean; next_cursor?: string }
 }
 
+/** There is no such thing, or it has ended: an answer, not a failure. */
+function isGone(error: unknown): boolean {
+  const status = apiStatus(error)
+  return status === 404 || status === 410
+}
+
 /** What a job write may answer with. The members and the gates carry no revision. */
 interface RevisedAnswer {
   revision?: number
@@ -373,8 +379,7 @@ const requests = {
       )
       return toCareersJobPage(data.data, jobId)
     } catch (error) {
-      const status = apiStatus(error)
-      if (status === 404 || status === 410) return null
+      if (isGone(error)) return null
       throw error
     }
   },
@@ -929,9 +934,16 @@ const requests = {
   },
 
   /** An offer by the token in its link. Opening it is recorded as a view. */
-  getPublicOffer: async (token: string): Promise<PublicOffer> => {
-    const { data } = await apiClient.get<ApiResponse<ApiPublicOffer>>(ENDPOINTS.public.offer(token))
-    return toPublicOffer(data.data)
+  getPublicOffer: async (token: string): Promise<PublicOffer | null> => {
+    try {
+      const { data } = await apiClient.get<ApiResponse<ApiPublicOffer>>(
+        ENDPOINTS.public.offer(token),
+      )
+      return toPublicOffer(data.data)
+    } catch (error) {
+      if (isGone(error)) return null
+      throw error
+    }
   },
 
   /** Signs with a typed full name and the consent. The date is the server's. */

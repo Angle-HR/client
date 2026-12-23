@@ -33,7 +33,7 @@ import { searchJobs, statusTargets } from '@/lib/jobs/actions'
 import { serverJobQuery } from '@/lib/jobs/api'
 import { applyFilters, applySort } from '@/lib/jobs/filters'
 import {
-  FULL_PERMISSIONS,
+  LIMITED_PERMISSIONS,
   canChangeClosingDate,
   withPermissionsOverride,
 } from '@/lib/jobs/permissions'
@@ -96,9 +96,9 @@ function JobsPage() {
   const templates = templatesQuery.data ?? []
   const peopleQuery = usePeople()
   const people = useMemo(() => peopleQuery.data ?? [], [peopleQuery.data])
-  // `?permissions=tier1|tier2|tier3` previews each tier whatever the API says.
+  // Nothing extra until the API says so. `?permissions=tier2` previews a lower tier.
   const permissions = withPermissionsOverride(
-    useJobPermissions().data ?? FULL_PERMISSIONS,
+    useJobPermissions().data ?? LIMITED_PERMISSIONS,
     searchParams.get('permissions'),
   )
   const templateCount = templates.length
