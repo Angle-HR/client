@@ -11,6 +11,9 @@ describe('Scrollers with pinned titles do not bounce', () => {
     ['components/jobs/jobs-board.tsx', 'overflow-auto'],
     ['components/jobs/templates/templates-panel.tsx', 'overflow-auto'],
     ['components/jobs/templates/templates-board.tsx', 'overflow-auto'],
+    // The application form's phone stays put, and so do the tabs inside it.
+    ['app/dashboard/jobs/new/application/page.tsx', 'overflow-y-auto'],
+    ['components/jobs/create/application-preview.tsx', 'overflow-y-auto'],
   ])('%s', (file, overflow) => {
     const scrollers = [...readFileSync(file, 'utf8').matchAll(/className="([^"]*)"/g)]
       .map((match) => match[1]!.split(/\s+/))

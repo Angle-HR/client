@@ -64,6 +64,15 @@ describe('the phone beside the application form (Figma 9270:378222)', () => {
     expect(screen.getByText('Apply for the Job')).toBeTruthy()
   })
 
+  it('not in Figma: keeps the tabs at the top while the rest scrolls under them', () => {
+    show('application')
+    const tabs = screen.getByRole('tablist')
+    // Sticky only works as a direct child of the scroller, on the phone's own fill.
+    expect(tabs.className).toContain('sticky top-0')
+    expect(tabs.className).toContain('bg-bg-secondary')
+    expect(tabs.parentElement?.className).toContain('overflow-y-auto')
+  })
+
   it('changes tab on a click and with the arrow keys', () => {
     const onTabChange = show('application')
     fireEvent.click(screen.getByRole('tab', { name: 'Overview' }))
