@@ -90,7 +90,7 @@ export default function TableTemplates() {
         className="self-start"
       />
       {view === 'list' ? (
-        <div className="w-full overflow-auto">
+        <div className="w-full overflow-auto scroll-pt-[32px] scroll-pl-[279px] max-sm:scroll-pl-[198px]">
           <TemplatesTable
             groups={groups}
             selectedIds={selected}

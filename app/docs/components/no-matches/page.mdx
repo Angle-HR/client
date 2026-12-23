@@ -1,0 +1,66 @@
+import { DoDont, Guideline } from '@/docs/components/do-dont'
+import { Example } from '@/docs/components/example'
+import { FigmaReference } from '@/docs/components/figma-reference'
+import { PropsTable } from '@/docs/components/props-table'
+
+export const metadata = { title: 'No matches' }
+
+# No matches
+
+Shown in place of a list when a search or filter hides everything in it. It says how many are hidden and offers one way back.
+
+<Example name="no-matches/overview" />
+
+```tsx
+import { NoMatches } from '@/components/dashboard/no-matches'
+```
+
+It fills its parent, which has to be a flex column, and sits 14px above the middle.
+
+## Without a count
+
+<Example name="no-matches/unknown" />
+
+## Parts
+
+| Part    | Value                                                                     |
+| ------- | ------------------------------------------------------------------------- |
+| Picture | A funnel in a 50px box, 20px above the text                               |
+| Title   | Inter Semibold 13px in text/secondary                                     |
+| Count   | Inter Regular 13px in text/tertiary, 14px under the title                 |
+| Button  | 24px tall, 7px corners, a 14px ✕ and "Clear Filters", 20px under the text |
+
+## Usage
+
+<DoDont>
+  <Guideline kind="do">
+    Clear the search as well as the filters in onClear, so the list always comes back.
+  </Guideline>
+  <Guideline kind="dont">
+    Use it for a list that has nothing in it yet. There are no filters to clear.
+  </Guideline>
+</DoDont>
+
+`noun` is singular and lowercase: "job", "candidate". The count adds an "s", so a word like "person" won't work.
+
+## Different from Figma
+
+Figma says "16 issues hidden by filters". The code uses the noun: "16 jobs hidden by filters".
+
+## Accessibility
+
+The picture is hidden from screen readers. The message isn't announced when it appears, so say the result count elsewhere if people filter without leaving the field.
+
+## Props
+
+<PropsTable of="NoMatches" />
+
+## Figma
+
+<FigmaReference
+  src="/docs/figma/no-matches.png"
+  href="https://www.figma.com/design/7jCMwDng7HF5g7F3tGXf0E/Open-HR?node-id=8440-566612"
+  taken="23 Dec 2026"
+  alt="The no matches message in Figma: a funnel, No job matching the filters set, 16 issues hidden by filters, and Clear Filters."
+  width={367}
+/>

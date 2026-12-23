@@ -1,3 +1,4 @@
+import { DualSpinner } from '../icons/dual-spinner'
 import { MaskIcon } from '../icons/mask-icon'
 
 import type { StatusKind, StatusSize } from './status.figma'
@@ -43,6 +44,8 @@ const TITLE: Record<StatusSize, string> = {
 }
 
 const ICON_SIZE: Record<StatusSize, number> = { medium: 14, small: 11 }
+/** The spinner's box, the icon's size. */
+const SPINNER_SIZE: Record<StatusSize, string> = { medium: 'size-[14px]', small: 'size-[11px]' }
 
 /**
  * Not in Figma, where the title is always one line: a long title wraps under
@@ -79,6 +82,12 @@ interface StatusProps extends HTMLAttributes<HTMLElement> {
    * Delivered). A Solid icon's file name in /public/dashboard/icons.
    */
   icon?: string
+  /**
+   * Shows the turning spinner in place of the icon, for work that is still
+   * running, like "Checking this job…". Figma swaps in its still
+   * icon/spinner-dual (the email templates' Sending).
+   */
+  loading?: boolean
 }
 
 /**
@@ -92,6 +101,7 @@ function Status({
   children,
   subtext,
   icon,
+  loading = false,
   className = '',
   ...props
 }: StatusProps) {
@@ -99,11 +109,15 @@ function Status({
   const withSubtext = size === 'medium' && subtext !== undefined && subtext.length > 0
   const content = (
     <>
-      <MaskIcon
-        src={`/dashboard/icons/${glyph}.svg`}
-        size={ICON_SIZE[size]}
-        className={ICON_COLOUR[status]}
-      />
+      {loading ? (
+        <DualSpinner className={`${SPINNER_SIZE[size]} ${ICON_COLOUR[status]}`} />
+      ) : (
+        <MaskIcon
+          src={`/dashboard/icons/${glyph}.svg`}
+          size={ICON_SIZE[size]}
+          className={ICON_COLOUR[status]}
+        />
+      )}
       <span
         className={`min-w-0 text-trim-cap-lines [overflow-wrap:anywhere] ${TITLE_WRAP[size]} ${TITLE[size]} ${TITLE_COLOUR[status]}`}
       >

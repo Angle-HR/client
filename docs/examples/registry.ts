@@ -11,6 +11,8 @@ import BannerLargeExample from './banner/large'
 import LogoExample from './banner/logo'
 import BannerOverview from './banner/overview'
 import BannerToast from './banner/toast'
+import BoardCandidates from './board/candidates'
+import BoardOverview from './board/overview'
 import ButtonDestructive from './button/destructive'
 import ButtonDisabledReason from './button/disabled-reason'
 import ButtonFormSubmit from './button/form-submit'
@@ -75,9 +77,17 @@ import ListItemRadio from './list-item/radio'
 import ListItemSizes from './list-item/sizes'
 import ListItemTypes from './list-item/types'
 import ListItemPermissionOverview from './list-item-permission/overview'
+import MenusAccess from './menus/access'
+import MenusColumn from './menus/column'
+import MenusCompose from './menus/compose'
+import MenusEvent from './menus/event'
+import MenusMoveTo from './menus/move-to'
+import MenusOverview from './menus/overview'
 import ModalDestructive from './modal/destructive'
 import ModalOverview from './modal/overview'
 import ModalPicker from './modal/picker'
+import NoMatchesOverview from './no-matches/overview'
+import NoMatchesUnknown from './no-matches/unknown'
 import NotificationContactUs from './notification/contact-us'
 import NotificationDivider from './notification/divider'
 import NotificationOverview from './notification/overview'
@@ -98,12 +108,20 @@ import SelectionLabels from './selection/labels'
 import SelectionMultiple from './selection/multiple'
 import SelectionOverview from './selection/overview'
 import SelectionSizes from './selection/sizes'
+import SelectionBarCandidates from './selection-bar/candidates'
+import SelectionBarOverview from './selection-bar/overview'
+import SelectionBarTemplates from './selection-bar/templates'
 import SidebarOverview from './sidebar/overview'
 import SidebarStates from './sidebar/states'
 import SkeletonOverview from './skeleton/overview'
 import SkeletonSizes from './skeleton/sizes'
 import SlotsOverview from './slots/overview'
 import SlotsScrollable from './slots/scrollable'
+import SpinnerOverview from './spinner/overview'
+import SpinnerSizes from './spinner/sizes'
+import StageChipCustom from './stage-chip/custom'
+import StageChipOverview from './stage-chip/overview'
+import StatusLoading from './status/loading'
 import StatusOverview from './status/overview'
 import StatusSmall from './status/small'
 import StatusSubtext from './status/subtext'
@@ -256,6 +274,9 @@ const EXAMPLES: Record<string, ComponentType> = {
   'sidebar/states': SidebarStates,
   'skeleton/overview': SkeletonOverview,
   'skeleton/sizes': SkeletonSizes,
+  'spinner/overview': SpinnerOverview,
+  'spinner/sizes': SpinnerSizes,
+  'status/loading': StatusLoading,
   'status/overview': StatusOverview,
   'status/small': StatusSmall,
   'status/subtext': StatusSubtext,
@@ -288,6 +309,21 @@ const EXAMPLES: Record<string, ComponentType> = {
   'text-button/sizes': TextButtonSizes,
   'text-button/underline-bold': TextButtonUnderlineBold,
   'text-button/wrapped': TextButtonWrapped,
+  'board/candidates': BoardCandidates,
+  'board/overview': BoardOverview,
+  'menus/access': MenusAccess,
+  'menus/column': MenusColumn,
+  'menus/compose': MenusCompose,
+  'menus/event': MenusEvent,
+  'menus/move-to': MenusMoveTo,
+  'menus/overview': MenusOverview,
+  'no-matches/overview': NoMatchesOverview,
+  'no-matches/unknown': NoMatchesUnknown,
+  'selection-bar/candidates': SelectionBarCandidates,
+  'selection-bar/overview': SelectionBarOverview,
+  'selection-bar/templates': SelectionBarTemplates,
+  'stage-chip/custom': StageChipCustom,
+  'stage-chip/overview': StageChipOverview,
 }
 
 export { EXAMPLES }

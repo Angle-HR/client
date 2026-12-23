@@ -1,4 +1,3 @@
-import { GoogleAnalytics } from '@next/third-parties/google'
 import { Inter, Fira_Code } from 'next/font/google'
 
 import { THEME_INIT_SCRIPT } from '@/lib/theme'
@@ -49,7 +48,6 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode
 }>): React.ReactElement {
-  const gaId = process.env.NEXT_PUBLIC_GA_ID
   return (
     <html lang="en" className={`${inter.variable} ${firaCode.variable}`} suppressHydrationWarning>
       <head>
@@ -57,7 +55,6 @@ export default function RootLayout({
       </head>
       <body>
         <Providers>{children}</Providers>
-        {gaId && <GoogleAnalytics gaId={gaId} />}
       </body>
     </html>
   )

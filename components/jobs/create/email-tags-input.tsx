@@ -1,6 +1,6 @@
 'use client'
 
-import { type KeyboardEvent } from 'react'
+import { type KeyboardEvent, type Ref } from 'react'
 
 import { Tag } from '@/components/ui'
 import { addEmailTags } from '@/lib/jobs/permissions-step'
@@ -10,6 +10,8 @@ import type { EmailTag } from '@/lib/jobs/permissions-step'
 /**
  * The "Email address" field of the invite modal: each address becomes a tag,
  * valid ones teal and invalid ones red. Figma: the expanded field in 9270:377117.
+ * 32px tall while empty; with tags, 8px round 20px rows 2px apart (padding here
+ * is less the 1px border, which Figma draws inside it).
  * Enter, a comma, or leaving the field turns what was typed into tags.
  */
 
@@ -20,6 +22,7 @@ interface EmailTagsInputProps {
   invalid: boolean
   onTagsChange: (tags: EmailTag[]) => void
   onDraftChange: (draft: string) => void
+  inputRef?: Ref<HTMLInputElement>
 }
 
 function EmailTagsInput({
@@ -28,6 +31,7 @@ function EmailTagsInput({
   invalid,
   onTagsChange,
   onDraftChange,
+  inputRef,
 }: EmailTagsInputProps) {
   function commit() {
     if (!draft.trim()) return
@@ -49,7 +53,7 @@ function EmailTagsInput({
 
   return (
     <div
-      className={`flex min-h-[40px] flex-wrap items-center gap-[6px] rounded-sm-8 border bg-bg-input-placeholder px-[8px] py-[6px] ${invalid ? 'border-border-input-error' : 'border-border-input-placeholder focus-within:border-border-input-focus focus-within:bg-bg-input-focus'}`}
+      className={`flex flex-wrap items-center gap-[2px] rounded-sm-8 border px-[7px] ${tags.length > 0 ? 'py-[7px]' : 'py-[5px]'} ${invalid ? 'border-border-input-error bg-bg-input-focus' : 'border-border-input-placeholder bg-bg-input-placeholder focus-within:border-border-input-focus focus-within:bg-bg-input-focus'}`}
     >
       {tags.map((tag, index) => (
         <Tag
@@ -62,6 +66,7 @@ function EmailTagsInput({
         />
       ))}
       <input
+        ref={inputRef}
         type="text"
         aria-label="Email address"
         aria-invalid={invalid}
@@ -80,7 +85,9 @@ function EmailTagsInput({
         }}
         onKeyDown={handleKeyDown}
         onBlur={commit}
-        className="min-w-[160px] flex-1 bg-transparent text-body-s text-text-primary outline-none placeholder:text-text-input-placeholder"
+        // Empty after tags, it fits in what is left of their row (Figma adds no
+        // row for it); an address being typed gets room to be read.
+        className={`h-[20px] flex-1 bg-transparent text-body-m leading-[20px] text-text-primary outline-none placeholder:text-text-input-placeholder ${tags.length > 0 && draft === '' ? 'min-w-[24px]' : 'min-w-[160px]'}`}
       />
     </div>
   )

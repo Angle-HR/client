@@ -1,3 +1,4 @@
+import type { CareersJob } from './types'
 import type { FormQuestion } from '../jobs/application-form'
 
 /**
@@ -158,7 +159,23 @@ function isAcceptedFile(
   return typeOk && file.size <= maxBytes
 }
 
+/** Whether a candidate can apply now. The preview's job has neither field, and is open. */
+function takesApplications(job: Pick<CareersJob, 'state' | 'accepting'>): boolean {
+  return job.accepting !== false && (job.state ?? 'open') === 'open'
+}
+
+/** What the job pages say when there is no such job, or it was taken down. */
+const JOB_MISSING = {
+  title: 'This job isn’t available',
+  detail: 'The link may be wrong, or the job may have been taken down.',
+}
+
+const NOT_TAKING_APPLICATIONS = 'This job is not taking applications.'
+
 export {
+  JOB_MISSING,
+  NOT_TAKING_APPLICATIONS,
+  takesApplications,
   EMAIL_ERROR_MESSAGE,
   allCountries,
   validateConsents,

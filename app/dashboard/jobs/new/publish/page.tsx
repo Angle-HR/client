@@ -133,12 +133,21 @@ function PublishPage() {
           inside it are measured from, so nothing in the step can poke out
           below it and make the dashboard card scroll as well. */}
       <div className="relative min-h-0 flex-1 overflow-y-auto">
-        {/* A 560px column inside 40px padding, as 9270:377288 lays it out. */}
-        <div className="w-[40rem] max-w-full p-40">
+        {/* A 560px column inside 40px padding, as 9270:377288 lays it out. Centred
+            (not in Figma, whose 1280px frame starts it at the left): nothing sits
+            beside it, unlike the first two steps. */}
+        <div className="mx-auto w-[40rem] max-w-full p-40">
           <PublishStep
             backHref={backHref}
             view={view}
-            checking={!jobId || check ? undefined : checkQuery.isError ? 'failed' : 'loading'}
+            // While it runs again after a failure, it's loading, not still failed.
+            checking={
+              !jobId || check
+                ? undefined
+                : checkQuery.isError && !checkQuery.isFetching
+                  ? 'failed'
+                  : 'loading'
+            }
             onRetryCheck={() => void checkQuery.refetch()}
             gates={
               <ComplianceGates

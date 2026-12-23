@@ -4,6 +4,7 @@ import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-qu
 
 import { applicationListParams } from './applications/api'
 import { toJobPermissions } from './jobs/permissions'
+import { hasUsApplicants, type LocatedJob } from './jobs/us-applicants'
 import { queryKeys } from './query-keys'
 import { requests } from './requests'
 
@@ -19,12 +20,17 @@ function useCareersPage(slug: string) {
   })
 }
 
-/** One public job, by its public id. The company slug is only part of the careers URL. */
+/**
+ * One public job, by its public id. The company slug is only part of the careers URL.
+ * Once loaded, never loaded again by itself: a job that closed meanwhile would take away a half-filled
+ * application, or the receipt of one. The server refuses an application that comes too late.
+ */
 function usePublicJob(slug: string, jobId: string) {
   return useQuery({
     queryKey: queryKeys.publicJob(slug, jobId),
     queryFn: () => requests.getPublicJob(slug, jobId),
     enabled: Boolean(jobId),
+    staleTime: Infinity,
   })
 }
 
@@ -137,14 +143,34 @@ function useApplications(jobId: string, query: ApplicationListQuery = {}, enable
   })
 }
 
-/** An offer by its link token. A 404 means the link is unknown or has ended, so it is not retried. */
+/**
+ * Whether the company has applicants in the United States (see
+ * `lib/jobs/us-applicants`). Put the jobs most likely to answer it first.
+ * Asked again only when a job or its number of applicants changes.
+ */
+function useUsApplicants(jobs: ReadonlyArray<LocatedJob>, enabled: boolean) {
+  return useQuery({
+    queryKey: queryKeys.usApplicants(jobs.map((job) => `${job.id}:${job.totalApplicants}`).sort()),
+    queryFn: () =>
+      hasUsApplicants(jobs, (jobId, cursor) =>
+        requests.getApplications(jobId, { limit: 100 }, cursor),
+      ),
+    enabled,
+    staleTime: Infinity,
+  })
+}
+
+/**
+ * An offer by its link token, null when the link is unknown or has ended.
+ * Once loaded, never loaded again by itself: the link ends when the offer is signed or declined, so
+ * asking again would replace the answer with "not available".
+ */
 function usePublicOffer(token: string) {
   return useQuery({
     queryKey: queryKeys.publicOffer(token),
     queryFn: () => requests.getPublicOffer(token),
     enabled: Boolean(token),
-    retry: false,
-    refetchOnWindowFocus: false,
+    staleTime: Infinity,
   })
 }
 
@@ -467,6 +493,7 @@ export {
   useAvailability,
   useOfferTemplates,
   usePublicOffer,
+  useUsApplicants,
   useApplicationNotes,
   useApplicationActivity,
   useTags,

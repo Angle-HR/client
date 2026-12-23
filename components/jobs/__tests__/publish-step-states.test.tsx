@@ -27,6 +27,7 @@ describe('the Publish step before its compliance check is back', () => {
     const status = screen.getByRole('status')
     expect(status.textContent).toContain('Checking this job…')
     expect(status.textContent).toContain('Publishing unlocks when it finishes.')
+    expect(status.querySelector('[data-spinner]')?.getAttribute('class')).toContain('size-[14px]')
   })
 
   it('says the check failed and offers to run it again', () => {
@@ -41,5 +42,6 @@ describe('the Publish step before its compliance check is back', () => {
     renderStep({ view: { state: 'compliant', bullets: ['All clear.'] } })
     expect(screen.queryByText('Checking this job…')).toBeNull()
     expect(screen.getByText('Compliant')).toBeTruthy()
+    expect(document.querySelector('[data-spinner]')).toBeNull()
   })
 })

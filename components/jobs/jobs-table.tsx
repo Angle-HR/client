@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useRef, useState, type CSSProperties } from 'react'
 
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 import { useBoardDrag } from '@/components/jobs/board-drag'
@@ -69,6 +69,8 @@ interface JobsTableProps {
   onAddManager?: AddManager
   /** Someone unticked in a job's Managed by list. */
   onRemoveManager?: AddManager
+  /** "Invite new team members" picked in a job's Managed by list. */
+  onInvite?: (jobId: string) => void
   /** Rows dropped on another group. Unset, rows can't be dragged. */
   onMoveJobs?: (jobIds: string[], status: JobStatus) => void
 }
@@ -85,6 +87,7 @@ interface JobRowProps {
   people: ReadonlyArray<JobManager>
   onAddManager?: AddManager
   onRemoveManager?: AddManager
+  onInvite?: (jobId: string) => void
   drag?: RowDrag
 }
 
@@ -117,6 +120,7 @@ function JobRow({
   people,
   onAddManager,
   onRemoveManager,
+  onInvite,
   drag,
 }: JobRowProps) {
   // The checkbox's change event does not carry modifier keys, so the click
@@ -149,6 +153,8 @@ function JobRow({
       className={`cursor-pointer ${drag ? 'select-none' : ''}`}
     >
       <TableLeadCell
+        pinned
+        width="lead"
         selected={selected}
         control={
           <span
@@ -174,7 +180,7 @@ function JobRow({
           {job.title}
         </TableTitle>
       </TableLeadCell>
-      <TableCell>
+      <TableCell fill>
         <Chip
           tone="secondary"
           label={dotted(job.department, job.employmentType)}
@@ -193,6 +199,7 @@ function JobRow({
             creatorId={job.createdBy.id}
             onAdd={(person) => onAddManager(job.id, person)}
             onRemove={onRemoveManager ? (person) => onRemoveManager(job.id, person) : undefined}
+            onInvite={() => onInvite?.(job.id)}
           />
         ) : (
           <ManagersChip managers={job.managers} />
@@ -213,6 +220,9 @@ function JobRow({
   )
 }
 
+/** The wash behind a group's rows, for their pinned cells (TABLE_PINNED_CELL). */
+const tint = (colour: string) => ({ '--table-tint': colour }) as CSSProperties
+
 function JobsTable({
   groups,
   selectedIds,
@@ -223,6 +233,7 @@ function JobsTable({
   people = [],
   onAddManager,
   onRemoveManager,
+  onInvite,
   onMoveJobs,
 }: JobsTableProps) {
   const [collapsed, setCollapsed] = useState<ReadonlySet<JobStatus>>(new Set())
@@ -250,8 +261,9 @@ function JobsTable({
   }
 
   return (
-    // Not in Figma: below 900px the table keeps its width and scrolls sideways.
-    <Table aria-label="Jobs" className="min-w-[900px]">
+    // Not in Figma (the user's call, 22 Dec): in a narrow window the table scrolls
+    // sideways and the titles stay in place, as the candidates' names do.
+    <Table aria-label="Jobs" pinned="jobs">
       {groups.map((group, index) => {
         const isCollapsed = collapsed.has(group.status)
         const active = board.over === group.status || board.landed === group.status
@@ -259,9 +271,12 @@ function JobsTable({
           <TableGroup
             key={group.status}
             {...(onMoveJobs ? board.columnProps(group.status) : {})}
+            // The same wash for the pinned titles, which paint their own background.
+            style={active ? tint(`var(--bg-table-${group.status})`) : undefined}
             className={`flex flex-col transition-colors ${active ? JOB_STATUS_META[group.status].tintClass : ''}`}
           >
             <TableGroupHeader
+              pinned
               type={group.status}
               label={JOB_STATUS_META[group.status].label}
               count={group.jobs.length}
@@ -285,6 +300,7 @@ function JobsTable({
                     people={people}
                     onAddManager={onAddManager}
                     onRemoveManager={onRemoveManager}
+                    onInvite={onInvite}
                     drag={onMoveJobs ? board.cardProps(job.id, group.status) : undefined}
                   />
                 ))}

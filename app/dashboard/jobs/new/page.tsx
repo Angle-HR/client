@@ -11,6 +11,7 @@ import { JobDetailsLoading } from '@/components/jobs/create/job-details-loading'
 import { JobFlowHeader } from '@/components/jobs/create/job-flow-header'
 import { SaveTemplateModal } from '@/components/jobs/create/save-template-modal'
 import { ChooseTemplateModal } from '@/components/jobs/create/start-modals'
+import { CENTRED_STEP } from '@/components/jobs/create/step-layout'
 import { JobToast } from '@/components/jobs/job-toast'
 import { BannerSmall, Button, ListItemToggle, TextButton } from '@/components/ui'
 import { apiMessage } from '@/lib/jobs/api'
@@ -39,17 +40,11 @@ import type { TemplateDetails } from '@/lib/jobs/templates'
  * The form column: 693px with 40px padding, its blocks Gap/2xl-40 (40px)
  * apart as in Figma. From 1240px wide, where the tips show beside it:
  * - Gap/3xl-44 (44px) apart (not in Figma, which only has the 40px frame).
- * - Centred with its tips (not in Figma, whose 1280px frame starts it at the
- *   left). What shows runs from the form's text (40px in) to the end of the
- *   tips' text (983px in), 943px, so the column's left edge sits at
- *   (width − 943px) / 2 − 40px = (width − 1023px) / 2, never below 0.
- * The widths are in rem (693px = 43.3125rem, 1023px = 63.9375rem) and the
- * gaps are tokens, so from 1600px wide the page grows with its text
- * (globals.css, "Wide screens").
+ * - Centred with its tips (CENTRED_STEP).
+ * The width is in rem (693px = 43.3125rem) and the gaps are tokens, so from
+ * 1600px wide the page grows with its text (globals.css, "Wide screens").
  */
-const FORM_LAYOUT =
-  'flex w-[43.3125rem] max-w-full flex-col gap-40 p-40 ' +
-  'min-[1240px]:ml-[max(0px,calc((100%_-_63.9375rem)/2))] min-[1240px]:gap-44'
+const FORM_LAYOUT = `flex w-[43.3125rem] max-w-full flex-col gap-40 p-40 min-[1240px]:gap-44 ${CENTRED_STEP}`
 
 /**
  * The "Job details" form, in its three uses. Figma: 8973:613907 for the form,

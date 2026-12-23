@@ -1,0 +1,63 @@
+import { Example } from '@/docs/components/example'
+import { FigmaReference } from '@/docs/components/figma-reference'
+
+export const metadata = { title: 'Spinner' }
+
+# Spinner
+
+Shows that something is running and will finish soon, like a compliance check. There are two: the dual spinner, which is Figma's, and a plain ring.
+
+<Example name="spinner/overview" />
+
+```tsx
+import { DualSpinner, RingSpinner } from '@/components/ui/icons'
+```
+
+## Which one to use
+
+| Loading                      | Use                                                               |
+| ---------------------------- | ----------------------------------------------------------------- |
+| A check or task with a label | [Status](/docs/components/status) with `loading`                  |
+| A button's own action        | [Button](/docs/components/button) with `loading`                  |
+| A message about a task       | [Banner](/docs/components/banner) in its Loading state            |
+| Content whose shape is known | [Skeleton](/docs/components/skeleton), not a spinner              |
+| Anywhere else                | `DualSpinner`                                                     |
+| The sidebar's verification   | `RingSpinner`, which stays calm on a screen that's always in view |
+
+Button and Banner draw their own spinners, so don't add one of these to them.
+
+## Sizes
+
+<Example name="spinner/sizes" />
+
+Neither has a size of its own: set it with `className`, along with the text colour the spinner takes.
+
+## Parts
+
+| Part   | Dual                                                               | Ring                                                     |
+| ------ | ------------------------------------------------------------------ | -------------------------------------------------------- |
+| Shape  | Ten dots round the centre, 36° apart                               | A full circle with a quarter arc on it, round ends       |
+| Colour | From the text colour at the first dot to text/tertiary at the last | The arc in the text colour, on border/transparent/medium |
+| Motion | One turn every 1.5s, clockwise, at an even speed                   | The same                                                 |
+
+## Accessibility
+
+Both are hidden from screen readers, so say what's loading in words. Put the words in an element with `role="status"` and they're announced when they appear.
+
+Both keep turning when the reader has asked for reduced motion.
+
+## Not in Figma
+
+- The turn. Figma's spinner is still.
+- The dual spinner's even fade. Figma draws seven dots in the text colour and three in text/tertiary.
+- The ring. Figma draws the dual spinner in the sidebar too.
+
+## Figma
+
+<FigmaReference
+  src="/docs/figma/spinner-dual.png"
+  href="https://www.figma.com/design/7jCMwDng7HF5g7F3tGXf0E/Open-HR?node-id=6073-73365"
+  taken="23 Dec 2026"
+  alt="icon/spinner-dual in Figma, Solid and Outline: ten dots in a circle, seven dark and three grey."
+  width={56}
+/>

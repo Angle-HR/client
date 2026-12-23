@@ -38,6 +38,9 @@ const server = vi.hoisted(() => ({
     members: Array<{ userId: string; role: string }>
     revision?: number
   }>,
+  /** Company invites sent, and the addresses the server refuses. */
+  invites: [] as string[],
+  refuseInvites: new Set<string>(),
 }))
 
 /** Waits for `release()` when calls named `name` are held. */
@@ -85,6 +88,12 @@ vi.mock('@/lib/requests', () => ({
           .map((row) => PEOPLE.find((p) => p.id === row.userId)!),
       ]
       job.revision = (job.revision ?? 0) + 1
+    },
+    inviteTeammate: async ({ email }: { email: string }) => {
+      await maybeHold('inviteTeammate')
+      if (server.refuseInvites.has(email)) throw new Error('Refused')
+      server.invites.push(email)
+      return { email }
     },
     bulkJobs: async (action: string, ids: string[]) => {
       await maybeHold('bulkJobs')
@@ -147,6 +156,8 @@ beforeEach(() => {
   server.listReads = 0
   server.members = {}
   server.saves = []
+  server.invites = []
+  server.refuseInvites = new Set()
 })
 afterEach(cleanup)
 
@@ -496,5 +507,75 @@ describe('adding a manager from the Managed by list', () => {
       ).toBeUndefined(),
     )
     await release()
+  })
+})
+
+describe('inviting from the Managed by list', () => {
+  const DIRECTORY = PEOPLE.map((person) => ({
+    ...person,
+    email: `${person.name.toLowerCase()}@example.test`,
+  }))
+  function invitedJob() {
+    const job = server.jobs.find((item) => item.id === OPEN[0])!
+    job.createdBy = ME
+    server.members[job.id] = [
+      { user_id: ALICE.id!, role: 'hiring_manager' },
+      { user_id: BOB.id!, role: 'interviewer' },
+    ]
+    return job.id
+  }
+
+  it('puts workspace people on the job at the level, and sends the rest an invite', async () => {
+    const id = invitedJob()
+    const { result } = await setup()
+    act(() => result.current.openInvite([id]))
+    await act(() =>
+      result.current.sendInvite(['lucas@example.test', 'new@example.test'], 'view', DIRECTORY),
+    )
+    expect(server.invites).toEqual(['new@example.test'])
+    // The rest of the team keep their roles.
+    expect(server.saves[0]!.members).toEqual([
+      { userId: ALICE.id, role: 'hiring_manager' },
+      { userId: BOB.id, role: 'interviewer' },
+      { userId: LUCAS.id, role: 'viewer' },
+    ])
+    expect(result.current.inviting).toBe(false)
+    expect(result.current.toast).toMatchObject({ kind: 'done', message: 'Invite sent' })
+  })
+
+  it('never sends the creator to the API, and says they have access', async () => {
+    const id = invitedJob()
+    const { result } = await setup()
+    act(() => result.current.openInvite([id]))
+    await act(() => result.current.sendInvite(['jerry@example.test'], 'view', DIRECTORY))
+    expect(server.saves).toHaveLength(0)
+    expect(result.current.toast?.message).toBe('Jerry already has access')
+  })
+
+  it('stays open when nothing was sent, to try again', async () => {
+    const id = invitedJob()
+    server.refuseInvites.add('new@example.test')
+    const { result } = await setup()
+    act(() => result.current.openInvite([id]))
+    await act(() => result.current.sendInvite(['new@example.test'], 'view', DIRECTORY))
+    expect(result.current.inviting).toBe(true)
+    expect(result.current.sendingInvite).toBe(false)
+    expect(result.current.toast).toMatchObject({ kind: 'error', message: 'Invite not sent' })
+  })
+
+  it('when only some were sent, closes and names who was not', async () => {
+    const id = invitedJob()
+    server.refuseInvites.add('b@example.test')
+    const { result } = await setup()
+    act(() => result.current.openInvite([id]))
+    await act(() =>
+      result.current.sendInvite(['a@example.test', 'b@example.test'], 'view', DIRECTORY),
+    )
+    expect(server.invites).toEqual(['a@example.test'])
+    expect(result.current.inviting).toBe(false)
+    expect(result.current.toast).toMatchObject({
+      kind: 'error',
+      message: 'Not sent to b@example.test',
+    })
   })
 })

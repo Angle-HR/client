@@ -61,6 +61,8 @@ interface Managing {
   people: ReadonlyArray<JobManager>
   onAdd: (jobId: string, person: JobManager) => void
   onRemove?: (jobId: string, person: JobManager) => void
+  /** "Invite new team members" picked in the job's list. */
+  onInvite?: (jobId: string) => void
 }
 
 // Card surfaces. Each state stacks a wash over the card's own background the
@@ -200,6 +202,7 @@ function JobCard(props: JobCardProps) {
           creatorId={job.createdBy.id}
           onAdd={(person) => live.managing?.onAdd(job.id, person)}
           onRemove={(person) => live.managing?.onRemove?.(job.id, person)}
+          onInvite={() => live.managing?.onInvite?.(job.id)}
         />
       ) : (
         <ManagersChip managers={job.managers} />
@@ -383,7 +386,7 @@ function JobsBoard({
     // height, and a long column's cards would run on past its background. The
     // row is at least that tall and otherwise as tall as its longest column,
     // so every column's background reaches the last card.
-    <div className="min-h-0 flex-1 overflow-auto px-[8px] pb-[8px]">
+    <div className="min-h-0 flex-1 overflow-auto overscroll-none px-[8px] pb-[8px]">
       <div className="flex min-h-full w-max items-stretch gap-[8px]">
         {groups.map((group) => (
           <BoardColumn

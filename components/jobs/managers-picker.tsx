@@ -27,6 +27,8 @@ interface ManagersPickerProps {
   onAdd: (person: JobManager) => void
   /** Someone unticked. Without it a ticked row can't be unticked. */
   onRemove?: (person: JobManager) => void
+  /** "Invite new team members" picked: the list has closed, and the invite modal opens. */
+  onInvite?: () => void
 }
 
 /** The same person, by id when both have one, else by name. */
@@ -52,6 +54,7 @@ function ManagersPicker({
   creatorId,
   onAdd,
   onRemove,
+  onInvite,
 }: ManagersPickerProps): ReactElement | null {
   const [anchor, setAnchor] = useState<AnchorRect | null>(null)
   const [query, setQuery] = useState('')
@@ -151,10 +154,14 @@ function ManagersPicker({
               ) : null}
             </FloatingInputSection>
             <FloatingInputSection title="Add">
-              {/* The design ends at this row, as in Assign to…: there is no invite flow behind it yet. */}
+              {/* Opens "Invite a new team member" (10910:443955). */}
               <ListItemDefault
                 mainText="Invite new team members"
                 icon={<DashboardIcon name="user-plus-solid" size={14} />}
+                onClick={() => {
+                  close()
+                  onInvite?.()
+                }}
               />
             </FloatingInputSection>
           </FloatingInput>

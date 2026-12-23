@@ -106,6 +106,20 @@ describe('Managed by list', () => {
     expect(groups[0]!.className).toContain('border-b')
   })
 
+  it('the invite row closes the list and opens the invite', () => {
+    const onInvite = vi.fn()
+    render(
+      <ManagersPicker managers={[ALICE]} people={PEOPLE} onAdd={vi.fn()} onInvite={onInvite} />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: /Managed by/ }))
+    fireEvent.click(screen.getByRole('option', { name: /Invite new team members/ }))
+    expect(onInvite).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('button', { name: /Managed by/ })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    )
+  })
+
   it('picking adds, picking a checked person takes them off, and the list stays open', () => {
     const onAdd = open()
     fireEvent.click(screen.getByRole('option', { name: /Lucas/ }))

@@ -409,7 +409,8 @@ describe('phone numbers: every way of typing a number gives one E.164 number', (
     // Italian numbers keep their 0 (landlines: 0 then an area digit, never 00).
     if (country === 'IT')
       return `0${'123456789'[Number(rest[0] ?? 0) % 9]}${rest.slice(1)}`.slice(0, 10).padEnd(6, '1')
-    return `7${rest}`.slice(0, 10).padEnd(6, '1')
+    const most = CALLING[country]!.length?.[1] ?? 10
+    return `7${rest}`.slice(0, most).padEnd(CALLING[country]!.length?.[0] ?? 6, '1')
   }
   const number = gen.map(
     gen.tuple(gen.oneOf(...countries), gen.array(gen.oneOf(...'0123456789'), 10)),

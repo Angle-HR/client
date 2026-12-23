@@ -3,21 +3,27 @@
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 
+import { PublicQuery } from '@/components/public-query'
 import { SafeHtml } from '@/components/safe-html'
+import { JOB_MISSING, NOT_TAKING_APPLICATIONS, takesApplications } from '@/lib/careers/application'
 import { usePublicJob } from '@/lib/queries'
 
+import type { CareersJobPage } from '@/lib/careers/types'
 import type { ReactElement } from 'react'
 
 /** A plain public job page. The design comes later; this only shows what the API sends. */
 function PlainJobPage({ publicId }: { publicId: string }): ReactElement {
   // The endpoint needs the id alone; the slug argument is only a cache key.
-  const { data, isPending, isError } = usePublicJob('j', publicId)
+  const query = usePublicJob('j', publicId)
+  return (
+    <PublicQuery query={query} noun="job" missing={JOB_MISSING}>
+      {(data) => <PlainJob publicId={publicId} data={data} />}
+    </PublicQuery>
+  )
+}
+
+function PlainJob({ publicId, data }: { publicId: string; data: CareersJobPage }): ReactElement {
   const src = useSearchParams().get('src')
-
-  if (isPending) return <p role="status">Loading job…</p>
-  if (isError) return <p role="alert">We could not load this job. Try again later.</p>
-  if (!data) return <p role="alert">This job does not exist or is no longer available.</p>
-
   const { company, job } = data
   const meta = [
     { label: 'Company', value: company.name },
@@ -30,7 +36,6 @@ function PlainJobPage({ publicId }: { publicId: string }): ReactElement {
     { label: 'Experience', value: job.experience },
   ].filter((row): row is { label: string; value: string } => Boolean(row.value))
   const applyHref = `/j/${encodeURIComponent(publicId)}/apply${src ? `?src=${encodeURIComponent(src)}` : ''}`
-  const accepting = job.accepting !== false && (job.state ?? 'open') === 'open'
 
   return (
     <article className="flex flex-col gap-[24px] text-text-primary">
@@ -74,7 +79,7 @@ function PlainJobPage({ publicId }: { publicId: string }): ReactElement {
       ) : null}
 
       <div className="flex flex-col gap-[12px]">
-        {accepting ? (
+        {takesApplications(job) ? (
           <Link
             href={applyHref}
             className="inline-flex h-[40px] w-fit items-center rounded-[10px] border border-border-btn-blue-pri-rest bg-bg-btn-blue-pri-rest px-[16px] text-body-s font-medium text-text-btn-blue-primary"
@@ -82,7 +87,7 @@ function PlainJobPage({ publicId }: { publicId: string }): ReactElement {
             Apply for this role
           </Link>
         ) : (
-          <p role="status">This job is not taking applications.</p>
+          <p role="status">{NOT_TAKING_APPLICATIONS}</p>
         )}
         {job.privacyNoticeUrl ? (
           <a

@@ -7,6 +7,7 @@ import { Suspense, useMemo, useState } from 'react'
 import { ApplicationFormBuilder } from '@/components/jobs/create/application-form-builder'
 import { ApplicationPreview } from '@/components/jobs/create/application-preview'
 import { JobFlowHeader } from '@/components/jobs/create/job-flow-header'
+import { CENTRED_STEP } from '@/components/jobs/create/step-layout'
 import { JobToast } from '@/components/jobs/job-toast'
 import { BannerSmall, TextButton } from '@/components/ui'
 import { getFieldErrors } from '@/lib/api-error'
@@ -141,15 +142,16 @@ function ApplicationFormPage() {
 
       {/* `relative` makes this scroll area the box absolutely placed things
           inside it are measured from, so nothing in the step can poke out
-          below it and make the dashboard card scroll as well. */}
-      <div className="relative min-h-0 flex-1 overflow-y-auto">
-        <div className="flex min-h-full">
+          below it and make the dashboard card scroll as well.
+          overscroll-none: the end-of-scroll bounce would drag the pinned
+          phone along. */}
+      <div className="relative min-h-0 flex-1 overflow-y-auto overscroll-none">
+        <div className={`flex min-h-full ${CENTRED_STEP}`}>
           <div className="w-[40rem] max-w-full shrink-0 p-40">
             {locked ? (
               <div className="pb-24">
                 <BannerSmall state="info" outline={false} showCloseButton={false}>
-                  This job has been published, so its application form can no longer be changed.
-                  Candidates apply with the form it was published with.
+                  This job is published, so its application form can&apos;t be changed.
                 </BannerSmall>
               </div>
             ) : null}
@@ -177,13 +179,19 @@ function ApplicationFormPage() {
             ) : null}
           </div>
           {/* Figma 9270:375985: the phone preview sits beside the form on wide screens only. */}
-          <aside className="ml-[5.9375rem] hidden w-[283px] shrink-0 pt-[5rem] xl:block">
-            <ApplicationPreview
-              job={previewJob}
-              questions={form?.questions ?? []}
-              tab={previewTab}
-              onTabChange={setPreviewTab}
-            />
+          {/* Not in Figma: it stays in place while the form scrolls, 5rem down as Figma
+              has it, or nearer the top (24px at least) where the screen is too short
+              for that (690px is the phone, the page's header and margins, and 24px
+              under the phone). */}
+          <aside className="ml-[5.9375rem] hidden w-[283px] shrink-0 pt-(--phone-top) [--phone-top:clamp(24px,100dvh-690px,5rem)] xl:block">
+            <div className="sticky top-(--phone-top)">
+              <ApplicationPreview
+                job={previewJob}
+                questions={form?.questions ?? []}
+                tab={previewTab}
+                onTabChange={setPreviewTab}
+              />
+            </div>
           </aside>
         </div>
       </div>

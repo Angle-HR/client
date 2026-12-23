@@ -6,11 +6,25 @@
  * resolve to the same number.
  *
  * Calling code and trunk prefix (the digit dropped after the country code)
- * per ISO country, for the UK, Ireland, North America and the EU's larger
- * markets. Italy keeps its leading 0, so it has no trunk prefix.
+ * per ISO country, for the launch markets, Ireland, North America and the EU's
+ * larger markets. Italy keeps its leading 0, so it has no trunk prefix.
+ *
+ * `length` is the fewest and most digits after the calling code (from
+ * libphonenumber). It only judges numbers typed without "+" or "00": it shows
+ * that "254712345678" holds its code already, and leaves one that is too short
+ * or too long for the server to refuse.
  */
-const CALLING: Readonly<Record<string, { code: string; trunk?: string }>> = {
+interface Calling {
+  code: string
+  trunk?: string
+  length?: readonly [min: number, max: number]
+}
+
+const CALLING: Readonly<Record<string, Calling>> = {
   GB: { code: '44', trunk: '0' },
+  NG: { code: '234', trunk: '0', length: [10, 10] },
+  KE: { code: '254', trunk: '0', length: [7, 9] },
+  ZA: { code: '27', trunk: '0', length: [9, 9] },
   IE: { code: '353', trunk: '0' },
   US: { code: '1', trunk: '1' },
   CA: { code: '1', trunk: '1' },
@@ -63,7 +77,16 @@ function toE164(typed: string, country?: string): string {
   if (!calling) return stripped
   const national =
     calling.trunk && digits.startsWith(calling.trunk) ? digits.slice(calling.trunk.length) : digits
-  return `+${calling.code}${national}`
+  if (!calling.length) return `+${calling.code}${national}`
+
+  const [min, max] = calling.length
+  const fits = (number: string) => number.length >= min && number.length <= max
+  if (fits(national)) return `+${calling.code}${national}`
+  // The code typed without its "+": "254712345678", "254 0712 345 678".
+  const afterCode = digits.startsWith(calling.code)
+    ? digits.slice(calling.code.length).replace(/^0+/, '')
+    : ''
+  return fits(afterCode) ? `+${calling.code}${afterCode}` : stripped
 }
 
 export { CALLING, toE164 }

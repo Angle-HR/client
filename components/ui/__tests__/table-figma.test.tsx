@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
 import {
@@ -437,5 +437,61 @@ describe('Table tokens', () => {
       // Figma oddity: template-pin has no usable dark value; the light one is used.
       expect(resolve(token, 'dark'), `${token} dark`).toBe(dark === 'unresolved' ? light : dark)
     }
+  })
+})
+
+describe('A pinned table (not in Figma): the first column stays while the rest scrolls', () => {
+  /** What the columns, their 2px gaps and the 16px sides take, beside the first two. */
+  const fixedWidth = (set: 'jobs' | 'templates') => {
+    const widths = TABLE_COLUMNS[set].reduce((sum, column) => sum + column.width, 0)
+    return widths + TABLE_COLUMNS.action + (TABLE_COLUMNS[set].length + 2) * 2 + 32
+  }
+
+  function renderPinned(set: 'jobs' | 'templates' = 'jobs') {
+    const onToggle = vi.fn()
+    render(
+      <div data-testid="scroller" style={{ overflowX: 'auto' }}>
+        <Table aria-label="Pinned" pinned={set}>
+          <TableGroupHeader pinned type="open" count={1} collapsed={false} onToggle={onToggle} />
+        </Table>
+      </div>,
+    )
+    return { onToggle, table: screen.getByRole('table'), scroller: screen.getByTestId('scroller') }
+  }
+
+  for (const set of ['jobs', 'templates'] as const) {
+    it(`${set}: the least width fits a 261px title, a 200px chip and every column`, () => {
+      const { table } = renderPinned(set)
+      const least = fixedWidth(set) + 261 + 200
+      expect(classes(table)).toContain(`min-w-[${least}px]`)
+      expect(classes(table)).toContain(`max-sm:min-w-[${least - 81}px]`)
+      // 50% of the row inside its sides, less this, is 261px at the least width.
+      const less = (least - 32) / 2 - 261
+      expect(classes(table)).toContain(`[--table-lead-width:round(down,50%_-_${less}px,1px)]`)
+    })
+  }
+
+  it('is marked while columns are under the first one, for its edge line', () => {
+    const { table, scroller } = renderPinned()
+    expect(table).not.toHaveAttribute('data-scrolled')
+    scroller.scrollLeft = 40
+    fireEvent.scroll(scroller)
+    expect(table).toHaveAttribute('data-scrolled')
+    scroller.scrollLeft = 0
+    fireEvent.scroll(scroller)
+    expect(table).not.toHaveAttribute('data-scrolled')
+  })
+
+  it('keeps stacked avatars under the header and the pinned column', () => {
+    render(<TableCell width={100}>x</TableCell>)
+    expect(screen.getByRole('cell')).toHaveClass('isolate')
+  })
+
+  it('the group label is pinned, and the rest of the header still toggles the group', () => {
+    const { onToggle, table } = renderPinned()
+    const toggle = within(table).getByRole('button')
+    expect(toggle).toHaveClass('sticky', 'w-(--table-lead-width)')
+    fireEvent.click(toggle.nextElementSibling!)
+    expect(onToggle).toHaveBeenCalledOnce()
   })
 })

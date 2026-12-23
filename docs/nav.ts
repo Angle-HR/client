@@ -90,6 +90,11 @@ const DOCS_NAV: DocsNavGroup[] = [
     items: [
       { label: 'Tag', href: '/docs/components/tag', keywords: ['badge', 'pill', 'label'] },
       { label: 'Chip', href: '/docs/components/chip', keywords: ['pill', 'filter'] },
+      {
+        label: 'Stage chip',
+        href: '/docs/components/stage-chip',
+        keywords: ['pipeline', 'candidate stage', 'StageAvatar'],
+      },
     ],
   },
   {
@@ -192,6 +197,29 @@ const DOCS_NAV: DocsNavGroup[] = [
         keywords: ['jobs', 'list', 'rows', 'columns', 'group', 'templates', 'grid'],
       },
       {
+        label: 'Board',
+        href: '/docs/components/board',
+        keywords: [
+          'kanban',
+          'grid view',
+          'cards',
+          'drag',
+          'columns',
+          'JobsBoard',
+          'CandidatesBoard',
+        ],
+      },
+      {
+        label: 'Selection bar',
+        href: '/docs/components/selection-bar',
+        keywords: ['bulk actions', 'toolbar', 'selected', 'BulkBar', 'SelectionToolbar'],
+      },
+      {
+        label: 'Menus',
+        href: '/docs/components/menus',
+        keywords: ['row menu', 'context menu', 'right-click', 'more actions', 'move to', 'access'],
+      },
+      {
         label: 'Permission row',
         href: '/docs/components/list-item-permission',
         keywords: ['access', 'invite', 'share', 'ListItemPermission'],
@@ -263,6 +291,16 @@ const DOCS_NAV: DocsNavGroup[] = [
         label: 'Skeleton',
         href: '/docs/components/skeleton',
         keywords: ['loading', 'placeholder', 'shimmer'],
+      },
+      {
+        label: 'Spinner',
+        href: '/docs/components/spinner',
+        keywords: ['loading', 'loader', 'progress', 'busy', 'wait'],
+      },
+      {
+        label: 'No matches',
+        href: '/docs/components/no-matches',
+        keywords: ['empty state', 'no results', 'filters', 'NoMatches'],
       },
       {
         label: 'Status',

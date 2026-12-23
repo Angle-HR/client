@@ -90,6 +90,16 @@ describe('Jobs table: Shift-click ticks a run', () => {
   })
 })
 
+describe('Jobs table: sideways scrolling', () => {
+  it('keeps the titles and group names in place, and nothing else', () => {
+    renderTable()
+    const [title, ...others] = within(row('UX Researcher')).getAllByRole('cell')
+    expect(title).toHaveClass('sticky', 'w-(--table-lead-width)')
+    for (const cell of others) expect(cell).not.toHaveClass('sticky')
+    expect(screen.getByRole('button', { name: /Paused jobs/ })).toHaveClass('sticky')
+  })
+})
+
 describe('Jobs table: right-click', () => {
   it('opens the row’s menu at the pointer in place of the browser’s', () => {
     const { onOpenMenu, onOpenJob } = renderTable()

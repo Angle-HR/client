@@ -183,3 +183,13 @@
     color(display-p3 0 0 0 / 0.2) 100%
   );
 }
+
+/* The cookie banner floats over the bottom of the page. While it is open the page ends below it,
+   and moving focus scrolls clear of it, so it never covers the footer links. */
+.open-hr:has(.cookie-banner) {
+  padding-bottom: 240px;
+}
+
+html:has(.cookie-banner) {
+  scroll-padding-bottom: 240px;
+}

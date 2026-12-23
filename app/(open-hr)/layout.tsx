@@ -1,3 +1,6 @@
+import { Analytics } from '@/components/open-hr/analytics'
+import { CookieBanner } from '@/components/open-hr/cookie-banner'
+
 import './theme.css'
 
 import type { Viewport } from 'next'
@@ -18,5 +21,11 @@ export const viewport: Viewport = {
 // true bottom of the viewport when content is shorter than the screen
 // (e.g. the success page), instead of leaving empty space below it.
 export default function OpenHrLayout({ children }: { children: React.ReactNode }) {
-  return <div className="open-hr flex min-h-screen flex-col bg-[#000000]">{children}</div>
+  return (
+    <div className="open-hr flex min-h-screen flex-col bg-[#000000]">
+      <CookieBanner />
+      {children}
+      <Analytics />
+    </div>
+  )
 }
