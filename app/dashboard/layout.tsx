@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 
 import { DashboardSidebar } from '@/components/dashboard/dashboard-sidebar'
 import { BannerLarge, Toaster } from '@/components/ui'
+import { leavePage } from '@/components/unsaved-changes'
 import { isUnauthorized } from '@/lib/api-error'
 import { useHiringMe, useKyb, useMe } from '@/lib/queries'
 import { requests } from '@/lib/requests'
@@ -114,7 +115,7 @@ function DashboardLayout({ children }: { children: ReactNode }) {
         verification={verification}
         loading={accountLoading}
         onToggleCollapsed={() => setCollapsed((previous) => !previous)}
-        onSignOut={() => void handleSignOut()}
+        onSignOut={() => leavePage(() => void handleSignOut())}
       />
       {/* The frame insets the content card 5px from the shell on three sides
           and gives it its own surface, hairline and 10px radius. The hairline

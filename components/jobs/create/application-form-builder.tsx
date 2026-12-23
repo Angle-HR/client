@@ -20,6 +20,7 @@ import {
 } from '@/components/ui'
 import { EditableItemList } from '@/components/ui/editable-item'
 import { ListItemContent } from '@/components/ui/list'
+import { UnsavedChanges } from '@/components/unsaved-changes'
 import {
   PURPOSE_MAX_LENGTH,
   QUESTION_SECTIONS,
@@ -38,6 +39,7 @@ import {
   updateDeclaration,
   updateQuestion,
 } from '@/lib/jobs/application-form'
+import { isSameData } from '@/lib/same-data'
 
 import type { JobToastState } from '@/components/jobs/job-toast'
 import type { ReorderHandleProps } from '@/components/ui/editable-item'
@@ -85,6 +87,10 @@ interface ApplicationFormBuilderProps {
   /** The form, owned by the page so the phone preview can show it live. */
   form: ApplicationForm
   onFormChange: Dispatch<SetStateAction<ApplicationForm>>
+  /** The form has edits that aren't saved: leaving asks first. An open question's edits count too. */
+  unsaved?: boolean
+  /** The form can't be saved, so there is nothing to ask about. */
+  locked?: boolean
   /** Save & continue, and the footer's Back. */
   onSave: () => void
   saveDisabled: boolean
@@ -93,10 +99,23 @@ interface ApplicationFormBuilderProps {
   declarationErrors?: Partial<Record<SpecialCategoryKey, DeclarationIssues>>
 }
 
+/**
+ * A question as its editor first shows it. A choice question with no options
+ * yet opens with Figma's two empty ones ("1st Option", "2nd Option"); empty
+ * options aren't saved.
+ */
+function asOpened(question: FormQuestion): FormQuestion {
+  return isChoiceType(question.type) && question.options.length === 0
+    ? { ...question, options: [{ label: '' }, { label: '' }] }
+    : question
+}
+
 function ApplicationFormBuilder({
   backHref,
   form,
   onFormChange: setForm,
+  unsaved = false,
+  locked = false,
   onSave,
   saveDisabled,
   onBack,
@@ -142,14 +161,11 @@ function ApplicationFormBuilder({
 
   function openQuestion(question: FormQuestion) {
     setDraft(null)
-    // A choice question with no options yet opens with Figma's two empty ones
-    // ("1st Option", "2nd Option"); empty options aren't saved.
-    setEditing(
-      isChoiceType(question.type) && question.options.length === 0
-        ? { ...question, options: [{ label: '' }, { label: '' }] }
-        : question,
-    )
+    setEditing(asOpened(question))
   }
+
+  const opened = editing && form.questions.find((question) => question.key === editing.key)
+  const writing = draft !== null || Boolean(opened && !isSameData(editing, asOpened(opened)))
 
   // The row to focus once its editor has closed and the row is back (not in Figma).
   const refocus = useRef<string | null>(null)
@@ -430,6 +446,7 @@ function ApplicationFormBuilder({
       ) : null}
 
       <JobToast toast={toast} onDismiss={() => setToast(null)} />
+      {unsaved || (writing && !locked) ? <UnsavedChanges /> : null}
     </div>
   )
 }
