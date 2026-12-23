@@ -85,7 +85,11 @@ const MODAL_CARD = {
  */
 const MODAL_ACTIONS = { paddingTop: 6, gap: 10 } as const
 
-/** No prototype transitions on any modal, its screen or the overlay: modals appear and go at once. */
+/**
+ * No prototype transitions: every modal is drawn open on its screen. The timing
+ * is written in the overlay component's description (6059:73322, 23 Dec 2026)
+ * and lives in DIALOG_MOTION (use-dialog-motion.ts).
+ */
 const MODAL_MOTION = null
 
 /** The Figma frame for each modal in the code, where it differs from the defaults. */

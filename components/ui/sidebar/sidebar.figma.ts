@@ -166,10 +166,10 @@ const SIDEBAR_COMPANY_ITEM = {
  * Divider Padded and span the full row width (no side inset). Theme opens a
  * 202px flyout of List Item/Selected at x 241, 3px above its row; the Theme
  * row stays at Rest while it is open.
- * Motion: clicking the item opens the menu with a 50ms ease-in Smart animate,
- * fading in from 5px higher (27 → 32); a second click closes it the same way.
- * The flyout closes the same way towards x 221, 11px higher; Figma doesn't
- * prototype it opening, so code plays that in reverse.
+ * Motion: Smart animate on the strong ease out, 150ms in and 100ms out (50ms
+ * ease in until 23 Dec 2026). Clicking the item opens the menu, fading in from
+ * 5px higher (27 → 32); a second click closes it the same way. Clicking the
+ * Theme row opens the flyout from x 221, 11px higher, and it closes back there.
  */
 const SIDEBAR_COMPANY_SELECTOR = {
   gap: 12,
@@ -185,7 +185,7 @@ const SIDEBAR_COMPANY_SELECTOR = {
   menu: { width: 246, top: 32, shadow: 'small', radius: 12, from: { y: -5 } },
   flyout: { width: 202, left: 241, offsetTop: -3, from: { x: -20, y: -11 } },
   divider: { padded: true, insetX: 0 },
-  motion: { durationMs: 50, easing: 'ease-figma-in' },
+  motion: { openMs: 150, closeMs: 100, easing: 'ease-out-strong' },
 } as const
 
 /**

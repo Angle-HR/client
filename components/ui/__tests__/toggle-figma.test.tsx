@@ -6,6 +6,7 @@ import { Toggle, type ToggleSize } from '../selection-controls/toggle'
 import {
   TOGGLE_FIGMA,
   TOGGLE_LAYOUT,
+  TOGGLE_MOTION,
   TOGGLE_OFF_HOVER_STROKE,
 } from '../selection-controls/toggle.figma'
 
@@ -93,9 +94,10 @@ describe('Toggle matches Figma', () => {
     }
   })
 
-  it('uses Figma motion: 50ms ease out', () => {
+  it('takes 150ms on the strong ease out', () => {
     const p = parts({})
-    expect(p.track).toContain('duration-[50ms] ease-figma-out')
-    expect(p.thumb).toContain('duration-[50ms] ease-figma-out')
+    const { ms, easing } = TOGGLE_MOTION.toggle
+    expect(p.track).toContain(`duration-${ms} ${easing}`)
+    expect(p.thumb).toContain(`duration-${ms} ${easing} motion-reduce:transition-none`)
   })
 })

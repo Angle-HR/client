@@ -40,11 +40,11 @@ const TabItem = forwardRef<HTMLButtonElement, TabItemProps>(function TabItem(
       : 'rounded-t-lg-10 hover:rounded-t-sm-8 hover:bg-bg-transparent-lighter',
     selected || pinnedHover ? 'text-text-primary' : 'text-text-secondary hover:text-text-primary',
     // Figma: an unselected tab's hover fades in over 50ms (Ease in) and out
-    // over 50ms (Ease out). A selected tab's hover fades in over 300ms (Ease
-    // out) and leaves at once. Selecting is instant (the underline has no
+    // over 50ms (Ease out). A selected tab's hover fades in over 100ms (Ease
+    // out; TAB_ITEM_MOTION) and leaves at once. Selecting is instant (the underline has no
     // transition, and the label is already text/primary on hover).
     selected
-      ? 'transition-[background-color,border-radius] duration-0 hover:duration-300 hover:ease-figma-out'
+      ? 'transition-[background-color,border-radius] duration-0 hover:duration-100 hover:ease-figma-out'
       : 'transition-[background-color,border-radius,color] duration-[50ms] ease-figma-out hover:ease-figma-in',
     // Not in Figma: keyboard focus shows the hover look plus a 1px blue
     // outline, as on the calendar's lists.

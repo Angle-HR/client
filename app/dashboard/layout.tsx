@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 
 import { DashboardSidebar } from '@/components/dashboard/dashboard-sidebar'
 import { BannerLarge, Toaster } from '@/components/ui'
+import { leavePage } from '@/components/unsaved-changes'
 import { isUnauthorized } from '@/lib/api-error'
 import { useHiringMe, useKyb, useMe } from '@/lib/queries'
 import { requests } from '@/lib/requests'
@@ -12,10 +13,20 @@ import { useSessionStatus } from '@/lib/use-session-status'
 
 import type { ReactNode } from 'react'
 
+type SidebarKind = 'open' | 'rail'
+
+/** Which screens show each sidebar while both are on the page. The 768px is the effect's below. */
+const SHOWN_ON: Record<SidebarKind, string> = {
+  open: 'contents max-[768px]:hidden',
+  rail: 'contents min-[768px]:hidden',
+}
+
 function DashboardLayout({ children }: { children: ReactNode }) {
   const me = useMe()
   const hiringMe = useHiringMe()
-  const [collapsed, setCollapsed] = useState(false)
+  // Null in the server's HTML and until this has run in the browser: which sidebar the screen needs
+  // isn't known yet. `first` is the one it started with.
+  const [sidebar, setSidebar] = useState<{ first: SidebarKind; collapsed: boolean } | null>(null)
   const [signOutFailed, setSignOutFailed] = useState(false)
   const session = useSessionStatus()
 
@@ -23,8 +34,12 @@ function DashboardLayout({ children }: { children: ReactNode }) {
   // starts as its icon rail so the page keeps the width. It follows the
   // screen each time it crosses 768px; in between, the toggle decides.
   useEffect(() => {
-    const narrow = window.matchMedia('(max-width: 767px)')
-    const follow = () => setCollapsed(narrow.matches)
+    const narrow = window.matchMedia('(width < 768px)')
+    const follow = () =>
+      setSidebar((current) => ({
+        first: current?.first ?? (narrow.matches ? 'rail' : 'open'),
+        collapsed: narrow.matches,
+      }))
     follow()
     narrow.addEventListener('change', follow)
     return () => narrow.removeEventListener('change', follow)
@@ -108,14 +123,24 @@ function DashboardLayout({ children }: { children: ReactNode }) {
     // data-dashboard-shell: from 1600px wide the text is a step bigger (globals.css).
     // inert: on the way to sign-in, a click on another page would cancel the move.
     <div data-dashboard-shell className="flex h-dvh w-full bg-bg-primary" inert={leaving}>
-      <DashboardSidebar
-        workspaceName={workspaceName}
-        collapsed={collapsed}
-        verification={verification}
-        loading={accountLoading}
-        onToggleCollapsed={() => setCollapsed((previous) => !previous)}
-        onSignOut={() => void handleSignOut()}
-      />
+      {/* Both sidebars at first, and CSS shows the right one, so on a phone the page doesn't start
+          beside the open sidebar and slide over as it closes. Then only that one stays. */}
+      {(['open', 'rail'] as const)
+        .filter((kind) => !sidebar || kind === sidebar.first)
+        .map((kind) => (
+          <div key={kind} className={sidebar ? 'contents' : SHOWN_ON[kind]}>
+            <DashboardSidebar
+              workspaceName={workspaceName}
+              collapsed={sidebar ? sidebar.collapsed : kind === 'rail'}
+              verification={verification}
+              loading={accountLoading}
+              onToggleCollapsed={() =>
+                setSidebar((current) => current && { ...current, collapsed: !current.collapsed })
+              }
+              onSignOut={() => leavePage(() => void handleSignOut())}
+            />
+          </div>
+        ))}
       {/* The frame insets the content card 5px from the shell on three sides
           and gives it its own surface, hairline and 10px radius. The hairline
           is an inset outline so it takes no layout space, like a Figma stroke;

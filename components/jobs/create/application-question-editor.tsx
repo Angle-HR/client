@@ -17,6 +17,7 @@ import {
 import { EditableItem, EditableItemAdd, EditableItemList } from '@/components/ui/editable-item'
 import { FloatingInput, FloatingInputSection } from '@/components/ui/floating-input'
 import { LinearScale } from '@/components/ui/linear-scale'
+import { MENU_ENTER, MENU_KEY_INSTANT } from '@/components/ui/shared/menu-motion'
 import { useDismiss } from '@/components/ui/shared/use-dismiss'
 import {
   QUESTION_TYPES,
@@ -293,7 +294,7 @@ function TypePicker({
         <FloatingInput
           width={200}
           maxHeight={260}
-          className="absolute top-[30px] left-0 z-10"
+          className={`absolute top-[30px] left-0 z-10 origin-top-left ${MENU_ENTER} ${MENU_KEY_INSTANT}`}
           listProps={{ 'aria-label': 'Question type' }}
         >
           <FloatingInputSection>

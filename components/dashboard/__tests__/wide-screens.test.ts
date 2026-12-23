@@ -112,8 +112,8 @@ describe('wide screens: the dashboard text and page spacing are a step bigger fr
       expect(read(`app/dashboard/jobs/new/${step}/page.tsx`), step).toMatch(
         step === 'application'
           ? /"w-\[40rem\] max-w-full shrink-0 p-40"/
-          : // Nothing beside these two, so the column itself is centred.
-            /"mx-auto w-\[40rem\] max-w-full p-40"/,
+          : // The same starting edge as the first two steps.
+            /`w-\[40rem\] max-w-full p-40 \$\{CENTRED_STEP\}`/,
       )
     }
     for (const file of [

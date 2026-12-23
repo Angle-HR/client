@@ -378,7 +378,7 @@ function LogicPicker({ onPick = vi.fn() }: { onPick?: (value: string) => void })
 }
 
 describe('the menu', () => {
-  it(`opens ${FILTER_MENU.top}px below the segment's top, left edges level, fading in ${FILTER_MOTION.open.ms}ms ease-in`, () => {
+  it(`opens ${FILTER_MENU.top}px below the segment's top, left edges level, growing in over ${FILTER_MOTION.open.ms}ms`, () => {
     render(<LogicPicker />)
     const segment = screen.getByRole('button', { name: 'by' })
     expect(segment).toHaveAttribute('aria-expanded', 'false')
@@ -391,8 +391,10 @@ describe('the menu', () => {
         'absolute',
         `top-[${FILTER_MENU.top}px]`,
         `left-${FILTER_MENU.left}`,
-        `duration-[${FILTER_MOTION.open.ms}ms]`,
-        'ease-figma-in',
+        `duration-${FILTER_MOTION.open.ms}`,
+        FILTER_MOTION.open.easing,
+        'origin-top-left',
+        'motion-safe:starting:scale-[0.97]',
         'starting:opacity-0',
       ]),
     )

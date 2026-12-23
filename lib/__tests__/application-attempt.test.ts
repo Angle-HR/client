@@ -53,7 +53,7 @@ const key = (call: FakeRequest | undefined) => call?.headers.get('Idempotency-Ke
 
 const attempt = (): ApplicationAttempt => ({})
 const send = (answers: ApplicationAnswers, state: ApplicationAttempt) =>
-  requests.submitApplication(job, answers, declaration, undefined, undefined, state)
+  requests.submitApplication(job, answers, declaration, undefined, state)
 
 afterEach(() => vi.unstubAllGlobals())
 

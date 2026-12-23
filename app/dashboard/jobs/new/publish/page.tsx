@@ -9,6 +9,7 @@ import { JobFlowHeader } from '@/components/jobs/create/job-flow-header'
 import { JobPublishedModal } from '@/components/jobs/create/job-published-modal'
 import { JobTeamAvatars } from '@/components/jobs/create/job-team-avatars'
 import { PublishStep } from '@/components/jobs/create/publish-step'
+import { CENTRED_STEP } from '@/components/jobs/create/step-layout'
 import { JobToast } from '@/components/jobs/job-toast'
 import { apiMessage } from '@/lib/jobs/api'
 import { toAccessMembers } from '@/lib/jobs/permissions-step'
@@ -133,10 +134,10 @@ function PublishPage() {
           inside it are measured from, so nothing in the step can poke out
           below it and make the dashboard card scroll as well. */}
       <div className="relative min-h-0 flex-1 overflow-y-auto">
-        {/* A 560px column inside 40px padding, as 9270:377288 lays it out. Centred
-            (not in Figma, whose 1280px frame starts it at the left): nothing sits
-            beside it, unlike the first two steps. */}
-        <div className="mx-auto w-[40rem] max-w-full p-40">
+        {/* A 560px column inside 40px padding, as 9270:377288 lays it out. It
+            starts at the same edge as the first two steps, though nothing sits
+            beside it, so the page doesn't shift from one step to the next. */}
+        <div className={`w-[40rem] max-w-full p-40 ${CENTRED_STEP}`}>
           <PublishStep
             backHref={backHref}
             view={view}

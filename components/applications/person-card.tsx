@@ -8,6 +8,7 @@ import { clampLeft } from '@/components/jobs/floating'
 import { PersonAvatar } from '@/components/jobs/person-avatar'
 import { ListItemContent, Slots, UserChip } from '@/components/ui'
 import { Divider } from '@/components/ui/notification'
+import { MENU_ENTER } from '@/components/ui/shared/menu-motion'
 
 import type { PersonColour } from '@/lib/jobs/types'
 
@@ -154,7 +155,7 @@ function PersonCard({ person, children }: PersonCardProps): ReactElement {
             <div
               role="tooltip"
               data-person-card=""
-              className="fixed z-50"
+              className={`fixed z-50 origin-top-left ${MENU_ENTER}`}
               style={{ top: position.top, left: position.left, width: WIDTH }}
               onPointerEnter={cancel}
               onPointerLeave={hide}

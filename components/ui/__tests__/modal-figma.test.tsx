@@ -209,7 +209,7 @@ describe('Modal matches Figma (7964:213223 and the other modal frames)', () => {
     expect(c.some((x) => x.startsWith('backdrop-blur'))).toBe(false)
   })
 
-  it('no motion, as in Figma: no entrance animation on the shell or card', () => {
+  it('Figma has no motion: the shell and card carry no classes for it (it is in use-dialog-motion.ts)', () => {
     expect(MODAL_MOTION).toBeNull()
     const { dialog, card } = renderModal()
     for (const el of [dialog, card]) {

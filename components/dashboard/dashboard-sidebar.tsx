@@ -19,6 +19,7 @@ import {
   SidebarGroupItem,
   SidebarItem,
 } from '@/components/ui'
+import { leavePage, openMail } from '@/components/unsaved-changes'
 import { buildFeedbackMailto } from '@/lib/feedback'
 import { useTheme } from '@/providers/theme'
 
@@ -94,7 +95,7 @@ function DashboardSidebar({
                 key: 'account',
                 label: 'Account settings',
                 icon: <MenuIcon name="menu-user" />,
-                onClick: () => router.push('/dashboard/settings/account'),
+                onClick: () => leavePage(() => router.push('/dashboard/settings/account')),
               },
               {
                 key: 'members',
@@ -167,7 +168,7 @@ function DashboardSidebar({
               accent="default"
               size="sm"
               className="w-fit"
-              onClick={() => window.location.assign(buildFeedbackMailto())}
+              onClick={() => openMail(buildFeedbackMailto())}
             >
               Send us feedback
             </Button>

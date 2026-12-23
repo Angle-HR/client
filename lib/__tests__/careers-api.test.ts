@@ -107,7 +107,7 @@ describe('toApplicationBody', () => {
     expect(body.answers).toEqual({ p: '+447700900123' })
   })
 
-  it('sends the candidate country as an ISO code, the picked market when the job has several', () => {
+  it('sends the candidate country as an ISO code: the job’s only one, else the one picked', () => {
     const base = {
       questions: [],
       answers: {},
@@ -115,11 +115,12 @@ describe('toApplicationBody', () => {
       privacyAcknowledged: true,
       consent: false,
     }
+    expect(toApplicationBody({ ...base, markets: ['UK'] }).candidate_country).toBe('GB')
     expect(
-      toApplicationBody({ ...base, markets: ['UK', 'US'], market: 'UK' }).candidate_country,
+      toApplicationBody({ ...base, markets: ['UK', 'US'], country: 'GB' }).candidate_country,
     ).toBe('GB')
     expect(
-      toApplicationBody({ ...base, markets: ['UK', 'US'], market: 'US' }).candidate_country,
+      toApplicationBody({ ...base, markets: ['UK', 'US'], country: 'US' }).candidate_country,
     ).toBe('US')
   })
 

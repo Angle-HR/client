@@ -4,6 +4,7 @@ import { useRef, useState, type ReactNode } from 'react'
 
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 import { JOB_STATUS_META } from '@/components/jobs/job-status'
+import { MENU_ENTER, MENU_KEY_INSTANT } from '@/components/ui/shared/menu-motion'
 import { useDismiss } from '@/components/ui/shared/use-dismiss'
 
 import type { JobStatus } from '@/lib/jobs/types'
@@ -55,6 +56,9 @@ type OpenMenu = 'status' | 'more' | null
 
 const surface =
   'rounded-xl-14 bg-dark-grey-3 outline-[0.5px] -outline-offset-[0.5px] outline-white/10 shadow-[0_8px_16px_#00000014,0_0_4px_#0000000a]'
+// Not in Figma: the bar rises 8px into place as it fades in, and goes at once.
+const BAR_ENTER =
+  'transition-[opacity,translate] duration-150 ease-out-strong starting:opacity-0 motion-safe:starting:translate-y-[8px]'
 const control =
   'inline-flex h-[24px] shrink-0 items-center justify-center rounded-sm-7 text-light-grey-7 transition-colors hover:bg-white/8 hover:text-white focus-visible:outline-2 focus-visible:outline-white/40'
 
@@ -87,7 +91,7 @@ function Menu({
     <ul
       role="menu"
       aria-label={label}
-      className={`absolute bottom-full flex w-[147px] flex-col gap-[2px] p-[5px] ${surface} ${className}`}
+      className={`absolute bottom-full flex w-[147px] flex-col gap-[2px] p-[5px] ${MENU_ENTER} ${MENU_KEY_INSTANT} ${surface} ${className}`}
     >
       {children}
     </ul>
@@ -122,7 +126,7 @@ function SelectionToolbar(props: SelectionToolbarProps) {
       ref={rootRef}
       role="toolbar"
       aria-label={templates ? 'Selected templates' : 'Selected jobs'}
-      className={`absolute bottom-[24px] left-1/2 z-20 flex h-[35px] w-max -translate-x-1/2 items-center gap-[6px] px-[7px] ${surface}`}
+      className={`absolute bottom-[24px] left-1/2 z-20 flex h-[35px] w-max -translate-x-1/2 items-center gap-[6px] px-[7px] ${BAR_ENTER} ${surface}`}
     >
       <span
         aria-live="polite"
@@ -211,7 +215,7 @@ function JobActions({
           />
         </button>
         {menu === 'status' ? (
-          <Menu label="Change status" className="left-0 mb-[5.5px]">
+          <Menu label="Change status" className="left-0 mb-[5.5px] origin-bottom-left">
             {statusOptions.map((status) => (
               <MenuItem
                 key={status}
@@ -248,7 +252,7 @@ function JobActions({
           <DashboardIcon name="ellipsis-horizontal-solid" size={14} />
         </button>
         {menu === 'more' ? (
-          <Menu label="More actions" className="right-0">
+          <Menu label="More actions" className="right-0 origin-bottom-right">
             <MenuItem icon="user-circle-solid" label="Assign to…" onClick={run(onAssign)} />
             <MenuItem
               icon="document-duplicate-solid"

@@ -3,6 +3,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Suspense, useMemo, useState } from 'react'
+import { flushSync } from 'react-dom'
 
 import { ApplicationFormBuilder } from '@/components/jobs/create/application-form-builder'
 import { ApplicationPreview } from '@/components/jobs/create/application-preview'
@@ -10,6 +11,7 @@ import { JobFlowHeader } from '@/components/jobs/create/job-flow-header'
 import { CENTRED_STEP } from '@/components/jobs/create/step-layout'
 import { JobToast } from '@/components/jobs/job-toast'
 import { BannerSmall, TextButton } from '@/components/ui'
+import { leavePage } from '@/components/unsaved-changes'
 import { getFieldErrors } from '@/lib/api-error'
 import { apiMessage } from '@/lib/jobs/api'
 import {
@@ -24,6 +26,7 @@ import { openJobPreview } from '@/lib/jobs/job-preview'
 import { useApplicationForm, useHiringMe, useJob } from '@/lib/queries'
 import { queryKeys } from '@/lib/query-keys'
 import { requests } from '@/lib/requests'
+import { isSameData } from '@/lib/same-data'
 import { idFromAddress, toShortId } from '@/lib/short-id'
 
 import type { PreviewTab } from '@/components/jobs/create/application-preview'
@@ -63,6 +66,8 @@ function ApplicationFormPage() {
   // Null until the user edits, so a form that loads late still fills the page.
   const [edited, setEdited] = useState<ApplicationForm | null>(null)
   const form = edited ?? startingForm
+  // The form as last saved here, once it has been.
+  const [lastSaved, setLastSaved] = useState<ApplicationForm | null>(null)
   const [previewTab, setPreviewTab] = useState<PreviewTab>('application')
   const [saving, setSaving] = useState(false)
   const [toast, setToast] = useState<JobToastState | null>(null)
@@ -103,11 +108,17 @@ function ApplicationFormPage() {
     setSaving(true)
     try {
       await requests.saveApplicationForm(jobId, formToApi(form), job?.revision)
+      // Drawn at once, so the move below asks only about edits made during the save, or a question
+      // still open in its editor. What the server sends back next isn't an edit: keep what's shown.
+      flushSync(() => {
+        setLastSaved(form)
+        setEdited((current) => current ?? form)
+      })
       await queryClient.invalidateQueries({ queryKey: queryKeys.jobs })
       await queryClient.invalidateQueries({ queryKey: queryKeys.applicationForm(jobId) })
       // The save moved the job's revision on; later steps send it back as If-Match.
       await queryClient.invalidateQueries({ queryKey: queryKeys.job(jobId) })
-      router.push(permissionsHref)
+      leavePage(() => router.push(permissionsHref))
     } catch (error) {
       const placed = declarationIssuesFromServer(form, getFieldErrors(error))
       setDeclarationErrors(placed.issues)
@@ -171,9 +182,11 @@ function ApplicationFormPage() {
                 backHref={backHref}
                 form={form}
                 onFormChange={setForm}
+                unsaved={!locked && !isSameData(form, lastSaved ?? startingForm)}
+                locked={locked}
                 onSave={() => void save()}
                 saveDisabled={saveDisabled}
-                onBack={() => router.push(backHref)}
+                onBack={() => leavePage(() => router.push(backHref))}
                 declarationErrors={declarationErrors}
               />
             ) : null}
