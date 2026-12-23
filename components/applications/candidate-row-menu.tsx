@@ -312,6 +312,7 @@ function CandidateRowMenu({
           inside={[buttonRef]}
           returnFocus={() => buttonRef.current}
           onClose={close}
+          entrance="fade"
         >
           {/* The menu sits in the body, but a click on it must not open the row. */}
           <div ref={menuRef} onClick={(event) => event.stopPropagation()}>

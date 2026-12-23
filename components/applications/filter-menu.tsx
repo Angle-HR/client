@@ -284,6 +284,7 @@ function FilterPanel({
       inside={[trigger]}
       returnFocus={() => trigger.current}
       onClose={onClose}
+      entrance="fade"
     >
       <div ref={menuRef} hidden={tagList?.side === 'over'}>
         <FloatingInput

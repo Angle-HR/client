@@ -244,6 +244,12 @@ describe('EditableItemList: dragging', () => {
     expect(row0.style.transition).toBe('transform 200ms var(--ease-out-strong)')
     expect(row0.style.transform).toBe(`translateY(${SLOT}px)`)
     expect(onMove).not.toHaveBeenCalled()
+    // A colour fading inside the row ends too, long before the glide does.
+    act(() => {
+      fireEvent.transitionEnd(grips()[0]!)
+    })
+    expect(onMove).not.toHaveBeenCalled()
+    expect(row0.style.transform).toBe(`translateY(${SLOT}px)`)
     act(() => {
       fireEvent.transitionEnd(row0)
     })

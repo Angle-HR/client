@@ -12,6 +12,7 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 
+import { MENU_ENTER, MENU_ENTER_FADE } from '@/components/ui/shared/menu-motion'
 import { useDismiss } from '@/components/ui/shared/use-dismiss'
 
 /**
@@ -24,6 +25,9 @@ import { useDismiss } from '@/components/ui/shared/use-dismiss'
  * and on resize. The panel's own list takes focus and the arrow keys; for any
  * other content, arrow keys move between its `[role="menuitem"]` or
  * `[role="option"]` elements.
+ *
+ * It grows out of its trigger as it opens (menu-motion.ts), except from the
+ * keyboard, while typing or on a right-click, where it's there at once.
  */
 
 interface AnchorRect {
@@ -54,6 +58,8 @@ interface FloatingProps {
    * focus a button on click.
    */
   returnFocus?: () => HTMLElement | null
+  /** `fade` for a menu that measures itself on screen to place a side list (MENU_ENTER_FADE). */
+  entrance?: 'grow' | 'fade'
 }
 
 const NO_REFS: ReadonlyArray<RefObject<HTMLElement | null>> = []
@@ -93,6 +99,29 @@ function clampLeft(left: number, width: number): number {
   return Math.max(8, Math.min(left, window.innerWidth - width - 8))
 }
 
+/**
+ * Whether it was opened by pressing something with a pointer. A key, or typing
+ * in a field, leaves focus showing on what opened it; a right-click has no
+ * trigger, only a point.
+ */
+function pressedOpen(anchor: AnchorRect): boolean {
+  if (typeof document === 'undefined') return false
+  const point = anchor.left === anchor.right && anchor.top === anchor.bottom
+  return !point && !document.activeElement?.matches(':focus-visible')
+}
+
+/** The trigger's middle, or the panel's nearest point to it, from the panel's top-left. */
+function originAt(
+  anchor: AnchorRect,
+  at: { top: number; left: number },
+  size: { width: number; height: number },
+): string {
+  const within = (value: number, max: number) => Math.max(0, Math.min(value, max))
+  const x = within((anchor.left + anchor.right) / 2 - at.left, size.width)
+  const y = within((anchor.top + anchor.bottom) / 2 - at.top, size.height)
+  return `${x}px ${y}px`
+}
+
 function Floating({
   anchor,
   place,
@@ -102,14 +131,23 @@ function Floating({
   focusFirstItem = true,
   inside = NO_REFS,
   returnFocus,
+  entrance = 'grow',
 }: FloatingProps): ReactNode {
   const ref = useRef<HTMLDivElement>(null)
-  const [position, setPosition] = useState<{ top: number; left: number } | null>(null)
+  const [position, setPosition] = useState<{
+    top: number
+    left: number
+    transformOrigin: string
+  } | null>(null)
+  // Read once on open: focus moves into the panel right after.
+  const [animated] = useState(() => pressedOpen(anchor))
 
   const placeNow = useEffectEvent(() => {
     const element = ref.current
     if (!element) return
-    setPosition(place({ width: element.offsetWidth, height: element.offsetHeight }))
+    const size = { width: element.offsetWidth, height: element.offsetHeight }
+    const at = place(size)
+    setPosition({ ...at, transformOrigin: originAt(anchor, at, size) })
   })
 
   // Measured before paint so the popover never flashes in the wrong place.
@@ -174,12 +212,13 @@ function Floating({
   }, [onClose])
 
   if (typeof document === 'undefined') return null
+  const motion = !animated ? '' : entrance === 'fade' ? MENU_ENTER_FADE : MENU_ENTER
 
   return createPortal(
     <div
       ref={ref}
       style={position ?? { top: 0, left: 0, visibility: 'hidden' }}
-      className={`fixed z-50 flex flex-col ${className}`}
+      className={`fixed z-50 flex flex-col ${motion} ${className}`}
     >
       {children}
     </div>,
