@@ -1,0 +1,142 @@
+import { DoDont, Guideline } from '@/docs/components/do-dont'
+import { Example } from '@/docs/components/example'
+import { FigmaReference } from '@/docs/components/figma-reference'
+import { PropsTable } from '@/docs/components/props-table'
+
+export const metadata = { title: 'Menus' }
+
+# Menus
+
+The lists that open from a ··· button, a right-click or a button with a chevron. They're all built the same way: a [Floating input](/docs/components/floating-input) panel holding [list items](/docs/components/list-item).
+
+<Example name="menus/overview" />
+
+```tsx
+import { ColumnMenu, FloatingMenu, JobRowMenu, MenuRow } from '@/components/jobs/job-menus'
+import { AccessMenu, AccessMenuItem, AccessMenuSection } from '@/components/jobs/create/access-menu'
+import { MoveToMenu } from '@/components/applications/move-to-menu'
+import { EventMenu } from '@/components/ui/event-row/event-menu'
+```
+
+## Which one to use
+
+| Menu                       | Where                                                 | Width | Rows |
+| -------------------------- | ----------------------------------------------------- | ----- | ---- |
+| `JobRowMenu`               | A job's row or card                                   | 220px | 28px |
+| `CandidateRowMenu`         | A candidate's row                                     | 220px | 28px |
+| `ColumnMenu`               | A board column's title                                | 162px | 24px |
+| `MoveToMenu`               | The candidate panel and the candidates' selection bar | 190px | 24px |
+| `AccessMenu`               | A person's access, on the Permissions step            | 170px | 24px |
+| `EventMenu`                | An event's row, or a booking link's at 160px          | 190px | 24px |
+| `FloatingMenu` + `MenuRow` | Anything new                                          | Yours | 24px |
+
+## Job menu
+
+Opens to the left of its button, 3px away, or at the pointer after a right-click (`atPoint`). It stays inside the window.
+
+**Change status** opens a second list beside the menu. Pointing at the row opens it at once. Pointing at another row closes it, unless the pointer is on its way into the list. A click or Enter opens it and moves focus in.
+
+`CandidateRowMenu` works the same way, with **Move to stage** in place of Change status.
+
+## Column menu
+
+<Example name="menus/column" />
+
+## Move to
+
+<Example name="menus/move-to" />
+
+The stage someone is already in is disabled. `variant` sets the trigger: a blue button in the candidate panel, a plain text button in the selection bar. `stagesOnly` leaves out the title and Add new stage.
+
+## Access menu
+
+<Example name="menus/access" />
+
+A row with `checked` is a level, ticked when it's the current one. A row without it is an action. With no room below, the menu opens above its button.
+
+## Event menu
+
+<Example name="menus/event" />
+
+Each row shows only when you pass its handler. It opens inside the row, not over the page, so don't put it in a box that clips. `onMountedChange` tells you when to lift the row above the ones below it.
+
+## Making a new one
+
+<Example name="menus/compose" />
+
+`FloatingMenu` draws the panel over the page and closes it on Escape, on a press outside and when the window is resized. Put the destructive action last, in its own section, with `danger`.
+
+## Not in Figma
+
+- The job menu's 220px width, 28px rows and side list. Figma draws a 190px menu with 24px rows and the statuses listed under it. Add `?jobMenu=a` to a dashboard address to see that one.
+- The candidate row menu's sizes and side list, for the same reason.
+- Opening a menu with a right-click.
+- Only the Event menu has motion: it grows from 97% over 150ms and fades out over 100ms. The others open and close at once.
+
+## Usage
+
+<DoDont>
+  <Guideline kind="do">
+    Name the thing the menu is for: "Actions for Visual Designer", not "Menu".
+  </Guideline>
+  <Guideline kind="dont">
+    Build another panel by hand. Start from FloatingMenu, so the keys and closing work the same.
+  </Guideline>
+</DoDont>
+
+## Accessibility
+
+- Focus moves into the list on open and goes back to the button on Escape.
+- ↑, ↓, Home and End move, Enter picks.
+- In the candidate menu, → opens the stages and ← goes back. The job menu's status list opens with Enter.
+- Set `aria-expanded` on the button while its menu is open; it also keeps the button's hover look.
+
+## Props
+
+### JobRowMenu
+
+<PropsTable of="JobRowMenu" />
+
+### ColumnMenu
+
+<PropsTable of="ColumnMenu" />
+
+### FloatingMenu
+
+<PropsTable of="FloatingMenu" />
+
+### MenuRow
+
+<PropsTable of="MenuRow" />
+
+### MoveToMenu
+
+<PropsTable of="MoveToMenu" />
+
+### CandidateRowMenu
+
+<PropsTable of="CandidateRowMenu" />
+
+### AccessMenu
+
+<PropsTable of="AccessMenu" />
+
+### AccessMenuItem
+
+<PropsTable of="AccessMenuItem" />
+
+### EventMenu
+
+<PropsTable of="EventMenu" />
+
+## Figma
+
+<FigmaReference
+  src="/docs/figma/column-menu.png"
+  href="https://www.figma.com/design/7jCMwDng7HF5g7F3tGXf0E/Open-HR?node-id=7122-155007"
+  taken="23 Dec 2026"
+  alt="The board column's menu in Figma: the ··· button at rest and clicked, with Select all in column and Export selection."
+  width={184}
+/>
+
+The other menus are drawn in place on their pages: [the job menu](https://www.figma.com/design/7jCMwDng7HF5g7F3tGXf0E/Open-HR?node-id=7964-213402), [Move to stage](https://www.figma.com/design/7jCMwDng7HF5g7F3tGXf0E/Open-HR?node-id=11311-249926) and [the access menu](https://www.figma.com/design/7jCMwDng7HF5g7F3tGXf0E/Open-HR?node-id=9270-377592).
