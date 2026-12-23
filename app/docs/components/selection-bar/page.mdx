@@ -1,0 +1,93 @@
+import { DoDont, Guideline } from '@/docs/components/do-dont'
+import { Example } from '@/docs/components/example'
+import { FigmaReference } from '@/docs/components/figma-reference'
+import { PropsTable } from '@/docs/components/props-table'
+
+export const metadata = { title: 'Selection bar' }
+
+# Selection bar
+
+What you can do with the rows or cards you've ticked. There are two: a dark bar that floats over the jobs and templates pages, and a plain one in the candidates table's header row.
+
+<Example name="selection-bar/overview" />
+
+```tsx
+import { SelectionToolbar } from '@/components/jobs/selection-toolbar'
+import { BulkBar } from '@/components/applications/bulk-bar'
+```
+
+Show the bar only while something is ticked, and take it away when the count reaches zero.
+
+## Jobs
+
+`SelectionToolbar` sits 24px above the bottom of the nearest `relative` box, centred.
+
+- **Change status** lists only the statuses the ticked jobs can move to. Get them from `statusTargets(jobs)`.
+- **Change closing date** shows only with `showClosingDate`, when an open job is ticked.
+- **···** holds Assign to…, Duplicate, Copy links and Export selection.
+
+## Templates
+
+<Example name="selection-bar/templates" />
+
+With `kind="templates"` it offers Pin or Unpin, and Duplicate. Pass `pin={null}` when the ticked templates are a mix, and neither shows.
+
+## Candidates
+
+<Example name="selection-bar/candidates" />
+
+`BulkBar` takes the place of the table's column titles, so the rows never move. In the grid view, use `place="toolbar"` to put it beside the search box.
+
+- **▾** ticks a group: All, New applicants, Starred, Following or None. The count then names the group: "5 new applicants selected".
+- `disabled` turns off Move to, Email and Disqualify for people who can't decide on the job. `pending` turns off every action while a change is saving.
+- Star is left out until `onStar` is passed.
+
+## Parts
+
+| Part    | SelectionToolbar                                                     | BulkBar                                                                  |
+| ------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| Bar     | 35px tall, 7px each side, 14px corners, 6px between buttons          | 31px tall in the header, 32px in the grid. No fill of its own            |
+| Fill    | dark-grey-3 (#222) in light and dark, with a 0.5px white edge at 10% | None                                                                     |
+| Count   | Inter Medium 11px, then a line                                       | Inter Medium 12px in text/secondary                                      |
+| Buttons | 24px tall, 7px corners, 14px icons, Inter Medium 13px                | 22px [Text Buttons](/docs/components/text-button), wrapped               |
+| Menus   | 147px wide, 24px rows, touching the top of the bar                   | [Floating input](/docs/components/floating-input), 178px wide, 4px below |
+
+## Not in Figma
+
+- The whole `BulkBar`. Figma's only bulk design is the floating one for jobs.
+- Neither bar has motion: they appear and go at once.
+
+## Usage
+
+<DoDont>
+  <Guideline kind="do">
+    Confirm before deleting, and keep the selection when an action fails so people can try again.
+  </Guideline>
+  <Guideline kind="dont">Show an action that can't work on what's ticked. Leave it out.</Guideline>
+</DoDont>
+
+## Accessibility
+
+- `SelectionToolbar` is a `toolbar` and `BulkBar` a `region`; both have a name.
+- The count is read out when it changes.
+- In `SelectionToolbar`, Escape closes an open menu first, then clears the selection. Tab moves between its buttons and menu rows; the arrow keys don't.
+- `BulkBar`'s menus take the arrow keys, Enter and Escape.
+
+## Props
+
+### SelectionToolbar
+
+<PropsTable of="SelectionToolbar" />
+
+### BulkBar
+
+<PropsTable of="BulkBar" />
+
+## Figma
+
+<FigmaReference
+  src="/docs/figma/selection-toolbar.png"
+  href="https://www.figma.com/design/7jCMwDng7HF5g7F3tGXf0E/Open-HR?node-id=7075-115583"
+  taken="23 Dec 2026"
+  alt="Table/SelectionToolbar in Figma: the bar with and without Change closing date, with its status and more menus open, and the templates version."
+/>

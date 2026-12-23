@@ -201,6 +201,23 @@ const documented = [
   { file: 'components/ui/sidebar/title.tsx', name: 'SidebarTitle' },
   { file: 'components/ui/sidebar/group-item.tsx', name: 'SidebarGroupItem' },
   { file: 'components/ui/sidebar/company-selector.tsx', name: 'CompanySelector' },
+  { file: 'components/applications/stage-chip.tsx', name: 'StageChip' },
+  { file: 'components/applications/stage-chip.tsx', name: 'StageAvatar' },
+  { file: 'components/jobs/selection-toolbar.tsx', name: 'SelectionToolbar' },
+  { file: 'components/applications/bulk-bar.tsx', name: 'BulkBar' },
+  { file: 'components/jobs/job-menus.tsx', name: 'JobRowMenu' },
+  { file: 'components/jobs/job-menus.tsx', name: 'ColumnMenu' },
+  { file: 'components/jobs/job-menus.tsx', name: 'FloatingMenu' },
+  { file: 'components/jobs/job-menus.tsx', name: 'MenuRow' },
+  { file: 'components/applications/move-to-menu.tsx', name: 'MoveToMenu' },
+  { file: 'components/applications/candidate-row-menu.tsx', name: 'CandidateRowMenu' },
+  { file: 'components/jobs/create/access-menu.tsx', name: 'AccessMenu' },
+  { file: 'components/jobs/create/access-menu.tsx', name: 'AccessMenuItem' },
+  { file: 'components/ui/event-row/event-menu.tsx', name: 'EventMenu' },
+  { file: 'components/jobs/jobs-board.tsx', name: 'JobsBoard' },
+  { file: 'components/applications/candidates-board.tsx', name: 'CandidatesBoard' },
+  { file: 'components/jobs/board-drag.tsx', name: 'BoardDropOverlay' },
+  { file: 'components/dashboard/no-matches.tsx', name: 'NoMatches' },
 ]
 
 // Split across worker threads: each file needs its own TypeScript program

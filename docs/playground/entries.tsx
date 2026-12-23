@@ -4,6 +4,8 @@
 // component gets a docs page.
 import { useState, type ComponentType, type ReactNode } from 'react'
 
+import { StageChip } from '@/components/applications/stage-chip'
+import { NoMatches } from '@/components/dashboard/no-matches'
 import { Avatar, AvatarStack } from '@/components/ui/avatar'
 import { BannerLarge, BannerSmall } from '@/components/ui/banner'
 import { Button, FlowButton, IconButton, LabelButton, TextButton } from '@/components/ui/button'
@@ -227,6 +229,13 @@ const ENTRIES: PlaygroundEntry[] = [
     component: as(Chip),
     defaults: { label: 'Design' },
     hide: ['icon'],
+  },
+  {
+    name: 'StageChip',
+    group: 'Tags',
+    importFrom: '@/components/applications/stage-chip',
+    component: as(StageChip),
+    defaults: { kind: 'interview', name: 'Interview' },
   },
   {
     name: 'Avatar',
@@ -505,6 +514,13 @@ const ENTRIES: PlaygroundEntry[] = [
     importFrom: '@/components/ui/skeleton',
     defaults: { className: 'h-[17px] w-[188px]' },
     component: as(Skeleton),
+  },
+  {
+    name: 'NoMatches',
+    group: 'Feedback',
+    importFrom: '@/components/dashboard/no-matches',
+    component: as(NoMatches),
+    defaults: { noun: 'job', hidden: 16 },
   },
   {
     name: 'TabItem',
