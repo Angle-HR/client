@@ -1,5 +1,7 @@
 'use client'
 
+import { useLayoutEffect, useRef } from 'react'
+
 import { QuestionControl } from '@/components/careers/question-field'
 import { SafeHtml } from '@/components/safe-html'
 import { Button, getInitials } from '@/components/ui'
@@ -8,7 +10,7 @@ import { LEGAL_TEXT } from '@/lib/careers/legal-text'
 
 import type { FormQuestion } from '@/lib/jobs/application-form'
 import type { PreviewJob } from '@/lib/jobs/application-preview'
-import type { KeyboardEvent, ReactElement } from 'react'
+import type { KeyboardEvent, ReactElement, Ref } from 'react'
 
 /**
  * The phone card on the right of "Create Application Form", showing the job
@@ -35,9 +37,27 @@ const SUMMARY_ROWS: ReadonlyArray<{
   { label: 'Department', value: (job) => job.team },
 ]
 
-/** The phone's edge. `data-fixed-type` keeps its text at Figma's size on wide screens. */
+/**
+ * The phone. `data-fixed-type` keeps its text at Figma's size on wide screens.
+ * Its edge is drawn on top, so the tabs pinned inside don't cover it.
+ * Not in Figma: on a screen too short for its 612px it shrinks to fit (102px is
+ * the page's header and margins, and 24px above and below the phone), so its
+ * end stays in reach while it is pinned.
+ */
 const PHONE =
-  'flex h-[612px] w-[283px] flex-col overflow-hidden rounded-3xl-32 bg-bg-secondary shadow-[inset_0_0_0_0.73px_var(--color-border-transparent-light),0_0.5px_1px_rgb(0_0_0/0.08)]'
+  'relative flex h-[612px] max-h-[calc(100dvh-102px)] w-[283px] flex-col overflow-hidden rounded-3xl-32 bg-bg-secondary shadow-[0_0.5px_1px_rgb(0_0_0/0.08)] ' +
+  "after:pointer-events-none after:absolute after:inset-0 after:z-20 after:rounded-[inherit] after:shadow-[inset_0_0_0_0.73px_var(--color-border-transparent-light)] after:content-['']"
+
+/** The gap between the blocks inside the phone (gap-[12px]). */
+const BLOCK_GAP = 12
+
+/** How far the phone scrolls before its tabs reach the top and stay there. */
+function tabsOffset(scroller: HTMLElement, tabs: HTMLElement): number {
+  const above = tabs.previousElementSibling
+  if (!above) return 0
+  const top = scroller.getBoundingClientRect().top - scroller.scrollTop
+  return above.getBoundingClientRect().bottom - top + BLOCK_GAP
+}
 
 /**
  * Figma draws the phone's fields and buttons as our own components at 80%
@@ -60,6 +80,28 @@ function ApplicationPreview({
   tab,
   onTabChange,
 }: ApplicationPreviewProps): ReactElement {
+  const scrollerRef = useRef<HTMLDivElement>(null)
+  const tabsRef = useRef<HTMLDivElement>(null)
+  const wasPinned = useRef(false)
+
+  function changeTab(next: PreviewTab): void {
+    const scroller = scrollerRef.current
+    const tabs = tabsRef.current
+    wasPinned.current =
+      scroller !== null && tabs !== null && scroller.scrollTop >= tabsOffset(scroller, tabs)
+    onTabChange(next)
+  }
+
+  // Picking the other tab while the tabs are pinned shows it from its start,
+  // under the tabs, instead of part-way down.
+  useLayoutEffect(() => {
+    const scroller = scrollerRef.current
+    const tabs = tabsRef.current
+    if (!wasPinned.current || !scroller || !tabs) return
+    wasPinned.current = false
+    scroller.scrollTop = tabsOffset(scroller, tabs)
+  }, [tab])
+
   // Loading: the card with only its notch pill, as drawn in 9270:376424.
   if (!job) {
     return (
@@ -75,7 +117,11 @@ function ApplicationPreview({
     // A fixed 612px phone (9270:375985); a long form scrolls inside it.
     <div data-fixed-type className={PHONE}>
       <Notch />
-      <div className="flex min-h-0 flex-1 flex-col gap-[12px] overflow-y-auto overscroll-contain">
+      {/* overscroll-none: the end-of-scroll bounce would drag the pinned tabs along. */}
+      <div
+        ref={scrollerRef}
+        className="flex min-h-0 flex-1 flex-col gap-[12px] overflow-y-auto overscroll-none"
+      >
         {initial ? (
           <div className="flex items-center gap-[4px] px-[18px] py-[12px]">
             {/* The company logo is not in the API, so its first letter stands in for it. */}
@@ -117,7 +163,7 @@ function ApplicationPreview({
           </div>
         ) : null}
 
-        <PhoneTabs tab={tab} onTabChange={onTabChange} />
+        <PhoneTabs ref={tabsRef} tab={tab} onTabChange={changeTab} />
 
         <div inert className="px-[14.4px] py-[9.6px]">
           {tab === 'overview' ? (
@@ -140,11 +186,17 @@ function Notch(): ReactElement {
   )
 }
 
-/** Overview and Application, half the phone each. Figma: 9270:378245, 9270:378269. */
+/**
+ * Overview and Application, half the phone each. Figma: 9270:378245, 9270:378269.
+ * Not in Figma: they stay at the top while the phone's content scrolls under them.
+ */
 function PhoneTabs({
+  ref,
   tab,
   onTabChange,
-}: Pick<ApplicationPreviewProps, 'tab' | 'onTabChange'>): ReactElement {
+}: Pick<ApplicationPreviewProps, 'tab' | 'onTabChange'> & {
+  ref: Ref<HTMLDivElement>
+}): ReactElement {
   // Two tabs, so either arrow goes to the other one.
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>): void {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
@@ -155,10 +207,11 @@ function PhoneTabs({
   }
   return (
     <div
+      ref={ref}
       role="tablist"
       aria-label="Job preview"
       onKeyDown={onKeyDown}
-      className="flex shrink-0 px-[18px] py-[10px]"
+      className="sticky top-0 z-10 flex shrink-0 bg-bg-secondary px-[18px] py-[10px]"
     >
       {TABS.map(({ key, label }) => {
         const selected = key === tab
