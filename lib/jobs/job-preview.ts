@@ -52,6 +52,9 @@ function previewPageFrom(
       descriptionHtml: draft.description.trim() ? `<section>${draft.description}</section>` : '',
       questions: form.questions,
       placeholders: {},
+      // So the preview asks for a country when candidates will be asked. A job's areas are only names
+      // here, so for those it can't tell.
+      markets: draft.hiringArea === 'anywhere' ? [] : undefined,
       // So the preview shows the consent tick-box candidates will see.
       consentRequired: draft.lawfulBasis === 'consent',
     },

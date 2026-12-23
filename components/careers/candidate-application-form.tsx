@@ -1,6 +1,6 @@
 'use client'
 
-import { type ReactElement, type ReactNode } from 'react'
+import { useMemo, type ReactElement, type ReactNode } from 'react'
 
 import { QuestionField } from '@/components/careers/question-field'
 import { useCandidateApplication } from '@/components/careers/use-candidate-application'
@@ -13,8 +13,8 @@ import {
   InputSelection,
 } from '@/components/ui'
 import { LabelWrapper } from '@/components/ui/input/label-wrapper'
+import { candidateCountries } from '@/lib/careers/application'
 import { LEGAL_TEXT } from '@/lib/careers/legal-text'
-import { marketName, toCountryCode } from '@/lib/markets'
 
 import type { CareersJob } from '@/lib/careers/types'
 
@@ -35,9 +35,11 @@ function CandidateApplicationForm({
   job,
   preview = false,
 }: CandidateApplicationFormProps): ReactElement {
-  // A job in several markets asks which one the candidate applies from; one market needs no question.
-  const markets = job.markets ?? []
-  const asksCountry = markets.length > 1
+  // The API needs the candidate's country. A job in just one needs no question.
+  const { markets } = job
+  const countries = useMemo(() => (markets ? candidateCountries(markets) : []), [markets])
+  const asksCountry = countries.length > 1
+  const countryLabel = markets?.length ? 'Country you are applying from' : 'Country you live in'
   const { declaration, declarationErrors, declare, ...form } = useCandidateApplication(job, {
     questions: job.questions,
     asksCountry,
@@ -79,28 +81,20 @@ function CandidateApplicationForm({
           return <QuestionField key={question.key} {...control} error={error} />
         })}
         {asksCountry ? (
-          // Not in Figma: asked only when the job is open in more than one country.
+          // Not in Figma: asked unless the job is open in just one country.
           <div className="flex flex-col gap-[6px]">
-            <LabelWrapper
-              prod
-              required
-              label="Country you are applying from"
-              htmlFor={`${form.idPrefix}-country`}
-            />
+            <LabelWrapper prod required label={countryLabel} htmlFor={`${form.idPrefix}-country`} />
             <InputSelection
               id={`${form.idPrefix}-country`}
-              label="Country you are applying from"
+              label={countryLabel}
               showLabel={false}
-              aria-label="Country you are applying from"
+              aria-label={countryLabel}
               searchable
               required
               placeholder="Select a country"
-              invalid={Boolean(declarationErrors.country)}
+              errorText={declarationErrors.country}
               value={declaration.country}
-              options={markets.map((code) => ({
-                value: toCountryCode(code),
-                label: marketName(code),
-              }))}
+              options={countries.map(({ code, name }) => ({ value: code, label: name }))}
               onChange={(next) => declare({ country: Array.isArray(next) ? next[0] : next })}
             />
           </div>
