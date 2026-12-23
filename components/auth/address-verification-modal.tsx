@@ -4,6 +4,7 @@ import { useRef } from 'react'
 
 import { LocationPinIcon } from '@/components/auth/account-type-icons'
 import { Button, ListItemLocation } from '@/components/ui'
+import { useDialogMotion } from '@/components/ui/shared/use-dialog-motion'
 import { useDismiss } from '@/components/ui/shared/use-dismiss'
 import { useFocusTrap } from '@/components/ui/shared/use-focus-trap'
 
@@ -36,7 +37,9 @@ function AddressVerificationModal({
   onSave,
   onClose,
 }: AddressVerificationModalProps) {
+  const layerRef = useRef<HTMLDivElement>(null)
   const dialogRef = useRef<HTMLDivElement>(null)
+  useDialogMotion(layerRef, dialogRef, true)
 
   // Focus starts inside the dialog, stays there, and goes back on close.
   useFocusTrap(dialogRef, true)
@@ -46,7 +49,7 @@ function AddressVerificationModal({
   useDismiss(true, { outsidePress: false, onDismiss: onClose })
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-[16px]">
+    <div ref={layerRef} className="fixed inset-0 z-50 flex items-center justify-center p-[16px]">
       {/* The scrim also dismisses, matching the close button. */}
       <div
         className="absolute inset-0 bg-bg-transparent-strong"

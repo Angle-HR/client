@@ -1008,3 +1008,10 @@ body {
     animation-timeline: --linked-scroll;
   }
 }
+
+/* A dialog put back on the page to fade out (use-dialog-motion.ts): only its
+   own exit plays, not the entrances of what is inside it. */
+[data-leaving] * {
+  transition: none !important;
+  animation: none !important;
+}

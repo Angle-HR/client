@@ -6,6 +6,7 @@ import { createPortal } from 'react-dom'
 import { IconButton } from '@/components/ui/button/icon-button'
 import { DualSpinner } from '@/components/ui/icons/dual-spinner'
 import { MaskIcon } from '@/components/ui/icons/mask-icon'
+import { useDialogMotion } from '@/components/ui/shared/use-dialog-motion'
 import { useDismiss } from '@/components/ui/shared/use-dismiss'
 import { useFocusTrap } from '@/components/ui/shared/use-focus-trap'
 import { Overlay } from '@/components/ui/sidebar/overlay'
@@ -32,14 +33,16 @@ interface VerificationDialogProps {
 function VerificationDialog({ open, onClose }: VerificationDialogProps): ReactNode {
   const titleId = useId()
   const noteId = useId()
+  const layerRef = useRef<HTMLDivElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
+  useDialogMotion(layerRef, panelRef, open)
   useFocusTrap(panelRef, open)
   useDismiss(open, { outsidePress: false, onDismiss: onClose })
 
   if (!open || typeof document === 'undefined') return null
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-[16px]">
+    <div ref={layerRef} className="fixed inset-0 z-50 flex items-center justify-center p-[16px]">
       <Overlay onClick={onClose} />
       <div
         ref={panelRef}
