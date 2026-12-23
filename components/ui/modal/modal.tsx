@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom'
 
 import { IconButton } from '../button/icon-button'
 import { MaskIcon } from '../icons/mask-icon'
+import { useDialogMotion } from '../shared/use-dialog-motion'
 import { useDismiss } from '../shared/use-dismiss'
 import { useFocusTrap } from '../shared/use-focus-trap'
 import { Overlay } from '../sidebar/overlay'
@@ -44,7 +45,8 @@ type ModalPadding = 10 | 18 | 20
  * is what its ~200 modal frames share (modal.figma.ts, e.g. 7964:213223).
  *
  * Not in Figma: Escape and the scrim both close it, focus moves into the
- * dialog on open, stays in it, and returns to whatever opened it on close.
+ * dialog on open, stays in it, and returns to whatever opened it on close. It
+ * fades and grows in, and out again (use-dialog-motion.ts).
  */
 // All values from modal.figma.ts. Class strings are spelled out so Tailwind sees them.
 const WIDTHS: Record<ModalWidth, string> = {
@@ -83,7 +85,10 @@ function Modal({
   initialFocus,
 }: ModalProps): ReactNode {
   const titleId = useId()
+  const layerRef = useRef<HTMLDivElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
+
+  useDialogMotion(layerRef, panelRef, open)
 
   // Focus moves in, stays in, and goes back on close.
   useFocusTrap(panelRef, open, () => initialFocus?.current)
@@ -95,7 +100,7 @@ function Modal({
   if (!open || typeof document === 'undefined') return null
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-[16px]">
+    <div ref={layerRef} className="fixed inset-0 z-50 flex items-center justify-center p-[16px]">
       <Overlay onClick={onClose} />
       <div
         ref={panelRef}

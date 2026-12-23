@@ -554,7 +554,7 @@ describe('Side-bar/Company Selector matches Figma (4048:67662, items 4048:67434)
     expect(screen.getByRole('button', { name: 'Revolut International' })).toBeInTheDocument()
   })
 
-  it(`the menu: ${SIDEBAR_COMPANY_SELECTOR.menu.width}px Slots with the small shadow, full-width dividers, fading in from 5px higher over 50ms`, () => {
+  it(`the menu: ${SIDEBAR_COMPANY_SELECTOR.menu.width}px Slots with the small shadow, full-width dividers, fading in from 5px higher over ${SIDEBAR_COMPANY_SELECTOR.motion.openMs}ms, not Figma's 50ms`, () => {
     render(<CompanySelector currentCompany={company} menuItems={menuItems} />)
     fireEvent.click(screen.getByRole('button', { name: /Revolut/ }))
     const list = screen.getByRole('listbox')
@@ -565,8 +565,8 @@ describe('Side-bar/Company Selector matches Figma (4048:67662, items 4048:67434)
         `top-[${SIDEBAR_COMPANY_SELECTOR.menu.top}px]`,
         'shadow-slots-small',
         `rounded-lg-${SIDEBAR_COMPANY_SELECTOR.menu.radius}!`,
-        'duration-50',
-        'ease-figma-in',
+        `duration-${SIDEBAR_COMPANY_SELECTOR.motion.openMs}`,
+        SIDEBAR_COMPANY_SELECTOR.motion.easing,
         'starting:-translate-y-[5px]',
         'starting:opacity-0',
       ]),
@@ -577,7 +577,7 @@ describe('Side-bar/Company Selector matches Figma (4048:67662, items 4048:67434)
     expect(classes(divider)).toContain('py-[2px]')
   })
 
-  it('the menu fades out over 50ms before it unmounts', () => {
+  it('the menu fades out over 100ms before it unmounts', () => {
     vi.useFakeTimers()
     try {
       render(<CompanySelector currentCompany={company} menuItems={menuItems} />)
@@ -585,11 +585,17 @@ describe('Side-bar/Company Selector matches Figma (4048:67662, items 4048:67434)
       fireEvent.click(trigger)
       fireEvent.click(trigger)
       const menu = screen.getByRole('listbox').parentElement!.parentElement!
+      const { closeMs } = SIDEBAR_COMPANY_SELECTOR.motion
       expect(classes(menu)).toEqual(
-        expect.arrayContaining(['opacity-0', '-translate-y-[5px]', 'pointer-events-none']),
+        expect.arrayContaining([
+          `duration-${closeMs}`,
+          'opacity-0',
+          '-translate-y-[5px]',
+          'pointer-events-none',
+        ]),
       )
       act(() => {
-        vi.advanceTimersByTime(50)
+        vi.advanceTimersByTime(closeMs)
       })
       expect(screen.queryByRole('listbox')).toBeNull()
     } finally {

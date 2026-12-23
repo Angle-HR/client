@@ -12,6 +12,7 @@ import {
   TAB_COUNTER,
   TAB_ITEM_FIGMA_NAMES,
   TAB_ITEM_LAYOUT,
+  TAB_ITEM_MOTION,
   TAB_ITEM_STATES,
   TABS_BAR,
   type TabItemFigmaState,
@@ -76,7 +77,7 @@ describe('Tab-item matches Figma (6774:120348)', () => {
     )
   })
 
-  it('motion: 50ms ease in / ease out unselected, 300ms ease out in and instant out when selected', () => {
+  it('motion: 50ms ease in / ease out unselected, 100ms ease out in (300ms in Figma) and instant out when selected', () => {
     const rest = classes(renderItem('rest'))
     expect(rest).toEqual(
       expect.arrayContaining([
@@ -92,7 +93,7 @@ describe('Tab-item matches Figma (6774:120348)', () => {
       expect.arrayContaining([
         'transition-[background-color,border-radius]',
         'duration-0',
-        'hover:duration-300',
+        `hover:duration-${TAB_ITEM_MOTION.selectedHoverIn.ms}`,
         'hover:ease-figma-out',
       ]),
     )

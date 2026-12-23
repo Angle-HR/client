@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from 'react'
 
+import { MENU_ENTER, MENU_KEY_INSTANT } from '../shared/menu-motion'
 import { useDismiss } from '../shared/use-dismiss'
 
 import type { FilterSegmentState } from './filter.figma'
@@ -40,11 +41,10 @@ const SEGMENT_PINNED: Record<FilterSegmentState, string> = {
 
 /**
  * The menu: Figma puts it 25px below the segment's top (3px under it), level
- * with its left edge. Opening is Smart animate 30ms Ease in, and as the fill
- * doesn't change, only the menu moves: it fades in. Closing is instant.
+ * with its left edge. It comes in as the other menus do, not over Figma's 30ms
+ * (FILTER_MOTION). Closing is instant.
  */
-const MENU_PLACE =
-  'absolute top-[25px] left-0 z-20 transition-opacity duration-[30ms] ease-figma-in starting:opacity-0 motion-reduce:transition-none'
+const MENU_PLACE = `absolute top-[25px] left-0 z-20 origin-top-left ${MENU_ENTER} ${MENU_KEY_INSTANT}`
 
 interface FilterSegmentProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'> {
   /** Figma's "Hoverable". No: a plain label that can't be clicked. */

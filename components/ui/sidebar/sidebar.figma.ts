@@ -169,7 +169,9 @@ const SIDEBAR_COMPANY_ITEM = {
  * Motion: clicking the item opens the menu with a 50ms ease-in Smart animate,
  * fading in from 5px higher (27 → 32); a second click closes it the same way.
  * The flyout closes the same way towards x 221, 11px higher; Figma doesn't
- * prototype it opening, so code plays that in reverse.
+ * prototype it opening, so code plays that in reverse. The code keeps the
+ * distances but takes 150ms in and 100ms out on the strong ease out, as other
+ * menus do (the designer, 23 Dec 2026).
  */
 const SIDEBAR_COMPANY_SELECTOR = {
   gap: 12,
@@ -185,7 +187,8 @@ const SIDEBAR_COMPANY_SELECTOR = {
   menu: { width: 246, top: 32, shadow: 'small', radius: 12, from: { y: -5 } },
   flyout: { width: 202, left: 241, offsetTop: -3, from: { x: -20, y: -11 } },
   divider: { padded: true, insetX: 0 },
-  motion: { durationMs: 50, easing: 'ease-figma-in' },
+  figmaMotion: { durationMs: 50, easing: 'ease-figma-in' },
+  motion: { openMs: 150, closeMs: 100, easing: 'ease-out-strong' },
 } as const
 
 /**

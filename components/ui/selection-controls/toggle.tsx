@@ -69,8 +69,9 @@ const Toggle = forwardRef<HTMLButtonElement, ToggleProps>(function Toggle(
 
   const trackClasses = [
     trackSize[size],
-    // Figma: toggling is 50ms ease out; the hover stroke has no transition.
-    'rounded-[80px] relative inline-flex items-center shrink-0 p-[2px] transition-[background-color] duration-[50ms] ease-figma-out',
+    // Not Figma's 50ms: toggling takes 150ms, so the slide can be seen (TOGGLE_MOTION).
+    // The hover stroke has no transition.
+    'rounded-[80px] relative inline-flex items-center shrink-0 p-[2px] transition-[background-color] duration-150 ease-out-strong',
     state,
     // Figma State=Focus: the hover stroke plus a blue ring 2px outside (see focus.ts).
     TOGGLE_FOCUS_RING,
@@ -80,7 +81,7 @@ const Toggle = forwardRef<HTMLButtonElement, ToggleProps>(function Toggle(
 
   const thumbClasses = [
     thumbSize[size].size,
-    'rounded-full transition-transform duration-[50ms] ease-figma-out',
+    'rounded-full transition-transform duration-150 ease-out-strong motion-reduce:transition-none',
     !isOn && disabled ? 'bg-bg-transparent-medium' : 'bg-bg-primary',
     isOn ? thumbSize[size].travel : 'translate-x-0',
   ].join(' ')

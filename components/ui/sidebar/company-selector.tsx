@@ -79,9 +79,9 @@ interface CompanySelectorProps {
   className?: string
 }
 
-// Figma Smart animates the menu and the theme flyout in and out over 50ms
-// (ease in): sidebar.figma.ts, SIDEBAR_COMPANY_SELECTOR.
-const MENU_MS = 50
+// The menu and the theme flyout take 150ms in and 100ms out, not Figma's 50ms:
+// sidebar.figma.ts, SIDEBAR_COMPANY_SELECTOR.
+const MENU_CLOSE_MS = 100
 
 // Not in Figma, which only shows the flyout opened by a click: resting the
 // pointer on a row that has a flyout opens it too. A short wait stops it
@@ -170,12 +170,12 @@ function CompanySelector({
     returnFocus: () => triggerRef.current,
   })
 
-  const menuMounted = usePresence(open, MENU_MS)
+  const menuMounted = usePresence(open, MENU_CLOSE_MS)
   // The flyout keeps the last submenu it showed while it fades out.
   const [flyoutKey, setFlyoutKey] = useState<string | null>(null)
   if (submenuKey !== null && submenuKey !== flyoutKey) setFlyoutKey(submenuKey)
   const flyoutShown = open && submenuKey !== null
-  const flyoutMounted = usePresence(flyoutShown, MENU_MS)
+  const flyoutMounted = usePresence(flyoutShown, MENU_CLOSE_MS)
   const activeSubmenu = menuItems.find((item) => item.key === flyoutKey)?.submenu
 
   return (
@@ -251,10 +251,10 @@ function CompanySelector({
           shadow="small"
           scrollable
           // Fades in from 5px higher, and back out the same way.
-          className={`absolute top-[32px] left-0 z-10 max-h-[240px] w-[246px] rounded-lg-12! transition-[opacity,translate] duration-50 ease-figma-in motion-reduce:transition-none ${
+          className={`absolute top-[32px] left-0 z-10 max-h-[240px] w-[246px] rounded-lg-12! transition-[opacity,translate] ease-out-strong motion-reduce:transition-none ${
             open
-              ? 'starting:-translate-y-[5px] starting:opacity-0'
-              : 'pointer-events-none -translate-y-[5px] opacity-0'
+              ? 'duration-150 starting:-translate-y-[5px] starting:opacity-0'
+              : 'pointer-events-none duration-100 -translate-y-[5px] opacity-0'
           }`}
         >
           <ul id={listId} role="listbox" className="flex w-full flex-col">
@@ -352,10 +352,10 @@ function CompanySelector({
           shadow="small"
           // Fades in from 20px left and 11px higher, where Figma's closed
           // state keeps it, and back out the same way.
-          className={`absolute left-[241px] z-20 w-[202px] rounded-lg-12! transition-[opacity,translate] duration-50 ease-figma-in motion-reduce:transition-none ${
+          className={`absolute left-[241px] z-20 w-[202px] rounded-lg-12! transition-[opacity,translate] ease-out-strong motion-reduce:transition-none ${
             flyoutShown
-              ? 'starting:-translate-x-[20px] starting:-translate-y-[11px] starting:opacity-0'
-              : 'pointer-events-none -translate-x-[20px] -translate-y-[11px] opacity-0'
+              ? 'duration-150 starting:-translate-x-[20px] starting:-translate-y-[11px] starting:opacity-0'
+              : 'pointer-events-none duration-100 -translate-x-[20px] -translate-y-[11px] opacity-0'
           }`}
           style={{ top: submenuTop }}
         >
