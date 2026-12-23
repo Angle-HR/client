@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 import {
@@ -88,6 +88,9 @@ const LABELLED_FIELDS: readonly QuestionType[] = [
 ]
 
 const SHORT_TEXT_DESCRIPTION_LIMIT = 24
+
+/** Figma's "Max 5 MB" under both uploads, when the question sets no limit. */
+const DEFAULT_MAX_UPLOAD_MB = 5
 
 /** "1st Option", "2nd Option": Figma's placeholders, by position. */
 function ordinal(n: number) {
@@ -272,6 +275,12 @@ function TypePicker({
     returnFocus: () => trigger.current,
   })
 
+  // The list takes focus on open, so its arrow keys and typing work at once.
+  useEffect(() => {
+    if (!open) return
+    root.current?.querySelector<HTMLElement>('[role="listbox"]')?.focus({ preventScroll: true })
+  }, [open])
+
   return (
     <div ref={root} className="relative flex self-start">
       <Button
@@ -306,6 +315,7 @@ function TypePicker({
                 onClick={() => {
                   onChange(option.type)
                   setOpen(false)
+                  trigger.current?.focus({ preventScroll: true })
                 }}
               />
             ))}
@@ -333,6 +343,7 @@ function TypeFields({
   }
   // The question's own words stand in for Figma's "Label" on the previews.
   const label = question.label.trim() || 'Question'
+  const maxSizeMb = question.config.max_mb ?? DEFAULT_MAX_UPLOAD_MB
 
   switch (question.type) {
     case 'linear_scale': {
@@ -349,19 +360,20 @@ function TypeFields({
     case 'image_upload':
       return (
         <div inert className="w-[300px] max-w-full">
-          <ImageUpload size="large" label={label} />
+          <ImageUpload size="large" label={label} maxSizeMb={maxSizeMb} />
         </div>
       )
     case 'file_upload':
       return (
         // Figma 5402:57606: the File upload fills the editor's width (Image stays 300px).
         <div inert>
-          <FileUpload size="large" fileType="document" label={label} fill />
+          <FileUpload size="large" fileType="document" label={label} maxSizeMb={maxSizeMb} fill />
         </div>
       )
     case 'date':
       return (
-        <div inert className="self-start">
+        // Figma 5402:57599: 202px wide here (it hugs its text on the live form).
+        <div inert className="w-[202px] max-w-full">
           <DateInput label={label} value={EMPTY_DATE} onChange={() => {}} />
         </div>
       )

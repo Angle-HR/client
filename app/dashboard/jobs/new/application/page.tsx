@@ -21,7 +21,7 @@ import {
 } from '@/lib/jobs/application-form'
 import { previewJobFrom } from '@/lib/jobs/application-preview'
 import { openJobPreview } from '@/lib/jobs/job-preview'
-import { useApplicationForm, useHiringMe, useJob } from '@/lib/queries'
+import { useApplicationForm, useHiringCatalog, useHiringMe, useJob, useSkills } from '@/lib/queries'
 import { queryKeys } from '@/lib/query-keys'
 import { requests } from '@/lib/requests'
 import { idFromAddress, toShortId } from '@/lib/short-id'
@@ -72,11 +72,20 @@ function ApplicationFormPage() {
   >({})
 
   const job = useJob(jobId).data
-  const companyName = useHiringMe().data?.company_name ?? ''
+  const hiringMe = useHiringMe().data
+  const catalog = useHiringCatalog().data
+  const skills = useSkills().data
   // Null until the job and its form load: the preview shows its loading card.
   const previewJob = useMemo(
-    () => (job && form ? previewJobFrom(job, companyName) : null),
-    [job, companyName, form],
+    () =>
+      job && form
+        ? previewJobFrom(job, hiringMe?.company_name ?? '', {
+            catalog,
+            skills,
+            companyAddress: hiringMe?.company_address,
+          })
+        : null,
+    [job, hiringMe, catalog, skills, form],
   )
 
   // The builder updates the form the way useState does, from the latest edit.

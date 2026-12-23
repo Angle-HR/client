@@ -5,7 +5,7 @@ import { Button, Stepper } from '@/components/ui'
 import { openJobPreview } from '@/lib/jobs/job-preview'
 import { toShortId } from '@/lib/short-id'
 
-import type { ReactNode } from 'react'
+import { JobTeam } from './job-team-avatars'
 
 /**
  * The top bar of the job creation flow: the step trail on the left, Save as
@@ -43,13 +43,11 @@ interface JobFlowHeaderProps {
    * over its unsaved edits; left unset, the button opens the saved job's preview.
    */
   onPreview?: () => void
-  /** The job's team, drawn left of the buttons on the Publish step. Figma: 9270:377327. */
-  avatars?: ReactNode
   /**
    * The saved job this flow is working on. Every other step in the trail is a
    * link; once there is a job, the link opens that step for the same job.
    * Before the first save the steps open on their own, as each page does
-   * without a job.
+   * without a job. Its team shows left of the buttons (Figma 9270:377327).
    */
   jobId?: string | null
 }
@@ -60,7 +58,6 @@ function JobFlowHeader({
   onSave,
   saveDisabled,
   onPreview,
-  avatars,
   jobId,
 }: JobFlowHeaderProps) {
   const steps = mode === 'edit-template' ? STEPS.slice(0, 1) : STEPS
@@ -95,7 +92,7 @@ function JobFlowHeader({
         ]}
       />
       <div className="flex shrink-0 items-center gap-[10px] p-[10px]">
-        {avatars}
+        {jobId && mode !== 'edit-template' ? <JobTeam jobId={jobId} /> : null}
         <Button
           variant="primary"
           accent="default"

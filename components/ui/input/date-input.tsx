@@ -60,6 +60,14 @@ function placeCalendar(
 
 interface DateInputProps {
   label: string
+  /** Figma's Show Label 🏷️. Off, `label` still names the field for screen readers. */
+  showLabel?: boolean
+  /** The Day part's id, so a label outside the field can point at it. */
+  id?: string
+  /** Red border without an error message here (a form shows its own). */
+  invalid?: boolean
+  /** Describes the parts when the helper text lives outside the field. */
+  'aria-describedby'?: string
   value: DateParts
   onChange: (value: DateParts) => void
   /** Figma heights: sm = 25px, md = 32px (the Date Picker), lg = 40px. */
@@ -183,6 +191,10 @@ function DateInput({
   required = false,
   calendarPosition = 'auto',
   min,
+  showLabel = true,
+  id,
+  invalid = false,
+  'aria-describedby': describedBy,
   className = '',
 }: DateInputProps): ReactNode {
   const labelId = useId()
@@ -270,7 +282,7 @@ function DateInput({
   const isEmpty = !value.day && !value.month && !value.year
   const state = disabled
     ? 'disabled'
-    : errorText
+    : errorText || invalid
       ? 'error'
       : open
         ? 'open'
@@ -279,7 +291,7 @@ function DateInput({
           : 'filled'
   const textColour = disabled
     ? 'text-text-input-disabled placeholder:text-text-input-disabled'
-    : `${errorText ? 'text-text-input-error' : 'text-text-input-filled'} placeholder:text-text-input-placeholder`
+    : `${state === 'error' ? 'text-text-input-error' : 'text-text-input-filled'} placeholder:text-text-input-placeholder`
 
   // Only a fully typed date is shown as chosen in the calendar.
   const iso =
@@ -307,8 +319,9 @@ function DateInput({
         inputMode="numeric"
         placeholder={placeholder}
         aria-label={name}
-        aria-invalid={errorText ? true : undefined}
-        aria-describedby={errorText ? errorId : undefined}
+        id={key === 'day' ? id : undefined}
+        aria-invalid={errorText || invalid ? true : undefined}
+        aria-describedby={errorText ? errorId : describedBy}
         disabled={disabled}
         required={required || undefined}
         className={`absolute inset-0 w-full bg-transparent outline-none ${text} ${textColour}`}
@@ -336,11 +349,12 @@ function DateInput({
       }}
       className={`flex flex-col gap-6 ${className}`}
     >
-      <LabelWrapper label={label} required={required} id={labelId} />
+      {showLabel ? <LabelWrapper label={label} required={required} id={labelId} /> : null}
       <div ref={anchorRef} className="relative">
         <div
           role="group"
-          aria-labelledby={labelId}
+          aria-labelledby={showLabel ? labelId : undefined}
+          aria-label={showLabel ? undefined : label}
           className={`flex w-full min-w-fit items-center gap-[4px] border transition-colors duration-100 ease-figma-out ${config.field} ${FIELD_STATES[state]}`}
         >
           {segment('day', 'DD', 'Day')}

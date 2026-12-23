@@ -24,6 +24,14 @@ import { makeCandidateDetail, makeParsedResume, makeResumePdf } from './candidat
 import * as seed from './data.mjs'
 import { refuseJobWrite } from './revisions.mjs'
 
+/** The answers the real server checks the form of (Angle-HR/server, pkg/formschema). */
+const ANSWER_FORMS = {
+  link: /^https:\/\/[^\s/]+/,
+  date: /^\d{4}-\d{2}-\d{2}$/,
+  phone_number: /^\+[1-9]\d{6,14}$/,
+}
+let uploadCount = 0
+
 const PORT = Number(process.env.MOCK_API_PORT ?? 4010)
 /** Milliseconds added to every answer, to see loading states. MOCK_API_DELAY=600 */
 const DELAY = Number(process.env.MOCK_API_DELAY ?? 150)
@@ -495,6 +503,74 @@ const routes = [
       job.revision += 1
       job.updated_at = now()
       return ok(db.members[id])
+    },
+  ],
+  // The published job's links. They open this app's own public job page, below.
+  [
+    'GET',
+    '/jobs/:id/share-kit',
+    ({ id }, _q, _body, headers) => {
+      if (!db.jobs.some((j) => j.id === id)) return fail(404, 'NOT_FOUND', 'job not found')
+      const url = `http://${headers['x-forwarded-host'] ?? 'localhost:3000'}/j/${id}`
+      const share = `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(`${url}?src=linkedin`)}`
+      return ok({ job_url: url, links: [{ channel: 'linkedin', label: 'LinkedIn', url: share }] })
+    },
+  ],
+  // The job as candidates see it. Here its public id is its own id.
+  [
+    'GET',
+    '/public/jobs/:id',
+    ({ id }) => {
+      const job = db.jobs.find((j) => j.id === id && j.published_at)
+      if (!job) return fail(404, 'NOT_FOUND', 'job not found')
+      const form = db.forms[id] ?? { questions: seed.defaultFormQuestions() }
+      const named = (list, key) => list?.find((item) => item.id === key)?.name
+      return ok({
+        public_id: id,
+        state: job.status === 'published' ? 'open' : job.status,
+        accepting: job.status === 'published',
+        markets: [],
+        consent_required: job.lawful_basis === 'consent',
+        job: {
+          ...job,
+          company: db.hiringMe.company_name,
+          department: job.department_name,
+          seniority: named(db.catalog.seniority_levels, job.seniority_level_id),
+          experience: named(db.catalog.experience_ranges, job.experience_range_id),
+          skills: (job.skills ?? []).map((skill) => skill.name ?? skill.custom_label),
+          pay: job.pay?.visible && job.pay.min ? job.pay : undefined,
+          questions: structuredClone(form.questions),
+        },
+      })
+    },
+  ],
+  // Applying: each file goes to its own URL first, then the answers. Nothing is
+  // kept, but answers the real server would refuse for their form are refused here too.
+  [
+    'POST',
+    '/public/jobs/:id/uploads',
+    (_p, _q, _body, headers) => {
+      const token = `up-${++uploadCount}`
+      const url = `http://${headers['x-forwarded-host'] ?? headers.host}/api/v1/public/uploads/${token}`
+      return ok({ url, method: 'PUT', headers: {}, token })
+    },
+  ],
+  ['PUT', '/public/uploads/:token', () => ok({})],
+  [
+    'POST',
+    '/public/jobs/:id/applications',
+    ({ id }, _q, body) => {
+      const questions = db.forms[id]?.questions ?? seed.defaultFormQuestions()
+      const wrong = questions.find((question) => {
+        const answer = body.answers?.[question.id]
+        if (answer === undefined || answer === '') return false
+        if (question.type === 'number') return typeof answer !== 'number'
+        const form = ANSWER_FORMS[question.type]
+        return form ? !form.test(answer) : false
+      })
+      return wrong
+        ? fail(400, 'VALIDATION_ERROR', `The answer to "${wrong.label}" isn't valid.`)
+        : ok({ id: `application-${++uploadCount}` })
     },
   ],
   ['GET', '/jobs/:id/publish-check', () => ok({ blocking: [], warnings: [], gates: [] })],
@@ -1290,7 +1366,7 @@ createServer(async (req, res) => {
   let result = refused
     ? fail(refused.status, refused.code, refused.message, refused.details)
     : found
-      ? await found.handler(found.params, url.searchParams, body ?? {})
+      ? await found.handler(found.params, url.searchParams, body ?? {}, req.headers)
       : null
   if (!result) {
     result = req.method === 'GET' ? fail(404, 'NOT_MOCKED', `no mock for GET ${path}`) : ok({})

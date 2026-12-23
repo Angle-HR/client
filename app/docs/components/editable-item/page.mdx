@@ -74,6 +74,12 @@ The swap is an instance swap, so Figma lets you put any component there, not onl
 - **Active/Pressed:** border/blue-accent while the label is being edited. It wins over Hover.
 - **Disabled/Next:** the "Add Option" row. Rest's box with the control and label at 30%, and no grip.
 
+## On the live form
+
+<Example name="editable-item/choice" />
+
+`ChoiceItem` is the same box as a candidate sees it: a working Radio Button for Single choice, or the 18px Checkbox for Multiple choice. It has Rest and Hover only, and the whole box can be clicked. Long answers wrap (not in Figma).
+
 ## Dropdown item
 
 The chevron and the option's text, as a dropdown question shows its options. `control="dropdown"` uses its chevron; `DropdownItem` is the whole item on its own.
@@ -139,6 +145,8 @@ The label is a text field named by `label`, such as "Option 2". Figma's controls
 <PropsTable of="EditableItemList" />
 
 <PropsTable of="DropdownItem" />
+
+<PropsTable of="ChoiceItem" />
 
 ## Figma
 

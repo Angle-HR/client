@@ -1,7 +1,7 @@
 import { toShortId } from '../short-id'
 import { JOB_PREVIEW_PREFIX } from '../storage-keys'
 
-import { locationLabel } from './application-preview'
+import { locationLabel, payLine } from './application-preview'
 
 import type { ApplicationForm } from './application-form'
 import type { JobDraft } from './draft'
@@ -19,27 +19,6 @@ const EMPLOYMENT: Record<Exclude<JobDraft['employmentType'], ''>, CareersEmploym
   // The careers page has no freelance type; it is closest to a contract.
   Freelance: 'Contract',
   Internship: 'Internship',
-}
-
-const PAY_PERIOD: Record<JobDraft['payPeriod'], string> = {
-  hourly: 'per hour',
-  monthly: 'per month',
-  annually: 'per year',
-}
-
-/** The pay as the careers page writes it, or nothing when it is hidden or not set. */
-function payLine(draft: JobDraft): string | undefined {
-  if (!draft.showPayOnCareerPage || !draft.currency) return undefined
-  const amount = (value: string) => {
-    const number = Number(value.replace(/,/g, ''))
-    return value.trim() && Number.isFinite(number)
-      ? number.toLocaleString('en-US', { maximumFractionDigits: 2 })
-      : ''
-  }
-  const min = amount(draft.payMin)
-  const max = draft.payType === 'range' ? amount(draft.payMax) : ''
-  const range = min && max && min !== max ? `${min} - ${max}` : min || max
-  return range ? `${draft.currency} ${range} ${PAY_PERIOD[draft.payPeriod]}` : undefined
 }
 
 interface PreviewCompany {

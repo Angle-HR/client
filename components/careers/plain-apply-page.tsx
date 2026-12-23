@@ -164,7 +164,6 @@ function ApplyForm({ publicId, data }: { publicId: string; data: CareersJobPage 
             ) : null}
             <QuestionControl
               question={question}
-              surface="page"
               inputId={inputId}
               placeholder={job.placeholders[question.key]}
               value={answers[question.key]}

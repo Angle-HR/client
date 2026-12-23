@@ -3,8 +3,16 @@
 import { useSearchParams } from 'next/navigation'
 import { useId, useState, type FormEvent, type ReactElement, type ReactNode } from 'react'
 
-import { QuestionControl } from '@/components/careers/question-field'
-import { Button, BannerSmall, Check, Checkbox, HelperText } from '@/components/ui'
+import { QuestionField } from '@/components/careers/question-field'
+import {
+  BannerSmall,
+  Check,
+  Checkbox,
+  FlowButton,
+  HelperText,
+  InputSelection,
+} from '@/components/ui'
+import { LabelWrapper } from '@/components/ui/input/label-wrapper'
 import { getApiError, getFieldErrors } from '@/lib/api-error'
 import {
   validateApplication,
@@ -14,11 +22,10 @@ import {
   type ApplicationErrors,
 } from '@/lib/careers/application'
 import { LEGAL_TEXT } from '@/lib/careers/legal-text'
-import { marketName } from '@/lib/markets'
+import { marketName, toCountryCode } from '@/lib/markets'
 import { useSubmitApplication } from '@/lib/mutations'
 
 import type { CareersJob } from '@/lib/careers/types'
-import type { FormQuestion } from '@/lib/jobs/application-form'
 
 interface CandidateApplicationFormProps {
   /** Named in the consent tick-box. */
@@ -44,6 +51,7 @@ function CandidateApplicationForm({
   // A job in several markets asks which one the candidate applies from; one market needs no question.
   const markets = job.markets ?? []
   const [market, setMarket] = useState('')
+  const country = toCountryCode(market || (markets[0] ?? ''))
   const [marketMissing, setMarketMissing] = useState(false)
   // Both start unticked: agreeing has to be the candidate's own act.
   const [privacyAcknowledged, setPrivacyAcknowledged] = useState(false)
@@ -83,6 +91,19 @@ function CandidateApplicationForm({
     )
   }
 
+  /** Not in Figma: Submit is far below the first questions, so a problem up there is brought into view. */
+  function showFirstError(form: HTMLElement, found: ApplicationErrors): void {
+    const first = job.questions.find((question) => question.key in found)
+    if (!first) return
+    const block = Array.from(form.querySelectorAll<HTMLElement>('[data-question-key]')).find(
+      (element) => element.dataset.questionKey === first.key,
+    )
+    block?.scrollIntoView?.({ block: 'center' })
+    block
+      ?.querySelector<HTMLElement>('input:not([type="file"]), textarea, button')
+      ?.focus({ preventScroll: true })
+  }
+
   function handleSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault()
     const found = validateApplication(job.questions, answers)
@@ -91,7 +112,10 @@ function CandidateApplicationForm({
     setMarketMissing(needsMarket)
     const unticked = validateConsents({ privacyAcknowledged, consent }, consentRequired)
     setConsentErrors(unticked)
-    if (Object.keys(found).length > 0 || needsMarket || Object.keys(unticked).length > 0) return
+    if (Object.keys(found).length > 0 || needsMarket || Object.keys(unticked).length > 0) {
+      showFirstError(event.currentTarget, found)
+      return
+    }
     setFormError('')
     submit.mutate(
       {
@@ -115,10 +139,10 @@ function CandidateApplicationForm({
           <Check className="h-[11.61px] w-[12.69px] text-text-inverted" />
         </span>
         <div className="flex flex-col gap-[14px]">
-          <p className="text-[15.9px] leading-[24px] font-semibold text-text-primary">
+          <p className="text-[15.9px] leading-[24px] font-semibold text-trim-cap-lines text-text-primary">
             Your application was received successfully.
           </p>
-          <p className="text-[14px] leading-[26.5px] tracking-[0.2px] text-text-secondary">
+          <p className="text-[14px] leading-[26.5px] tracking-[0.2px] text-trim-cap-lines text-text-secondary">
             We&apos;ll contact you if there are next steps.
           </p>
         </div>
@@ -127,10 +151,15 @@ function CandidateApplicationForm({
   }
 
   return (
-    <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-[16px]">
-      <div className="flex flex-col gap-[20px] py-[16px]">
+    <form
+      noValidate
+      onSubmit={handleSubmit}
+      className="flex flex-col gap-[20px] px-[8px] py-[16px] md:px-[18px]"
+    >
+      {/* Figma: 20px between questions, and 16px more after Autofill. */}
+      <div className="flex flex-col gap-[20px] [&>[data-question^=autofill]]:mb-[16px]">
         {job.questions.map((question) => (
-          <FormField
+          <QuestionField
             key={question.key}
             question={question}
             inputId={`${idPrefix}-${question.key}`}
@@ -138,37 +167,35 @@ function CandidateApplicationForm({
             value={answers[question.key]}
             error={errors[question.key]}
             invalid={question.key in errors}
+            country={country}
             onChange={(value) => changeAnswer(question.key, value)}
           />
         ))}
         {markets.length > 1 ? (
+          // Not in Figma: asked only when the job is open in more than one country.
           <div className="flex flex-col gap-[6px]">
-            <label
+            <LabelWrapper
+              prod
+              required
+              label="Country you are applying from"
               htmlFor={`${idPrefix}-market`}
-              className="flex h-[9px] items-center pl-[3px] text-body-xs leading-none font-medium-550 text-text-primary"
-            >
-              Country you are applying from
-              <span aria-hidden="true" className="ml-[4px] text-[9px] text-text-error">
-                *
-              </span>
-            </label>
-            <select
+            />
+            <InputSelection
               id={`${idPrefix}-market`}
+              label="Country you are applying from"
+              showLabel={false}
+              aria-label="Country you are applying from"
+              searchable
+              required
+              placeholder="Select a country"
+              invalid={marketMissing}
               value={market}
-              aria-invalid={marketMissing}
-              onChange={(event) => {
-                setMarket(event.target.value)
+              options={markets.map((code) => ({ value: code, label: marketName(code) }))}
+              onChange={(next) => {
+                setMarket(Array.isArray(next) ? (next[0] ?? '') : next)
                 setMarketMissing(false)
               }}
-              className="h-[40px] rounded-[10px] border border-border-transparent-light bg-transparent px-[8px] text-body-s text-text-primary"
-            >
-              <option value="">Select a country</option>
-              {markets.map((code) => (
-                <option key={code} value={code}>
-                  {marketName(code)}
-                </option>
-              ))}
-            </select>
+            />
           </div>
         ) : null}
       </div>
@@ -218,22 +245,23 @@ function CandidateApplicationForm({
             {formError}
           </BannerSmall>
         ) : null}
-        <Button
+        <FlowButton
           type="submit"
           variant="primary"
-          accent="blue"
           size="md"
           disabled={preview || submit.isPending}
-          className="h-[40px]! w-full rounded-[10px]!"
+          className="w-full"
         >
           SUBMIT APPLICATION
-        </Button>
+        </FlowButton>
         {preview ? (
           <p className="text-body-xs text-text-tertiary">
             This is a preview, so applications can&apos;t be sent.
           </p>
         ) : null}
-        <p className="text-[9.6px] leading-[15.36px] text-text-tertiary">{LEGAL_TEXT}</p>
+        <p className="text-[9.6px] leading-[15.36px] text-trim-cap-lines text-text-tertiary">
+          {LEGAL_TEXT}
+        </p>
       </div>
     </form>
   )
@@ -287,85 +315,5 @@ function ConsentTick({ id, checked, error, onChange, children }: ConsentTickProp
   )
 }
 
-interface FormFieldProps {
-  question: FormQuestion
-  inputId: string
-  placeholder?: string
-  value: AnswerValue | undefined
-  /** Undefined while the field is valid; null when invalid with no copy to show. */
-  error: string | null | undefined
-  invalid: boolean
-  onChange: (value: AnswerValue) => void
-}
-
-/** One question: its label with the required mark, its description, the input and any error. */
-function FormField({
-  question,
-  inputId,
-  placeholder,
-  value,
-  error,
-  invalid,
-  onChange,
-}: FormFieldProps): ReactElement {
-  // Autofill has no input of its own, so its label is not tied to one.
-  const isButtonOnly = question.type === 'autofill_resume'
-  // A missing required upload has no copy in the design, but a red border alone says nothing.
-  const isUpload = question.type === 'file_upload' || question.type === 'image_upload'
-  const shownError =
-    error ?? (invalid && isUpload ? `Attach a file for "${question.label}".` : null)
-  return (
-    <div className="flex flex-col gap-[6px]">
-      <div className="flex flex-col gap-[2px]">
-        {isButtonOnly ? (
-          <span className="flex h-[9px] items-center pl-[3px] text-body-xs leading-none font-medium-550 text-text-primary">
-            {question.label}
-          </span>
-        ) : (
-          <label
-            htmlFor={inputId}
-            className="flex h-[9px] items-center pl-[3px] text-body-xs leading-none font-medium-550 text-text-primary"
-          >
-            {question.label}
-            {question.required ? (
-              <span aria-hidden="true" className="ml-[4px] text-[9px] text-text-error">
-                *
-              </span>
-            ) : null}
-          </label>
-        )}
-        {question.description ? (
-          <span className="text-[12px] leading-[19.2px] text-text-secondary">
-            {question.description}
-          </span>
-        ) : null}
-      </div>
-      <QuestionControl
-        question={question}
-        surface="page"
-        inputId={inputId}
-        placeholder={placeholder}
-        value={value}
-        onChange={onChange}
-        invalid={invalid}
-      />
-      {shownError ? <HelperText state="error">{shownError}</HelperText> : null}
-    </div>
-  )
-}
-
-/**
- * The page footer on the application tab, centred under the content (9346:561694,
- * 9346:561739). The OPEN HR mark is a vector in the design and is not drawn here.
- */
-function PoweredBy(): ReactElement {
-  return (
-    <div className="flex items-center gap-[8px]">
-      <span className="text-[12px] leading-[19.2px] text-text-tertiary">Powered by</span>
-      <span className="text-[13px] leading-[19.5px] font-semibold text-text-primary">OPEN HR</span>
-    </div>
-  )
-}
-
-export { CandidateApplicationForm, PoweredBy }
+export { CandidateApplicationForm }
 export type { CandidateApplicationFormProps }

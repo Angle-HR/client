@@ -16,6 +16,8 @@ type ImageUploadSize = UploadSize
 
 interface ImageUploadProps {
   label?: string
+  /** Figma's Show Label 🏷️. Off, `label` still names the field for screen readers. */
+  showLabel?: boolean
   helperText?: string
   /** Sets the error state. Small shows it in the helper; Medium and Large inside the field. */
   errorText?: string
@@ -29,6 +31,10 @@ interface ImageUploadProps {
   onRemoveImage?: () => void
   accept?: string
   maxSizeMb?: number
+  /** Medium and Large: as File Upload's. */
+  fill?: boolean | 'narrow'
+  /** Figma's "Live on the website": Large's Attach is a Secondary button. */
+  live?: boolean
   required?: boolean
   disabled?: boolean
   id?: string
@@ -38,6 +44,7 @@ interface ImageUploadProps {
 /** Figma's ImageUpload (4939:50113). */
 function ImageUpload({
   label,
+  showLabel = true,
   helperText,
   errorText,
   size = 'large',
@@ -48,6 +55,8 @@ function ImageUpload({
   onRemoveImage,
   accept = 'image/*',
   maxSizeMb,
+  fill = false,
+  live = false,
   required,
   disabled = false,
   id,
@@ -83,6 +92,8 @@ function ImageUpload({
         controlLabel={label ? `Upload ${label}` : 'Upload an image'}
         describedBy={helper ? helperId : undefined}
         disabled={disabled}
+        fill={fill}
+        live={live}
         onOpen={open}
         onDropFiles={select}
       />
@@ -129,7 +140,9 @@ function ImageUpload({
 
   return (
     <div className={`flex flex-col gap-6 ${disabled ? 'opacity-40' : ''} ${className}`}>
-      {label ? <LabelWrapper label={label} required={required} htmlFor={fieldId} /> : null}
+      {showLabel && label ? (
+        <LabelWrapper label={label} required={required} htmlFor={fieldId} />
+      ) : null}
       {body}
       <input
         ref={inputRef}
