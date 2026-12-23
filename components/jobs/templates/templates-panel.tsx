@@ -397,7 +397,7 @@ function TemplatesPanel({ view, search }: TemplatesPanelProps) {
   return (
     <>
       {view === 'list' ? (
-        <div className="min-h-0 flex-1 overflow-auto scroll-pt-[32px] scroll-pl-[279px] max-sm:scroll-pl-[198px]">
+        <div className="min-h-0 flex-1 overflow-auto overscroll-none scroll-pt-[32px] scroll-pl-[279px] max-sm:scroll-pl-[198px]">
           <TemplatesTable
             groups={groups}
             selectedIds={selectedIds}

@@ -195,7 +195,7 @@ function TemplatesBoard({
   return (
     // Scroller and row of columns are separate, as on the jobs board, so a
     // long column's background reaches its last card.
-    <div className="min-h-0 flex-1 overflow-auto px-[8px] pb-[8px]">
+    <div className="min-h-0 flex-1 overflow-auto overscroll-none px-[8px] pb-[8px]">
       <div className="flex min-h-full w-max items-stretch gap-[8px]">
         {groups.map((group) => {
           const meta = TEMPLATE_GROUP_META[group.key]

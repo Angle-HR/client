@@ -386,7 +386,7 @@ function JobsBoard({
     // height, and a long column's cards would run on past its background. The
     // row is at least that tall and otherwise as tall as its longest column,
     // so every column's background reaches the last card.
-    <div className="min-h-0 flex-1 overflow-auto px-[8px] pb-[8px]">
+    <div className="min-h-0 flex-1 overflow-auto overscroll-none px-[8px] pb-[8px]">
       <div className="flex min-h-full w-max items-stretch gap-[8px]">
         {groups.map((group) => (
           <BoardColumn
