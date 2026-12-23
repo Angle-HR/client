@@ -1,7 +1,7 @@
 'use client'
 
 import Image from 'next/image'
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 
 const faqs = [
   {
@@ -58,35 +58,16 @@ function FaqIcon({ isOpen }: { isOpen: boolean }) {
   )
 }
 
+/** Grid rows go from 0fr to 1fr, so the browser finds the height itself and can turn round halfway. */
 function FaqAnswer({ isOpen, children }: { isOpen: boolean; children: string }) {
-  const contentRef = useRef<HTMLDivElement>(null)
-  const [height, setHeight] = useState<number | 'auto'>(0)
-
-  useEffect(() => {
-    const content = contentRef.current
-    if (!content) return
-
-    if (isOpen) {
-      setHeight(content.scrollHeight)
-      const timeout = setTimeout(() => setHeight('auto'), 200)
-      return () => clearTimeout(timeout)
-    }
-
-    // Coming from 'auto' (or already 0), pin to a concrete pixel value first
-    // so the browser has something to transition *from* — height can't
-    // animate out of 'auto' — then collapse it on the next frame.
-    setHeight(content.scrollHeight)
-    const frame = requestAnimationFrame(() => setHeight(0))
-    return () => cancelAnimationFrame(frame)
-  }, [isOpen])
-
   return (
-    <div className="faq-answer" style={{ height, opacity: isOpen ? 1 : 0 }}>
-      <div
-        ref={contentRef}
-        className="pt-[10px] pb-[26px] text-[1rem] leading-[1.78] text-[color:var(--oh-text-secondary)] md:text-[1.0375rem]"
-      >
-        {children}
+    <div
+      className={`faq-answer grid ${isOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}
+    >
+      <div className="min-h-0 overflow-hidden">
+        <div className="pt-[10px] pb-[26px] text-[1rem] leading-[1.78] text-[color:var(--oh-text-secondary)] md:text-[1.0375rem]">
+          {children}
+        </div>
       </div>
     </div>
   )

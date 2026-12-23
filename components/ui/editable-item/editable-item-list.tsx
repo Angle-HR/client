@@ -191,16 +191,17 @@ function EditableItemList<T>({
     row.style.transition = SLIDE
     row.style.transform = `translateY(${offset}px)`
     let done = false
-    const end = () => {
-      if (done) return
+    const end = (event?: Event) => {
+      // Only the row's own glide: the grip's 50ms colour fade ends inside it too.
+      if (done || (event && event.target !== row)) return
       done = true
       row.removeEventListener('transitionend', end)
       finish(current, commit)
     }
-    current.endSettle = end
+    current.endSettle = () => end()
     row.addEventListener('transitionend', end)
     // In case the transition never ends (tab hidden, element moved).
-    window.setTimeout(end, 260)
+    window.setTimeout(() => end(), 260)
   }
 
   /**

@@ -12,9 +12,11 @@ const SCROLL_FLAG = 'oh-scroll-to-hero'
 function scrollToHeroForm() {
   const input = document.getElementById('hero-email')
   if (!input) return false
-  input.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  // With reduced motion it goes there at once.
+  const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  input.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'center' })
   // preventScroll so focus() doesn't also jump the page on its own —
-  // scrollIntoView already handles getting there smoothly.
+  // scrollIntoView already handles getting there.
   input.focus({ preventScroll: true })
   return true
 }

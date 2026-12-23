@@ -474,7 +474,13 @@ function FilterMenu({ jobs, filters, anchor, align, onChange, onClose }: FilterM
   }
 
   return (
-    <Floating anchor={anchor} place={place} onClose={onClose} focusFirstItem={false}>
+    <Floating
+      anchor={anchor}
+      place={place}
+      onClose={onClose}
+      focusFirstItem={false}
+      entrance="fade"
+    >
       <FloatingInput
         width={220}
         header={<FloatingHeader title="Filter" navigation="close" onNavigate={onClose} />}

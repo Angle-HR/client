@@ -35,8 +35,10 @@ function StepLoginSuccess({ onDone }: { onDone?: () => void }) {
         aria-label="Logging you in"
       >
         <div
-          className="absolute inset-y-0 left-0 bg-gradient-to-r from-blue-8 to-blue-9 transition-[width] duration-150"
-          style={{ width: `${progress}%` }}
+          // Each step takes as long as the wait for the next, at an even speed,
+          // so the bar moves without stopping.
+          className="absolute inset-0 origin-left bg-gradient-to-r from-blue-8 to-blue-9 transition-transform duration-[100ms] ease-linear"
+          style={{ transform: `scaleX(${progress / 100})` }}
         />
       </div>
       <p className="text-center text-subtitle-s font-semibold leading-23 text-text-primary">
