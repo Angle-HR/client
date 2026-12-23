@@ -7,7 +7,7 @@ export const metadata = { title: 'Status' }
 
 # Status
 
-An icon and a short coloured label for a state, like "Authorized to work" or "Not Compliant". It's a label, not a control: no hover, no focus, no motion.
+An icon and a short coloured label for a state, like "Authorized to work" or "Not Compliant". It's a label, not a control: no hover and no focus, and nothing moves except the spinner.
 
 <Example name="status/overview" />
 
@@ -28,6 +28,12 @@ The Publish step's compliance result. `subtext` takes the details, one bullet ea
 <Example name="status/small" />
 
 Figma's email templates use Small: an address that won't send, and a message's progress, with the spinner and check circle swapped in.
+
+## Loading
+
+<Example name="status/loading" />
+
+Set `loading` while something is still running, like the Publish step's compliance check. The [spinner](/docs/components/spinner) takes the icon's place, at the same size. Use it with Neutral.
 
 ## States
 
@@ -57,6 +63,7 @@ Figma's email templates use Small: an address that won't send, and a message's p
 
 ## Not in Figma
 
+- The spinner turns. Figma's is still.
 - A title too long for one line wraps below itself, and a word too long for a line breaks. One line still centres on the icon, as in Figma.
 
 ## Figma oddities, kept

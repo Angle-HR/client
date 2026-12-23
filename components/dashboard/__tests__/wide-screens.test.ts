@@ -86,10 +86,14 @@ describe('wide screens: the dashboard text and page spacing are a step bigger fr
   it('the job steps’ page spacing is in tokens and rem, so it grows with the text', () => {
     const details = read('app/dashboard/jobs/new/page.tsx')
     // 693px column, 40/44px gaps and padding, centred on 1023px.
-    expect(details).toContain("'flex w-[43.3125rem] max-w-full flex-col gap-40 p-40 '")
     expect(details).toContain(
-      'min-[1240px]:ml-[max(0px,calc((100%_-_63.9375rem)/2))] min-[1240px]:gap-44',
+      '`flex w-[43.3125rem] max-w-full flex-col gap-40 p-40 min-[1240px]:gap-44 ${CENTRED_STEP}`',
     )
+    expect(read('components/jobs/create/step-layout.ts')).toContain(
+      "'min-[1240px]:ml-[max(0px,calc((100%_-_63.9375rem)/2))]'",
+    )
+    // The application form starts at the same edge, with its phone beside it.
+    expect(read('app/dashboard/jobs/new/application/page.tsx')).toContain('${CENTRED_STEP}')
     const form = read('components/jobs/create/job-details-form.tsx')
     // The tips 676px in and 277px wide; sections 24px and fields 16px apart.
     expect(form).toContain('left-[42.25rem] hidden w-[17.3125rem]')

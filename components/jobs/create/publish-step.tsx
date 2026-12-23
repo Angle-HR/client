@@ -98,11 +98,7 @@ function PublishStep({
           />
         ) : checking === 'loading' ? (
           <div role="status">
-            <Status
-              status="neutral"
-              icon="clock-solid"
-              subtext={['Publishing unlocks when it finishes.']}
-            >
+            <Status status="neutral" loading subtext={['Publishing unlocks when it finishes.']}>
               Checking this job…
             </Status>
           </div>
@@ -147,8 +143,8 @@ function PublishStep({
           <div className="flex h-[32px] items-center justify-between gap-[10px]">
             <div className="flex min-w-0 items-center gap-[10px]">
               <span className="inline-flex shrink-0 text-text-tertiary">
-                {/* The design's "search, index" glyph; no library file of that name, so this is the nearest. */}
-                <DashboardIcon name="magnifying-glass-outline" size={14} />
+                {/* Figma's icon/search, index (9259:365133). */}
+                <DashboardIcon name="search-outline" size={14} />
               </span>
               <span className={rowText}>Allow indexing by search engines</span>
             </div>

@@ -1,0 +1,73 @@
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import { ApplicationPreview } from '@/components/jobs/create/application-preview'
+import { LEGAL_TEXT } from '@/lib/careers/legal-text'
+import { defaultApplicationForm } from '@/lib/jobs/application-form'
+
+afterEach(cleanup)
+
+const JOB = {
+  title: 'Lead',
+  companyName: 'Acme',
+  location: 'Lagos',
+  workplace: 'Remote',
+  employmentType: 'Full-time',
+  team: 'Design',
+  descriptionHtml: '<p>Lead the team</p>',
+}
+
+function show(tab: 'overview' | 'application', onTabChange = vi.fn()) {
+  render(
+    <ApplicationPreview
+      job={JOB}
+      questions={defaultApplicationForm().questions}
+      tab={tab}
+      onTabChange={onTabChange}
+    />,
+  )
+  return onTabChange
+}
+
+describe('the phone beside the application form (Figma 9270:378222)', () => {
+  it('lists location, employment type and department above the tabs', () => {
+    show('application')
+    expect([...document.querySelectorAll('dt')].map((row) => row.textContent)).toEqual([
+      'Location',
+      'Employment type',
+      'Department',
+    ])
+  })
+
+  it('ends the form with Submit and the text candidates see', () => {
+    show('application')
+    expect(screen.getByText('SUBMIT APPLICATION')).toBeTruthy()
+    expect(screen.getByText(LEGAL_TEXT)).toBeTruthy()
+  })
+
+  it('draws the CV box with a normal Attach button, and links with https://', () => {
+    show('application')
+    expect(screen.getByText('Attach').closest('button')?.disabled).toBe(false)
+    expect(screen.getAllByText('https://')).toHaveLength(2)
+  })
+
+  it('keeps the fields display only', () => {
+    show('application')
+    expect(screen.getByText('SUBMIT APPLICATION').closest('[inert]')).toBeTruthy()
+    expect(screen.getByRole('tablist').closest('[inert]')).toBeNull()
+  })
+
+  it('goes from the company straight to the tabs on Overview', () => {
+    show('overview')
+    expect(screen.queryByText('Lead')).toBeNull()
+    expect(document.querySelector('dl')).toBeNull()
+    expect(screen.getByText('Apply for the Job')).toBeTruthy()
+  })
+
+  it('changes tab on a click and with the arrow keys', () => {
+    const onTabChange = show('application')
+    fireEvent.click(screen.getByRole('tab', { name: 'Overview' }))
+    fireEvent.keyDown(screen.getByRole('tablist'), { key: 'ArrowRight' })
+    expect(onTabChange.mock.calls).toEqual([['overview'], ['overview']])
+  })
+})

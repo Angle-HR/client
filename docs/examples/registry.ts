@@ -104,6 +104,9 @@ import SkeletonOverview from './skeleton/overview'
 import SkeletonSizes from './skeleton/sizes'
 import SlotsOverview from './slots/overview'
 import SlotsScrollable from './slots/scrollable'
+import SpinnerOverview from './spinner/overview'
+import SpinnerSizes from './spinner/sizes'
+import StatusLoading from './status/loading'
 import StatusOverview from './status/overview'
 import StatusSmall from './status/small'
 import StatusSubtext from './status/subtext'
@@ -256,6 +259,9 @@ const EXAMPLES: Record<string, ComponentType> = {
   'sidebar/states': SidebarStates,
   'skeleton/overview': SkeletonOverview,
   'skeleton/sizes': SkeletonSizes,
+  'spinner/overview': SpinnerOverview,
+  'spinner/sizes': SpinnerSizes,
+  'status/loading': StatusLoading,
   'status/overview': StatusOverview,
   'status/small': StatusSmall,
   'status/subtext': StatusSubtext,

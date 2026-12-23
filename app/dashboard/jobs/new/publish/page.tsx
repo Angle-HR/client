@@ -138,7 +138,14 @@ function PublishPage() {
           <PublishStep
             backHref={backHref}
             view={view}
-            checking={!jobId || check ? undefined : checkQuery.isError ? 'failed' : 'loading'}
+            // While it runs again after a failure, it's loading, not still failed.
+            checking={
+              !jobId || check
+                ? undefined
+                : checkQuery.isError && !checkQuery.isFetching
+                  ? 'failed'
+                  : 'loading'
+            }
             onRetryCheck={() => void checkQuery.refetch()}
             gates={
               <ComplianceGates

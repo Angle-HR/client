@@ -8,11 +8,15 @@ import {
   Checkbox,
   FileDropzoneText,
   FileUploadedItem,
+  GroupInput,
+  GroupInputField,
+  GroupInputLeftText,
   Input,
   InputSelection,
   RadioButton,
   Textarea,
 } from '@/components/ui'
+import { UploadDropzone } from '@/components/ui/file-upload/upload-dropzone'
 import { attachmentKind, isAcceptedFile } from '@/lib/careers/application'
 
 import type { AnswerValue } from '@/lib/careers/application'
@@ -24,7 +28,11 @@ import type { FormQuestion, QuestionType } from '@/lib/jobs/application-form'
  * states), 9346:561694 (the candidate form's inputs).
  */
 
-/** `card` is the builder's phone preview (display only); `page` is the candidate form. */
+/**
+ * `card` is the builder's phone preview (display only); `page` is the candidate
+ * form. The card's controls are drawn at full size: the phone shrinks them to
+ * 80%, as Figma does (9270:378250).
+ */
 type QuestionSurface = 'card' | 'page'
 
 interface QuestionControlProps {
@@ -53,6 +61,14 @@ const INPUT_TYPES: Partial<Record<QuestionType, string>> = {
   phone_number: 'tel',
   number: 'number',
 }
+
+/**
+ * Figma draws the phone's empty fields in the input's Hover colours
+ * (9270:378252), which gives them a darker edge than Rest.
+ */
+const CARD_FIELD = 'border-border-input-hover! bg-bg-input-hover!'
+
+const nothing = () => {}
 
 /** The labels a multi-choice question holds: its answers as strings, not files. */
 function pickedLabels(value: AnswerValue | undefined): string[] {
@@ -87,8 +103,9 @@ function QuestionControl({
             type="button"
             variant={page ? 'secondary' : 'primary'}
             accent="default"
-            size={page ? 'md' : 'sm'}
-            iconPrefix={<DashboardIcon name="arrow-up-tray-solid" size={page ? 14 : 11} />}
+            size="md"
+            iconPrefix={<DashboardIcon name="arrow-up-tray-solid" size={14} />}
+            className={page ? '' : 'w-full'}
           >
             Upload file
           </Button>
@@ -197,6 +214,27 @@ function QuestionControl({
 
     case 'image_upload':
     case 'file_upload':
+      if (!page) {
+        const image = question.type === 'image_upload'
+        // Figma 9270:378255: the large upload box, with the live site's Attach button.
+        return (
+          <UploadDropzone
+            size="large"
+            fill
+            live
+            buttonLabel="Upload file"
+            smallIcon="arrow-up-tray-solid"
+            mediumIcon="arrow-up-tray-solid"
+            tiles={image ? 'image' : 'document'}
+            formats={[...(image ? IMAGE_FORMATS : FILE_FORMATS)]}
+            maxSizeMb={question.config.max_mb ?? DEFAULT_MAX_UPLOAD_MB}
+            error={false}
+            controlLabel={question.label}
+            onOpen={nothing}
+            onDropFiles={nothing}
+          />
+        )
+      }
       return (
         <FileDropzone
           question={question}
@@ -236,19 +274,12 @@ function QuestionControl({
           </div>
         )
       }
+      // Figma 9270:378256: https:// in a panel beside the field.
       return (
-        <Input
-          id={id}
-          size="md"
-          placeholder={placeholder}
-          aria-invalid={invalid}
-          {...(interactive
-            ? {
-                value: textOf(value),
-                onChange: (event: ChangeEvent<HTMLInputElement>) => onChange(event.target.value),
-              }
-            : {})}
-        />
+        <GroupInput id={id} size="md">
+          <GroupInputLeftText text="https://" />
+          <GroupInputField placeholder={placeholder} />
+        </GroupInput>
       )
 
     default:
@@ -257,6 +288,7 @@ function QuestionControl({
         <Input
           id={id}
           size={page ? 'lg' : 'md'}
+          className={page ? '' : CARD_FIELD}
           type={INPUT_TYPES[question.type] ?? 'text'}
           placeholder={placeholder}
           aria-invalid={invalid}
