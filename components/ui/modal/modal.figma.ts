@@ -86,9 +86,9 @@ const MODAL_CARD = {
 const MODAL_ACTIONS = { paddingTop: 6, gap: 10 } as const
 
 /**
- * No prototype transitions on any modal, its screen or the overlay. The code
- * fades and grows them on purpose (DIALOG_MOTION in use-dialog-motion.ts; the
- * designer, 23 Dec 2026).
+ * No prototype transitions: every modal is drawn open on its screen. The timing
+ * is written in the overlay component's description (6059:73322, 23 Dec 2026)
+ * and lives in DIALOG_MOTION (use-dialog-motion.ts).
  */
 const MODAL_MOTION = null
 

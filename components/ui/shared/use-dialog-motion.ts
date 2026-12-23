@@ -1,8 +1,8 @@
 import { useLayoutEffect, type RefObject } from 'react'
 
 /**
- * How a dialog comes and goes. Not in Figma, which has no transitions on its
- * modals: it fades in and grows from 97% about its centre, and leaves the same
+ * How a dialog comes and goes. Figma draws its modals open, so the timing is
+ * written on its "overlay" component (6059:73322): it fades in and grows from 97% about its centre, and leaves the same
  * way, faster. The curve is --ease-out-strong. With reduced motion it only
  * fades.
  */

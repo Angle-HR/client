@@ -65,14 +65,11 @@ const TOGGLE_LAYOUT: Record<
 }
 
 /**
- * Prototype: toggling on and off is 50ms ease out. Hover has no transition
- * (instant). The code takes 150ms on the strong ease out, so the slide can be
- * seen (the designer, 23 Dec 2026).
+ * Prototype: toggling on and off is Smart animate 150ms on the strong ease out,
+ * so the slide can be seen (a 50ms dissolve until 23 Dec 2026). Hover has no
+ * transition (instant).
  */
-const TOGGLE_MOTION = {
-  figma: { ms: 50, easing: 'ease-out' },
-  toggle: { ms: 150, easing: 'ease-out-strong' },
-} as const
+const TOGGLE_MOTION = { toggle: { ms: 150, easing: 'ease-out-strong' } } as const
 
 export { TOGGLE_FIGMA, TOGGLE_LAYOUT, TOGGLE_MOTION, TOGGLE_OFF_HOVER_STROKE }
 export type { ToggleState, ToggleStateSpec }

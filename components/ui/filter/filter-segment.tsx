@@ -41,8 +41,7 @@ const SEGMENT_PINNED: Record<FilterSegmentState, string> = {
 
 /**
  * The menu: Figma puts it 25px below the segment's top (3px under it), level
- * with its left edge. It comes in as the other menus do, not over Figma's 30ms
- * (FILTER_MOTION). Closing is instant.
+ * with its left edge. It comes in as the other menus do (FILTER_MOTION). Closing is instant.
  */
 const MENU_PLACE = `absolute top-[25px] left-0 z-20 origin-top-left ${MENU_ENTER} ${MENU_KEY_INSTANT}`
 

@@ -110,20 +110,19 @@ const TAB_ITEM_STATES: Record<TabItemFigmaState, TabItemStateSpec> = {
  * Prototype, per Tab-item:
  * - rest → hover on mouse enter: Smart animate 50ms Ease in.
  * - hover → rest on mouse leave: Smart animate 50ms Ease out.
- * - selected → on-hover on mouse enter: Smart animate 300ms Ease out.
+ * - selected → on-hover on mouse enter: Smart animate 100ms Ease out
+ *   (300ms until 23 Dec 2026).
  * - on-hover → selected on mouse leave: instant.
  * - hover → selected on click: instant.
  * - on-hover → hover on click: instant. Figma oddity NOT copied: clicking the
  *   selected tab unselects it in the prototype, but a tab bar always has one
  *   tab selected, so clicking it again does nothing in code.
  * Smart animate moves the fill, the label colour and the corner radius.
- * The code takes 100ms, not 300ms, for selected → on-hover, closer to the other
- * tabs' 50ms (the designer, 23 Dec 2026).
  */
 const TAB_ITEM_MOTION = {
   hoverIn: { ms: 50, easing: 'ease-in' },
   hoverOut: { ms: 50, easing: 'ease-out' },
-  selectedHoverIn: { ms: 100, easing: 'ease-out', figmaMs: 300 },
+  selectedHoverIn: { ms: 100, easing: 'ease-out' },
   selectedHoverOut: { ms: 0 },
   select: { ms: 0 },
 } as const

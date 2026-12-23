@@ -69,7 +69,7 @@ const Toggle = forwardRef<HTMLButtonElement, ToggleProps>(function Toggle(
 
   const trackClasses = [
     trackSize[size],
-    // Not Figma's 50ms: toggling takes 150ms, so the slide can be seen (TOGGLE_MOTION).
+    // Figma: toggling takes 150ms, so the slide can be seen (TOGGLE_MOTION).
     // The hover stroke has no transition.
     'rounded-[80px] relative inline-flex items-center shrink-0 p-[2px] transition-[background-color] duration-150 ease-out-strong',
     state,

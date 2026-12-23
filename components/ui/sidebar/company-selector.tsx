@@ -79,7 +79,7 @@ interface CompanySelectorProps {
   className?: string
 }
 
-// The menu and the theme flyout take 150ms in and 100ms out, not Figma's 50ms:
+// The menu and the theme flyout take 150ms in and 100ms out:
 // sidebar.figma.ts, SIDEBAR_COMPANY_SELECTOR.
 const MENU_CLOSE_MS = 100
 
