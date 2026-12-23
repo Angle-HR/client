@@ -179,9 +179,10 @@ const FILTER_MENU = {
 /**
  * Prototype, on every segment that has the states:
  * - Hover in and out: instant.
- * - Click on Hover → Open: Smart animate 30ms Ease in. The fill is the same,
- *   so only the menu changes. The code takes 150ms on the strong ease out and
- *   grows it from the segment, as every other menu does (the designer, 23 Dec 2026).
+ * - Click on Hover → Open: Smart animate 150ms on the strong ease out (30ms
+ *   Ease in until 23 Dec 2026). The fill is the same, so only the menu changes:
+ *   it fades in. The code also grows it from the segment, as every other menu
+ *   does; Figma has no closed menu layer to grow from.
  * - Open → Rest on mouse leave: instant (a prototype shortcut; see below).
  *
  * Not in Figma: the menu closes with Escape, a click outside, a pick, or focus
@@ -190,7 +191,6 @@ const FILTER_MENU = {
  */
 const FILTER_MOTION = {
   hover: { ms: 0 },
-  figmaOpen: { ms: 30, easing: 'ease-in' },
   open: { ms: 150, easing: 'ease-out-strong' },
   close: { ms: 0 },
 } as const

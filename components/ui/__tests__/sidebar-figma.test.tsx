@@ -554,7 +554,7 @@ describe('Side-bar/Company Selector matches Figma (4048:67662, items 4048:67434)
     expect(screen.getByRole('button', { name: 'Revolut International' })).toBeInTheDocument()
   })
 
-  it(`the menu: ${SIDEBAR_COMPANY_SELECTOR.menu.width}px Slots with the small shadow, full-width dividers, fading in from 5px higher over ${SIDEBAR_COMPANY_SELECTOR.motion.openMs}ms, not Figma's 50ms`, () => {
+  it(`the menu: ${SIDEBAR_COMPANY_SELECTOR.menu.width}px Slots with the small shadow, full-width dividers, fading in from 5px higher over ${SIDEBAR_COMPANY_SELECTOR.motion.openMs}ms`, () => {
     render(<CompanySelector currentCompany={company} menuItems={menuItems} />)
     fireEvent.click(screen.getByRole('button', { name: /Revolut/ }))
     const list = screen.getByRole('listbox')

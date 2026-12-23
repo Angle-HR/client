@@ -94,7 +94,7 @@ describe('Toggle matches Figma', () => {
     }
   })
 
-  it('takes 150ms on the strong ease out, on purpose (50ms in Figma)', () => {
+  it('takes 150ms on the strong ease out', () => {
     const p = parts({})
     const { ms, easing } = TOGGLE_MOTION.toggle
     expect(p.track).toContain(`duration-${ms} ${easing}`)

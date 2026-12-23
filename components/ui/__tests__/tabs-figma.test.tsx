@@ -77,7 +77,7 @@ describe('Tab-item matches Figma (6774:120348)', () => {
     )
   })
 
-  it('motion: 50ms ease in / ease out unselected, 100ms ease out in (300ms in Figma) and instant out when selected', () => {
+  it('motion: 50ms ease in / ease out unselected, 100ms ease out in and instant out when selected', () => {
     const rest = classes(renderItem('rest'))
     expect(rest).toEqual(
       expect.arrayContaining([

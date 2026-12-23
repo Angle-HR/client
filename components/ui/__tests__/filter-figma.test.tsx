@@ -378,7 +378,7 @@ function LogicPicker({ onPick = vi.fn() }: { onPick?: (value: string) => void })
 }
 
 describe('the menu', () => {
-  it(`opens ${FILTER_MENU.top}px below the segment's top, left edges level, growing in over ${FILTER_MOTION.open.ms}ms, not Figma's 30ms`, () => {
+  it(`opens ${FILTER_MENU.top}px below the segment's top, left edges level, growing in over ${FILTER_MOTION.open.ms}ms`, () => {
     render(<LogicPicker />)
     const segment = screen.getByRole('button', { name: 'by' })
     expect(segment).toHaveAttribute('aria-expanded', 'false')

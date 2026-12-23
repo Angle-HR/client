@@ -78,17 +78,17 @@ On the closed rail an item's label shows to its right on hover or keyboard focus
 
 All from Figma's prototype.
 
-| What                 | Timing                                                                                                  |
-| -------------------- | ------------------------------------------------------------------------------------------------------- |
-| Item and title hover | 50ms, ease in on the way in and ease out on the way out                                                 |
-| Click (current page) | 50ms ease in                                                                                            |
-| Group opening        | 50ms, `cubic-bezier(0.04, 0.56, 1, 0.61)`. The caret turns with it                                      |
-| Group closing        | 100ms, `cubic-bezier(0.95, -0.04, 0.64, 0.95)`                                                          |
-| Selector row hover   | 50ms, ease in and out                                                                                   |
-| Menu                 | 150ms strong ease out, fading in from 5px higher; 100ms out the same way. Figma's is 50ms ease in       |
-| Theme flyout         | 150ms strong ease out, fading from 20px to the left and 11px higher; 100ms out. Figma's is 50ms ease in |
-| Tooltip              | 125ms after 300ms; at once from one item to the next                                                    |
-| Toggle (Icon Button) | Its own hover, 100ms                                                                                    |
+| What                 | Timing                                                                         |
+| -------------------- | ------------------------------------------------------------------------------ |
+| Item and title hover | 50ms, ease in on the way in and ease out on the way out                        |
+| Click (current page) | 50ms ease in                                                                   |
+| Group opening        | 50ms, `cubic-bezier(0.04, 0.56, 1, 0.61)`. The caret turns with it             |
+| Group closing        | 100ms, `cubic-bezier(0.95, -0.04, 0.64, 0.95)`                                 |
+| Selector row hover   | 50ms, ease in and out                                                          |
+| Menu                 | 150ms strong ease out, fading in from 5px higher; 100ms out the same way       |
+| Theme flyout         | 150ms strong ease out, fading from 20px to the left and 11px higher; 100ms out |
+| Tooltip              | 125ms after 300ms; at once from one item to the next                           |
+| Toggle (Icon Button) | Its own hover, 100ms                                                           |
 
 ## Accessibility
 
@@ -102,7 +102,6 @@ The sidebar is a `nav` named "Primary". The current page's item has `aria-curren
 - Escape and a click outside close the selector's menu.
 - `loading` on the selector: while the workspace is still loading, a Skeleton bar stands in for the avatar and name, and the row can't be opened. The toggle still works. The dashboard uses it while the account loads.
 - Reduced motion turns off the group and menu motion.
-- Figma doesn't prototype the theme flyout opening; it opens as its close plays in reverse.
 - Not in Figma: resting the pointer on Theme for 100ms opens its flyout, as a click does. Moving onto another row closes it after 300ms, so the pointer can cut across the row below on its way in. A click only opens it, and taps leave the work to the click.
 
 **Figma oddities, kept out:**
