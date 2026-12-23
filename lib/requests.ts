@@ -394,10 +394,9 @@ const requests = {
     answers: ApplicationAnswers,
     declaration: { country?: string; privacyAcknowledged: boolean; consent: boolean },
     source?: string,
-    market?: string,
     attempt: ApplicationAttempt = {},
   ): Promise<void> => {
-    const rest = { declaration, source, market }
+    const rest = { declaration, source }
     let request = repeatOf(attempt, answers, rest)
     if (!request) {
       const uploads: Record<string, string[]> = {}
@@ -431,7 +430,6 @@ const requests = {
         answers,
         uploads,
         markets: job.markets ?? [],
-        market,
         source,
         ...declaration,
       })

@@ -50,6 +50,7 @@ describe('consent on the apply form', () => {
     expect(screen.queryByText('Give your consent to continue.')).toBeNull()
     send()
     expect(mutate.mock.calls[0]![0].declaration).toEqual({
+      country: 'GB',
       privacyAcknowledged: true,
       consent: true,
     })
@@ -61,6 +62,7 @@ describe('consent on the apply form', () => {
     fireEvent.click(privacy())
     send()
     expect(mutate.mock.calls[0]![0].declaration).toEqual({
+      country: 'GB',
       privacyAcknowledged: true,
       consent: false,
     })

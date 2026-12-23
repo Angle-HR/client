@@ -262,13 +262,13 @@ describe('6979253: applications and verification send ISO country codes', () => 
     const markets = gen.oneOf(['UK'], ['GB'], ['DE'], ['IE'], ['US'], ['UK', 'DE'])
     forAll(
       gen.tuple(markets, gen.oneOf<string | undefined>(undefined, 'UK', 'DE')),
-      ([list, market]) => {
+      ([list, country]) => {
         const body = toApplicationBody({
           questions: [],
           answers: {},
           uploads: {},
           markets: list,
-          market,
+          country,
           privacyAcknowledged: true,
           consent: false,
         })

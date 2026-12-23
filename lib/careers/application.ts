@@ -106,27 +106,15 @@ interface Declaration {
   consent: boolean
 }
 
-/** What the candidate must still tick: the privacy notice and, when the job asks for it, consent. */
-function validateConsents(
-  declaration: Pick<Declaration, 'privacyAcknowledged' | 'consent'>,
-  consentRequired: boolean,
-): Partial<Record<'privacyAcknowledged' | 'consent', string>> {
-  const errors: Partial<Record<'privacyAcknowledged' | 'consent', string>> = {}
-  if (!declaration.privacyAcknowledged)
-    errors.privacyAcknowledged = 'Confirm that you have read the privacy notice.'
-  if (consentRequired && !declaration.consent) errors.consent = 'Give your consent to continue.'
-  return errors
-}
-
 /** What the candidate must still confirm: a country, the privacy notice and, when asked, consent. */
 function validateDeclaration(
   declaration: Declaration,
   consentRequired: boolean,
 ): Partial<Record<keyof Declaration, string>> {
-  const errors: Partial<Record<keyof Declaration, string>> = validateConsents(
-    declaration,
-    consentRequired,
-  )
+  const errors: Partial<Record<keyof Declaration, string>> = {}
+  if (!declaration.privacyAcknowledged)
+    errors.privacyAcknowledged = 'Confirm that you have read the privacy notice.'
+  if (consentRequired && !declaration.consent) errors.consent = 'Give your consent to continue.'
   if (!declaration.country) errors.country = 'Select the country you live in.'
   return errors
 }
@@ -178,7 +166,6 @@ export {
   takesApplications,
   EMAIL_ERROR_MESSAGE,
   allCountries,
-  validateConsents,
   validateDeclaration,
   attachmentKind,
   isAcceptedFile,
