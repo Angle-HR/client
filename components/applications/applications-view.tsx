@@ -632,8 +632,9 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
       <CandidatesTopBar title={view?.title ?? ''} total={total} backHref={backHref} />
       {/* `relative` keeps the rows' sr-only labels (absolutely placed) inside this
           scroller. Without it they stretch the page behind the list, which then
-          scrolls on into a blank gap. */}
-      <div className="relative flex min-h-0 flex-1 flex-col overflow-y-auto">
+          scrolls on into a blank gap. No bounce at the ends (overscroll-none):
+          it drags the pinned toolbar and titles along after a fast scroll. */}
+      <div className="relative flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-none">
         {/* Figma 10670:729414: 40px top, 32px sides and bottom, 20px between rows. */}
         <section className="flex flex-col gap-[20px] px-[32px] pt-[40px] pb-[32px]">
           <JobHeader
