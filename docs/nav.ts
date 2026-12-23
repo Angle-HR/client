@@ -265,6 +265,11 @@ const DOCS_NAV: DocsNavGroup[] = [
         keywords: ['loading', 'placeholder', 'shimmer'],
       },
       {
+        label: 'Spinner',
+        href: '/docs/components/spinner',
+        keywords: ['loading', 'loader', 'progress', 'busy', 'wait'],
+      },
+      {
         label: 'Status',
         href: '/docs/components/status',
         keywords: ['state', 'compliance', 'success', 'warning', 'error', 'badge'],

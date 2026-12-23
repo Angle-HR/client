@@ -7,6 +7,7 @@ import { Suspense, useMemo, useState } from 'react'
 import { ApplicationFormBuilder } from '@/components/jobs/create/application-form-builder'
 import { ApplicationPreview } from '@/components/jobs/create/application-preview'
 import { JobFlowHeader } from '@/components/jobs/create/job-flow-header'
+import { CENTRED_STEP } from '@/components/jobs/create/step-layout'
 import { JobToast } from '@/components/jobs/job-toast'
 import { BannerSmall, TextButton } from '@/components/ui'
 import { getFieldErrors } from '@/lib/api-error'
@@ -143,7 +144,7 @@ function ApplicationFormPage() {
           inside it are measured from, so nothing in the step can poke out
           below it and make the dashboard card scroll as well. */}
       <div className="relative min-h-0 flex-1 overflow-y-auto">
-        <div className="flex min-h-full">
+        <div className={`flex min-h-full ${CENTRED_STEP}`}>
           <div className="w-[40rem] max-w-full shrink-0 p-40">
             {locked ? (
               <div className="pb-24">

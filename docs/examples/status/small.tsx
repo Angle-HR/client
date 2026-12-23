@@ -8,7 +8,7 @@ export default function StatusSmall() {
       <Status status="error" size="small">
         Invalid email address
       </Status>
-      <Status status="neutral" size="small" icon="spinner-dual-solid">
+      <Status status="neutral" size="small" loading>
         Sending
       </Status>
       <Status status="neutral" size="small" icon="check-circle-solid">

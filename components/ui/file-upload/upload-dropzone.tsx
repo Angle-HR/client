@@ -29,6 +29,8 @@ interface UploadDropzoneProps {
   disabled?: boolean
   /** Medium and Large: stretch to the container instead of stopping at 300px. */
   fill?: boolean
+  /** Large: Attach as a Secondary button (Figma's "Live on the website"). */
+  live?: boolean
   onOpen: () => void
   onDropFiles: (files: File[]) => void
 }
@@ -85,6 +87,7 @@ function UploadDropzone({
   describedBy,
   disabled,
   fill = false,
+  live = false,
   onOpen,
   onDropFiles,
 }: UploadDropzoneProps) {
@@ -200,6 +203,7 @@ function UploadDropzone({
       {tiles ? <FileTypes fileTypes={tiles} /> : null}
       <FileDropzoneText
         state={error ? 'error' : 'rest'}
+        live={live}
         formats={formats}
         maxSizeMb={maxSizeMb}
         errorText={errorMessage}
