@@ -128,13 +128,11 @@
   cursor: pointer;
 }
 
-/* FAQ accordion: height is measured in JS and transitioned to a concrete
-   pixel value (never `auto`, which can't be animated), then opacity fades
-   alongside it so the reveal doesn't feel purely mechanical. */
+/* FAQ accordion: the answer's grid row opens from 0fr to 1fr, and opacity
+   fades alongside it so the reveal doesn't feel purely mechanical. */
 .faq-answer {
-  overflow: hidden;
   transition:
-    height 200ms var(--ease-out),
+    grid-template-rows 200ms var(--ease-out),
     opacity 200ms var(--ease-out);
 }
 
@@ -145,24 +143,28 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .faq-answer,
+  /* Opens at once; only the fade stays. */
+  .faq-answer {
+    transition-property: opacity;
+  }
   .faq-icon-bar {
-    transition-duration: 0.01ms;
+    transition: none;
   }
 }
 
 /* Sticky nav: slides down + fades in once the hero product preview has
-   scrolled out of view, reverses the same way scrolling back up. Transform
-   + opacity only so it costs nothing on scroll. */
+   scrolled out of view, reverses the same way scrolling back up. `translate`
+   (what Tailwind's -translate-y-full sets) + opacity only, so it costs
+   nothing on scroll. */
 .sticky-nav {
   transition:
-    transform 250ms var(--ease-out),
+    translate 250ms var(--ease-out),
     opacity 250ms var(--ease-out);
 }
 
 @media (prefers-reduced-motion: reduce) {
   .sticky-nav {
-    transition-duration: 0.01ms;
+    transition-property: opacity;
   }
 }
 

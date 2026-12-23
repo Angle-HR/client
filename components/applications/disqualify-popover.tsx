@@ -5,6 +5,7 @@ import { useRef, useState, type ReactElement } from 'react'
 import { NoteField, ReasonField } from '@/components/applications/disqualify-dialog'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 import { Button, Checkbox, TextButton } from '@/components/ui'
+import { MENU_ENTER, MENU_KEY_INSTANT } from '@/components/ui/shared/menu-motion'
 import { useDismiss } from '@/components/ui/shared/use-dismiss'
 import { reasonNeedsNote, type DisqualifyReason } from '@/lib/applications/pipeline'
 import { disqualifyNote } from '@/lib/applications/stages'
@@ -92,7 +93,9 @@ function DisqualifyForm({
   const showNote = noteOpen || needsNote
 
   return (
-    <div className="absolute top-full right-0 z-10 mt-[4px] flex w-[330px] flex-col gap-[24px] rounded-lg-10 bg-bg-primary p-[10px] shadow-md outline-[0.5px] -outline-offset-[0.5px] outline-border-transparent-medium">
+    <div
+      className={`absolute top-full right-0 z-10 mt-[4px] flex w-[330px] origin-top-right flex-col gap-[24px] rounded-lg-10 bg-bg-primary p-[10px] shadow-md outline-[0.5px] -outline-offset-[0.5px] outline-border-transparent-medium ${MENU_ENTER} ${MENU_KEY_INSTANT}`}
+    >
       <div className="flex flex-col gap-[20px]">
         {reason ? (
           <div className="flex items-start justify-between gap-[8px]">

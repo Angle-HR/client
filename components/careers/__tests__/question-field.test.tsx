@@ -217,3 +217,31 @@ describe('errors', () => {
     },
   )
 })
+
+describe('the country of a phone number', () => {
+  const PHONE = ask('phone_number', { label: 'Phone', description: '' })
+
+  it('follows the candidate’s own until they pick a flag', () => {
+    const onChange = vi.fn()
+    const field = (country: string) => (
+      <QuestionField
+        question={PHONE}
+        inputId="tel"
+        value=""
+        onChange={onChange}
+        country={country}
+      />
+    )
+    const { rerender } = render(field('GB'))
+    fireEvent.change(screen.getByLabelText('Phone'), { target: { value: '0803 123 4567' } })
+    rerender(field('NG'))
+    expect(onChange).toHaveBeenLastCalledWith('+2348031234567')
+
+    fireEvent.click(screen.getByRole('button', { name: /Nigeria/ }))
+    fireEvent.click(screen.getByRole('option', { name: /Ireland/ }))
+    expect(onChange).toHaveBeenLastCalledWith('+3538031234567')
+    onChange.mockClear()
+    rerender(field('GB'))
+    expect(onChange).not.toHaveBeenCalled()
+  })
+})

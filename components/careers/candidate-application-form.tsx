@@ -1,9 +1,9 @@
 'use client'
 
-import { useSearchParams } from 'next/navigation'
-import { useId, useState, type FormEvent, type ReactElement, type ReactNode } from 'react'
+import { type ReactElement, type ReactNode } from 'react'
 
 import { QuestionField } from '@/components/careers/question-field'
+import { useCandidateApplication } from '@/components/careers/use-candidate-application'
 import {
   BannerSmall,
   Check,
@@ -13,17 +13,8 @@ import {
   InputSelection,
 } from '@/components/ui'
 import { LabelWrapper } from '@/components/ui/input/label-wrapper'
-import { getApiError, getFieldErrors } from '@/lib/api-error'
-import {
-  validateApplication,
-  validateConsents,
-  type AnswerValue,
-  type ApplicationAnswers,
-  type ApplicationErrors,
-} from '@/lib/careers/application'
 import { LEGAL_TEXT } from '@/lib/careers/legal-text'
 import { marketName, toCountryCode } from '@/lib/markets'
-import { useSubmitApplication } from '@/lib/mutations'
 
 import type { CareersJob } from '@/lib/careers/types'
 
@@ -44,90 +35,15 @@ function CandidateApplicationForm({
   job,
   preview = false,
 }: CandidateApplicationFormProps): ReactElement {
-  const idPrefix = useId()
-  const [answers, setAnswers] = useState<ApplicationAnswers>({})
-  const [errors, setErrors] = useState<ApplicationErrors>({})
-  const [received, setReceived] = useState(false)
   // A job in several markets asks which one the candidate applies from; one market needs no question.
   const markets = job.markets ?? []
-  const [market, setMarket] = useState('')
-  const country = toCountryCode(market || (markets[0] ?? ''))
-  const [marketMissing, setMarketMissing] = useState(false)
-  // Both start unticked: agreeing has to be the candidate's own act.
-  const [privacyAcknowledged, setPrivacyAcknowledged] = useState(false)
-  const [consent, setConsent] = useState(false)
-  const [consentErrors, setConsentErrors] = useState<ReturnType<typeof validateConsents>>({})
-  const consentRequired = job.consentRequired ?? false
-  const [formError, setFormError] = useState('')
-  const submit = useSubmitApplication(job, useSearchParams().get('src') ?? undefined)
+  const asksCountry = markets.length > 1
+  const { declaration, declarationErrors, declare, ...form } = useCandidateApplication(job, {
+    questions: job.questions,
+    asksCountry,
+  })
 
-  function changeAnswer(key: string, value: AnswerValue): void {
-    setAnswers((previous) => ({ ...previous, [key]: value }))
-    // A field's error clears as soon as the candidate changes it.
-    setErrors((previous) => {
-      if (!(key in previous)) return previous
-      const next = { ...previous }
-      delete next[key]
-      return next
-    })
-  }
-
-  /** Puts the API's per-answer messages on their questions; anything else goes in the banner above the button. */
-  function showSubmitError(error: unknown): void {
-    const found: ApplicationErrors = {}
-    let message = ''
-    for (const item of getFieldErrors(error)) {
-      const id = /^answers\.(.+)$/.exec(item.path)?.[1]
-      const question = id ? job.questions.find((q) => (q.id ?? q.key) === id) : undefined
-      if (question) found[question.key] = item.message
-      else message = item.message
-    }
-    if (Object.keys(found).length > 0) {
-      setErrors((previous) => ({ ...previous, ...found }))
-      message ||= 'Check the highlighted answers and try again.'
-    }
-    setFormError(
-      message || getApiError(error)?.message || "We couldn't send your application. Try again.",
-    )
-  }
-
-  /** Not in Figma: Submit is far below the first questions, so a problem up there is brought into view. */
-  function showFirstError(form: HTMLElement, found: ApplicationErrors): void {
-    const first = job.questions.find((question) => question.key in found)
-    if (!first) return
-    const block = Array.from(form.querySelectorAll<HTMLElement>('[data-question-key]')).find(
-      (element) => element.dataset.questionKey === first.key,
-    )
-    block?.scrollIntoView?.({ block: 'center' })
-    block
-      ?.querySelector<HTMLElement>('input:not([type="file"]), textarea, button')
-      ?.focus({ preventScroll: true })
-  }
-
-  function handleSubmit(event: FormEvent<HTMLFormElement>): void {
-    event.preventDefault()
-    const found = validateApplication(job.questions, answers)
-    setErrors(found)
-    const needsMarket = markets.length > 1 && !market
-    setMarketMissing(needsMarket)
-    const unticked = validateConsents({ privacyAcknowledged, consent }, consentRequired)
-    setConsentErrors(unticked)
-    if (Object.keys(found).length > 0 || needsMarket || Object.keys(unticked).length > 0) {
-      showFirstError(event.currentTarget, found)
-      return
-    }
-    setFormError('')
-    submit.mutate(
-      {
-        answers,
-        market: market || undefined,
-        declaration: { privacyAcknowledged, consent: consentRequired && consent },
-      },
-      { onSuccess: () => setReceived(true), onError: showSubmitError },
-    )
-  }
-
-  if (received) {
+  if (form.received) {
     return (
       <div
         role="status"
@@ -153,48 +69,39 @@ function CandidateApplicationForm({
   return (
     <form
       noValidate
-      onSubmit={handleSubmit}
+      onSubmit={form.handleSubmit}
       className="flex flex-col gap-[20px] px-[8px] py-[16px] md:px-[18px]"
     >
       {/* Figma: 20px between questions, and 16px more after Autofill. */}
       <div className="flex flex-col gap-[20px] [&>[data-question^=autofill]]:mb-[16px]">
-        {job.questions.map((question) => (
-          <QuestionField
-            key={question.key}
-            question={question}
-            inputId={`${idPrefix}-${question.key}`}
-            placeholder={job.placeholders[question.key]}
-            value={answers[question.key]}
-            error={errors[question.key]}
-            invalid={question.key in errors}
-            country={country}
-            onChange={(value) => changeAnswer(question.key, value)}
-          />
-        ))}
-        {markets.length > 1 ? (
+        {job.questions.map((question) => {
+          const { control, error } = form.fieldOf(question)
+          return <QuestionField key={question.key} {...control} error={error} />
+        })}
+        {asksCountry ? (
           // Not in Figma: asked only when the job is open in more than one country.
           <div className="flex flex-col gap-[6px]">
             <LabelWrapper
               prod
               required
               label="Country you are applying from"
-              htmlFor={`${idPrefix}-market`}
+              htmlFor={`${form.idPrefix}-country`}
             />
             <InputSelection
-              id={`${idPrefix}-market`}
+              id={`${form.idPrefix}-country`}
               label="Country you are applying from"
               showLabel={false}
               aria-label="Country you are applying from"
               searchable
               required
               placeholder="Select a country"
-              invalid={marketMissing}
-              value={market}
-              options={markets.map((code) => ({ value: code, label: marketName(code) }))}
-              onChange={(next) => {
-                setMarket(Array.isArray(next) ? (next[0] ?? '') : next)
-                setMarketMissing(false)
-              }}
+              invalid={Boolean(declarationErrors.country)}
+              value={declaration.country}
+              options={markets.map((code) => ({
+                value: toCountryCode(code),
+                label: marketName(code),
+              }))}
+              onChange={(next) => declare({ country: Array.isArray(next) ? next[0] : next })}
             />
           </div>
         ) : null}
@@ -203,13 +110,10 @@ function CandidateApplicationForm({
       <div className="flex flex-col gap-[16px] py-[20px]">
         <div className="flex flex-col gap-[8px]">
           <ConsentTick
-            id={`${idPrefix}-privacy`}
-            checked={privacyAcknowledged}
-            error={consentErrors.privacyAcknowledged}
-            onChange={(checked) => {
-              setPrivacyAcknowledged(checked)
-              setConsentErrors((previous) => ({ ...previous, privacyAcknowledged: undefined }))
-            }}
+            id={`${form.idPrefix}-privacy`}
+            checked={declaration.privacyAcknowledged}
+            error={declarationErrors.privacyAcknowledged}
+            onChange={(checked) => declare({ privacyAcknowledged: checked })}
           >
             I have read the{' '}
             {job.privacyNoticeUrl ? (
@@ -226,30 +130,27 @@ function CandidateApplicationForm({
             )}{' '}
             and understand how my data is used.
           </ConsentTick>
-          {consentRequired ? (
+          {job.consentRequired ? (
             <ConsentTick
-              id={`${idPrefix}-consent`}
-              checked={consent}
-              error={consentErrors.consent}
-              onChange={(checked) => {
-                setConsent(checked)
-                setConsentErrors((previous) => ({ ...previous, consent: undefined }))
-              }}
+              id={`${form.idPrefix}-consent`}
+              checked={declaration.consent}
+              error={declarationErrors.consent}
+              onChange={(checked) => declare({ consent: checked })}
             >
               I consent to {companyName || 'the employer'} processing my application data.
             </ConsentTick>
           ) : null}
         </div>
-        {formError ? (
+        {form.formError ? (
           <BannerSmall state="error" showCloseButton={false}>
-            {formError}
+            {form.formError}
           </BannerSmall>
         ) : null}
         <FlowButton
           type="submit"
           variant="primary"
           size="md"
-          disabled={preview || submit.isPending}
+          disabled={preview || form.sending}
           className="w-full"
         >
           SUBMIT APPLICATION

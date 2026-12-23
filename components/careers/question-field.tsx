@@ -369,7 +369,11 @@ function UploadControl({
     maxSizeMb: question.config.max_mb ?? DEFAULT_MAX_UPLOAD_MB,
     accept: question.config.accept?.join(','),
     // Figma has one error text. Not in Figma: a missing file says so instead.
-    errorText: rejected ? DROPZONE_TEXT.error.text : invalid ? 'No file attached yet.' : undefined,
+    errorText: rejected
+      ? DROPZONE_TEXT.error.text
+      : invalid && !file
+        ? `Attach a file for "${question.label}".`
+        : undefined,
   }
 
   const upload = isImage ? (

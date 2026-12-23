@@ -5,6 +5,7 @@ import { useRef, useState, type ReactElement } from 'react'
 import { TagPill } from '@/components/applications/tag-pill'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 import { Checkbox, TextButton, TextInput } from '@/components/ui'
+import { MENU_ENTER, MENU_KEY_INSTANT } from '@/components/ui/shared/menu-motion'
 import { useDismiss } from '@/components/ui/shared/use-dismiss'
 import { TAG_COLORS, type Tag } from '@/lib/applications/pipeline'
 import { useCreateTag, useSetApplicationTags } from '@/lib/mutations'
@@ -94,7 +95,9 @@ function CandidateTags({
         </button>
       ) : null}
       {open ? (
-        <div className="absolute top-full left-0 z-10 mt-[4px] flex w-[260px] flex-col gap-[8px] rounded-lg-10 bg-bg-primary p-[10px] shadow-md outline-[0.5px] -outline-offset-[0.5px] outline-border-transparent-medium">
+        <div
+          className={`absolute top-full left-0 z-10 mt-[4px] flex w-[260px] origin-top-left flex-col gap-[8px] rounded-lg-10 bg-bg-primary p-[10px] shadow-md outline-[0.5px] -outline-offset-[0.5px] outline-border-transparent-medium ${MENU_ENTER} ${MENU_KEY_INSTANT}`}
+        >
           <ul className="flex max-h-[180px] flex-col gap-[6px] overflow-y-auto">
             {(tags.data ?? []).map((tag) => (
               <li key={tag.id} className="flex items-center gap-[8px]">

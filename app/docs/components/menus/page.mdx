@@ -71,7 +71,9 @@ Each row shows only when you pass its handler. It opens inside the row, not over
 - The job menu's 220px width, 28px rows and side list. Figma draws a 190px menu with 24px rows and the statuses listed under it. Add `?jobMenu=a` to a dashboard address to see that one.
 - The candidate row menu's sizes and side list, for the same reason.
 - Opening a menu with a right-click.
-- Only the Event menu has motion: it grows from 97% over 150ms and fades out over 100ms. The others open and close at once.
+- The motion. A menu fades in and grows from 97% out of its trigger, over 150ms on a strong ease-out curve, and closes at once. The Filter menus and the candidate row menu only fade in, since they measure themselves to place their side lists. Side lists open at once.
+- Opened with the keyboard, while typing or with a right-click, a menu is there at once. With reduced motion it only fades.
+- The Event menu also fades out, over 100ms, and moves however it's opened.
 
 ## Usage
 

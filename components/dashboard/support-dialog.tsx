@@ -3,6 +3,7 @@
 import { useRef, useState, type FormEvent, type ReactNode } from 'react'
 
 import { Button, MaskIcon, Modal, Textarea } from '@/components/ui'
+import { openMail } from '@/components/unsaved-changes'
 import { buildFeedbackMailto } from '@/lib/feedback'
 
 interface SupportDialogProps {
@@ -28,7 +29,7 @@ function SupportDialog({ open, onClose }: SupportDialogProps): ReactNode {
   function send(event: FormEvent): void {
     event.preventDefault()
     if (!message.trim()) return
-    window.location.assign(buildFeedbackMailto({ subject: 'Open HR support', message }))
+    openMail(buildFeedbackMailto({ subject: 'Open HR support', message }))
     setMessage('')
     onClose()
   }

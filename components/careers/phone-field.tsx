@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState, type ReactElement } from 'react'
+import { useEffect, useRef, useState, type ReactElement } from 'react'
 
 import {
   CountryFlag,
@@ -57,7 +57,7 @@ function PhoneField({
   'aria-describedby': describedBy,
 }: PhoneFieldProps): ReactElement {
   const [text, setText] = useState(value)
-  // Typing settles the country too, so the job's own can't change it afterwards.
+  // The flag follows the candidate's country until they pick one here.
   const [picked, setPicked] = useState<string>()
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -67,10 +67,17 @@ function PhoneField({
   const country =
     picked ?? (defaultCountry && CALLING[defaultCountry] ? defaultCountry : FALLBACK_COUNTRY)
 
-  function change(nextText: string, nextCountry: string): void {
+  // A number typed before the country is known is read again as that country's.
+  const readAs = useRef(country)
+  useEffect(() => {
+    if (readAs.current === country) return
+    readAs.current = country
+    if (text.trim()) onChange?.(toE164(text, country))
+  }, [country, text, onChange])
+
+  function type(nextText: string): void {
     setText(nextText)
-    setPicked(nextCountry)
-    onChange?.(nextText.trim() ? toE164(nextText, nextCountry) : '')
+    onChange?.(nextText.trim() ? toE164(nextText, country) : '')
   }
 
   function close(): void {
@@ -109,9 +116,7 @@ function PhoneField({
           placeholder={placeholder}
           aria-invalid={invalid || undefined}
           aria-describedby={describedBy}
-          {...(onChange
-            ? { value: text, onChange: (event) => change(event.target.value, country) }
-            : {})}
+          {...(onChange ? { value: text, onChange: (event) => type(event.target.value) } : {})}
         />
       </GroupInput>
       {open ? (
@@ -147,7 +152,7 @@ function PhoneField({
                 subTextAlignment="left"
                 selected={code === country}
                 onClick={() => {
-                  change(text, code)
+                  setPicked(code)
                   close()
                   document.getElementById(id)?.focus({ preventScroll: true })
                 }}

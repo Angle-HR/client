@@ -3,6 +3,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 
 import { DashboardErrorState } from '@/components/dashboard/dashboard-states'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
@@ -14,6 +15,7 @@ import { ChooseTemplateModal } from '@/components/jobs/create/start-modals'
 import { CENTRED_STEP } from '@/components/jobs/create/step-layout'
 import { JobToast } from '@/components/jobs/job-toast'
 import { BannerSmall, Button, ListItemToggle, TextButton } from '@/components/ui'
+import { leavePage, UnsavedChanges } from '@/components/unsaved-changes'
 import { apiMessage } from '@/lib/jobs/api'
 import { EMPTY_DRAFT, validateDraft } from '@/lib/jobs/draft'
 import { draftErrorsFrom, draftFromView, draftToBody } from '@/lib/jobs/draft-api'
@@ -29,6 +31,7 @@ import {
 } from '@/lib/queries'
 import { queryKeys } from '@/lib/query-keys'
 import { requests } from '@/lib/requests'
+import { isSameData } from '@/lib/same-data'
 import { idFromAddress, toShortId } from '@/lib/short-id'
 
 import type { JobToastState } from '@/components/jobs/job-toast'
@@ -118,6 +121,8 @@ function NewJobPage() {
   // Null until the user edits, so data that loads late still fills the form.
   const [edited, setEdited] = useState<JobDraft | null>(null)
   const draft = edited ?? startingDraft
+  // The details as last saved here, once they have been.
+  const [savedDraft, setSavedDraft] = useState<JobDraft | null>(null)
   const [errors, setErrors] = useState<DraftErrors>({})
   const [choosingTemplate, setChoosingTemplate] = useState(false)
   const [savingTemplate, setSavingTemplate] = useState(false)
@@ -185,52 +190,64 @@ function NewJobPage() {
     }
 
     setSaving(true)
+    // Drawn at once, so the move that follows asks only about edits made during the save. What the
+    // server sends back next isn't an edit: keep what's shown.
+    const saved = () =>
+      flushSync(() => {
+        setSavedDraft(draft)
+        setEdited((current) => current ?? draft)
+      })
     try {
       // The API keeps a template's name and pin, not its job details.
       if (mode === 'edit-template' && template) {
         await requests.updateTemplate(template.id, { name: draft.title.trim() })
+        saved()
         await queryClient.invalidateQueries({ queryKey: queryKeys.jobTemplates })
-        router.push('/dashboard/jobs?tab=templates&saved=changes')
+        leavePage(() => router.push('/dashboard/jobs?tab=templates&saved=changes'))
         return
       }
 
       const body = draftToBody(draft, lookups, new Date())
 
       if (mode === 'edit-job' && jobId) {
-        const saved = await requests.updateJob(jobId, body, job?.revision)
+        const answer = await requests.updateJob(jobId, body, job?.revision)
+        saved()
         // A draft carries on through the steps, as a new job does: its
         // details are marked finished and the application form opens next.
         if (continuesFlow && requireComplete) {
-          await requests.completeJobDetails(jobId, body, saved.revision)
+          await requests.completeJobDetails(jobId, body, answer.revision)
         }
         await queryClient.invalidateQueries({ queryKey: queryKeys.jobs })
         // The next open of this job must carry the new revision.
         await queryClient.invalidateQueries({ queryKey: queryKeys.job(jobId) })
-        router.push(
-          continuesFlow && requireComplete
-            ? `/dashboard/jobs/new/application?job=${toShortId(jobId)}`
-            : '/dashboard/jobs?saved=changes',
+        leavePage(() =>
+          router.push(
+            continuesFlow && requireComplete
+              ? `/dashboard/jobs/new/application?job=${toShortId(jobId)}`
+              : '/dashboard/jobs?saved=changes',
+          ),
         )
         return
       }
 
       let current = created
       if (current) {
-        const saved = await requests.updateJob(current.id, body, current.revision)
-        current = { id: current.id, revision: saved.revision }
+        const answer = await requests.updateJob(current.id, body, current.revision)
+        current = { id: current.id, revision: answer.revision }
       } else {
         // Starting from a template counts as a use of it.
-        const saved = await requests.createJob(
+        const answer = await requests.createJob(
           mode === 'create' && template ? { ...body, template_id: template.id } : body,
         )
-        current = { id: saved.id ?? '', revision: saved.revision }
+        current = { id: answer.id ?? '', revision: answer.revision }
       }
       setCreated(current)
+      saved()
       await queryClient.invalidateQueries({ queryKey: queryKeys.jobs })
 
       if (requireComplete) {
-        const saved = await requests.completeJobDetails(current.id, body, current.revision)
-        setCreated({ id: current.id, revision: saved.revision })
+        const answer = await requests.completeJobDetails(current.id, body, current.revision)
+        setCreated({ id: current.id, revision: answer.revision })
       }
       if (pendingTemplate) {
         await requests.saveJobAsTemplate(current.id, pendingTemplate.name.trim())
@@ -238,10 +255,13 @@ function NewJobPage() {
         await queryClient.invalidateQueries({ queryKey: queryKeys.jobTemplates })
       }
       // Finished details carry on to the application form for this job.
-      router.push(
-        requireComplete
-          ? `/dashboard/jobs/new/application?job=${toShortId(current.id)}`
-          : '/dashboard/jobs?saved=draft',
+      const { id } = current
+      leavePage(() =>
+        router.push(
+          requireComplete
+            ? `/dashboard/jobs/new/application?job=${toShortId(id)}`
+            : '/dashboard/jobs?saved=draft',
+        ),
       )
     } catch (error) {
       showProblem(error)
@@ -270,6 +290,7 @@ function NewJobPage() {
 
   // The API only lets a draft's details change; anything past draft answers 409.
   const locked = mode !== 'edit-template' && Boolean(job && job.status !== 'draft')
+  const unsaved = !locked && !isSameData(draft, savedDraft ?? startingDraft)
 
   const backHref = mode === 'edit-template' ? '/dashboard/jobs?tab=templates' : '/dashboard/jobs'
 
@@ -307,7 +328,7 @@ function NewJobPage() {
             <TextButton
               size="md"
               iconLeft={<DashboardIcon name="chevron-left-solid" size={11} />}
-              onClick={() => router.push(backHref)}
+              onClick={() => leavePage(() => router.push(backHref))}
             >
               Back
             </TextButton>
@@ -404,7 +425,7 @@ function NewJobPage() {
                     accent="blue"
                     size="md"
                     iconPrefix={<DashboardIcon name="arrow-left-solid" size={14} />}
-                    onClick={() => router.push(backHref)}
+                    onClick={() => leavePage(() => router.push(backHref))}
                   >
                     Back
                   </Button>
@@ -430,12 +451,13 @@ function NewJobPage() {
           templates={templates ?? []}
           currentId={template?.id}
           onBack={() => setChoosingTemplate(false)}
-          onOpenTemplates={() => router.push('/dashboard/jobs?tab=templates')}
+          onOpenTemplates={() => leavePage(() => router.push('/dashboard/jobs?tab=templates'))}
           onClose={() => setChoosingTemplate(false)}
           onContinue={(id) => {
             setChoosingTemplate(false)
             // The new template replaces whatever was typed, as swapping implies.
             setEdited(null)
+            setSavedDraft(null)
             router.replace(`/dashboard/jobs/new?template=${toShortId(id)}`)
           }}
         />
@@ -454,6 +476,7 @@ function NewJobPage() {
         />
       ) : null}
       <JobToast toast={toast} onDismiss={() => setToast(null)} />
+      {unsaved ? <UnsavedChanges /> : null}
     </div>
   )
 }

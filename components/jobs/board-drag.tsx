@@ -295,7 +295,10 @@ function useBoardDrag({
       const rect = slot.getBoundingClientRect()
       el.style.transition = `transform ${SETTLE_MS}ms var(--ease-out-strong)`
       el.style.transform = `translate3d(${rect.left}px, ${rect.top}px, 0)`
-      el.addEventListener('transitionend', end, { once: true })
+      // Only the card's own glide: colours fading inside it end there too.
+      el.addEventListener('transitionend', (event) => {
+        if (event.target === el) end()
+      })
       window.setTimeout(end, SETTLE_MS + 50)
     }
     requestAnimationFrame(glide)

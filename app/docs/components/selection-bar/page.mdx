@@ -55,7 +55,8 @@ With `kind="templates"` it offers Pin or Unpin, and Duplicate. Pass `pin={null}`
 ## Not in Figma
 
 - The whole `BulkBar`. Figma's only bulk design is the floating one for jobs.
-- Neither bar has motion: they appear and go at once.
+- `SelectionToolbar` rises 8px and fades in over 150ms on a strong ease-out curve, and goes at once. Its menus grow from 97% out of their buttons over the same time, or open at once from the keyboard. With reduced motion everything only fades.
+- `BulkBar` has no motion of its own: it swaps with the column titles at once.
 
 ## Usage
 

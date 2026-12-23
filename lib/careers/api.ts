@@ -146,20 +146,17 @@ interface ApplicationBodyInput {
   /** Upload tokens by question key, for the file answers already sent. */
   uploads: Readonly<Record<string, string[]>>
   markets: readonly string[]
-  /** The market the candidate picked, for a job in more than one. */
-  market?: string
   source?: string
-  /** An ISO country picked from the full list. Wins over `market`. */
+  /** The candidate's country, as an ISO code. A job with one market needs none. */
   country?: string
   /** What the candidate ticked. Required, so no form can record an agreement it never asked for. */
   privacyAcknowledged: boolean
   consent: boolean
 }
 
-function candidateCountry(input: ApplicationBodyInput): string | undefined {
-  if (input.country) return input.country
-  const market = input.market ?? (input.markets.length === 1 ? input.markets[0] : undefined)
-  return market ? toCountryCode(market) : undefined
+function candidateCountry({ country, markets }: ApplicationBodyInput): string | undefined {
+  const code = country ?? (markets.length === 1 ? markets[0] : undefined)
+  return code ? toCountryCode(code) : undefined
 }
 
 /** The body of an application: answered questions only, keyed by question id. */
