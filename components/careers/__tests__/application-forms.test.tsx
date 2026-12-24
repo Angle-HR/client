@@ -72,7 +72,7 @@ const ADDRESSES = [
     page: <PublicJobPage slug="acme" jobId="p1" />,
     submit: 'SUBMIT APPLICATION',
     received: 'Your application was received successfully.',
-    country: /Country you are applying from/,
+    country: /Country you live in/,
   },
   {
     address: '/j/p1/apply',
@@ -309,11 +309,11 @@ describe('what differs between the two addresses', () => {
     cleanup()
     markets = ['UK', 'NG']
     await show(0)
-    expect(countries(/^Country you are applying from/)).toEqual(['Nigeria', 'United Kingdom'])
+    expect(countries(/^Country you live in/)).toEqual(['Nigeria', 'United Kingdom'])
     cleanup()
     markets = ['UK', 'EU']
     await show(0)
-    expect(countries(/^Country you are applying from/)).toHaveLength(1 + 27)
+    expect(countries(/^Country you live in/)).toHaveLength(1 + 27)
     cleanup()
     markets = []
     await show(0)

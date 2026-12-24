@@ -30,6 +30,11 @@ function toMarketCode(country: string): string {
   return MARKET_BY_ISO[country] ?? country
 }
 
+/** The market that covers a country (ISO): the EU for its members, else the country's own. */
+function marketOf(country: string): string {
+  return EU_COUNTRIES.includes(country) ? 'EU' : toMarketCode(country)
+}
+
 /** A market's name, for a market the page has no catalog for. Falls back to the code. */
 function marketName(market: string): string {
   try {
@@ -39,4 +44,4 @@ function marketName(market: string): string {
   }
 }
 
-export { countriesIn, marketName, toCountryCode, toMarketCode }
+export { countriesIn, marketName, marketOf, toCountryCode, toMarketCode }
