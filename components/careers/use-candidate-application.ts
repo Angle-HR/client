@@ -10,7 +10,7 @@ import {
   type ApplicationErrors,
   type Declaration,
 } from '@/lib/careers/application'
-import { toCountryCode } from '@/lib/markets'
+import { countriesIn, toCountryCode } from '@/lib/markets'
 import { useSubmitApplication } from '@/lib/mutations'
 
 import type { CareersJob } from '@/lib/careers/types'
@@ -38,9 +38,9 @@ function useCandidateApplication(
   const [errors, setErrors] = useState<ApplicationErrors>({})
   // The boxes start unticked: agreeing has to be the candidate's own act.
   const [declaration, setDeclaration] = useState<Declaration>(() => {
-    const [only, ...others] = job.markets ?? []
+    const [only, ...others] = countriesIn(job.markets ?? [])
     return {
-      country: only && others.length === 0 ? toCountryCode(only) : '',
+      country: only && others.length === 0 ? only : '',
       privacyAcknowledged: false,
       consent: false,
     }

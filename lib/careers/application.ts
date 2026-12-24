@@ -1,3 +1,5 @@
+import { countriesIn, marketName } from '../markets'
+
 import type { CareersJob } from './types'
 import type { FormQuestion } from '../jobs/application-form'
 
@@ -163,6 +165,17 @@ function allCountries(): CountryOption[] {
   return unique.sort((x, y) => x.name.localeCompare(y.name, 'en'))
 }
 
+/**
+ * The countries a candidate for a job can be in. A job open anywhere lists no markets: every country.
+ * When there is only one, there is nothing to ask.
+ */
+function candidateCountries(markets: readonly string[]): CountryOption[] {
+  if (markets.length === 0) return allCountries()
+  return countriesIn(markets)
+    .map((code) => ({ code, name: marketName(code) }))
+    .sort((x, y) => x.name.localeCompare(y.name, 'en'))
+}
+
 interface Declaration {
   country: string
   privacyAcknowledged: boolean
@@ -237,6 +250,7 @@ export {
   isoDate,
   linkUrl,
   withoutProtocol,
+  candidateCountries,
   validateDeclaration,
   attachmentKind,
   isAcceptedFile,

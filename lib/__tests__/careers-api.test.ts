@@ -133,6 +133,8 @@ describe('toApplicationBody', () => {
       consent: false,
     }
     expect(toApplicationBody({ ...base, markets: ['UK'] }).candidate_country).toBe('GB')
+    // The EU is a market but no country, and the API refuses it as one.
+    expect(toApplicationBody({ ...base, markets: ['EU'] }).candidate_country).toBeUndefined()
     expect(
       toApplicationBody({ ...base, markets: ['UK', 'US'], country: 'GB' }).candidate_country,
     ).toBe('GB')

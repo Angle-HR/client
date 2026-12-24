@@ -41,7 +41,14 @@ beforeEach(() => {
     if (/uploads$/.test(request.url)) {
       return json({ data: { url: 'https://files.test/one', token: 'token-1' } })
     }
-    if (request.method === 'post') return submitted()
+    if (request.method === 'post') {
+      // As the real API: every application needs an ISO country, and EU isn't one.
+      const { candidate_country: country } = sentJson<{ candidate_country?: string }>(request)
+      const fields = [{ path: 'candidate_country', message: 'choose your country' }]
+      if (!country || country === 'EU')
+        return json({ error: { message: 'x', details: { fields } } }, 400)
+      return submitted()
+    }
     return json({
       data: {
         state: 'open',
@@ -265,6 +272,28 @@ describe.each(ADDRESSES)('the application form at $address', (at) => {
       answers: { 'q-tel': '+2348031234567' },
     })
   })
+
+  it.each([
+    ['open anywhere', [], 'Nigeria', 'NG'],
+    ['in the EU', ['EU'], 'France', 'FR'],
+    ['in the UK and the EU', ['UK', 'EU'], 'Ireland', 'IE'],
+  ])('a job %s can be applied to, once a country is picked', async (_, open_in, name, code) => {
+    markets = open_in
+    await open()
+    type(/Full name/, 'Ada')
+    tick(/privacy notice/)
+    send()
+    expect(sent()).toHaveLength(0)
+    expect(screen.getByText('Select the country you live in.')).toBeTruthy()
+    expect(picker(/^Country/)).toHaveAttribute('aria-invalid', 'true')
+    expect(countries(/^Country/)).not.toContain('European Union')
+    fireEvent.keyDown(picker(/^Country/), { key: 'Escape' })
+    pickCountry(/^Country/, name)
+    expect(screen.queryByText('Select the country you live in.')).toBeNull()
+    send()
+    await screen.findByText(at.received)
+    expect(sentBody()).toMatchObject({ candidate_country: code })
+  })
 })
 
 describe('what differs between the two addresses', () => {
@@ -274,15 +303,25 @@ describe('what differs between the two addresses', () => {
     )
     await screen.findByLabelText(/privacy notice/)
   }
-  it('/company asks for a country only to tell the job’s own apart, with no message', async () => {
+  it('/company asks for a country unless the job is in just one, and offers only the job’s own', async () => {
     await show(0)
     expect(screen.queryByRole('combobox', { hidden: true })).toBeNull()
     cleanup()
     markets = ['UK', 'NG']
     await show(0)
-    expect(countries(ADDRESSES[0]!.country)).toEqual(['United Kingdom', 'Nigeria'])
+    expect(countries(/^Country you are applying from/)).toEqual(['Nigeria', 'United Kingdom'])
+    cleanup()
+    markets = ['UK', 'EU']
+    await show(0)
+    expect(countries(/^Country you are applying from/)).toHaveLength(1 + 27)
+    cleanup()
+    markets = []
+    await show(0)
+    expect(countries(/^Country you live in/).length).toBeGreaterThan(190)
     fireEvent.click(screen.getByRole('button', { name: 'SUBMIT APPLICATION', hidden: true }))
-    expect(screen.queryByText('Select the country you live in.')).toBeNull()
+    expect(picker(/^Country you live in/)).toHaveAccessibleDescription(
+      'Select the country you live in.',
+    )
   })
 
   it('/j always asks, from every country, filled in when the job has one', async () => {

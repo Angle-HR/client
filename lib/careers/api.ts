@@ -1,5 +1,5 @@
 import { formFromApi, isChoiceType } from '../jobs/application-form'
-import { toCountryCode } from '../markets'
+import { countriesIn, toCountryCode } from '../markets'
 
 import { isoDate, linkUrl } from './application'
 import { toE164 } from './phone'
@@ -155,7 +155,8 @@ interface ApplicationBodyInput {
 }
 
 function candidateCountry({ country, markets }: ApplicationBodyInput): string | undefined {
-  const code = country ?? (markets.length === 1 ? markets[0] : undefined)
+  const [only, ...others] = countriesIn(markets)
+  const code = country ?? (others.length === 0 ? only : undefined)
   return code ? toCountryCode(code) : undefined
 }
 
