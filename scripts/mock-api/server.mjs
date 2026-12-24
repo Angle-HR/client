@@ -345,6 +345,8 @@ const routes = [
     'POST',
     '/jobs',
     (_p, _q, body) => {
+      const refused = refuseMarkets(body)
+      if (refused) return refused
       const job = {
         ...seed.blankJob(),
         ...body,
@@ -529,7 +531,11 @@ const routes = [
         public_id: id,
         state: job.status === 'published' ? 'open' : job.status,
         accepting: job.status === 'published',
-        markets: [],
+        // None for a job open Anywhere, as on the real server.
+        markets:
+          job.location_mode === 'specific_area'
+            ? [...new Set(job.markets.map((market) => market.market_code))]
+            : [],
         consent_required: job.lawful_basis === 'consent',
         job: {
           ...job,
@@ -560,6 +566,9 @@ const routes = [
     'POST',
     '/public/jobs/:id/applications',
     ({ id }, _q, body) => {
+      // The real server always wants a country, and "EU" is not one.
+      if (!/^[A-Z]{2}$/.test(body.candidate_country ?? '') || body.candidate_country === 'EU')
+        return fail(400, 'VALIDATION_ERROR', 'Choose your country.')
       const questions = db.forms[id]?.questions ?? seed.defaultFormQuestions()
       const wrong = questions.find((question) => {
         const answer = body.answers?.[question.id]
@@ -1310,9 +1319,23 @@ function connectMailbox(provider) {
   )
 }
 
+/** The real server takes only the markets it lists: the EU as one, not its countries. */
+function refuseMarkets(body) {
+  const fields = (body.markets ?? []).flatMap(({ market_code: code }, index) =>
+    db.catalog.markets.some((market) => market.code === code)
+      ? []
+      : [{ path: `markets[${index}].market_code`, message: 'unknown market' }],
+  )
+  return fields.length > 0
+    ? fail(400, 'VALIDATION_ERROR', 'Some fields are not valid.', { fields })
+    : null
+}
+
 function updateJob(id, body) {
   const job = db.jobs.find((j) => j.id === id)
   if (!job) return fail(404, 'NOT_FOUND', 'job not found')
+  const refused = refuseMarkets(body)
+  if (refused) return refused
   Object.assign(job, body, { revision: job.revision + 1, updated_at: now() })
   const dept = db.departments.find((d) => d.id === job.department_id)
   if (dept) job.department_name = dept.name

@@ -2,6 +2,7 @@ import { toShortId } from '../short-id'
 import { JOB_PREVIEW_PREFIX } from '../storage-keys'
 
 import { locationLabel, payLine } from './application-preview'
+import { marketFor } from './draft-api'
 
 import type { ApplicationForm } from './application-form'
 import type { JobDraft } from './draft'
@@ -24,6 +25,13 @@ const EMPLOYMENT: Record<Exclude<JobDraft['employmentType'], ''>, CareersEmploym
 interface PreviewCompany {
   name: string
   logo?: string
+}
+
+/** The markets the job will be open in. Unknown until a place is chosen, and for a job in a time zone. */
+function previewMarkets({ hiringArea, areas }: JobDraft): string[] | undefined {
+  if (hiringArea === 'anywhere') return []
+  const codes = areas.flatMap((area) => marketFor(area).market_code || [])
+  return hiringArea === 'area' && codes.length > 0 ? codes : undefined
 }
 
 /** The careers job page for the flow's draft and application form. */
@@ -52,9 +60,8 @@ function previewPageFrom(
       descriptionHtml: draft.description.trim() ? `<section>${draft.description}</section>` : '',
       questions: form.questions,
       placeholders: {},
-      // So the preview asks for a country when candidates will be asked. A job's areas are only names
-      // here, so for those it can't tell.
-      markets: draft.hiringArea === 'anywhere' ? [] : undefined,
+      // So the preview asks for a country when candidates will be asked.
+      markets: previewMarkets(draft),
       // So the preview shows the consent tick-box candidates will see.
       consentRequired: draft.lawfulBasis === 'consent',
     },

@@ -39,7 +39,6 @@ function CandidateApplicationForm({
   const { markets } = job
   const countries = useMemo(() => (markets ? candidateCountries(markets) : []), [markets])
   const asksCountry = countries.length > 1
-  const countryLabel = markets?.length ? 'Country you are applying from' : 'Country you live in'
   const { declaration, declarationErrors, declare, ...form } = useCandidateApplication(job, {
     questions: job.questions,
     asksCountry,
@@ -83,12 +82,17 @@ function CandidateApplicationForm({
         {asksCountry ? (
           // Not in Figma: asked unless the job is open in just one country.
           <div className="flex flex-col gap-[6px]">
-            <LabelWrapper prod required label={countryLabel} htmlFor={`${form.idPrefix}-country`} />
+            <LabelWrapper
+              prod
+              required
+              label="Country you live in"
+              htmlFor={`${form.idPrefix}-country`}
+            />
             <InputSelection
               id={`${form.idPrefix}-country`}
-              label={countryLabel}
+              label="Country you live in"
               showLabel={false}
-              aria-label={countryLabel}
+              aria-label="Country you live in"
               searchable
               required
               placeholder="Select a country"
