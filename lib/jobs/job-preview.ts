@@ -1,7 +1,8 @@
 import { toShortId } from '../short-id'
 import { JOB_PREVIEW_PREFIX } from '../storage-keys'
 
-import { locationLabel } from './application-preview'
+import { locationLabel, payLine } from './application-preview'
+import { marketFor } from './draft-api'
 
 import type { ApplicationForm } from './application-form'
 import type { JobDraft } from './draft'
@@ -21,30 +22,16 @@ const EMPLOYMENT: Record<Exclude<JobDraft['employmentType'], ''>, CareersEmploym
   Internship: 'Internship',
 }
 
-const PAY_PERIOD: Record<JobDraft['payPeriod'], string> = {
-  hourly: 'per hour',
-  monthly: 'per month',
-  annually: 'per year',
-}
-
-/** The pay as the careers page writes it, or nothing when it is hidden or not set. */
-function payLine(draft: JobDraft): string | undefined {
-  if (!draft.showPayOnCareerPage || !draft.currency) return undefined
-  const amount = (value: string) => {
-    const number = Number(value.replace(/,/g, ''))
-    return value.trim() && Number.isFinite(number)
-      ? number.toLocaleString('en-US', { maximumFractionDigits: 2 })
-      : ''
-  }
-  const min = amount(draft.payMin)
-  const max = draft.payType === 'range' ? amount(draft.payMax) : ''
-  const range = min && max && min !== max ? `${min} - ${max}` : min || max
-  return range ? `${draft.currency} ${range} ${PAY_PERIOD[draft.payPeriod]}` : undefined
-}
-
 interface PreviewCompany {
   name: string
   logo?: string
+}
+
+/** The markets the job will be open in. Unknown until a place is chosen, and for a job in a time zone. */
+function previewMarkets({ hiringArea, areas }: JobDraft): string[] | undefined {
+  if (hiringArea === 'anywhere') return []
+  const codes = areas.flatMap((area) => marketFor(area).market_code || [])
+  return hiringArea === 'area' && codes.length > 0 ? codes : undefined
 }
 
 /** The careers job page for the flow's draft and application form. */
@@ -73,6 +60,8 @@ function previewPageFrom(
       descriptionHtml: draft.description.trim() ? `<section>${draft.description}</section>` : '',
       questions: form.questions,
       placeholders: {},
+      // So the preview asks for a country when candidates will be asked.
+      markets: previewMarkets(draft),
       // So the preview shows the consent tick-box candidates will see.
       consentRequired: draft.lawfulBasis === 'consent',
     },

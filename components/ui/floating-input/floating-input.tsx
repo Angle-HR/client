@@ -17,16 +17,21 @@ import {
 import { IconButton } from '../button/icon-button'
 import { MaskIcon } from '../icons/mask-icon'
 import { HIDE_NATIVE, Scrollbar } from '../list/scrollbar'
+import { useTypeAhead } from '../shared/use-type-ahead'
 import { ScrollFade } from '../slots/slots'
 
 import { FloatingPanelContext } from './floating-input-search'
 import {
   FLOATING_HEADER_NAV_ICONS,
   FLOATING_PANEL,
+  FLOATING_SCROLL,
   type FloatingHeaderNavigation,
   type FloatingHeaderSize,
   type FloatingSubHeaderSize,
 } from './floating-input.figma'
+
+/** How much of the list the bottom fade covers: it also lies over the panel's own padding. */
+const FADE_OVER_LIST = FLOATING_SCROLL.fade.height - FLOATING_PANEL.padding.bottom
 
 /** An unprefixed position utility, e.g. `absolute` or `!fixed`. */
 const POSITION_CLASS = /(?:^|\s)!?(?:static|fixed|absolute|relative|sticky)(?=\s|$)/
@@ -83,7 +88,8 @@ interface FloatingInputProps extends Omit<HTMLAttributes<HTMLDivElement>, 'child
  * With a search, the arrow keys move a highlight through the list items while
  * focus stays in the search, and Enter picks the highlighted item, or the only
  * one left. Without a search, the list itself takes focus and the same keys
- * (and Space). Put it in a popover (the jobs page's `Floating`) to place it
+ * (and Space), and typing a letter goes to the next row that starts with it.
+ * Put it in a popover (the jobs page's `Floating`) to place it
  * and close it.
  */
 function FloatingInput({
@@ -122,6 +128,7 @@ function FloatingInput({
     pointed: null,
   })
   const optionCount = useRef(0)
+  const typeAhead = useTypeAhead()
   const [overflowing, setOverflowing] = useState(false)
   const [atBottom, setAtBottom] = useState(true)
   const scrolls = maxHeight !== undefined
@@ -185,11 +192,14 @@ function FloatingInput({
     field?.setAttribute('aria-activedescendant', row.id)
     const list = listRef.current
     if (!reveal || !list || !scrolls) return
-    // Scroll the list, not the page, to show the row.
+    // Scroll the list, not the page, to show the row clear of the bottom fade.
     const box = list.getBoundingClientRect()
     const rect = row.getBoundingClientRect()
     if (rect.top < box.top) list.scrollTop -= box.top - rect.top
-    else if (rect.bottom > box.bottom) list.scrollTop += rect.bottom - box.bottom
+    else {
+      const bottom = box.bottom - (fade ? FADE_OVER_LIST : 0)
+      if (rect.bottom > bottom) list.scrollTop += rect.bottom - bottom
+    }
   }
 
   // Opened from the keyboard: start on the row asked for.
@@ -225,7 +235,8 @@ function FloatingInput({
 
   // In the search: ↓ and ↑ move the highlight, wrapping round at the ends as
   // the jobs page's menus do; Enter clicks the highlighted row, or the only one.
-  // Without a search the list takes focus and the same keys, plus Space.
+  // Without a search the list takes focus and the same keys, plus Space and
+  // typing a row's first letters.
   function moveWithKeys(event: KeyboardEvent<HTMLDivElement>) {
     onKeyDown?.(event)
     if (event.defaultPrevented || event.nativeEvent.isComposing) return
@@ -233,12 +244,15 @@ function FloatingInput({
     const onList = !hasSearch && target === listRef.current
     if (!onList && !target.matches('input[data-floating-search]')) return
     const rows = options()
-    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    const { row: lit, pointed } = active.current
+    const from = lit ?? (pointed && rows.includes(pointed) ? pointed : null)
+    const typed = onList ? typeAhead(event, rows, from) : null
+    if (typed) {
+      if (typed.row) highlight(typed.row, { reveal: true })
+    } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       if (rows.length === 0) return
       event.preventDefault()
       const down = event.key === 'ArrowDown'
-      const { row, pointed } = active.current
-      const from = row ?? (pointed && rows.includes(pointed) ? pointed : null)
       const index = from ? rows.indexOf(from) : -1
       const next =
         index === -1
@@ -253,8 +267,7 @@ function FloatingInput({
       event.preventDefault()
       highlight(rows.at(event.key === 'Home' ? 0 : -1) ?? null, { reveal: true })
     } else if (event.key === 'Enter' || (onList && event.key === ' ')) {
-      const { row } = active.current
-      const pick = row && rows.includes(row) ? row : rows.length === 1 ? rows[0] : null
+      const pick = lit && rows.includes(lit) ? lit : rows.length === 1 ? rows[0] : null
       if (!pick) return
       event.preventDefault()
       pick.click()

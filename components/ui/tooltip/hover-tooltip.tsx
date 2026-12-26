@@ -9,12 +9,18 @@ import { TOOLTIP_TIMING, TOOLTIP_TRIGGER, useTooltipGroup } from './tooltip-moti
 interface HoverTooltipProps {
   /** The tooltip's words. Give the wrapped thing the same name for screen readers. */
   label: ReactNode
+  /** A second, grey line: draws Figma's Large tooltip instead of Small. */
+  subText?: ReactNode
+  /** Always under the thing, for the page's top bar, as Figma 9270:377328 has it. */
+  below?: boolean
   children: ReactNode
   className?: string
 }
 
 /** Figma's Icon Button tooltip sits 7px above its button; this uses the same gap. */
 const GAP = 7
+/** Figma has the header's tooltip a little lower under its avatar (9270:377328). */
+const GAP_BELOW = 8.5
 /** Small is 22px tall; with the gap, the room it needs above the thing. */
 const ROOM = 22 + GAP
 
@@ -33,7 +39,7 @@ function roomTop(element: HTMLElement): number {
 }
 
 /**
- * Our Tooltip (Small) on hover or keyboard focus, for something that isn't an
+ * Our Tooltip (Small, or Large with a `subText`) on hover or keyboard focus, for something that isn't an
  * Icon Button, such as a row's 10px Following mark. It's drawn in a fixed
  * layer, so a table that scrolls sideways (and so clips) can't cut it off:
  * centred above the thing, arrow down, as Figma's Icon Button tooltip (the
@@ -43,7 +49,13 @@ function roomTop(element: HTMLElement): number {
  * Comes and goes like Icon Button's (tooltip-motion.ts). Not in Figma, which
  * only puts tooltips on Icon Buttons and the closed sidebar.
  */
-function HoverTooltip({ label, children, className = '' }: HoverTooltipProps) {
+function HoverTooltip({
+  label,
+  subText,
+  below = false,
+  children,
+  className = '',
+}: HoverTooltipProps) {
   const ref = useRef<HTMLSpanElement>(null)
   const [at, setAt] = useState<{ x: number; top: number; above: boolean } | null>(null)
   // Reached with the keyboard: no wait and no motion.
@@ -54,8 +66,9 @@ function HoverTooltip({ label, children, className = '' }: HoverTooltipProps) {
     const element = ref.current
     if (!element) return
     const rect = element.getBoundingClientRect()
-    const above = rect.top - ROOM >= roomTop(element)
-    setAt({ x: rect.left + rect.width / 2, top: above ? rect.top - GAP : rect.bottom + GAP, above })
+    const above = !below && rect.top - ROOM >= roomTop(element)
+    const under = rect.bottom + (below ? GAP_BELOW : GAP)
+    setAt({ x: rect.left + rect.width / 2, top: above ? rect.top - GAP : under, above })
   }
   const hide = () => setAt(null)
 
@@ -97,7 +110,12 @@ function HoverTooltip({ label, children, className = '' }: HoverTooltipProps) {
               style={{ left: at.x, top: at.top }}
               className={`pointer-events-none fixed z-[60] flex -translate-x-1/2 starting:opacity-0 motion-safe:starting:scale-[0.97] ${byKey ? 'transition-none' : `transition-[opacity,scale] ${TOOLTIP_TIMING}`} ${at.above ? 'origin-bottom -translate-y-full' : 'origin-top'}`}
             >
-              <Tooltip size="small" direction={at.above ? 'down' : 'top'}>
+              <Tooltip
+                size={subText ? 'large' : 'small'}
+                direction={at.above ? 'down' : 'top'}
+                subText={subText}
+                fitTitle={Boolean(subText)}
+              >
                 {label}
               </Tooltip>
             </span>,

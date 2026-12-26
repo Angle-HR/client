@@ -77,6 +77,9 @@ describe('LabelWrapper matches Figma (5117:122194)', () => {
   it(`prod: ${LABEL_FIGMA.colour.prod} title, subtext ${LABEL_FIGMA.subtext.gap}px below, padding ${LABEL_FIGMA.prodPaddingBottom.withSubtext}px`, () => {
     const { container } = render(<LabelWrapper label="Question" subtext="Pick one" prod />)
     expect(classes(line('Question'))).toContain(`text-${LABEL_FIGMA.colour.prod}`)
+    expect(classes(line('Question'))).toEqual(
+      expect.arrayContaining([LABEL_FIGMA.prodLabel.utility, LABEL_FIGMA.prodLabel.weight]),
+    )
     const root = classes(container.firstElementChild!)
     expect(root).toContain(`gap-${LABEL_FIGMA.subtext.gap}`)
     expect(root).toContain(`pb-${LABEL_FIGMA.prodPaddingBottom.withSubtext}`)

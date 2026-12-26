@@ -37,6 +37,7 @@ import DateInputLabels from './date-input/labels'
 import DateInputOverview from './date-input/overview'
 import DateInputSizes from './date-input/sizes'
 import EditableItemAnyControl from './editable-item/any-control'
+import EditableItemChoice from './editable-item/choice'
 import EditableItemControls from './editable-item/controls'
 import EditableItemOverview from './editable-item/overview'
 import EventRowOverview from './event-row/overview'
@@ -224,6 +225,7 @@ const EXAMPLES: Record<string, ComponentType> = {
   'time-input/step': TimeInputStep,
   'time-input/without-button': TimeInputWithoutButton,
   'editable-item/any-control': EditableItemAnyControl,
+  'editable-item/choice': EditableItemChoice,
   'editable-item/controls': EditableItemControls,
   'editable-item/overview': EditableItemOverview,
   'icon-container/overview': IconContainerOverview,

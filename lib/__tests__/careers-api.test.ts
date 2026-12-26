@@ -95,6 +95,23 @@ describe('toApplicationBody', () => {
     })
   })
 
+  it('sends numbers, links and dates in the form the server checks', () => {
+    // Angle-HR/server, pkg/formschema: a JSON number, an https:// URL, an ISO date.
+    const body = toApplicationBody({
+      questions: [
+        question({ key: 'n', id: 'n', type: 'number' }),
+        question({ key: 'l', id: 'l', type: 'link' }),
+        question({ key: 'd', id: 'd', type: 'date' }),
+      ],
+      answers: { n: '5', l: 'www.jerry.fyi', d: '2027-3-4' },
+      uploads: {},
+      markets: ['UK'],
+      privacyAcknowledged: true,
+      consent: false,
+    })
+    expect(body.answers).toEqual({ n: 5, l: 'https://www.jerry.fyi', d: '2027-03-04' })
+  })
+
   it('strips spaces, dashes and brackets from a phone number so it is E.164', () => {
     const body = toApplicationBody({
       questions: [question({ key: 'p', id: 'p', type: 'phone_number' })],
@@ -116,6 +133,8 @@ describe('toApplicationBody', () => {
       consent: false,
     }
     expect(toApplicationBody({ ...base, markets: ['UK'] }).candidate_country).toBe('GB')
+    // The EU is a market but no country, and the API refuses it as one.
+    expect(toApplicationBody({ ...base, markets: ['EU'] }).candidate_country).toBeUndefined()
     expect(
       toApplicationBody({ ...base, markets: ['UK', 'US'], country: 'GB' }).candidate_country,
     ).toBe('GB')

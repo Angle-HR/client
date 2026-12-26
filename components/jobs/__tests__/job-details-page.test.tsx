@@ -28,7 +28,7 @@ beforeEach(() => {
       if (jobFails) return json({ error: { message: 'Down' } }, 500)
       return json({ data: { id: JOB, title: 'Designer', status, revision: 1 } })
     }
-    if (/departments|templates|people|timezones|skills/.test(url)) return json({ data: [] })
+    if (/departments|templates|people|timezones|skills|members/.test(url)) return json({ data: [] })
     return json({ data: {} })
   })
 })

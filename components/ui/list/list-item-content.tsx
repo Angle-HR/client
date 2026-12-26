@@ -77,12 +77,12 @@ function ListItemContent({
   className = '',
 }: ListItemContentProps) {
   const toned = tone(danger, disabled)
-  // Hover keeps the text text/Secondary; only the icon darkens (Tetiary → Secondary).
+  // Hover and selected keep the text text/Secondary; only the icon darkens (Tetiary → Secondary).
   const iconColour =
     toned ||
     (hover && 'text-text-secondary') ||
     'text-text-tertiary group-hover/list-item:text-text-secondary group-hover/list-item:ease-figma-in group-data-active/list-item:text-text-secondary in-data-keyboard:duration-0'
-  const mainColour = toned || 'text-text-secondary group-aria-selected/list-item:text-text-primary'
+  const mainColour = toned || 'text-text-secondary'
   const sub = 'text-body-xs text-text-light truncate'
   // Each sub-text truncates on its own, so the tooltip checks them too.
   const subProps = { 'data-truncates': true, className: sub }

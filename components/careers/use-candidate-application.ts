@@ -10,7 +10,7 @@ import {
   type ApplicationErrors,
   type Declaration,
 } from '@/lib/careers/application'
-import { toCountryCode } from '@/lib/markets'
+import { countriesIn, toCountryCode } from '@/lib/markets'
 import { useSubmitApplication } from '@/lib/mutations'
 
 import type { CareersJob } from '@/lib/careers/types'
@@ -38,9 +38,9 @@ function useCandidateApplication(
   const [errors, setErrors] = useState<ApplicationErrors>({})
   // The boxes start unticked: agreeing has to be the candidate's own act.
   const [declaration, setDeclaration] = useState<Declaration>(() => {
-    const [only, ...others] = job.markets ?? []
+    const [only, ...others] = countriesIn(job.markets ?? [])
     return {
-      country: only && others.length === 0 ? toCountryCode(only) : '',
+      country: only && others.length === 0 ? only : '',
       privacyAcknowledged: false,
       consent: false,
     }
@@ -87,6 +87,19 @@ function useCandidateApplication(
     )
   }
 
+  /** Not in Figma: Submit is far below the first questions, so a problem up there is brought into view. */
+  function showFirstError(form: HTMLElement, found: ApplicationErrors): void {
+    const first = questions.find((question) => question.key in found)
+    if (!first) return
+    const block = Array.from(form.querySelectorAll<HTMLElement>('[data-question-key]')).find(
+      (element) => element.dataset.questionKey === first.key,
+    )
+    block?.scrollIntoView?.({ block: 'center' })
+    block
+      ?.querySelector<HTMLElement>('input:not([type="file"]), textarea, button')
+      ?.focus({ preventScroll: true })
+  }
+
   function handleSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault()
     const consentRequired = job.consentRequired ?? false
@@ -96,7 +109,10 @@ function useCandidateApplication(
     if (!asksCountry) delete missing.country
     setErrors(wrong)
     setDeclarationErrors(missing)
-    if (Object.keys(wrong).length > 0 || Object.keys(missing).length > 0) return
+    if (Object.keys(wrong).length > 0 || Object.keys(missing).length > 0) {
+      showFirstError(event.currentTarget, wrong)
+      return
+    }
     setFormError('')
     submit.mutate(
       {
@@ -114,21 +130,18 @@ function useCandidateApplication(
   /** What one question's field needs: `control` for QuestionControl, and the message under it. */
   function fieldOf(question: FormQuestion) {
     const invalid = question.key in errors
-    // A missing required upload has no copy in the design, but a red border alone says nothing.
-    const isUpload = question.type === 'file_upload' || question.type === 'image_upload'
     return {
       control: {
         question,
-        surface: 'page' as const,
         inputId: `${idPrefix}-${question.key}`,
         placeholder: job.placeholders[question.key],
         value: answers[question.key],
         onChange: (value: AnswerValue) => changeAnswer(question.key, value),
         invalid,
+        // Where a phone question starts: the country picked, else the job's first.
+        country: declaration.country || toCountryCode(job.markets?.[0] ?? ''),
       },
-      error:
-        errors[question.key] ??
-        (invalid && isUpload ? `Attach a file for "${question.label}".` : undefined),
+      error: errors[question.key] ?? undefined,
     }
   }
 
