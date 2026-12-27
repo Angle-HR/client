@@ -23,6 +23,7 @@ import { browserZone, isoToZoned, localInput, zonedToIso } from '@/lib/applicati
 import { apiMessage, colourFor } from '@/lib/jobs/api'
 import { useInterviewActions } from '@/lib/mutations'
 import { useEmailSettings, useHiringMe, usePeople } from '@/lib/queries'
+import { useCompanyAddress } from '@/lib/use-company-address'
 
 import { AttendeesField } from './attendees'
 import { ProviderPicker, ZonePicker } from './pickers'
@@ -147,7 +148,7 @@ function EventForm({
   const toClock = clockOf(to)
   const startsAt = day && fromClock ? zonedToIso(`${day}T${fromClock}`, zone) : ''
   const minutes = minutesBetween(fromClock, toClock)
-  const company = me.data?.company_address?.trim() ?? ''
+  const company = useCompanyAddress() ?? ''
   const typed = address.trim()
   // Not in Figma as such: there is no address lookup, so what is suggested is
   // the company's own address, once what is typed is part of it.

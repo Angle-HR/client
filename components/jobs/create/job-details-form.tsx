@@ -32,15 +32,10 @@ import {
   formatAmount,
 } from '@/lib/jobs/draft'
 import { timezoneLabel } from '@/lib/jobs/draft-api'
-import {
-  useDepartments,
-  useHiringCatalog,
-  useHiringMe,
-  useSkills,
-  useTimezones,
-} from '@/lib/queries'
+import { useDepartments, useHiringCatalog, useSkills, useTimezones } from '@/lib/queries'
 import { queryKeys } from '@/lib/query-keys'
 import { requests } from '@/lib/requests'
+import { useCompanyAddress } from '@/lib/use-company-address'
 
 import type { JobToastState } from '@/components/jobs/job-toast'
 import type { AiAccess, ConnectError } from '@/lib/jobs/ai-description'
@@ -219,8 +214,8 @@ function JobDetailsForm({ draft, errors, onChange, ai, onToast }: JobDetailsForm
   const catalog = useHiringCatalog().data
   const timezones = useTimezones().data
   const skills = useSkills().data
-  // Empty when the company has no registered address yet.
-  const companyAddress = useHiringMe().data?.company_address?.trim() ?? ''
+  // Empty when the company has no address saved, and while it loads.
+  const companyAddress = useCompanyAddress() ?? ''
   const [creatingTeam, setCreatingTeam] = useState(false)
   const teamNames = named(departments).map((team) => team.value)
   // A job being edited may belong to a team this list does not know yet.

@@ -17,6 +17,7 @@ import {
   useSkills,
 } from '@/lib/queries'
 import { idFromAddress } from '@/lib/short-id'
+import { useCompanyAddress } from '@/lib/use-company-address'
 
 /** localStorage changes made in another tab arrive as `storage` events. */
 function subscribeToStorage(onChange: () => void) {
@@ -49,17 +50,18 @@ function JobPreviewPage() {
   const job = useJob(jobId).data
   const savedForm = useApplicationForm(jobId).data
   const hiringMe = useHiringMe().data
+  const companyAddress = useCompanyAddress()
   const departments = useDepartments().data
   const catalog = useHiringCatalog().data
   const skills = useSkills().data
 
   const page = useMemo(() => {
     if (!stash) return null
-    const lookups = { departments, catalog, skills, companyAddress: hiringMe?.company_address }
+    const lookups = { departments, catalog, skills, companyAddress }
     const draft = stash.draft ?? (job ? draftFromView(job, lookups) : EMPTY_DRAFT)
     const form = stash.form ?? (savedForm ? formFromApi(savedForm) : defaultApplicationForm())
     return previewPageFrom(draft, form, { name: hiringMe?.company_name ?? 'Your company' })
-  }, [stash, job, savedForm, hiringMe, departments, catalog, skills])
+  }, [stash, job, savedForm, hiringMe, companyAddress, departments, catalog, skills])
 
   // A saved job is shown once it has loaded, so the page doesn't flash empty.
   if (!page || (jobId && !job && !stash?.draft)) return null
