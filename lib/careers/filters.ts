@@ -32,6 +32,7 @@ const NO_FILTERS: CareersFilters = {
   remoteOnly: false,
 }
 
+/** The types Figma's filter lists. */
 const EMPLOYMENT_TYPES: CareersEmploymentType[] = ['Full time', 'Part time', 'Contract']
 
 function hasActiveFilters(filters: CareersFilters): boolean {
@@ -42,6 +43,14 @@ function hasActiveFilters(filters: CareersFilters): boolean {
     filters.employmentTypes.length > 0 ||
     filters.remoteOnly
   )
+}
+
+/** The places of a role. The job form saves several as one text, "London, UK; Berlin, Germany". */
+function placesOf(role: CareersRole): string[] {
+  return (role.location ?? '')
+    .split(';')
+    .map((place) => place.trim())
+    .filter((place) => place !== '')
 }
 
 /** The roles that pass every filter, in their original order. */
@@ -57,14 +66,14 @@ function filterRoles(roles: CareersRole[], filters: CareersFilters): CareersRole
     }
     if (
       filters.locations.length > 0 &&
-      (!role.location || !filters.locations.includes(role.location))
+      !placesOf(role).some((place) => filters.locations.includes(place))
     ) {
       return false
     }
     if (filters.team !== '' && role.team !== filters.team) return false
     if (
       filters.employmentTypes.length > 0 &&
-      !filters.employmentTypes.includes(role.employmentType)
+      (!role.employmentType || !filters.employmentTypes.includes(role.employmentType))
     ) {
       return false
     }
@@ -73,7 +82,7 @@ function filterRoles(roles: CareersRole[], filters: CareersFilters): CareersRole
   })
 }
 
-/** Roles under their team, teams in the order their first role appears. */
+/** Roles under their team, teams in the order their first role appears. Roles with no team come last. */
 function groupRolesByTeam(roles: CareersRole[]): RoleGroup[] {
   const groups = new Map<string, CareersRole[]>()
   for (const role of roles) {
@@ -84,25 +93,33 @@ function groupRolesByTeam(roles: CareersRole[]): RoleGroup[] {
       groups.set(role.team, [role])
     }
   }
+  const teamless = groups.get('')
+  groups.delete('')
+  if (teamless) groups.set('', teamless)
   return [...groups].map(([team, teamRoles]) => ({ team, roles: teamRoles }))
 }
 
-/** The distinct locations the roles are open in, A to Z. */
+/** The distinct places the roles are open in, A to Z. */
 function locationOptions(roles: CareersRole[]): string[] {
-  const locations = new Set<string>()
-  for (const role of roles) {
-    if (role.location) locations.add(role.location)
-  }
-  return [...locations].sort((a, b) => a.localeCompare(b))
+  return [...new Set(roles.flatMap(placesOf))].sort((a, b) => a.localeCompare(b))
 }
 
 /** The distinct teams of the roles, A to Z. */
 function teamOptions(roles: CareersRole[]): string[] {
-  return [...new Set(roles.map((role) => role.team))].sort((a, b) => a.localeCompare(b))
+  return [...new Set(roles.map((role) => role.team))]
+    .filter((team) => team !== '')
+    .sort((a, b) => a.localeCompare(b))
+}
+
+/** Figma's employment types, and Internship (not in Figma) when a role is one. */
+function employmentOptions(roles: CareersRole[]): CareersEmploymentType[] {
+  return roles.some((role) => role.employmentType === 'Internship')
+    ? [...EMPLOYMENT_TYPES, 'Internship']
+    : EMPLOYMENT_TYPES
 }
 
 export {
-  EMPLOYMENT_TYPES,
+  employmentOptions,
   NO_FILTERS,
   filterRoles,
   groupRolesByTeam,

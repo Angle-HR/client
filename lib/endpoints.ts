@@ -118,6 +118,7 @@ const ENDPOINTS = {
   },
   /** No sign-in. The id is the job's `public_id`. */
   public: {
+    company: (slug: string) => `/public/companies/${seg(slug)}`,
     job: (publicId: string) => `/public/jobs/${seg(publicId)}`,
     applications: (publicId: string) => `/public/jobs/${seg(publicId)}/applications`,
     uploads: (publicId: string) => `/public/jobs/${seg(publicId)}/uploads`,

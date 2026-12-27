@@ -532,6 +532,41 @@ const routes = [
     },
   ],
   // The job as candidates see it. Here its public id is its own id.
+  // The company's careers page: its published jobs, newest first. As on the real server, a job with
+  // "Show on career page" off or a closing date that has passed is left out, and the cursor is there only when more follow.
+  [
+    'GET',
+    '/public/companies/:slug',
+    ({ slug }, query) => {
+      if (slug.toLowerCase() !== db.hiringMe.company_slug)
+        return fail(404, 'NOT_FOUND', 'company not found')
+      const open = db.jobs
+        .filter((job) => job.status === 'published' && job.show_on_career_page !== false)
+        .filter((job) => !job.closing_date || job.closing_date >= now().slice(0, 10))
+        .sort((a, b) => String(b.published_at).localeCompare(String(a.published_at)))
+      const start = Number(query.get('cursor') ?? 0)
+      const end = start + Math.min(Number(query.get('limit') ?? 20), 50)
+      return ok({
+        slug: db.hiringMe.company_slug,
+        name: db.hiringMe.company_name,
+        about: 'Northwind Studio designs and builds software for small teams.',
+        teams: [...new Set(open.map((job) => job.department_name).filter(Boolean))].sort(),
+        total: open.length,
+        jobs: open.slice(start, end).map((job) => ({
+          public_id: job.id,
+          title: job.title,
+          team: job.department_name ?? '',
+          location: job.location_text || undefined,
+          workplace_type: job.workplace_type || undefined,
+          employment_type: job.employment_type || undefined,
+          published_at: job.published_at,
+          closing_date: job.closing_date || undefined,
+          url: `/j/${job.id}`,
+        })),
+        next_cursor: end < open.length ? String(end) : undefined,
+      })
+    },
+  ],
   [
     'GET',
     '/public/jobs/:id',

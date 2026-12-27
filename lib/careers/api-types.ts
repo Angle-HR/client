@@ -62,6 +62,27 @@ interface ApiPublicJobData {
   privacy_notice_version?: string
 }
 
+/** One open job of `GET /public/companies/{slug}`. */
+interface ApiPublicCompanyJob {
+  public_id?: string
+  title?: string
+  /** The department's name; empty when the job has none. */
+  team?: string
+  location?: string
+  workplace_type?: string
+  employment_type?: string
+}
+
+/** A company's public profile and its open jobs, newest first, one page at a time. */
+interface ApiPublicCompanyData {
+  name?: string
+  about?: string
+  logo_url?: string
+  jobs?: ApiPublicCompanyJob[]
+  /** Absent on the last page. */
+  next_cursor?: string
+}
+
 /** The body `POST /public/jobs/{public_id}/applications` takes. */
 interface ApiApplicationBody {
   /** Question id to answer: text, a number, option ids, or an upload token. */
@@ -98,6 +119,8 @@ interface ApiApplicationReceipt {
 export type {
   ApiApplicationBody,
   ApiApplicationReceipt,
+  ApiPublicCompanyData,
+  ApiPublicCompanyJob,
   ApiPublicJob,
   ApiPublicJobData,
   ApiPublicLocation,
