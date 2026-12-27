@@ -180,13 +180,14 @@ function toTemplate(row: ApiTemplate, lookups: Lookups = {}): JobTemplate {
 /**
  * The single-job action that takes a job from one status to another, as the
  * path segment of `POST /jobs/{id}/{action}`; null where there is none.
- * Jobs close by themselves when their closing date passes.
+ * Jobs close by themselves when their closing date passes. A draft is published
+ * from its Publish step, never from here, and nothing goes back to draft.
  */
 function transitionFor(from: JobStatus, to: JobStatus): string | null {
-  if (from === to) return null
+  if (from === to || from === 'draft') return null
   switch (to) {
     case 'open':
-      return from === 'draft' ? 'publish' : from === 'paused' ? 'resume' : 'reopen'
+      return from === 'paused' ? 'resume' : 'reopen'
     case 'paused':
       return 'pause'
     case 'closed':
@@ -194,7 +195,7 @@ function transitionFor(from: JobStatus, to: JobStatus): string | null {
     case 'archived':
       return 'archive'
     case 'draft':
-      return 'to-draft'
+      return null
   }
 }
 
@@ -208,8 +209,6 @@ const BULK_ACTIONS: Record<string, string> = {
   close: 'close',
   reopen: 'reopen',
   archive: 'archive',
-  // The bulk endpoint spells it with an underscore; the single-job path with a hyphen.
-  'to-draft': 'to_draft',
 }
 
 /** The API's count per status as a count per status the screens know. */

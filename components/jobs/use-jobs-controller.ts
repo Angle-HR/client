@@ -149,8 +149,18 @@ function useJobsController() {
     const byAction = new Map<string, Job[]>()
     for (const job of targets) {
       const action = transitionFor(job.status, status)
-      if (!action) failed.push({ error: new Error('No such change') })
-      else byAction.set(action, [...(byAction.get(action) ?? []), job])
+      if (!action) {
+        failed.push(
+          job.status === 'draft'
+            ? {
+                reason:
+                  status === 'open'
+                    ? 'Drafts are published one at a time, from their Publish step.'
+                    : 'A draft hasn’t been published yet.',
+              }
+            : { error: new Error('No such change') },
+        )
+      } else byAction.set(action, [...(byAction.get(action) ?? []), job])
     }
 
     await Promise.all(

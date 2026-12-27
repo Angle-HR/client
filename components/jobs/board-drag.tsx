@@ -167,8 +167,11 @@ function slotOf(id: string): HTMLElement | null {
 interface BoardDragOptions {
   /** A card let go over another column. */
   onDrop: (id: string, column: string) => void
-  /** Columns that can take a card. One that can't gives no sign of a drop, and the card glides back. */
-  canDrop?: (column: string) => boolean
+  /**
+   * Whether a column can take a card from another. One that can't gives no sign
+   * of a drop, and the card glides back.
+   */
+  canDrop?: (column: string, from: string) => boolean
   /** False when the signed-in person may not move these cards. */
   enabled?: boolean
   /**
@@ -221,7 +224,8 @@ function useBoardDrag({
 
   function hitTest(p: Press): void {
     const column = columnAt(p.x, p.y)
-    const takes = column !== null && column !== p.from && (canDropRef.current?.(column) ?? true)
+    const takes =
+      column !== null && column !== p.from && (canDropRef.current?.(column, p.from) ?? true)
     const target = takes ? column : null
     if (target !== p.over) {
       p.over = target

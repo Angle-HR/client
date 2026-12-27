@@ -15,21 +15,26 @@ const JOB_STATUS_ORDER: JobStatus[] = ['open', 'paused', 'draft', 'closed', 'arc
  * (7964:212845), except that nothing moves to draft (the user's call, 27 Dec;
  * Figma offers it). A draft can be rewritten and deleted, so a job people have
  * applied to could change under them; the API refuses it for closed and
- * archived jobs already.
+ * archived jobs already. A draft only becomes open, by publishing it: the API
+ * refuses to close or archive one.
  */
 const STATUS_TARGETS: Record<JobStatus, JobStatus[]> = {
   open: ['paused', 'closed', 'archived'],
   paused: ['open', 'closed', 'archived'],
   closed: ['open', 'archived'],
-  draft: ['open', 'closed', 'archived'],
+  draft: ['open'],
   archived: ['open', 'closed'],
 }
 
 /** Menu order for status lists, which differs from the table's group order. */
 const STATUS_MENU_ORDER: JobStatus[] = ['open', 'paused', 'closed', 'archived']
 
-/** Whether jobs can be dropped on a status's group or column: any but Draft. */
-const takesJobs = (status: string) => status !== 'draft'
+/**
+ * Whether a job can be dropped on a status's group or column: any but Draft,
+ * and only Open for a draft, which shows its Publish step.
+ */
+const takesJobs = (status: string, from: string) =>
+  status !== 'draft' && (from !== 'draft' || status === 'open')
 
 /**
  * The statuses offered for a selection. A selection within one status gets
