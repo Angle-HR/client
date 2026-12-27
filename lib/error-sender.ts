@@ -15,7 +15,7 @@ interface ErrorContext {
 function sendError(error: Error, { dsn, pathname }: ErrorContext): void {
   const client = new BrowserClient({
     dsn,
-    environment: 'staging',
+    environment: process.env.NEXT_PUBLIC_ERROR_ENVIRONMENT || 'production',
     release: process.env.NEXT_PUBLIC_RELEASE || undefined,
     transport: makeFetchTransport,
     stackParser: defaultStackParser,

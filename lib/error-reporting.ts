@@ -2,7 +2,7 @@ import { isOurs } from './error-reporting-noise'
 
 /**
  * Reports errors nobody handled to GlitchTip, our own server. Runs only in builds given
- * NEXT_PUBLIC_ERROR_DSN (staging). The Sentry package is downloaded when the first error
+ * NEXT_PUBLIC_ERROR_DSN. The Sentry package is downloaded when the first error
  * happens, so pages that work don't pay for it. What may leave the browser is decided in
  * `error-report.ts`.
  */

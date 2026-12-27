@@ -58,6 +58,7 @@ jobs:
             NEXT_PUBLIC_GOOGLE_MAPS_API_KEY=${{ secrets.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY }}
             NEXT_PUBLIC_SHOW_UNBUILT_NAV=true
             NEXT_PUBLIC_ERROR_DSN=${{ vars.ERROR_DSN }}
+            NEXT_PUBLIC_ERROR_ENVIRONMENT=staging
             NEXT_PUBLIC_RELEASE=${{ github.sha }}
           tags: |
             ${{ steps.ecr.outputs.registry }}/${{ env.REPOSITORY }}:staging

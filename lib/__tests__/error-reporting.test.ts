@@ -68,6 +68,7 @@ describe('what an error report contains', () => {
   it('has only the allowed parts, enough to find the fault', async () => {
     window.history.replaceState(null, '', '/dashboard/jobs/j-42/applications')
     vi.stubEnv('NEXT_PUBLIC_RELEASE', 'abc1234')
+    vi.stubEnv('NEXT_PUBLIC_ERROR_ENVIRONMENT', 'staging')
     const { reportError } = await load()
     await reportError(crash("Cannot read properties of undefined (reading 'title')"))
     await settle()
@@ -135,6 +136,14 @@ describe('what an error report contains', () => {
     }
     walk(join(process.cwd(), 'app'))
     expect([...words].filter((word) => !ROUTE_WORDS.has(word))).toEqual([])
+  })
+
+  it('says it is from production unless told otherwise', async () => {
+    vi.stubEnv('NEXT_PUBLIC_ERROR_ENVIRONMENT', '')
+    const { reportError } = await load()
+    await reportError(crash('broken'))
+    await settle()
+    expect(events()[0]).toMatchObject({ environment: 'production' })
   })
 
   it('a message is cut short', () => {
