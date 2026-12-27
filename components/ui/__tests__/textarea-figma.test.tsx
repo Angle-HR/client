@@ -183,6 +183,28 @@ describe('TextareaField matches Figma (946:25327)', () => {
     expect(field().className).not.toContain('max-h-[')
   })
 
+  it('a field with text limits stops at them, so the text never spills out', () => {
+    render(<TextareaField aria-label="Notes" richText editorHeight={{ min: 181, max: 444 }} />)
+    const editor = screen.getByRole('textbox')
+    expect(editor).toHaveStyle({ minHeight: '181px', maxHeight: '444px' })
+    const handle = field().querySelector<HTMLElement>('[data-resize-handle]')!
+    Object.assign(handle, { setPointerCapture: () => {}, hasPointerCapture: () => true })
+    // 56px of toolbar, gap, padding and border round 244px of text.
+    vi.spyOn(field(), 'getBoundingClientRect').mockReturnValue({ height: 300 } as DOMRect)
+    vi.spyOn(editor, 'getBoundingClientRect').mockReturnValue({ height: 244 } as DOMRect)
+    fireEvent.pointerDown(handle, { clientY: 400, pointerId: 1 })
+    fireEvent.pointerMove(handle, { clientY: 0, pointerId: 1 })
+    expect((field() as HTMLElement).style.height).toBe('237px')
+    fireEvent.pointerMove(handle, { clientY: 2000, pointerId: 1 })
+    expect((field() as HTMLElement).style.height).toBe('500px')
+    // Once let go, the text just fills the field; a double-click brings its limits back.
+    fireEvent.pointerUp(handle, { pointerId: 1 })
+    expect(editor.style.minHeight).toBe('')
+    expect(editor.style.maxHeight).toBe('')
+    fireEvent.doubleClick(handle)
+    expect(editor).toHaveStyle({ minHeight: '181px', maxHeight: '444px' })
+  })
+
   it('outside a modal it keeps the 500px cap', () => {
     render(<TextareaField aria-label="Notes" showToolbar={false} />)
     expect(field()).toHaveClass('max-h-[500px]')
