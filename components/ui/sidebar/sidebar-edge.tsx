@@ -146,10 +146,10 @@ function SidebarEdge({ collapsed, onToggle }: SidebarEdgeProps) {
         aria-hidden="true"
         // Short of the frame's 10px corners. The wait keeps it from flashing as the
         // pointer crosses into the page.
-        className={`absolute inset-y-[10px] left-[3px] w-[2px] rounded-full bg-[linear-gradient(to_bottom,transparent,var(--border-selection-controls-rest)_var(--edge-y,50%),transparent)] transition-opacity duration-100 ease-out-strong group-focus-visible/edge:opacity-100 ${
+        className={`absolute inset-y-[10px] left-[3px] w-[2px] rounded-full bg-[linear-gradient(to_bottom,transparent,var(--border-selection-controls-rest)_var(--edge-y,50%),transparent)] transition-opacity duration-100 ease-out-strong group-focus-visible/edge:opacity-45 ${
           dragging
-            ? 'opacity-100'
-            : 'opacity-0 group-hover/edge:opacity-40 group-hover/edge:delay-100'
+            ? 'opacity-45'
+            : 'opacity-0 group-hover/edge:opacity-25 group-hover/edge:delay-100'
         }`}
       />
     </div>
