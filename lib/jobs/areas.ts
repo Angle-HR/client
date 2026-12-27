@@ -49,4 +49,21 @@ function flagCodeFor(place: string): string | undefined {
   return country ? regionsByName().get(country) : undefined
 }
 
-export { flagCodeFor }
+/** As many as Google suggests at a time. */
+const MAX_COUNTRIES = 5
+
+/** Country names containing `term`, those that start with it first. No request is sent. */
+function countriesMatching(term: string): string[] {
+  const search = term.trim().toLowerCase()
+  const names = new Intl.DisplayNames(['en'], { type: 'region' })
+  return REGION_CODES.map((code) => names.of(code) ?? '')
+    .filter((name) => name.toLowerCase().includes(search))
+    .sort(
+      (a, b) =>
+        Number(b.toLowerCase().startsWith(search)) - Number(a.toLowerCase().startsWith(search)) ||
+        a.localeCompare(b),
+    )
+    .slice(0, MAX_COUNTRIES)
+}
+
+export { countriesMatching, flagCodeFor }
