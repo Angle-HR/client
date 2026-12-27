@@ -34,8 +34,8 @@ function usePublicJob(slug: string, jobId: string) {
   })
 }
 
-function useCountries() {
-  return useQuery({ queryKey: queryKeys.countries, queryFn: requests.getCountries })
+function useCountries(enabled = true) {
+  return useQuery({ queryKey: queryKeys.countries, queryFn: requests.getCountries, enabled })
 }
 
 function useCompanyRoles() {

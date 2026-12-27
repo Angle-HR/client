@@ -18,6 +18,8 @@ let status = 'draft'
 let jobArrives: Promise<void> = Promise.resolve()
 let jobFails = false
 let companyAddress = ''
+// The answers given at sign-up.
+let signup: unknown = {}
 // More of the saved job, and the bodies the page saves.
 let saved: Record<string, unknown> = {}
 let bodies: unknown[] = []
@@ -27,6 +29,7 @@ beforeEach(() => {
   jobArrives = Promise.resolve()
   jobFails = false
   companyAddress = ''
+  signup = {}
   saved = {}
   bodies = []
   fakeFetch(async ({ url, method, body }) => {
@@ -37,6 +40,8 @@ beforeEach(() => {
       return json({ data: { id: JOB, title: 'Designer', status, revision: 1, ...saved } })
     }
     if (url.endsWith('/hiring/me')) return json({ data: { company_address: companyAddress } })
+    if (url.endsWith('/onboarding/status')) return json({ data: signup })
+    if (url.endsWith('/countries')) return json({ data: [{ id: 'c-uk', name: 'United Kingdom' }] })
     if (/departments|templates|people|timezones|skills|members/.test(url)) return json({ data: [] })
     return json({ data: {} })
   })
@@ -144,6 +149,29 @@ describe('"Same as company address"', () => {
     expect(bodies[0]).toMatchObject({
       use_company_address: true,
       location_text: ADDRESS,
+      markets: [{ market_code: 'UK' }],
+    })
+  })
+
+  it('uses the address given at sign-up when the hiring API has none', async () => {
+    signup = {
+      account_type: 'business',
+      address: {
+        country_id: 'c-uk',
+        entry_mode: 'manual',
+        line_1: '1 High Street',
+        city: 'London',
+      },
+    }
+    await openArea()
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Same as company address' }))
+    const place = '1 High Street, London, United Kingdom'
+    expect(screen.getByRole('button', { name: `Remove ${place}` })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /save (as draft|changes)/i }))
+    await waitFor(() => expect(bodies).toHaveLength(1))
+    expect(bodies[0]).toMatchObject({
+      use_company_address: true,
+      location_text: place,
       markets: [{ market_code: 'UK' }],
     })
   })

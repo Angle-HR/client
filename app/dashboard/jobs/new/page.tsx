@@ -28,7 +28,6 @@ import { openJobPreview } from '@/lib/jobs/job-preview'
 import {
   useDepartments,
   useHiringCatalog,
-  useHiringMe,
   useJob,
   useJobTemplates,
   useKyb,
@@ -39,6 +38,7 @@ import { queryKeys } from '@/lib/query-keys'
 import { requests } from '@/lib/requests'
 import { isSameData } from '@/lib/same-data'
 import { idFromAddress, toShortId } from '@/lib/short-id'
+import { useCompanyAddress } from '@/lib/use-company-address'
 
 import type { JobToastState } from '@/components/jobs/job-toast'
 import type { AiAccess } from '@/lib/jobs/ai-description'
@@ -94,15 +94,12 @@ function NewJobPage() {
   const departmentsQuery = useDepartments()
   const catalogQuery = useHiringCatalog()
   const skillsQuery = useSkills()
-  const hiringMeQuery = useHiringMe()
   // The lists that turn the form's names into the API's ids, and back.
   const departments = departmentsQuery.data
   const catalog = catalogQuery.data
   const skills = skillsQuery.data
   // Undefined until it loads; empty when the company has none saved.
-  const companyAddress = hiringMeQuery.data
-    ? (hiringMeQuery.data.company_address?.trim() ?? '')
-    : undefined
+  const companyAddress = useCompanyAddress()
   const companyCountry = useKyb().data?.country_code
   // A draft or template fills the form only once it, and the lists that turn
   // its ids into names (departments, the catalogue), have loaded. Until then
