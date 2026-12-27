@@ -5,11 +5,16 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { HelperText, ListItemLocation, SelectionField } from '@/components/ui'
 import { useDismiss } from '@/components/ui/shared/use-dismiss'
 import { autocompleteAddresses, isGooglePlacesConfigured } from '@/lib/google-places'
+import { countriesMatching } from '@/lib/jobs/areas'
 import { AREA_OPTIONS } from '@/lib/jobs/draft'
 
 /** Long enough that a first keystroke doesn't fire a lookup on its own. */
 const MIN_QUERY_LENGTH = 2
 const DEBOUNCE_MS = 300
+
+/** Google refused the lookup or couldn't be reached. Not in Figma. */
+const LOOKUP_FAILED_HINT =
+  'City suggestions aren’t loading right now. You can still pick a country.'
 
 interface AreaSearchFieldProps {
   /** Places already chosen, which are left out of the suggestions. */
@@ -45,6 +50,7 @@ function AreaSearchField({ chosen, onSelect, disabled = false }: AreaSearchField
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
   const [results, setResults] = useState<string[]>([])
+  const [failed, setFailed] = useState(false)
 
   useEffect(() => {
     const term = query.trim()
@@ -53,13 +59,19 @@ function AreaSearchField({ chosen, onSelect, disabled = false }: AreaSearchField
     const timer = window.setTimeout(async () => {
       if (term.length < MIN_QUERY_LENGTH) {
         setResults([])
+        setFailed(false)
         return
       }
       try {
         const found = await searchPlaces(term, controller.signal)
-        if (!controller.signal.aborted) setResults(found)
+        if (controller.signal.aborted) return
+        setResults(found)
+        setFailed(false)
       } catch {
-        if (!controller.signal.aborted) setResults([])
+        // Countries need no lookup, so the field still works without Google.
+        if (controller.signal.aborted) return
+        setResults(countriesMatching(term))
+        setFailed(true)
       }
     }, DEBOUNCE_MS)
     return () => {
@@ -111,7 +123,9 @@ function AreaSearchField({ chosen, onSelect, disabled = false }: AreaSearchField
           'aria-label': 'Country',
         }}
       />
-      <HelperText>Enter the city, state or country where this role is based.</HelperText>
+      <HelperText>
+        {failed ? LOOKUP_FAILED_HINT : 'Enter the city, state or country where this role is based.'}
+      </HelperText>
 
       {open && suggestions.length > 0 ? (
         // 322px wide, 1px under the field, as the design hangs it.
