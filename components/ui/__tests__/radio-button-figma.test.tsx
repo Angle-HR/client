@@ -56,8 +56,10 @@ describe('RadioButton matches Figma', () => {
       const on = parts({ size, checked: true })
       expect(on.circle).toContain(`bg-${RADIO_FIGMA.selected.bg}`)
       expect(on.circle).toContain('shadow-none')
-      expect(on.dot).toContain('size-[7.63px]')
-      expect(on.dot).toContain('bg-white')
+      // Painted in the middle of the whole circle, so rounding can't push it off centre.
+      expect(on.dot).toContain('size-full')
+      const [, from, to] = /circle,white_([\d.]+)px,transparent_([\d.]+)px/.exec(on.dot!)!
+      expect(Number(from) + Number(to)).toBeCloseTo(L.dot)
       expect(on.area).toContain(`group-hover/radio:bg-${RADIO_FIGMA.hover.selected}`)
     })
 

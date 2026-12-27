@@ -366,7 +366,10 @@ function JobDetailsForm({ draft, errors, onChange, ai, onToast }: JobDetailsForm
                 <>
                   {/* Chosen places sit under the field as chips, so the field
                     itself stays a search box. */}
+                  {/* The key empties a half-typed search when the field locks. */}
                   <AreaSearchField
+                    key={draft.sameAsCompanyAddress ? 'locked' : 'open'}
+                    disabled={draft.sameAsCompanyAddress}
                     chosen={draft.areas}
                     onSelect={(place) => setAreas([...draft.areas, place])}
                   />
