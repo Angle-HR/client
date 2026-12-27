@@ -3,17 +3,19 @@ import { describe, expect, it } from 'vitest'
 
 import {
   NO_FILTERS,
+  employmentOptions,
   filterRoles,
   groupRolesByTeam,
   hasActiveFilters,
   locationOptions,
   teamOptions,
 } from '../careers/filters'
-import { REVOLUT } from '../careers/fixtures'
+
+import { ACME } from './careers-page-fixture'
 
 import type { CareersFilters } from '../careers/filters'
 
-const roles = REVOLUT.roles
+const roles = ACME.roles
 
 function withFilters(overrides: Partial<CareersFilters>): CareersFilters {
   return { ...NO_FILTERS, ...overrides }
@@ -41,6 +43,16 @@ describe('filterRoles', () => {
       'Compensation and Benefits Analyst - Equity Partners',
       'Employee Engagement Coordinator - Happy Workplace',
     ])
+  })
+
+  it('finds a job in several places by any one of them', () => {
+    const london = { ...roles[0]!, title: 'One', location: 'London, UK' }
+    const both = { ...roles[0]!, title: 'Two', location: 'London, UK; Berlin, Germany' }
+    expect(locationOptions([london, both])).toEqual(['Berlin, Germany', 'London, UK'])
+    const at = (place: string) =>
+      titles(filterRoles([london, both], withFilters({ locations: [place] })))
+    expect(at('London, UK')).toEqual(['One', 'Two'])
+    expect(at('Berlin, Germany')).toEqual(['Two'])
   })
 
   it('drops roles with no location when a location is chosen', () => {
@@ -112,6 +124,17 @@ describe('filter options', () => {
     expect(options).toEqual([...options].sort((a, b) => a.localeCompare(b)))
     expect(new Set(options).size).toBe(options.length)
     expect(options).not.toContain(undefined)
+  })
+
+  it('offers Internship only when a role is one', () => {
+    const drawn = ['Full time', 'Part time', 'Contract']
+    expect(employmentOptions(roles)).toEqual(drawn)
+    const intern = { ...roles[0]!, employmentType: 'Internship' as const }
+    expect(employmentOptions([intern])).toEqual([...drawn, 'Internship'])
+  })
+
+  it('leaves out roles with no team', () => {
+    expect(teamOptions([{ ...roles[0]!, team: '' }, roles[1]!])).toEqual([roles[1]!.team])
   })
 
   it('lists each team once', () => {

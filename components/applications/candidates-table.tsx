@@ -3,12 +3,17 @@
 import { useEffect, useRef, type ReactElement, type ReactNode } from 'react'
 
 import { CandidateLinks } from '@/components/applications/candidate-links'
-import { CandidateRowMenu, type RowMenuHandle } from '@/components/applications/candidate-row-menu'
+import {
+  CandidateRowMenu,
+  type RowMenuGroup,
+  type RowMenuHandle,
+} from '@/components/applications/candidate-row-menu'
 import { StageChip } from '@/components/applications/stage-chip'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 import {
   Checkbox,
   TABLE_PINNED_CELL,
+  TABLE_PINNED_EDGE,
   TableLeadCell,
   TableRow,
   TableTitle,
@@ -42,8 +47,7 @@ const COLUMNS = [
 ] as const
 
 /** Every column with its gaps and the row's sides: less than this and the table scrolls sideways. */
-const MIN_WIDTH =
-  '[--linked-scroll-width:1055px] max-sm:[--linked-scroll-width:974px] min-w-(--linked-scroll-width)'
+const MIN_WIDTH = 'min-w-[1055px] max-sm:min-w-[974px]'
 
 interface CandidatesTableProps {
   rows: Applicant[]
@@ -64,6 +68,10 @@ interface CandidatesTableProps {
   onDownloadCv: (row: Applicant) => void
   /** Whether the signed-in person may move or disqualify this job's applications. */
   canDecide: boolean
+  /** Only an admin may move someone back from Hired. */
+  isAdmin?: boolean
+  /** With several ticked: what a ticked row's menu does to all of them. */
+  menuGroup?: RowMenuGroup
   /**
    * While rows are ticked: the selection bar, drawn over the header row in
    * place of its titles (they stay for screen readers), so the rows never move.
@@ -106,6 +114,8 @@ function CandidatesTable({
   onToggleFollow,
   onDownloadCv,
   canDecide,
+  isAdmin = false,
+  menuGroup,
   selection,
   onCheckAll,
   stickyTop = 0,
@@ -183,14 +193,11 @@ function CandidatesTable({
               when some are, ticked when all are. */}
             <span
               role="columnheader"
-              className={`${COLUMNS[0].className} ${TABLE_PINNED_CELL} linked-scroll-pinned flex h-full shrink-0 items-center gap-[4px] pr-[2px] pb-px ${cellText} ${
-                // The selection bar runs across the column's edge, so no line there.
-                selection ? 'after:shadow-none!' : ''
-              }`}
+              className={`${COLUMNS[0].className} ${TABLE_PINNED_CELL} linked-scroll-pinned flex h-full shrink-0 items-center gap-[4px] pr-[2px] pb-px after:shadow-none! ${cellText}`}
             >
               {onCheckAll && rows.length > 0 ? (
                 <span
-                  className={`inline-flex shrink-0 transition-opacity duration-[50ms] ease-figma-out group-hover/table-head:duration-[20ms] group-hover/table-head:ease-figma-in ${anyChecked ? 'opacity-100' : 'opacity-0 group-hover/table-head:opacity-100 focus-within:opacity-100'}`}
+                  className={`inline-flex shrink-0 transition-opacity duration-[50ms] ease-figma-out group-hover/table-head:duration-[20ms] group-hover/table-head:ease-figma-in ${anyChecked ? 'opacity-100' : 'opacity-0 group-hover/table-head:opacity-100 has-focus-visible:opacity-100'}`}
                 >
                   <Checkbox
                     size={11}
@@ -204,6 +211,10 @@ function CandidatesTable({
                 <span aria-hidden className="size-[17px] shrink-0" />
               )}
               <span className={titles}>{COLUMNS[0].label}</span>
+              {/* The selection bar runs across the column's edge, so no line there. */}
+              {selection ? null : (
+                <span aria-hidden="true" className={`${TABLE_PINNED_EDGE} bottom-px`} />
+              )}
             </span>
             {COLUMNS.slice(1).map((column) => (
               <span
@@ -343,6 +354,8 @@ function CandidatesTable({
                       onToggleFollow={() => onToggleFollow(row)}
                       onDownloadCv={() => onDownloadCv(row)}
                       canDecide={canDecide}
+                      isAdmin={isAdmin}
+                      group={isChecked ? menuGroup : undefined}
                     />
                   </div>
                 </TableRow>

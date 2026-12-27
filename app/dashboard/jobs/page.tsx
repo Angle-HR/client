@@ -4,7 +4,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { DashboardErrorState } from '@/components/dashboard/dashboard-states'
-import { DashboardIcon } from '@/components/dashboard/nav-config'
+import { DashboardIcon, SHOW_UNBUILT_NAV } from '@/components/dashboard/nav-config'
 import { NoMatches } from '@/components/dashboard/no-matches'
 import { InviteModal } from '@/components/jobs/create/permission-modals'
 import { ChooseTemplateModal, StartJobModal } from '@/components/jobs/create/start-modals'
@@ -308,16 +308,18 @@ function JobsPage() {
               >
                 Create a new job
               </Button>
-              {/* Drawn in the design with no flow behind it on these pages:
-                  the button is here and leads nowhere until that is designed. */}
-              <Button
-                variant="tertiary"
-                accent="blue"
-                size="sm"
-                iconSuffix={<DashboardIcon name="sparkles-solid" size={14} />}
-              >
-                Create with AI
-              </Button>
+              {/* Drawn in the design with no flow behind it yet, so only
+                  staging shows it, as with the sidebar's unbuilt pages. */}
+              {SHOW_UNBUILT_NAV ? (
+                <Button
+                  variant="tertiary"
+                  accent="blue"
+                  size="sm"
+                  iconSuffix={<DashboardIcon name="sparkles-solid" size={14} />}
+                >
+                  Create with AI
+                </Button>
+              ) : null}
             </div>
           </div>
         </div>

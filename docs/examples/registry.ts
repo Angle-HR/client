@@ -84,6 +84,7 @@ import MenusCompose from './menus/compose'
 import MenusEvent from './menus/event'
 import MenusMoveTo from './menus/move-to'
 import MenusOverview from './menus/overview'
+import MenusTags from './menus/tags'
 import ModalDestructive from './modal/destructive'
 import ModalOverview from './modal/overview'
 import ModalPicker from './modal/picker'
@@ -319,6 +320,7 @@ const EXAMPLES: Record<string, ComponentType> = {
   'menus/event': MenusEvent,
   'menus/move-to': MenusMoveTo,
   'menus/overview': MenusOverview,
+  'menus/tags': MenusTags,
   'no-matches/overview': NoMatchesOverview,
   'no-matches/unknown': NoMatchesUnknown,
   'selection-bar/candidates': SelectionBarCandidates,

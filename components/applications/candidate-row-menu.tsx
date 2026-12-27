@@ -33,9 +33,20 @@ import { moveOptionsFor } from '@/lib/applications/stages'
 import type { AnchorRect } from '@/components/jobs/floating'
 import type { Applicant } from '@/lib/applications/api'
 import type { PipelineStage } from '@/lib/applications/pipeline'
+import type { MoveOption } from '@/lib/applications/stages'
 
 /** The jobs menu's rows and fly-out, so the two menus match (the user's call, 21 Dec). */
 const STAGE_ROWS = { width: STATUS_LIST_WIDTH, className: MENU_B_ROW }
+
+/** Everyone ticked, for the menu of a ticked row: what it does, it does to all of them. */
+interface RowMenuGroup {
+  count: number
+  options: MoveOption[]
+  allFollowed: boolean
+  onPick: (stage: PipelineStage) => void
+  onEmail: () => void
+  onFollow: (next: boolean) => void
+}
 
 interface CandidateRowMenuProps {
   row: Applicant
@@ -52,6 +63,10 @@ interface CandidateRowMenuProps {
   onDownloadCv: () => void
   /** Whether the signed-in person may move or disqualify this job's applications. */
   canDecide: boolean
+  /** Only an admin may move someone back from Hired. */
+  isAdmin?: boolean
+  /** Set while this row and others are ticked. */
+  group?: RowMenuGroup
   /** For the row: `openAt` opens the menu at the pointer on a right-click. */
   ref?: Ref<RowMenuHandle>
 }
@@ -91,6 +106,10 @@ interface StagesList {
  * need a decider on the job (Admin or Hiring manager); View profile, Add note,
  * Follow and Download CV are for everyone; Delete candidate is Admin only.
  *
+ * On a ticked row, with others ticked too, it acts on all of them (the user's
+ * call, 27 Dec) and drops the rows for one person only, as the Templates menu
+ * does.
+ *
  * It opens in `Floating`, portalled to the body so the table's scroll box
  * does not clip it, and it has the jobs menu's keys (FloatingInput): ↑ ↓ Home
  * End move the highlight, Enter or Space picks, → opens the stages and ←
@@ -109,6 +128,8 @@ function CandidateRowMenu({
   onToggleFollow,
   onDownloadCv,
   canDecide,
+  isAdmin = false,
+  group,
   ref,
 }: CandidateRowMenuProps): ReactElement {
   const [place, setPlace] = useState<MenuPlace | null>(null)
@@ -195,7 +216,7 @@ function CandidateRowMenu({
     // first row, as a menu opened from the keyboard should.
     setActions((current) => ({
       key: current.key + 1,
-      highlight: event.detail === 0 ? rowId('view') : undefined,
+      highlight: event.detail === 0 ? rowId(group ? 'email' : 'view') : undefined,
     }))
     setPlace({ from: 'button', anchor: toAnchor(event.currentTarget.getBoundingClientRect()) })
   }
@@ -203,7 +224,11 @@ function CandidateRowMenu({
   // The list does not say who opened a flagged application, so Disqualify is offered; the
   // server refuses it for anyone but the last opener, and that refusal shows as an error.
   // Move to and Disqualify need a decider on the job; the design draws them disabled otherwise (01).
-  const options = moveOptionsFor(stages, { status: row.status, stageId: row.stageId }, canDecide)
+  const options =
+    group?.options ??
+    moveOptionsFor(stages, { status: row.status, stageId: row.stageId }, canDecide, isAdmin)
+  const pick = group?.onPick ?? onPick
+  const followed = group ? group.allFollowed : row.followed
   const disqualify = options.find((option) => option.stage.kind === 'disqualified')
 
   /**
@@ -320,30 +345,37 @@ function CandidateRowMenu({
               key={actions.key}
               data-actions=""
               width={MENU_B_WIDTH}
-              listProps={{ 'aria-label': `Actions for ${name}` }}
+              listProps={{
+                'aria-label': `Actions for ${group ? `${group.count} candidates` : name}`,
+              }}
               initialActiveId={actions.highlight}
               onKeyDown={onActionKeys}
               onPointerMove={followPointer}
             >
-              <FloatingInputSection border>
+              <FloatingInputSection border={!group}>
+                {group ? null : (
+                  <MenuRow
+                    id={rowId('view')}
+                    icon="eye-solid"
+                    label="View profile"
+                    onClick={() => choose(onView)}
+                  />
+                )}
                 <MenuRow
-                  id={rowId('view')}
-                  icon="eye-solid"
-                  label="View profile"
-                  onClick={() => choose(onView)}
-                />
-                <MenuRow
+                  id={rowId('email')}
                   icon="envelope-solid"
                   label="Send email"
                   disabled={!canDecide}
-                  onClick={() => choose(onCompose)}
+                  onClick={() => choose(group?.onEmail ?? onCompose)}
                 />
-                <MenuRow
-                  icon="calendar-solid"
-                  label="Schedule interview"
-                  disabled={!canDecide}
-                  onClick={() => choose(onSchedule)}
-                />
+                {group ? null : (
+                  <MenuRow
+                    icon="calendar-solid"
+                    label="Schedule interview"
+                    disabled={!canDecide}
+                    onClick={() => choose(onSchedule)}
+                  />
+                )}
                 {/* Figma's List Item "with Icon": 5px in on the right, then a
                     light 14px chevron. */}
                 <ListItemWithIcon
@@ -362,31 +394,37 @@ function CandidateRowMenu({
                   icon="minus-circle-solid"
                   label="Disqualify"
                   disabled={!disqualify?.enabled}
-                  onClick={() => disqualify && choose(() => onPick(disqualify.stage))}
+                  onClick={() => disqualify && choose(() => pick(disqualify.stage))}
                 />
+                {group ? null : (
+                  <MenuRow
+                    icon="pencil-square-solid"
+                    label="Add note"
+                    onClick={() => choose(onAddNote)}
+                  />
+                )}
                 <MenuRow
-                  icon="pencil-square-solid"
-                  label="Add note"
-                  onClick={() => choose(onAddNote)}
-                />
-                <MenuRow
-                  icon={row.followed ? 'user-minus-solid' : 'user-plus-solid'}
+                  icon={followed ? 'user-minus-solid' : 'user-plus-solid'}
                   // Figma draws Follow; a followed candidate's row offers the way back.
-                  label={row.followed ? 'Unfollow' : 'Follow'}
-                  onClick={() => choose(onToggleFollow)}
+                  label={followed ? 'Unfollow' : 'Follow'}
+                  onClick={() => choose(group ? () => group.onFollow(!followed) : onToggleFollow)}
                 />
-                <MenuRow
-                  icon="arrow-down-tray-solid"
-                  label="Download CV"
-                  disabled={!row.hasFiles}
-                  onClick={() => choose(onDownloadCv)}
-                />
+                {group ? null : (
+                  <MenuRow
+                    icon="arrow-down-tray-solid"
+                    label="Download CV"
+                    disabled={!row.hasFiles}
+                    onClick={() => choose(onDownloadCv)}
+                  />
+                )}
               </FloatingInputSection>
-              <FloatingInputSection>
-                {/* Admin only in Figma's table. There is no endpoint to
-                    delete an application yet, so it stays disabled. */}
-                <MenuRow icon="trash-solid" label="Delete candidate" danger disabled />
-              </FloatingInputSection>
+              {group ? null : (
+                <FloatingInputSection>
+                  {/* Admin only in Figma's table. There is no endpoint to
+                      delete an application yet, so it stays disabled. */}
+                  <MenuRow icon="trash-solid" label="Delete candidate" danger disabled />
+                </FloatingInputSection>
+              )}
             </FloatingInput>
 
             {stagesList ? (
@@ -402,7 +440,7 @@ function CandidateRowMenu({
                   options={options}
                   rowId={stageRowId}
                   initialActiveId={stagesList.highlight}
-                  onPick={(stage) => choose(() => onPick(stage))}
+                  onPick={(stage) => choose(() => pick(stage))}
                   onAddStage={onAddStage ? () => choose(onAddStage) : undefined}
                   withAddStage
                   menuRows={STAGE_ROWS}
@@ -447,4 +485,4 @@ function MenuRow({
 }
 
 export { CandidateRowMenu }
-export type { CandidateRowMenuProps, RowMenuHandle }
+export type { CandidateRowMenuProps, RowMenuGroup, RowMenuHandle }

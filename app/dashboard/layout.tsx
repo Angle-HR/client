@@ -142,12 +142,20 @@ function DashboardLayout({ children }: { children: ReactNode }) {
           </div>
         ))}
       {/* The frame insets the content card 5px from the shell on three sides
-          and gives it its own surface, hairline and 10px radius. The hairline
-          is an inset outline so it takes no layout space, like a Figma stroke;
-          a real border would push every child half a pixel off the design. */}
+          and gives it its own surface, hairline and 10px radius (Figma's Slot
+          in 10670:729360). The hairline is an inset outline so it takes no
+          layout space, like a Figma stroke; a real border would push every
+          child half a pixel off the design. It's drawn over the card, not on
+          it: the pinned toolbars and table headers would cover it, and it
+          would stop part way down. z-20 is over those, under the panels. The
+          card's clear side and foot borders keep its content inside the line
+          (Figma's starts 0.5px in at the sides): both are see-through, so a
+          line running across it would show a brighter spot where they cross. */}
       <main className="flex min-w-0 flex-1 flex-col py-[5px] pr-[5px]">
-        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto rounded-lg-10 bg-bg-secondary outline-[0.5px] -outline-offset-[0.5px] outline-border-transparent-medium">
-          {leaving ? null : children}
+        <div className="relative flex min-h-0 flex-1 flex-col after:pointer-events-none after:absolute after:inset-0 after:z-20 after:rounded-lg-10 after:outline-[0.5px] after:-outline-offset-[0.5px] after:outline-border-transparent-medium after:content-['']">
+          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto rounded-lg-10 border-x-[0.5px] border-b-[0.5px] border-transparent bg-bg-secondary">
+            {leaving ? null : children}
+          </div>
         </div>
       </main>
       {/* Not in Figma. Neither has a timer: they have to be seen. */}

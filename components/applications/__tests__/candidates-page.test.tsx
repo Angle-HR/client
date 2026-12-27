@@ -479,9 +479,9 @@ describe('changes show before the server answers', () => {
     hold = /\/(tags|follow)$/
     fail = /\/tags$/
     fireEvent.click(await screen.findByRole('button', { name: 'Add tag' }))
-    const strong = await screen.findByRole('checkbox', { name: 'Strong' })
+    const strong = await screen.findByRole('option', { name: 'Strong' })
     fireEvent.click(strong)
-    await waitFor(() => expect(strong).toBeChecked())
+    await waitFor(() => expect(strong).toHaveAttribute('aria-selected', 'true'))
     const [star] = screen.getAllByRole('button', { name: 'Follow' })
     fireEvent.click(star!)
     await waitFor(() => expect(waiting).toHaveLength(2))
@@ -489,7 +489,7 @@ describe('changes show before the server answers', () => {
 
     await release(/\/tags$/)
     expect(await screen.findByText(/Server error|did not go through/)).toBeInTheDocument()
-    expect(screen.getByRole('checkbox', { name: 'Strong' })).not.toBeChecked()
+    expect(screen.getByRole('option', { name: 'Strong' })).toHaveAttribute('aria-selected', 'false')
     expect(screen.getAllByRole('button', { name: 'Unfollow' })).toHaveLength(1)
     // The list keeps the star too: it doesn't reload while the Follow is on its way.
     expect(screen.getByRole('img', { name: 'Following' })).toBeInTheDocument()
@@ -512,7 +512,7 @@ describe('changes show before the server answers', () => {
     await release()
   })
 
-  it('a move offers Undo when the stage it left can be gone back to, and Undo moves them back', async () => {
+  it('a move offers Undo, which moves them back to the stage they left', async () => {
     const stages = ROUTES[`/jobs/${JOB}/stages`] as unknown[]
     stages.push({ id: 's3', key: 'interview', name: 'Interview', kind: 'interview' })
     ROWS[1]!.stage_id = 's2'
@@ -522,6 +522,7 @@ describe('changes show before the server answers', () => {
       await waitFor(() => expect(panel).toHaveTextContent('in Shortlisted Stage'))
       fireEvent.click(screen.getByRole('button', { name: 'Move to' }))
       fireEvent.click(await screen.findByRole('option', { name: /Interview/ }))
+      fireEvent.click(await screen.findByRole('button', { name: 'Move without sending' }))
       expect(await screen.findByText('Ben moved to Interview')).toBeInTheDocument()
       fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
       expect(await screen.findByText('Ben moved back to Shortlisted')).toBeInTheDocument()
@@ -536,16 +537,6 @@ describe('changes show before the server answers', () => {
       stages.pop()
       ROWS[1]!.stage_id = 's1'
     }
-  })
-
-  it('a move out of Applied has no Undo: Move to cannot go back there', async () => {
-    renderPage()
-    const panel = await openCandidate('Anna Bell')
-    await waitFor(() => expect(panel).toHaveTextContent('in Applied Stage'))
-    fireEvent.click(screen.getByRole('button', { name: 'Move to' }))
-    fireEvent.click(await screen.findByRole('option', { name: /Shortlisted/ }))
-    expect(await screen.findByText('Anna moved to Shortlisted')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
   })
 
   it('says “Following Anna” once the server takes the Follow', async () => {
@@ -576,30 +567,30 @@ describe('changes show before the server answers', () => {
     renderPage()
     await openCandidate('Anna Bell')
     fireEvent.click(await screen.findByRole('button', { name: 'Add tag' }))
-    const strong = await screen.findByRole('checkbox', { name: 'Strong' })
+    const strong = await screen.findByRole('option', { name: 'Strong' })
     hold = /\/tags$/
 
     fireEvent.click(strong)
-    await waitFor(() => expect(strong).toBeChecked())
-    expect(strong).toBeEnabled()
+    await waitFor(() => expect(strong).toHaveAttribute('aria-selected', 'true'))
+    expect(strong).not.toHaveAttribute('aria-disabled', 'true')
     expect(waiting).toHaveLength(1)
     await release()
     await waitFor(() => expect(calls.some((call) => call.method === 'put')).toBe(true))
-    expect(strong).toBeChecked()
+    expect(strong).toHaveAttribute('aria-selected', 'true')
   })
 
   it('once the server answers, the tags it kept are the ones shown', async () => {
     renderPage()
     await openCandidate('Anna Bell')
     fireEvent.click(await screen.findByRole('button', { name: 'Add tag' }))
-    const strong = await screen.findByRole('checkbox', { name: 'Strong' })
+    const strong = await screen.findByRole('option', { name: 'Strong' })
     // Say the tag was deleted meanwhile, so the server keeps none.
     keptTags = []
     hold = /\/tags$/
     fireEvent.click(strong)
-    await waitFor(() => expect(strong).toBeChecked())
+    await waitFor(() => expect(strong).toHaveAttribute('aria-selected', 'true'))
     await release()
-    await waitFor(() => expect(strong).not.toBeChecked())
+    await waitFor(() => expect(strong).toHaveAttribute('aria-selected', 'false'))
   })
 
   it('a stage move shows at once, in the panel and in the tab counts', async () => {

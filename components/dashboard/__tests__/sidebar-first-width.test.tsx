@@ -42,7 +42,7 @@ const page = () => (
     </DashboardLayout>
   </QueryClientProvider>
 )
-const width = (nav: Element) => /w-\[(49|220)px\]/.exec(nav.className)?.[1]
+const width = (nav: Element) => /w-\[(?:var\(--sidebar-open,)?(49|220)px/.exec(nav.className)?.[1]
 
 it('the server sends the rail for phones and the open sidebar for wider screens', () => {
   const html = document.createElement('div')

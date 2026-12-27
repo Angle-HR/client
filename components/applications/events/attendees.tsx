@@ -133,7 +133,7 @@ function Row({
       />
       {onRemove ? (
         // Not in Figma, where the list's tick is the only way to take someone off.
-        <span className="inline-flex transition-opacity duration-100 ease-figma-out group-focus-within/attendee:opacity-100 pointer-fine:opacity-0 pointer-fine:group-hover/attendee:opacity-100">
+        <span className="inline-flex transition-opacity duration-100 ease-figma-out group-has-focus-visible/attendee:opacity-100 pointer-fine:opacity-0 pointer-fine:group-hover/attendee:opacity-100">
           <IconButton
             variant="light-w-hover"
             size="sm"

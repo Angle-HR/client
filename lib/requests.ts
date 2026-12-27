@@ -17,7 +17,7 @@ import { toPublicOffer } from './applications/offers'
 import { toActivity, toNote, toReason, toStage, toTag } from './applications/pipeline'
 import { toParsedResume } from './applications/resume'
 import { toSignature } from './applications/signatures'
-import { toApplicationBody, toCareersJobPage, toUploadBody } from './careers/api'
+import { toApplicationBody, toCareersJobPage, toCareersPage, toUploadBody } from './careers/api'
 import { newRequest, repeatOf } from './careers/attempt'
 import { ENDPOINTS } from './endpoints'
 import { countsByStatus, jobListParams, toJob, toManager, toTemplate } from './jobs/api'
@@ -79,7 +79,13 @@ import type {
 } from './applications/pipeline'
 import type { ApiParsedResume, ParsedResume } from './applications/resume'
 import type { ApiSignature, Signature, SignatureBody } from './applications/signatures'
-import type { ApiApplicationReceipt, ApiPublicJobData, ApiUploadTarget } from './careers/api-types'
+import type {
+  ApiApplicationReceipt,
+  ApiPublicCompanyData,
+  ApiPublicCompanyJob,
+  ApiPublicJobData,
+  ApiUploadTarget,
+} from './careers/api-types'
 import type { ApplicationAnswers } from './careers/application'
 import type { ApplicationAttempt } from './careers/attempt'
 import type { CareersJob, CareersJobPage, CareersPage } from './careers/types'
@@ -178,6 +184,8 @@ export type JobMemberRole = 'hiring_manager' | 'recruiter' | 'interviewer' | 'vi
 // The most the list endpoint returns at once, and a stop so a bad cursor
 // cannot loop for ever.
 const JOBS_PAGE_SIZE = 100
+/** The same for a public careers page. */
+const CAREERS_PAGE_SIZE = 50
 const MAX_JOB_PAGES = 50
 
 async function allJobRows(query: JobListQuery): Promise<ApiJobListItem[]> {
@@ -359,12 +367,27 @@ const requests = {
     return data.data
   },
 
-  // No public careers endpoint yet: fixtures until the API serves this. They
-  // load with the first careers page, not with every page that calls the API.
-  /** The company and its open roles, or null when no company has that slug. */
+  /** The company and all its open roles, or null when no company has that slug. */
   getCareersPage: async (companySlug: string): Promise<CareersPage | null> => {
-    const { CAREERS_FIXTURES } = await import('./careers/fixtures')
-    return CAREERS_FIXTURES[companySlug] ?? null
+    const jobs: ApiPublicCompanyJob[] = []
+    let company: ApiPublicCompanyData = {}
+    let cursor: string | undefined
+    try {
+      for (let page = 0; page < MAX_JOB_PAGES; page += 1) {
+        const { data } = await apiClient.get<ApiResponse<ApiPublicCompanyData>>(
+          ENDPOINTS.public.company(companySlug),
+          { params: { limit: CAREERS_PAGE_SIZE, cursor } },
+        )
+        company = data.data
+        jobs.push(...(company.jobs ?? []))
+        cursor = company.next_cursor
+        if (!cursor) break
+      }
+    } catch (error) {
+      if (isGone(error)) return null
+      throw error
+    }
+    return toCareersPage(company, jobs)
   },
 
   /**

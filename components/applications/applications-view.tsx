@@ -24,6 +24,7 @@ import {
   type CandidatesView,
 } from '@/components/applications/candidates-toolbar'
 import { DisqualifyDialog } from '@/components/applications/disqualify-dialog'
+import { InterviewInviteDialog, MoveBackDialog } from '@/components/applications/move-dialogs'
 import { DiscardNoteDialog } from '@/components/applications/notes/note-dialogs'
 import { OfferPromptDialog } from '@/components/applications/offer-dialog'
 import { PANEL_LEAVE_MS, PanelFrame } from '@/components/applications/panel-frame'
@@ -39,11 +40,21 @@ import {
   filtersOnPage,
   passesOnPage,
 } from '@/lib/applications/filters'
+import {
+  isBefore,
+  moveBackQuestions,
+  movesBack,
+  skipInvite,
+  skipsInvite,
+  withdrawalNote,
+  type MoveBackQuestions,
+} from '@/lib/applications/move-checks'
 import { NO_DRAFTS, hasUnsaved, type NoteDrafts } from '@/lib/applications/note-text'
 import { keepPanelView, readPanelView } from '@/lib/applications/panel-view'
 import { DEFAULT_SORT, sortApplicants, sortsOnPage } from '@/lib/applications/sort'
 import {
   ALL_TAB,
+  findStage,
   firstName,
   stageForTab,
   stageOfKind,
@@ -81,7 +92,9 @@ import type { SelectGroup } from '@/components/applications/bulk-bar'
 import type { RestoredDraft } from '@/components/applications/candidate-communications'
 import type { PanelTab } from '@/components/applications/candidate-panel'
 import type { DisqualifyDecision } from '@/components/applications/disqualify-dialog'
+import type { MoveBackDecision } from '@/components/applications/move-dialogs'
 import type { Applicant } from '@/lib/applications/api'
+import type { MessageBody } from '@/lib/applications/communications'
 import type { CandidateFilters } from '@/lib/applications/filters'
 import type { PipelineStage } from '@/lib/applications/pipeline'
 import type { CandidateSort } from '@/lib/applications/sort'
@@ -159,6 +172,17 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
     target: CandidateTarget
     stage: PipelineStage
   } | null>(null)
+  // Moving on to Interview asks about an invite; moving back, about what was already sent.
+  const [asking, setAsking] = useState<
+    | { kind: 'invite'; target: CandidateTarget; stage: PipelineStage }
+    | {
+        kind: 'back'
+        target: CandidateTarget
+        stage: PipelineStage
+        questions: MoveBackQuestions
+      }
+    | null
+  >(null)
   const [toast, setToast] = useState<JobToastState | null>(null)
 
   const job = useJob(jobId)
@@ -337,61 +361,176 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
     setToast({ id: Date.now(), kind: 'done', message })
   }
 
-  /** A Move to pick: Disqualified opens the dialog; any other stage moves at once. */
+  /**
+   * A stage picked for one candidate, from any menu or by dropping their card.
+   * It moves at once unless there is something to ask first (Figma
+   * 11747:1028505): a reason, an offer, an invite, or what a move back leaves
+   * behind.
+   */
   function pickStage(target: CandidateTarget, stage: PipelineStage): void {
     if (!canDecide) return
+    // The menus have it disabled; a dropped card gets here.
+    if (target.status === 'hired' && !isAdmin) {
+      setToast({
+        id: Date.now(),
+        kind: 'info',
+        message: 'Only an admin can move someone back from Hired',
+      })
+      return
+    }
     if (stage.kind === 'disqualified') {
       setDisqualifyTarget(target)
+      return
+    }
+    if (target.status === 'rejected') {
+      setAsking({ kind: 'back', target, stage, questions: { interviews: [] } })
+      return
+    }
+    if (movesBack(stages, target.stageId, stage)) {
+      void askBeforeMovingBack(target, stage)
       return
     }
     if (stage.kind === 'offer') {
       setOfferTarget({ target, stage })
       return
     }
-    moveTo(target, stage)
+    if (stage.kind === 'interview' && !skipsInvite(me.data?.user_id, jobId)) {
+      setAsking({ kind: 'invite', target, stage })
+      return
+    }
+    void moveTo(target, stage)
+  }
+
+  /** Reads their offers and interviews as they are now, and asks about any the move leaves behind. */
+  async function askBeforeMovingBack(target: CandidateTarget, stage: PipelineStage): Promise<void> {
+    const { id: appId, status } = target
+    try {
+      const [offers, interviews] = await Promise.all([
+        isBefore(stages, stage, 'offer')
+          ? queryClient.fetchQuery({
+              queryKey: queryKeys.offers(jobId, appId),
+              queryFn: () => requests.getApplicationOffers(jobId, appId),
+            })
+          : [],
+        isBefore(stages, stage, 'interview')
+          ? queryClient.fetchQuery({
+              queryKey: queryKeys.interviews(jobId, appId),
+              queryFn: () => requests.getApplicationInterviews(jobId, appId),
+            })
+          : [],
+      ])
+      const questions = moveBackQuestions({
+        stages,
+        to: stage,
+        status,
+        offers,
+        interviews,
+        now: Date.now(),
+      })
+      if (questions.offer || questions.interviews.length > 0)
+        setAsking({ kind: 'back', target, stage, questions })
+      else await moveTo(target, stage)
+    } catch (cause) {
+      // Not moved: they may have an offer out that nobody was asked about.
+      reportError(cause)
+    }
   }
 
   /**
-   * Moves at once. `thenOffer` then opens the offer form on the candidate.
+   * Moves one candidate, after whatever the dialogs decided. `then` opens the
+   * offer or the interview form on them.
    * The toast says it in words, "Sofia moved to Interview", with Undo;
-   * Undo then says "Sofia moved back to Shortlisted". Not in Figma, whose
-   * toast is "Sofia → {Stage}" (11311:249927): the user's call (22 Dec).
-   * Undo is offered when the stage they came from is one Move to can reach
-   * (not Applied, where everyone starts).
+   * Undo then says "Sofia moved back to Shortlisted". Every move has it (the
+   * user's call, 26 Dec), and so do Figma's toasts (11747:1028632).
    */
-  function moveTo(target: CandidateTarget, stage: PipelineStage, thenOffer = false): void {
+  async function moveTo(
+    target: CandidateTarget,
+    stage: PipelineStage,
+    { then, decision }: { then?: 'offer' | 'schedule'; decision?: MoveBackDecision } = {},
+  ): Promise<void> {
     setOfferTarget(null)
-    const from = stages.find((candidate) => candidate.id === target.stageId)
-    const canGoBack = from !== undefined && from.kind !== 'applied' && from.kind !== 'disqualified'
-    move.mutate(
-      { appId: target.id, stage_id: stage.id },
-      {
-        onSuccess: () => {
-          setToast({
-            id: Date.now(),
-            kind: 'done',
-            message: `${firstName(target.name)} moved to ${stage.name}`,
-            onUndo: canGoBack
-              ? () =>
-                  move.mutate(
-                    { appId: target.id, stage_id: from.id },
-                    {
-                      onSuccess: () => done(`${firstName(target.name)} moved back to ${from.name}`),
-                      onError: reportError,
-                    },
-                  )
-              : undefined,
-          })
-          if (thenOffer) {
-            openCandidate(target.id, 'communications', 'offer')
-          }
-        },
-        onError: reportError,
-      },
-    )
+    setAsking(null)
+    const appId = target.id
+    const name = firstName(target.name)
+    // What can't be taken back, and what went wrong beside the move itself.
+    const went: string[] = []
+    const missed: string[] = []
+    const write = (email: MessageBody) =>
+      requests.sendApplicationEmail(jobId, appId, email).catch(() => {
+        missed.push('the email wasn’t sent')
+      })
+    try {
+      if (decision?.withdraw) {
+        const { offerId, reason, note, email } = decision.withdraw
+        await requests.withdrawOffer(jobId, appId, offerId)
+        went.push('The offer was withdrawn.')
+        await Promise.all([
+          write(email),
+          requests
+            .addApplicationNote(jobId, appId, {
+              body: withdrawalNote(reason, note),
+              visibility: 'everyone',
+              mentions: [],
+              attachmentIds: [],
+              full: false,
+            })
+            .catch(() => {
+              missed.push('the reason wasn’t saved')
+            }),
+        ])
+      }
+      for (const id of decision?.cancelInterviews ?? []) {
+        await requests.closeInterview(jobId, appId, id, 'cancel', { notify: true })
+        went.push('An interview was cancelled.')
+      }
+      await move.mutateAsync({ appId, stage_id: stage.id })
+      // Only once they are back: the server doesn't write to someone disqualified.
+      if (decision?.email) await write(decision.email)
+    } catch (cause) {
+      if (went.length === 0) reportError(cause)
+      else
+        setToast({
+          id: Date.now(),
+          kind: 'error',
+          message: `${name} wasn’t moved to ${stage.name}`,
+          detail: [...new Set(went), apiMessage(cause, 'Try the move again.')].join(' '),
+        })
+      return
+    } finally {
+      if (decision) void queryClient.invalidateQueries({ queryKey: queryKeys.applications(jobId) })
+    }
+    const moved = `${name} moved to ${stage.name}`
+    setToast({
+      id: Date.now(),
+      kind: missed.length > 0 ? 'error' : 'done',
+      message: missed.length > 0 ? `${moved}, but ${missed.join(' and ')}` : moved,
+      onUndo: undoOf(target, stage),
+    })
+    if (then) openCandidate(appId, 'communications', then)
   }
 
-  /** Disqualifies with the chosen reason. The server cannot undo it, so there is no Undo. */
+  /**
+   * Takes one candidate back to the stage they were in. What went out with the
+   * move (an email, a withdrawn offer) stays as it is. Someone who was
+   * disqualified goes back through the Disqualify dialog, which needs a reason.
+   */
+  function undoOf(target: CandidateTarget, stage: PipelineStage): (() => void) | undefined {
+    const from = findStage(stages, target.stageId)
+    if (!from) return undefined
+    if (from.kind === 'disqualified')
+      return () => setDisqualifyTarget({ ...target, status: 'in_review', stageId: stage.id })
+    return () => {
+      move
+        .mutateAsync({ appId: target.id, stage_id: from.id })
+        .then(() => done(`${firstName(target.name)} moved back to ${from.name}`))
+        .catch(reportError)
+    }
+  }
+
+  /**
+   * Disqualifies with the chosen reason. Undo is not in the API yet: a
+   * disqualified candidate is final there, so it answers with an error.
+   */
   function disqualifyCandidate(target: CandidateTarget, decision: DisqualifyDecision): void {
     if (!disqualifiedStage) return
     setDisqualifyTarget(null)
@@ -406,7 +545,13 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
         message: decision.messages?.get(target.id),
       },
       {
-        onSuccess: () => done(`${firstName(target.name)} disqualified`),
+        onSuccess: () =>
+          setToast({
+            id: Date.now(),
+            kind: 'done',
+            message: `${firstName(target.name)} disqualified`,
+            onUndo: undoOf(target, disqualifiedStage),
+          }),
         onError: reportError,
       },
     )
@@ -415,6 +560,8 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
   /** Moves every ticked candidate. The server answers for each, so some may be refused. */
   function moveChecked(stage: PipelineStage, decision?: DisqualifyDecision): void {
     const ids = [...checked]
+    // Where each was, for Undo.
+    const before = new Map(checkedRows().map((row) => [row.id, row.stageId]))
     setDisqualifyTarget(null)
     bulk.mutate(
       {
@@ -427,9 +574,19 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
       {
         onSuccess: (results) => {
           const refused = results.filter((item) => !item.ok).length
+          const back = results.flatMap(({ ok, applicationId: id }) => {
+            const from = before.get(id)
+            return ok && from && from !== stage.id ? [{ id, from }] : []
+          })
+          const onUndo = back.length > 0 ? () => void moveCheckedBack(back) : undefined
           clearChecked()
           if (refused === 0) {
-            done(`${ids.length} candidate${ids.length === 1 ? '' : 's'} moved to ${stage.name}`)
+            setToast({
+              id: Date.now(),
+              kind: 'done',
+              message: `${howMany(ids.length)} moved to ${stage.name}`,
+              onUndo,
+            })
             return
           }
           const moved = ids.length - refused
@@ -438,11 +595,42 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
             kind: 'error',
             message: `${refused} of ${ids.length} candidates couldn’t be moved`,
             detail: `${moved === 0 ? 'None' : `The other ${moved}`} moved to ${stage.name}. Flagged and ended applications stay where they are.`,
+            onUndo,
           })
         },
         onError: reportError,
       },
     )
+  }
+
+  /** Undo of a group move: each one back to the stage they were in, a request per stage. */
+  async function moveCheckedBack(
+    moved: ReadonlyArray<{ id: string; from: string }>,
+  ): Promise<void> {
+    const groups = new Map<string, string[]>()
+    for (const { id, from } of moved) groups.set(from, [...(groups.get(from) ?? []), id])
+    let back = 0
+    let cause: unknown
+    for (const [stageId, ids] of groups) {
+      try {
+        const results = await bulk.mutateAsync({ application_ids: ids, stage_id: stageId })
+        back += results.filter((item) => item.ok).length
+      } catch (error) {
+        cause = error
+      }
+    }
+    if (back === moved.length) {
+      done(`${howMany(back)} moved back`)
+      return
+    }
+    setToast({
+      id: Date.now(),
+      kind: 'error',
+      message: `${moved.length - back} of ${moved.length} candidates couldn’t be moved back`,
+      detail: cause
+        ? apiMessage(cause, 'Try moving them from the list.')
+        : 'Hired and disqualified candidates stay where they are.',
+    })
   }
 
   /** Left out of a group email or decision: the count in the bar follows. */
@@ -561,6 +749,7 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
     members: members.data ?? [],
     permissions: me.data?.permissions,
   })
+  const isAdmin = me.data?.permissions?.includes('job.manage_any') ?? false
   const preview = view ? previewJobFrom(view, '') : null
   const details = view
     ? [view.job_code, preview?.team, preview?.workplace, preview?.location].filter(
@@ -599,6 +788,13 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
     activeTab === ALL_TAB ? stages : stages.filter((stage) => stage.id === activeTab)
 
   const checkedShown = rows.filter((row) => checked.has(row.id))
+  // Someone ticked but hidden by a search may be anywhere, and may not be followed.
+  const allShown = checkedShown.length === checked.size
+  // As for one candidate: every stage but the one they are all in.
+  const bulkOptions = stages
+    .filter((stage) => !allShown || checkedShown.some((row) => row.stageId !== stage.id))
+    .map((stage) => ({ stage, enabled: canDecide && !bulk.isPending }))
+  const allFollowed = allShown && checkedShown.every((row) => row.followed)
   // The selection's count and actions: over the table's header row, or in
   // the grid's search row (the grid has no header row; see BulkBar).
   const bulkBar =
@@ -606,9 +802,7 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
       <BulkBar
         count={checked.size}
         group={ticked && [...checked].every((id) => ticked.ids.has(id)) ? ticked.group : undefined}
-        options={stages
-          .filter((stage) => stage.kind !== 'applied')
-          .map((stage) => ({ stage, enabled: canDecide }))}
+        options={bulkOptions}
         pending={bulk.isPending}
         disabled={!canDecide}
         onPick={pickBulkStage}
@@ -616,10 +810,7 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
         onSelect={(group) => void selectGroup(group)}
         onEmail={() => setEmailing(checkedRows())}
         onDisqualify={() => setDisqualifyTarget(checkedRows())}
-        // Someone ticked but hidden by a search may not be followed: offer Follow.
-        allFollowed={
-          checkedShown.length === checked.size && checkedShown.every((row) => row.followed)
-        }
+        allFollowed={allFollowed}
         onFollow={(next) => void followChecked(next)}
         allStarred={[...checked].every((id) => stars.ids.has(id))}
         onStar={stars.ready ? starChecked : undefined}
@@ -755,6 +946,19 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
                   onToggleFollow={(row) => toggleFollow(row.id, !row.followed)}
                   onDownloadCv={(row) => downloadCv(row.id)}
                   canDecide={canDecide}
+                  isAdmin={isAdmin}
+                  menuGroup={
+                    checked.size > 1
+                      ? {
+                          count: checked.size,
+                          options: bulkOptions,
+                          allFollowed,
+                          onPick: pickBulkStage,
+                          onEmail: () => setEmailing(checkedRows()),
+                          onFollow: (next) => void followChecked(next),
+                        }
+                      : undefined
+                  }
                   selection={layout === 'list' ? bulkBar : undefined}
                   onCheckAll={(all) => {
                     if (!all) return clearChecked()
@@ -820,7 +1024,8 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
             sendEmails={sendEmails}
             pending={saving}
             canDecide={canDecide}
-            canCreateTags={me.data?.permissions?.includes('job.manage_any') ?? false}
+            isAdmin={isAdmin}
+            canCreateTags={isAdmin}
             onPick={pickStage}
             onDisqualify={disqualifyCandidate}
             onToggleFollow={toggleFollow}
@@ -939,8 +1144,32 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
           name={firstName(offerTarget.target.name)}
           pending={move.isPending}
           onClose={() => setOfferTarget(null)}
-          onMoveOnly={() => moveTo(offerTarget.target, offerTarget.stage)}
-          onSend={() => moveTo(offerTarget.target, offerTarget.stage, true)}
+          onMoveOnly={() => void moveTo(offerTarget.target, offerTarget.stage)}
+          onSend={() => void moveTo(offerTarget.target, offerTarget.stage, { then: 'offer' })}
+        />
+      ) : null}
+      {asking?.kind === 'invite' ? (
+        <InterviewInviteDialog
+          name={firstName(asking.target.name)}
+          stage={asking.stage}
+          onClose={() => setAsking(null)}
+          onChoose={({ send, dontAsk }) => {
+            if (dontAsk) skipInvite(me.data?.user_id, jobId)
+            void moveTo(asking.target, asking.stage, { then: send ? 'schedule' : undefined })
+          }}
+        />
+      ) : null}
+      {asking?.kind === 'back' ? (
+        <MoveBackDialog
+          key={`${asking.target.id}:${asking.stage.id}`}
+          jobId={jobId}
+          candidateName={asking.target.name}
+          stage={asking.stage}
+          restore={asking.target.status === 'rejected'}
+          questions={asking.questions}
+          onConfirm={(decision) => void moveTo(asking.target, asking.stage, { decision })}
+          onToast={(next) => setToast({ ...next, id: Date.now() })}
+          onClose={() => setAsking(null)}
         />
       ) : null}
       {addingStage ? (

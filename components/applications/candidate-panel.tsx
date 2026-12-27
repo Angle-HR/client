@@ -29,6 +29,7 @@ import {
   disqualifyPlan,
   findStage,
   moveOptionsFor,
+  stageAfter,
   type CandidateTarget,
 } from '@/lib/applications/stages'
 import { formatDateTime } from '@/lib/dates'
@@ -57,10 +58,25 @@ const PANEL_TABS: ReadonlyArray<{ key: PanelTab; label: string }> = [
  */
 let walkedWith: 'Previous candidate' | 'Next candidate' | null = null
 
-/** Arrow keys belong to the field being typed in. */
+/** Inputs nothing is typed in: a ticked box or a picked option doesn't take the letters. */
+const NOT_TYPED = new Set(['checkbox', 'radio', 'button', 'submit', 'file', 'range', 'color'])
+
+/** Letters and arrows belong to the field being typed in. */
 function isTyping(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false
-  return target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)
+  if (target instanceof HTMLInputElement) return !NOT_TYPED.has(target.type)
+  return target.isContentEditable || ['TEXTAREA', 'SELECT'].includes(target.tagName)
+}
+
+/** Whether a menu or dialog other than the panel (or the shortcuts list) has the keys. */
+function keysTaken(panel: HTMLElement | null, target: EventTarget | null): boolean {
+  const others = [...document.querySelectorAll('[aria-modal="true"]')].some((el) => el !== panel)
+  if (others) return true
+  const layer =
+    target instanceof Element
+      ? target.closest('[role="dialog"], [role="listbox"], [role="menu"]')
+      : null
+  return layer !== null && layer !== panel
 }
 
 interface CandidatePanelProps {
@@ -88,6 +104,8 @@ interface CandidatePanelProps {
   pending: boolean
   /** Whether the signed-in person may move or disqualify this job's applications. */
   canDecide: boolean
+  /** Only an admin may move someone back from Hired. */
+  isAdmin?: boolean
   /** Whether the person may create company tags. */
   canCreateTags: boolean
   onPick: (target: CandidateTarget, stage: PipelineStage) => void
@@ -144,6 +162,7 @@ function CandidatePanel({
   sendEmails,
   pending,
   canDecide,
+  isAdmin = false,
   canCreateTags,
   onPick,
   onDisqualify,
@@ -200,6 +219,14 @@ function CandidatePanel({
   const [moveOpen, setMoveOpen] = useState(false)
   const [disqualifyOpen, setDisqualifyOpen] = useState(false)
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
+  // Each N asks for the note's field; it may already be on screen, so it's a count.
+  const [noteAsked, setNoteAsked] = useState(0)
+  useEffect(() => {
+    if (noteAsked === 0) return
+    panelRef.current
+      ?.querySelector<HTMLElement>('[data-note-field] textarea')
+      ?.focus({ preventScroll: false })
+  }, [noteAsked])
   const [dialog, setDialog] = useState<PanelDialog | null>(
     initialAction === 'schedule'
       ? { kind: 'schedule', task: { kind: 'form', mode: 'create' } }
@@ -340,41 +367,74 @@ function CandidatePanel({
     : null
   const followed = detail?.followed ?? row?.followed ?? false
 
-  const moveOptions = target ? moveOptionsFor(stages, target, canDecide) : []
+  const moveOptions = target ? moveOptionsFor(stages, target, canDecide, isAdmin) : []
   const canDisqualify = target ? disqualifyPlan(target.status, target.canDecide) !== null : false
   // D opens the Disqualify popover only where the button would be enabled (01, 03).
   const canOpenDisqualify = canDecide && canDisqualify
 
-  // Read at key time, so the listener is added once.
+  function writeNote(): void {
+    selectTab('notes')
+    setDrafts((all) => ({ ...all, fresh: all.fresh ?? EMPTY_NOTE }))
+  }
+
+  /** Shortlist/Advance: the stage after this one, as picking it in Move to does. */
+  function advance(): void {
+    const next = stageAfter(stages, stageId)
+    if (!target || pending || !next) return
+    if (!moveOptions.some((option) => option.enabled && option.stage.id === next.id)) return
+    // Not in Figma: the server keeps Hired for good, so one key doesn't do it.
+    if (next.kind === 'hired') {
+      toast({ kind: 'info', message: 'To hire someone, use Move to' })
+      return
+    }
+    onPick(target, next)
+  }
+
+  /**
+   * The keys of the Keyboard shortcuts dialog (Figma 11311:249740). Save notes
+   * (Ctrl/⌘ + Enter) is the note field's own, and Esc + D is Escape leaving
+   * the field (below), then D. Read at key time, so the listener is added once.
+   */
   const handleKey = useEffectEvent((event: KeyboardEvent): void => {
-    if (!active || event.defaultPrevented) return
-    const typing = isTyping(event.target)
+    if (!active || event.defaultPrevented || event.isComposing) return
     // Ctrl/⌘ + / toggles the shortcuts dialog, typing or not (03).
     if ((event.ctrlKey || event.metaKey) && event.key === '/') {
       event.preventDefault()
       setShortcutsOpen((open) => !open)
       return
     }
-    // The dialog takes the keys while it is open; the Modal handles its own Escape.
-    if (shortcutsOpen || event.ctrlKey || event.metaKey) return
+    if (event.ctrlKey || event.metaKey) return
     // A field being typed in keeps its keys, except Alt/⌥ combinations.
-    if (typing && !event.altKey) return
-
-    if (event.altKey) {
-      // ⌥ changes the character, so the physical key is read.
-      const letter = event.code.replace('Key', '').toLowerCase()
-      if (letter === 'j' && nextId) onOpen(nextId)
-      else if (letter === 'k' && previousId) onOpen(previousId)
+    if (isTyping(event.target) && !event.altKey) return
+    // With the shortcuts list open, its keys close it and work (not in Figma).
+    if (!shortcutsOpen && (moveOpen || disqualifyOpen || keysTaken(panelRef.current, event.target)))
       return
-    }
 
-    const key = event.key.toLowerCase()
-    if ((key === 'j' || event.key === 'ArrowRight') && nextId) onOpen(nextId)
-    else if ((key === 'k' || event.key === 'ArrowLeft') && previousId) onOpen(previousId)
-    else if (key === 'd' && canOpenDisqualify) {
-      setMoveOpen(false)
-      setDisqualifyOpen(true)
-    }
+    // ⌥ changes the character, so the physical key is read with it.
+    const key = event.altKey ? event.code.replace('Key', '').toLowerCase() : event.key.toLowerCase()
+    const act = ((): (() => void) | undefined => {
+      // J back and K forward (the user's call, 27 Dec; Figma has them the other way).
+      if (key === 'k' || (key === 'arrowright' && !event.altKey))
+        return nextId ? () => onOpen(nextId) : undefined
+      if (key === 'j' || (key === 'arrowleft' && !event.altKey))
+        return previousId ? () => onOpen(previousId) : undefined
+      // Held down, these would run again and again.
+      if (event.repeat) return undefined
+      if (key === 'a') return advance
+      if (event.altKey) return undefined
+      if (key === 'd' && canOpenDisqualify) return () => setDisqualifyOpen(true)
+      if (key === 'n')
+        return () => {
+          writeNote()
+          setNoteAsked((count) => count + 1)
+        }
+      return undefined
+    })()
+    if (!act) return
+    // Or the letter would be typed: into the field it was pressed in (⌥), or the note N opens.
+    event.preventDefault()
+    setShortcutsOpen(false)
+    act()
   })
   useEffect(() => {
     const listener = (event: KeyboardEvent): void => handleKey(event)
@@ -382,13 +442,21 @@ function CandidatePanel({
     return () => document.removeEventListener('keydown', listener)
   }, [])
   // Escape closes the panel once its menus and dialogs are closed (each takes
-  // its own Escape first). Not while typing in one of its fields, as with the
-  // other keys.
+  // its own Escape first). In one of its fields it only leaves the field, so
+  // Figma's Esc + D works; held down, it does no more. While an email or event
+  // is being written it stops there too: Close is the way out.
   useDismiss(active, {
     outsidePress: false,
-    onDismiss: close,
+    onDismiss: () => {
+      if (isTyping(document.activeElement)) panelRef.current?.focus({ preventScroll: true })
+      else close()
+    },
     takesEscape: (event) =>
-      !isTyping(event.target) && !event.altKey && !event.ctrlKey && !event.metaKey,
+      !event.repeat &&
+      !event.altKey &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      (isTyping(event.target) || writing === null),
   })
 
   return (
@@ -524,10 +592,7 @@ function CandidatePanel({
                 size="md"
                 aria-label="Add comment"
                 tooltip="Add comment"
-                onClick={() => {
-                  selectTab('notes')
-                  setDrafts((all) => ({ ...all, fresh: all.fresh ?? EMPTY_NOTE }))
-                }}
+                onClick={writeNote}
                 icon={<DashboardIcon name="chat-bubble-oval-left-solid" size={14} />}
               />
               <IconButton
@@ -677,7 +742,7 @@ function CandidatePanel({
                     />
                   ) : application.isPending ? (
                     // The height of Add tag.
-                    <span className="flex h-[23.5px] items-center">
+                    <span className="flex h-[22px] items-center">
                       <Skeleton className="h-[14px] w-[56px]" />
                     </span>
                   ) : null}

@@ -36,11 +36,11 @@ interface CareersJob {
   questions: readonly FormQuestion[]
   /** Input placeholders by question key. The form model has none, so the job carries them. */
   placeholders: Readonly<Record<string, string>>
-  /** Markets the job is open in; none when it is open anywhere. Absent on fixtures, and in the preview when not known. */
+  /** Markets the job is open in; none when it is open anywhere. Absent in the preview when not known. */
   markets?: readonly string[]
   /** Whether the candidate must consent, as the job's lawful basis is consent. */
   consentRequired?: boolean
-  /** open | closed | paused | archived. Absent on fixtures, which are always open. */
+  /** open | closed | paused | archived. Absent in the preview. */
   state?: 'open' | 'closed' | 'paused' | 'archived'
   /** False once the job takes no more applications. */
   accepting?: boolean
@@ -57,12 +57,13 @@ interface CareersJobPage {
 interface CareersRole {
   id: string
   title: string
-  /** Rows are grouped by team, and the Team filter picks one. */
+  /** Rows are grouped by team, and the Team filter picks one. Empty when the job has none. */
   team: string
-  /** Country the role is open in. Absent where the design's meta line has none. */
+  /** Where the role is, as the employer wrote it. Absent where the design's meta line has none. */
   location?: string
-  workplace: CareersWorkplace
-  employmentType: CareersEmploymentType
+  /** Empty when the API sends none, or one we don't know; the meta line then leaves it out. */
+  workplace: CareersWorkplace | ''
+  employmentType: CareersEmploymentType | ''
 }
 
 interface CareersPage {

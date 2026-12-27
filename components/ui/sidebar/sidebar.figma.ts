@@ -179,7 +179,8 @@ const SIDEBAR_COMPANY_SELECTOR = {
     size: 'sm',
     /** On the rail: the same size as the items (SIDEBAR_ITEM), not 24px. */
     closed: { width: 33, height: 27 },
-    variant: { open: 'light', closed: 'tertiary' },
+    /** Figma has 'light' open, which has no hover (the user's call, 27 Dec). */
+    variant: { open: 'light-w-hover', closed: 'tertiary' },
     icon: 'sidebar-left',
   },
   menu: { width: 246, top: 32, shadow: 'small', radius: 12, from: { y: -5 } },

@@ -217,6 +217,24 @@ describe('Floating Input Search: live states', () => {
     expect(input).not.toHaveAttribute('readonly')
   })
 
+  it('moves the drawn caret back when the code clears the text', async () => {
+    const { container, rerender } = render(
+      <FloatingInputSearch aria-label="Search" value="Referral" onChange={() => {}} />,
+    )
+    const field = container.querySelector('input')!
+    const caret = container.querySelector<HTMLElement>('[data-part="caret"]')!
+    const before = caret.nextElementSibling
+    const frame = () => new Promise((resolve) => requestAnimationFrame(resolve))
+    field.focus()
+    await frame()
+    await frame()
+    expect(before).toHaveTextContent('Referral')
+    rerender(<FloatingInputSearch aria-label="Search" value="" onChange={() => {}} />)
+    await frame()
+    await frame()
+    expect(before).toBeEmptyDOMElement()
+  })
+
   it('shows the drawn caret only while the field has focus and nothing is selected', async () => {
     const { row, input } = renderSearch({ defaultValue: 'Alice' })
     const caret = row.querySelector<HTMLElement>('[data-part="caret"]')
@@ -563,6 +581,22 @@ describe('Floating Input panel: keyboard (not in Figma)', () => {
     expect(active()).toEqual(['Maya'])
     fireEvent.keyDown(search, { key: 'Enter' })
     expect(onPick).toHaveBeenCalledWith('Maya')
+  })
+
+  it('a menu with one row opens with it at rest, and Enter still picks it', () => {
+    const pick = vi.fn()
+    render(
+      <FloatingInput listProps={{ 'aria-label': 'Note options' }}>
+        <FloatingInputSection>
+          <li role="option" aria-selected={false} onClick={pick}>
+            Delete
+          </li>
+        </FloatingInputSection>
+      </FloatingInput>,
+    )
+    expect(screen.getByRole('option')).not.toHaveAttribute('data-active')
+    fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Enter' })
+    expect(pick).toHaveBeenCalledOnce()
   })
 
   it('drops that highlight when more rows come back, and Enter then does nothing', () => {

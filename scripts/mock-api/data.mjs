@@ -77,6 +77,8 @@ export const people = [
 export const hiringMe = {
   user_id: ME_ID,
   company_name: 'Northwind Studio',
+  /** Its careers page is /company/northwind-studio. */
+  company_slug: 'northwind-studio',
   company_address: '1 Example Street, London, EC1A 1AA',
   // The demo user is the Founder (Tier 1). The names are the API's, as the
   // client reads them (job.edit.published shows Change closing date,

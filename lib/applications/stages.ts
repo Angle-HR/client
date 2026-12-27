@@ -94,26 +94,48 @@ interface MoveOption {
 }
 
 /**
- * The Move to options for an application: every stage but Applied, in order.
- * A stage is disabled when the person may not decide, when the application has
- * ended or waits on its review, and for the stage it is already in.
+ * Whether an application that was decided can go back into the pipeline
+ * (Figma 11747:1030301): a disqualified one can be restored, and only an admin
+ * may move someone back from Hired. One the candidate withdrew stays ended.
+ *
+ * Not in the API yet: "Hired, Disqualified and Withdrawn are final" there, so
+ * it answers these moves with an error, which is shown.
+ */
+function canReopen(status: ApplicationStatus, isAdmin: boolean): boolean {
+  return status === 'rejected' || (status === 'hired' && isAdmin)
+}
+
+/**
+ * The Move to options for an application: every stage but the one it is in, in
+ * order (Figma 11747:1028505). A stage is disabled when the person may not
+ * decide, and when the application waits on its review or can't be reopened.
  */
 function moveOptionsFor(
   stages: ReadonlyArray<PipelineStage>,
   target: Pick<CandidateTarget, 'status' | 'stageId'>,
   canDecide: boolean,
+  isAdmin = false,
 ): MoveOption[] {
   return stages
-    .filter((stage) => stage.kind !== 'applied')
+    .filter((stage) => stage.id !== target.stageId)
     .map((stage) => ({
       stage,
       enabled:
         canDecide &&
-        stage.id !== target.stageId &&
         (stage.kind === 'disqualified'
           ? disqualifyPlan(target.status, true) !== null
-          : canMove(target.status)),
+          : canMove(target.status) || canReopen(target.status, isAdmin)),
     }))
+}
+
+/** The stage after this one, for Shortlist/Advance; Disqualified is never the next step. */
+function stageAfter(
+  stages: ReadonlyArray<PipelineStage>,
+  stageId: string | undefined,
+): PipelineStage | undefined {
+  const at = stages.findIndex((stage) => stage.id === stageId)
+  if (at === -1 || stages[at]?.kind === 'disqualified') return undefined
+  return stages.slice(at + 1).find((stage) => stage.kind !== 'disqualified')
 }
 
 /**
@@ -147,12 +169,14 @@ function firstName(name: string): string {
 export {
   ALL_TAB,
   canMove,
+  canReopen,
   canReorderStage,
   disqualifyNote,
   disqualifyPlan,
   findStage,
   firstName,
   moveOptionsFor,
+  stageAfter,
   stageForTab,
   stageOfKind,
   stageTabs,

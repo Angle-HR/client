@@ -23,6 +23,7 @@ function roleMeta(role: CareersRole): string {
 /**
  * Figma: List Item/Prod (9312:558417), 65px on one line, with its Hover fill.
  * Roles grouped under their team, or the empty state when the filters hide every role.
+ * Not in Figma: roles with no team go under "Other roles", or under no heading when none has a team.
  */
 function CareersRoleList({
   slug,
@@ -42,20 +43,22 @@ function CareersRoleList({
     <div className="flex flex-col">
       {groups.map((group) => (
         <section key={group.team} className="flex flex-col gap-[10px] py-[16px] md:px-[16px]">
-          <h3 className="flex items-baseline gap-[4px] p-[16px] font-semibold">
-            <span className="text-[15.9px] leading-[24px] text-trim-cap-lines text-text-primary">
-              {group.team}
-            </span>
-            <span className="text-[14px] text-trim-cap text-text-secondary">
-              ({group.roles.length})
-            </span>
-          </h3>
+          {group.team || groups.length > 1 ? (
+            <h3 className="flex items-baseline gap-[4px] p-[16px] font-semibold">
+              <span className="min-w-0 text-[15.9px] leading-[24px] text-trim-cap-lines [overflow-wrap:anywhere] text-text-primary">
+                {group.team || 'Other roles'}
+              </span>
+              <span className="text-[14px] text-trim-cap text-text-secondary">
+                ({group.roles.length})
+              </span>
+            </h3>
+          ) : null}
           <ul className="flex flex-col gap-[10px]">
             {group.roles.map((role) => (
               <li key={role.id}>
                 <a
                   href={`/company/${slug}/jobs/${role.id}`}
-                  className="flex flex-col gap-[14px] rounded-[14px] px-[16px] pt-[15px] pb-[16px] transition-[background-color] duration-100 ease-figma-out hover:bg-bg-transparent-light focus-visible:bg-bg-transparent-light focus-visible:outline-none"
+                  className="flex flex-col gap-[14px] rounded-[14px] [overflow-wrap:anywhere] px-[16px] pt-[15px] pb-[16px] transition-[background-color] duration-100 ease-figma-out hover:bg-bg-transparent-light focus-visible:bg-bg-transparent-light focus-visible:outline-none"
                 >
                   <span className="text-[14px] leading-[21px] font-medium text-trim-cap-lines text-text-primary">
                     {role.title}

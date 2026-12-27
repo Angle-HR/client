@@ -31,11 +31,12 @@ function CompanySelectorItem({
           Not in Figma: on the rail the name and chevron fold to nothing (200ms,
           strong ease-out, with the sidebar) and fade out over 100ms, like the
           item labels, rather than vanishing; opening, they fade back in over
-          150ms, 50ms in. 120px is the longest they get (108 + 2 + 10). */}
+          150ms, 50ms in. 120px is the longest they get (108 + 2 + 10),
+          and more when the sidebar has been dragged wider. */}
       <span
         aria-hidden={hideName || undefined}
         className={`flex min-w-0 overflow-hidden transition-[max-width,margin-left] duration-200 ease-out-strong motion-reduce:transition-none ${
-          hideName ? 'ml-0 max-w-0' : 'ml-[8px] max-w-[120px]'
+          hideName ? 'ml-0 max-w-0' : 'ml-[8px] max-w-[calc(var(--sidebar-open,220px)-100px)]'
         }`}
       >
         <span
@@ -46,7 +47,7 @@ function CompanySelectorItem({
           }`}
         >
           {/* 108px is the room Figma's 204px selector leaves beside its 34px toggle. */}
-          <span className="max-w-[108px] truncate text-body-s leading-[19.5px] font-semibold text-text-primary">
+          <span className="max-w-[calc(var(--sidebar-open,220px)-112px)] truncate text-body-s leading-[19.5px] font-semibold text-text-primary">
             {name}
           </span>
           {/* Figma: the outline chevron-down in text/Secondary. */}

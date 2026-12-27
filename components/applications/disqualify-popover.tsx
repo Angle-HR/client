@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState, type ReactElement } from 'react'
+import { useEffect, useRef, useState, type ReactElement } from 'react'
 
 import { NoteField, ReasonField } from '@/components/applications/disqualify-dialog'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
@@ -36,6 +36,11 @@ function DisqualifyPopover({
 }: DisqualifyPopoverProps): ReactElement {
   const wrapper = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
+
+  // Opened with D, focus is elsewhere: from the button, Tab goes into the form.
+  useEffect(() => {
+    if (open) trigger.current?.focus({ preventScroll: true })
+  }, [open])
 
   // A press outside the popover or Escape closes it.
   useDismiss(open, {

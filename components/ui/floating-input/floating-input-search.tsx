@@ -169,9 +169,14 @@ function PinnedCaret() {
  * hidden copy of it in the same font. Shown while the field has focus and
  * nothing is selected; a selection shows Figma's Focus colour instead.
  */
-function useDrawnCaret(enabled: boolean, input: RefObject<HTMLInputElement | null>) {
+function useDrawnCaret(
+  enabled: boolean,
+  input: RefObject<HTMLInputElement | null>,
+  value: unknown,
+) {
   const caret = useRef<HTMLSpanElement>(null)
   const mirror = useRef<HTMLSpanElement>(null)
+  const placeNow = useRef<(() => void) | null>(null)
   useEffect(() => {
     const field = input.current
     const line = caret.current
@@ -206,13 +211,19 @@ function useDrawnCaret(enabled: boolean, input: RefObject<HTMLInputElement | nul
     for (const name of events) field.addEventListener(name, schedule)
     document.addEventListener('selectionchange', schedule)
     place()
+    placeNow.current = schedule
     return () => {
+      placeNow.current = null
       for (const name of events) field.removeEventListener(name, schedule)
       document.removeEventListener('selectionchange', schedule)
       if (frame) cancelAnimationFrame(frame)
       blink?.cancel()
     }
   }, [enabled, input])
+
+  // The browser says nothing when the code changes the text (a search cleared
+  // after a pick), so the caret follows the value too.
+  useEffect(() => placeNow.current?.(), [value])
   return { caretRef: caret, mirrorRef: mirror }
 }
 
@@ -276,7 +287,7 @@ const FloatingInputSearch = forwardRef<HTMLInputElement, FloatingInputSearchProp
       !pinned && state === 'rest' ? searchSpec('hover', size, hoverBorder, withButton) : null
 
     const drawCaret = !pinned && caret
-    const { caretRef, mirrorRef } = useDrawnCaret(drawCaret, inputRef)
+    const { caretRef, mirrorRef } = useDrawnCaret(drawCaret, inputRef, value)
 
     // The panel opening is the search being clicked: focus it. A popover is
     // often hidden while it's measured, so try again on the next frame.
