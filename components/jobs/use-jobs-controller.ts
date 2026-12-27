@@ -3,6 +3,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useMemo, useRef, useState } from 'react'
 
+import { copyWhenReady } from '@/lib/clipboard'
 import { statusChangeMessage } from '@/lib/jobs/actions'
 import { BULK_ACTIONS, apiMessage, transitionFor } from '@/lib/jobs/api'
 import { changeJobs, shiftJobCounts } from '@/lib/jobs/optimistic'
@@ -70,6 +71,9 @@ async function each<T>(
   })
   return { done, failed }
 }
+
+/** The statuses in which the API gives a job a public link. */
+const HAS_LINK: ReadonlySet<JobStatus> = new Set(['open', 'paused'])
 
 const plural = (count: number, one: string, many: string) => (count === 1 ? one : many)
 
@@ -469,25 +473,64 @@ function useJobsController() {
     [notify, reload, reportFailures],
   )
 
+  /**
+   * Copies the jobs' public links, one per line, as the API gives them. Only an
+   * open or paused job has one. Not in Figma: what is said when some have none.
+   */
   const copyLinks = useCallback(
     async (jobIds: string[]) => {
-      const links = jobIds.map((id) => `${window.location.origin}/jobs/${id}`)
-      try {
-        await navigator.clipboard.writeText(links.join('\n'))
+      const ids = new Set(jobIds)
+      const live = jobs.filter((job) => ids.has(job.id) && HAS_LINK.has(job.status))
+      if (live.length === 0) {
         notify({
-          kind: 'undoable',
-          message:
-            jobIds.length === 1
-              ? 'Link copied to your clipboard'
-              : `${jobIds.length} links copied to your clipboard`,
-          // The design offers Undo here; undoing a copy means emptying the clipboard.
-          onUndo: () => void navigator.clipboard.writeText(''),
+          kind: 'info',
+          message: plural(jobIds.length, 'This job has no link', 'These jobs have no links'),
+          detail: 'Only open and paused jobs have a link to share.',
         })
-      } catch {
-        notify({ kind: 'done', message: 'Could not copy the link' })
+        return
       }
+      const urls = new Map<string, string>()
+      const found = each(live, async (job) => {
+        const url = (await requests.getShareKit(job.id)).job_url
+        if (!url) throw new Error('No link')
+        urls.set(job.id, url)
+      })
+      try {
+        await copyWhenReady(
+          found.then(({ done, failed }) => {
+            if (done.length === 0) throw failed[0]?.error
+            return done.map((job) => urls.get(job.id)).join('\n')
+          }),
+        )
+      } catch {
+        const { done, failed } = await found
+        notify({
+          kind: 'error',
+          message: plural(live.length, 'Could not copy the link', 'Could not copy the links'),
+          detail: done.length === 0 ? apiMessage(failed[0]?.error) : undefined,
+        })
+        return
+      }
+      const { done, failed } = await found
+      const without = jobIds.length - live.length
+      const parts = [
+        plural(
+          done.length,
+          'Link copied to your clipboard',
+          `${done.length} links copied to your clipboard`,
+        ),
+      ]
+      if (without > 0)
+        parts.push(plural(without, '1 job has no link', `${without} jobs have no link`))
+      if (failed.length > 0) parts.push(`${failed.length} failed, try again`)
+      notify({
+        kind: 'undoable',
+        message: parts.join('. '),
+        // The design offers Undo here; undoing a copy means emptying the clipboard.
+        onUndo: () => void navigator.clipboard.writeText(''),
+      })
     },
-    [notify],
+    [jobs, notify],
   )
 
   const selected = (jobIds: string[]) => {

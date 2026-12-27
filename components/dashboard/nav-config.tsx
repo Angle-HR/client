@@ -66,7 +66,8 @@ interface NavGroup {
 /**
  * Entries whose page does not exist yet. They are hidden unless
  * NEXT_PUBLIC_SHOW_UNBUILT_NAV=true is set at build time (staging). Shown, they
- * are disabled, so no click goes to a 404.
+ * are disabled, so no click goes to a 404. "Create with AI" on the empty jobs
+ * page follows the same setting.
  */
 const SHOW_UNBUILT_NAV = process.env.NEXT_PUBLIC_SHOW_UNBUILT_NAV === 'true'
 

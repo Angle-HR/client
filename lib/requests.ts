@@ -359,13 +359,11 @@ const requests = {
     return data.data
   },
 
-  // No public careers endpoint yet: fixtures until the API serves this. They
-  // load with the first careers page, not with every page that calls the API.
-  /** The company and its open roles, or null when no company has that slug. */
-  getCareersPage: async (companySlug: string): Promise<CareersPage | null> => {
-    const { CAREERS_FIXTURES } = await import('./careers/fixtures')
-    return CAREERS_FIXTURES[companySlug] ?? null
-  },
+  /**
+   * The company and its open roles, or null when no company has that slug. Not connected to the API's
+   * `GET /public/companies/{slug}` yet, so no company has a page.
+   */
+  getCareersPage: (async () => null) as (companySlug: string) => Promise<CareersPage | null>,
 
   /**
    * One public job, by its `public_id` (the careers URL's job segment). Null
