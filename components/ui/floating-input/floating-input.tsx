@@ -211,15 +211,17 @@ function FloatingInput({
   }, [])
 
   // When the list changes: drop a highlight whose row has gone, and highlight
-  // the only row left, so Enter picks it.
+  // the only row a search leaves, since Enter picks it. A menu that just has one
+  // row opens with it at rest.
   useEffect(() => {
     const list = listRef.current
     if (!list) return
     function sync() {
       const rows = options()
       const { row, auto } = active.current
-      if (row && (!rows.includes(row) || (auto && rows.length !== 1))) highlight(null)
-      if (!active.current.row && rows.length === 1) highlight(rows[0] ?? null, { auto: true })
+      const found = rows.length === 1 && Boolean(searchField()?.value.trim())
+      if (row && (!rows.includes(row) || (auto && !found))) highlight(null)
+      if (!active.current.row && found) highlight(rows[0] ?? null, { auto: true })
     }
     sync()
     if (typeof MutationObserver === 'undefined') return

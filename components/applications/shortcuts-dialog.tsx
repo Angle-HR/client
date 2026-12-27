@@ -3,7 +3,7 @@
 import { Fragment, type ReactElement } from 'react'
 
 import { DashboardIcon } from '@/components/dashboard/nav-config'
-import { Modal } from '@/components/ui'
+import { Divider, Modal } from '@/components/ui'
 
 /** Keys pressed together, e.g. ['Alt/⌥', 'J']. An `icon:` key is drawn with that design-system icon. */
 type Chord = string[]
@@ -20,20 +20,23 @@ interface ShortcutSection {
   rows: ShortcutRow[]
 }
 
-/** The rows of the Keyboard shortcuts dialog. Rows the app cannot do yet are kept as drawn. */
+const CTRL = 'Ctrl / ⌘'
+
+/** The rows of the Keyboard shortcuts dialog. The panel does them (candidate-panel.tsx). */
 const SECTIONS: ReadonlyArray<ShortcutSection> = [
   {
+    // Figma has J forward and K back; swapped (the user's call, 27 Dec).
     title: 'Navigating',
     rows: [
       {
         label: 'Next candidate',
-        notTyping: [['J'], ['icon:arrow-right-solid']],
-        whileTyping: [['Alt/⌥', 'J']],
+        notTyping: [['K'], ['icon:arrow-right-solid']],
+        whileTyping: [['Alt/⌥', 'K']],
       },
       {
         label: 'Previous candidate',
-        notTyping: [['K'], ['icon:arrow-left-solid']],
-        whileTyping: [['Alt/⌥', 'K']],
+        notTyping: [['J'], ['icon:arrow-left-solid']],
+        whileTyping: [['Alt/⌥', 'J']],
       },
     ],
   },
@@ -58,44 +61,54 @@ const SECTIONS: ReadonlyArray<ShortcutSection> = [
       {
         label: 'Save notes',
         notTyping: null,
-        whileTyping: [['Ctrl / ⌘', 'Enter']],
+        whileTyping: [[CTRL, 'Enter']],
       },
       {
         label: 'Show shortcuts',
-        notTyping: [['Ctrl / ⌘', '/']],
-        whileTyping: [['Ctrl / ⌘', '/']],
+        notTyping: [[CTRL, '/']],
+        whileTyping: [[CTRL, '/']],
       },
     ],
   },
 ]
 
-/** One key as a small chip, as the design draws them (18px, grey, 11px). */
+/**
+ * One key: Figma's 18px square grey avatar, filled from bg/secondary at the
+ * top to bg/avatar/grey, with 2px beside the letters (11311:249753).
+ */
 function KeyChip({ label }: { label: string }): ReactElement {
   return (
-    <kbd className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-xs-4 border-[0.5px] border-border-transparent-medium bg-bg-avatar-grey px-[4px] font-sans text-caption-m font-medium text-text-primary">
-      {label.startsWith('icon:') ? <DashboardIcon name={label.slice(5)} size={13} /> : label}
+    <kbd className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-[4px] bg-linear-to-b from-bg-secondary to-bg-avatar-grey px-[2px] font-sans text-caption-m font-medium whitespace-nowrap text-text-avatar-grey shadow-[inset_0_0_0_0.5px_var(--color-border-avatar-text)]">
+      {label.startsWith('icon:') ? (
+        <DashboardIcon name={label.slice(5)} size={13} />
+      ) : (
+        <span className="text-trim-cap">{label}</span>
+      )}
     </kbd>
   )
 }
 
-/** A cell's chords, joined by "or" and with "+" between the keys of a chord. */
+const WORD = 'text-body-s text-trim-cap text-text-primary'
+
+/** A cell's keys, 6px apart: "or" between alternatives, "+" between keys pressed together. */
 function ChordList({ chords }: { chords: Chord[] | null }): ReactElement {
-  if (!chords) return <span className="text-body-s text-text-primary">-</span>
   return (
-    <span className="flex flex-wrap items-center gap-[6px]">
-      {chords.map((chord, chordIndex) => (
-        <Fragment key={chord.join('+')}>
-          {chordIndex > 0 ? <span className="text-body-s text-text-primary">or</span> : null}
-          <span className="flex items-center gap-[4px]">
+    <span className="flex w-[113px] shrink-0 items-center gap-[6px]">
+      {chords ? (
+        chords.map((chord, chordIndex) => (
+          <Fragment key={chord.join('+')}>
+            {chordIndex > 0 ? <span className={WORD}>or</span> : null}
             {chord.map((key, keyIndex) => (
               <Fragment key={key}>
-                {keyIndex > 0 ? <span className="text-body-s text-text-primary">+</span> : null}
+                {keyIndex > 0 ? <span className={WORD}>+</span> : null}
                 <KeyChip label={key} />
               </Fragment>
             ))}
-          </span>
-        </Fragment>
-      ))}
+          </Fragment>
+        ))
+      ) : (
+        <span className={WORD}>-</span>
+      )}
     </span>
   )
 }
@@ -117,39 +130,49 @@ function ShortcutsDialog({ open, onClose }: ShortcutsDialogProps): ReactElement 
       title="Keyboard shortcuts"
       onClose={onClose}
       width={500}
-      icon={<DashboardIcon name="cmd-solid" size={14} />}
+      gap={14}
+      // Figma has 4px between the icon and this title; the Modal's own gap is 2.
+      icon={
+        <span className="mr-[2px] inline-flex">
+          <DashboardIcon name="cmd-solid" size={14} />
+        </span>
+      }
     >
-      <div className="flex flex-col gap-[14px]">
-        {SECTIONS.map((section) => (
-          <div key={section.title} className="flex flex-col gap-[12px]">
-            <div className="grid grid-cols-[1fr_113px_113px] items-center text-body-xs leading-19_2 font-medium-550 text-text-secondary">
-              <span>{section.title}</span>
-              <span>Not typing</span>
-              <span>While typing</span>
-            </div>
+      {SECTIONS.map((section, sectionIndex) => (
+        <div key={section.title} className="flex flex-col gap-[12px] py-[10px]">
+          <div className="flex h-[9px] items-center gap-[10px] text-body-xs font-medium text-text-secondary *:text-trim-cap">
+            <span className="flex-1">{section.title}</span>
+            {/* Figma names the columns once, over the first section. */}
+            {sectionIndex === 0 ? (
+              <>
+                <span className="w-[112px]">Not typing</span>
+                <span className="-ml-[10px] w-[112px]">While typing</span>
+              </>
+            ) : null}
+          </div>
+          <div className="flex flex-col gap-[3px] py-[8px]">
             {section.rows.map((row, index) => (
               <Fragment key={row.label}>
-                {index > 0 ? <div className="h-px bg-border-transparent-light" /> : null}
-                <div className="grid grid-cols-[1fr_113px_113px] items-center py-[2px]">
-                  <span className="text-body-s leading-19_5 text-text-primary">{row.label}</span>
-                  <span>
+                <div className="flex h-[24px] items-center gap-[6px]">
+                  <span className={`flex-1 ${WORD}`}>{row.label}</span>
+                  <span className="flex">
                     <ChordList chords={row.notTyping} />
-                  </span>
-                  <span>
                     <ChordList chords={row.whileTyping} />
                   </span>
                 </div>
+                {/* Figma: a line under each row, but not under the last of all. */}
+                {sectionIndex < SECTIONS.length - 1 || index < section.rows.length - 1 ? (
+                  <Divider width="hairline" padded className="[&_svg]:stroke-border-notification" />
+                ) : null}
               </Fragment>
             ))}
           </div>
-        ))}
-        <p>
-          <span className="inline-flex items-center gap-[4px] text-caption-s leading-16 text-text-secondary">
-            Learn more about shortcuts
-            <DashboardIcon name="arrow-top-right-on-square-solid" size={10} />
-          </span>
-        </p>
-      </div>
+        </div>
+      ))}
+      <p className="flex h-[22px] items-center gap-[2px] self-start p-[6px] text-caption-s text-text-secondary">
+        <span className="text-trim-cap">Learn more about shortcuts</span>
+        <DashboardIcon name="arrow-top-right-on-square-solid" size={10} />
+      </p>
     </Modal>
   )
 }

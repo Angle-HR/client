@@ -96,7 +96,7 @@ function DayRow({
               </span>
               {time(index, 'to', range)}
               {/* Figma draws it on hover; it stays on a touch screen and on focus. */}
-              <span className="inline-flex transition-opacity duration-100 ease-figma-out group-focus-within/range:opacity-100 pointer-fine:opacity-0 pointer-fine:group-hover/range:opacity-100">
+              <span className="inline-flex transition-opacity duration-100 ease-figma-out group-has-focus-visible/range:opacity-100 pointer-fine:opacity-0 pointer-fine:group-hover/range:opacity-100">
                 <IconButton
                   variant="light-w-hover"
                   size="sm"

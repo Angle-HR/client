@@ -110,11 +110,12 @@ const ListItemButton = forwardRef<HTMLElement, ListItemButtonProps>(function Lis
   ].join(' ')
 
   // Figma shows the buttons on hover (or always). They fade rather than
-  // disappear so keyboard users can still tab to them.
+  // disappear so keyboard users can still tab to them. A click's focus doesn't
+  // count: the button would stay once the pointer has left.
   const buttonVisibility =
     alwaysShowButton || resolvedState === 'hover'
       ? 'opacity-100'
-      : 'opacity-0 group-hover/list-item:opacity-100 group-data-active/list-item:opacity-100 focus-within:opacity-100 transition-opacity duration-100 ease-figma-out group-hover/list-item:ease-figma-in in-data-keyboard:duration-0'
+      : 'opacity-0 group-hover/list-item:opacity-100 group-data-active/list-item:opacity-100 has-focus-visible:opacity-100 transition-opacity duration-100 ease-figma-out group-hover/list-item:ease-figma-in in-data-keyboard:duration-0'
 
   const buttons = [
     trailingButton,

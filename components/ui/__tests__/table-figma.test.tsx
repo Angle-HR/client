@@ -227,7 +227,7 @@ describe('Table/Jobs-Item: List and short layouts', () => {
       } else {
         expect(k).toContain('opacity-0')
         expect(k).toContain('group-hover/table-row:opacity-100')
-        expect(k).toContain('focus-within:opacity-100')
+        expect(k).toContain('has-focus-visible:opacity-100')
       }
       expect(classes(control.parentElement!)).toContain(`gap-[${TABLE_ROW.lead.gap}px]`)
     })
@@ -480,6 +480,14 @@ describe('A pinned table (not in Figma): the first column stays while the rest s
     scroller.scrollLeft = 0
     fireEvent.scroll(scroller)
     expect(table).not.toHaveAttribute('data-scrolled')
+  })
+
+  it("stops the first column's edge at a hovered header's line, so they don't cross", () => {
+    renderPinned()
+    const label = screen.getByRole('button', { name: /Open jobs/ })
+    expect(label).toHaveClass('after:shadow-none!')
+    expect(label.lastElementChild).toHaveClass('w-px', 'group-hover/table-title:bottom-px')
+    expect(label.parentElement).toHaveClass('group/table-title')
   })
 
   it('keeps stacked avatars under the header and the pinned column', () => {

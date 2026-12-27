@@ -212,6 +212,7 @@ const documented = [
   { file: 'components/jobs/job-menus.tsx', name: 'MenuRow' },
   { file: 'components/applications/move-to-menu.tsx', name: 'MoveToMenu' },
   { file: 'components/applications/candidate-row-menu.tsx', name: 'CandidateRowMenu' },
+  { file: 'components/applications/tag-picker.tsx', name: 'TagPicker' },
   { file: 'components/jobs/create/access-menu.tsx', name: 'AccessMenu' },
   { file: 'components/jobs/create/access-menu.tsx', name: 'AccessMenuItem' },
   { file: 'components/ui/event-row/event-menu.tsx', name: 'EventMenu' },

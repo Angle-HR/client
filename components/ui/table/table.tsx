@@ -281,13 +281,13 @@ function TableGroupHeader({
     >
       <div
         onPointerLeave={() => setToggled(false)}
-        className={`flex h-[32px] items-center gap-[2px] px-[16px] [--table-row-pad:16px] transition-[background-color,box-shadow] ${toggled ? 'duration-[20ms] ease-figma-out' : 'duration-[50ms] ease-figma-in'} ${fill} ${hairline}`}
+        className={`group/table-title flex h-[32px] items-center gap-[2px] px-[16px] [--table-row-pad:16px] transition-[background-color,box-shadow] ${toggled ? 'duration-[20ms] ease-figma-out' : 'duration-[50ms] ease-figma-in'} ${fill} ${hairline}`}
       >
         <button
           type="button"
           aria-expanded={!collapsed}
           onClick={toggle}
-          className={`flex h-full items-center gap-[8px] px-[2px] text-left ${pinned ? `w-(--table-lead-width) shrink-0 ${TABLE_PINNED_CELL}` : 'min-w-0 flex-1'}`}
+          className={`flex h-full items-center gap-[8px] px-[2px] text-left ${pinned ? `w-(--table-lead-width) shrink-0 ${TABLE_PINNED_CELL} after:shadow-none!` : 'min-w-0 flex-1'}`}
         >
           <MaskIcon
             src={icon(collapsed ? 'chev-right-solid' : 'chev-down-solid')}
@@ -299,6 +299,13 @@ function TableGroupHeader({
             label={label}
             count={collapsed && showCount ? count : undefined}
           />
+          {/* The line along the foot is there on hover only. */}
+          {pinned ? (
+            <span
+              aria-hidden="true"
+              className={`${TABLE_PINNED_EDGE} ${hovered ? 'bottom-px' : 'bottom-0 group-hover/table-title:bottom-px'}`}
+            />
+          ) : null}
         </button>
         {/* The rest of the header toggles the group too, as it does unpinned. */}
         {pinned ? (
@@ -462,6 +469,15 @@ const HIT_AREA =
 const TABLE_PINNED_CELL =
   "sticky left-[var(--table-row-pad)] z-[1] [background:inherit] before:pointer-events-none before:absolute before:inset-y-0 before:right-0 before:left-[calc(var(--table-row-pad)*-1)] before:-z-1 before:bg-bg-secondary before:shadow-[inset_0_0_0_100vmax_var(--table-tint,transparent)] before:transition-shadow before:content-[''] after:pointer-events-none after:absolute after:inset-y-0 after:right-0 after:left-[calc(var(--table-row-pad)*-1)] after:-z-1 after:[background:inherit] after:content-[''] group-data-[scrolled]/table:after:shadow-[inset_-1px_0_0_var(--color-border-transparent-light)]"
 
+/**
+ * The pinned cell's edge in a header with a line along its foot. Both lines are
+ * see-through and would show a brighter spot where they cross, so this one stops
+ * at the other (`bottom-px`). It takes the place of the cell's own edge
+ * (`after:shadow-none!` on the cell).
+ */
+const TABLE_PINNED_EDGE =
+  'pointer-events-none absolute top-0 right-0 w-px bg-border-transparent-light opacity-0 group-data-[scrolled]/table:opacity-100'
+
 function TableLeadCell({
   control,
   selected = false,
@@ -481,7 +497,7 @@ function TableLeadCell({
         the title, the row's full 40px, through an invisible ::before (the
         user's call, 20 Dec). Pointing anywhere in it shows the box's hover. */}
       <span
-        className={`inline-flex shrink-0 ${HIT_AREA} transition-opacity duration-[50ms] ease-figma-out group-hover/table-row:duration-[20ms] group-hover/table-row:ease-figma-in ${selected ? 'opacity-100' : 'opacity-0 group-hover/table-row:opacity-100 group-data-[state=hover]/table-row:opacity-100 group-has-[[aria-expanded=true]]/table-row:opacity-100 focus-within:opacity-100'}`}
+        className={`inline-flex shrink-0 ${HIT_AREA} transition-opacity duration-[50ms] ease-figma-out group-hover/table-row:duration-[20ms] group-hover/table-row:ease-figma-in ${selected ? 'opacity-100' : 'opacity-0 group-hover/table-row:opacity-100 group-data-[state=hover]/table-row:opacity-100 group-has-[[aria-expanded=true]]/table-row:opacity-100 has-focus-visible:opacity-100'}`}
       >
         {control}
       </span>
@@ -585,6 +601,7 @@ function TableActionCell({ children }: { children: ReactNode }) {
 export {
   TABLE_COLUMNS,
   TABLE_PINNED_CELL,
+  TABLE_PINNED_EDGE,
   Table,
   TableActionCell,
   TableCell,

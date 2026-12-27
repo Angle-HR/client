@@ -1,3 +1,5 @@
+import { SidebarEdge } from './sidebar-edge'
+
 import type { ReactNode } from 'react'
 
 interface SidebarProps {
@@ -13,6 +15,11 @@ interface SidebarProps {
   /** Upgrade/invite CTA above the footer. */
   cta?: ReactNode
   footer?: ReactNode
+  /**
+   * Not in Figma: makes the sidebar's edge a handle that closes and opens it on
+   * a click and changes its width when dragged. Called to close or open it.
+   */
+  onEdgeToggle?: () => void
   className?: string
 }
 
@@ -32,6 +39,7 @@ function Sidebar({
   children,
   cta,
   footer,
+  onEdgeToggle,
   className = '',
 }: SidebarProps) {
   return (
@@ -43,9 +51,11 @@ function Sidebar({
       // them over 200ms on the strong ease-out, and every part inside moves on
       // the same timing (item.tsx, group-item.tsx, company-selector.tsx), so
       // nothing jumps when the sidebar opens or closes.
-      className={`flex h-full shrink-0 flex-col px-[8px] py-[12px] transition-[width,gap] duration-200 ease-out-strong motion-reduce:transition-none ${
-        collapsed ? 'w-[49px] gap-[40px]' : 'w-[220px] gap-[8px]'
-      } ${className}`}
+      className={`relative flex h-full shrink-0 flex-col px-[8px] py-[12px] transition-[width,gap] duration-200 ease-out-strong motion-reduce:transition-none data-resizing:transition-none ${
+        collapsed
+          ? 'w-[49px] gap-[40px]'
+          : `gap-[8px] ${onEdgeToggle ? 'w-[var(--sidebar-open,220px)]' : 'w-[220px]'}`
+      } ${onEdgeToggle ? '[--sidebar-open:var(--sidebar-width,220px)]' : ''} ${className}`}
     >
       {/* Only the nav scrolls. The selector's menu is 246px wide and its theme
           flyout sits beyond that, so it can't live inside an overflow box —
@@ -73,6 +83,7 @@ function Sidebar({
         </div>
       ) : null}
       {footer}
+      {onEdgeToggle ? <SidebarEdge collapsed={collapsed} onToggle={onEdgeToggle} /> : null}
     </nav>
   )
 }

@@ -167,6 +167,8 @@ interface ComposerWindowProps {
    * the title, and "Send mail" and Back take the place of Send and Schedule.
    */
   onBack?: () => void
+  /** The button's words beside Back, where sending does something more ("Move & send"). */
+  sendLabel?: string
   /** The bin. Told what was written, so it can be brought back; null when nothing was. */
   onDiscard?: (kept: KeptDraft | null) => void
   /** A deleted draft to go on with. */
@@ -583,6 +585,7 @@ function ComposerWindow({
   onSend,
   sending = false,
   onBack,
+  sendLabel = 'Send mail',
   onDiscard,
   kept,
   onToast,
@@ -1130,7 +1133,7 @@ function ComposerWindow({
                     : scheduling
                       ? 'Schedule email'
                       : onBack
-                        ? 'Send mail'
+                        ? sendLabel
                         : 'Send'}
                 </Button>
                 {onBack ? (
@@ -1471,4 +1474,4 @@ export {
   textBlocked,
   useSharedVariables,
 }
-export type { ComposerSurface, EmailComposerProps, EmailText, KeptDraft, KeptEmail }
+export type { ComposerSurface, EmailComposerProps, EmailDraft, EmailText, KeptDraft, KeptEmail }

@@ -82,6 +82,7 @@ function DashboardSidebar({
     <>
       <Sidebar
         collapsed={collapsed}
+        onEdgeToggle={onToggleCollapsed}
         companySelector={
           <CompanySelector
             currentCompany={{ name: workspaceName }}

@@ -266,6 +266,9 @@ describe('Candidates table lead cells, as in Figma', () => {
     // The line is over the row, so the pinned cell covers it to the bottom.
     expect(header).not.toHaveClass('border-b')
     expect(header.parentElement).toHaveClass('after:h-px', 'after:bg-border-transparent-light')
+    // The first column's edge stops at that line, so the two don't cross.
+    expect(first.lastElementChild).toHaveClass('w-px', 'bottom-px')
+    expect(first).toHaveClass('after:shadow-none!')
     expect(header.className).not.toContain('border-y')
   })
 
@@ -288,7 +291,7 @@ describe('Candidates table lead cells, as in Figma', () => {
     expect(box).toHaveClass(
       'opacity-0',
       'group-hover/table-row:opacity-100',
-      'focus-within:opacity-100',
+      'has-focus-visible:opacity-100',
     )
     expect(screen.getAllByRole('row')[1]!).toHaveClass('hover:bg-bg-transparent-light')
   })

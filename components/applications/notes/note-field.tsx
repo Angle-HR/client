@@ -176,7 +176,7 @@ function NoteField({
   }
 
   return (
-    <div className="flex flex-col gap-[6px]">
+    <div data-note-field="" className="flex flex-col gap-[6px]">
       <LabelWrapper label={label} htmlFor={id} />
       <div className="relative">
         <TextareaField

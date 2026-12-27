@@ -459,7 +459,8 @@ describe('Side-bar/Company Selector matches Figma (4048:67662, items 4048:67434)
       expect.arrayContaining([
         'font-semibold',
         `text-${SIDEBAR_COMPANY_ITEM.name.colour}`,
-        `max-w-[${SIDEBAR_COMPANY_ITEM.name.maxWidth}px]`,
+        // Figma's room at 220px; it grows with a sidebar dragged wider.
+        `max-w-[calc(var(--sidebar-open,220px)-${220 - SIDEBAR_COMPANY_ITEM.name.maxWidth}px)]`,
         'truncate',
       ]),
     )
@@ -473,7 +474,7 @@ describe('Side-bar/Company Selector matches Figma (4048:67662, items 4048:67434)
     )
   })
 
-  it(`the toggle: ${SIDEBAR_COMPANY_SELECTOR.gap}px after the items, the light Icon Button open and Tetiary closed`, () => {
+  it(`the toggle: ${SIDEBAR_COMPANY_SELECTOR.gap}px after the items, the light w hover Icon Button open and Tetiary closed`, () => {
     const { gap } = SIDEBAR_COMPANY_SELECTOR
     const box = SIDEBAR_COMPANY_SELECTOR.toggle.paddingX * 2 + 24
     const { rerender, container } = render(<CompanySelector currentCompany={company} />)
@@ -498,9 +499,9 @@ describe('Side-bar/Company Selector matches Figma (4048:67662, items 4048:67434)
     // The button fills its box: 24px once the padding is taken off.
     expect(classes(toggle)).toContain('size-full!')
     expect(28 - 2 * SIDEBAR_COMPANY_SELECTOR.toggle.paddingY).toBe(24)
-    // light: text/Tetiary, no fill on hover.
+    // light w hover: text/Tetiary, a faint fill on hover (Not in Figma, whose is light).
     expect(classes(toggle)).toEqual(
-      expect.arrayContaining(['text-text-tertiary', 'hover:bg-transparent']),
+      expect.arrayContaining(['text-text-tertiary', 'hover:bg-bg-transparent-light']),
     )
     rerender(<CompanySelector currentCompany={company} collapsed />)
     // Closed: the toggle under the avatar, the gap between them.

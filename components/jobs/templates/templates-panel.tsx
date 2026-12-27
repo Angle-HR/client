@@ -219,20 +219,25 @@ function TemplatesPanel({ view, search }: TemplatesPanelProps) {
     call: (id: string) => Promise<unknown>,
     done: (count: number) => string,
     failed: (count: number) => string,
+    /** Takes back the ones that worked: an Undo in the toast. */
+    undo?: (ids: string[]) => void,
   ) {
     const results = await Promise.allSettled(ids.map(call))
     await reload()
     const failures = results.flatMap((result) => (result.status === 'rejected' ? [result] : []))
+    const worked = ids.filter((_, index) => results[index]?.status === 'fulfilled')
+    const onUndo = undo && worked.length > 0 ? () => undo(worked) : undefined
     if (failures.length > 0) {
       show({
         kind: 'error',
         message: failed(failures.length),
         detail: apiMessage(failures[0]?.reason),
+        onUndo,
       })
     } else if (results.length > 0) {
-      show({ kind: 'done', message: done(results.length) })
+      show({ kind: 'done', message: done(results.length), onUndo })
     }
-    return ids.filter((_, index) => results[index]?.status === 'fulfilled')
+    return worked
   }
 
   const couldNot = (count: number) =>
@@ -256,8 +261,10 @@ function TemplatesPanel({ view, search }: TemplatesPanelProps) {
 
   // Figma's toasts: "Template Pinned" / "Templates pinned" (8928:543913,
   // 8928:569595), "Templates Unpinned" (8928:571675).
-  function setPinned(ids: string[], pinned: boolean) {
-    const changing = ids.filter((id) => templates.find((t) => t.id === id)?.pinned !== pinned)
+  function setPinned(ids: string[], pinned: boolean, undoable = true) {
+    const changing = undoable
+      ? ids.filter((id) => templates.find((t) => t.id === id)?.pinned !== pinned)
+      : ids
     if (changing.length === 0) return
     void run(
       changing,
@@ -271,6 +278,9 @@ function TemplatesPanel({ view, search }: TemplatesPanelProps) {
             ? 'Templates Unpinned'
             : 'Template Unpinned',
       couldNot,
+      // Not in Figma: Undo, as every move has (the user's call, 26 Dec). By
+      // then `templates` here is the old list, so they are changed as told.
+      undoable ? (worked) => setPinned(worked, !pinned, false) : undefined,
     )
   }
 

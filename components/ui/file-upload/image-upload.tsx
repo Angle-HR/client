@@ -110,7 +110,7 @@ function ImageUpload({
           aria-label={`Remove ${name}`}
           onClick={onRemoveImage}
           disabled={disabled}
-          className="absolute -top-[6px] -right-[6px] rounded-full bg-bg-secondary opacity-0 shadow-[0_0_0_0.5px_var(--color-border-transparent-medium)] group-focus-within/image:opacity-100 group-hover/image:opacity-100"
+          className="absolute -top-[6px] -right-[6px] rounded-full bg-bg-secondary opacity-0 shadow-[0_0_0_0.5px_var(--color-border-transparent-medium)] group-has-focus-visible/image:opacity-100 group-hover/image:opacity-100"
         />
       </span>
     )

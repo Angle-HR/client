@@ -149,6 +149,18 @@ describe('the list', () => {
     )
   })
 
+  it('every note is plain at rest, with its fill on hover and while its menu is open', async () => {
+    notes = [note('b', { unread: true, author_id: 'u2', mine: false }), note('a')]
+    show()
+    for (const row of await screen.findAllByRole('article')) {
+      expect(row).not.toHaveClass('bg-bg-transparent-lighter')
+      expect(row).toHaveClass(
+        'hover:bg-bg-transparent-lighter',
+        'has-aria-expanded:bg-bg-transparent-lighter',
+      )
+    }
+  })
+
   it("only an admin can delete someone else's, and nobody edits it", async () => {
     notes = [note('n', { mine: false, author_id: 'u2' })]
     show()
