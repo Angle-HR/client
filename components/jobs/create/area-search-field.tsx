@@ -15,6 +15,8 @@ interface AreaSearchFieldProps {
   /** Places already chosen, which are left out of the suggestions. */
   chosen: string[]
   onSelect: (place: string) => void
+  /** While "Same as company address" is ticked: the address is the place. */
+  disabled?: boolean
 }
 
 /** Without a Google key (tests, a fresh checkout) the built-in list answers. */
@@ -37,7 +39,7 @@ async function searchPlaces(query: string, signal: AbortSignal): Promise<string[
  * the same "Suggested Address:" rows; what is picked is added as a chip by the
  * form, so the field itself always goes back to empty.
  */
-function AreaSearchField({ chosen, onSelect }: AreaSearchFieldProps) {
+function AreaSearchField({ chosen, onSelect, disabled = false }: AreaSearchFieldProps) {
   const fieldId = useId()
   const containerRef = useRef<HTMLDivElement>(null)
   const [query, setQuery] = useState('')
@@ -87,6 +89,7 @@ function AreaSearchField({ chosen, onSelect }: AreaSearchFieldProps) {
       </label>
       <SelectionField
         id={fieldId}
+        disabled={disabled}
         state={open ? 'focus' : 'placeholder'}
         role="combobox"
         aria-expanded={open && suggestions.length > 0}
