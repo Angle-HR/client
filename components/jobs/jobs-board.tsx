@@ -13,6 +13,7 @@ import {
 import { ManagersChip } from '@/components/jobs/managers-chip'
 import { ManagersPicker } from '@/components/jobs/managers-picker'
 import { Chip } from '@/components/ui'
+import { takesJobs } from '@/lib/jobs/actions'
 
 import type { JobGroup, SelectJob } from '@/components/jobs/jobs-table'
 import type { Job, JobManager, JobStatus } from '@/lib/jobs/types'
@@ -375,7 +376,10 @@ function JobsBoard({
   onOpenJobMenu,
   managing,
 }: JobsBoardProps) {
-  const board = useBoardDrag({ onDrop: (jobId, status) => onMoveJob(jobId, status as JobStatus) })
+  const board = useBoardDrag({
+    onDrop: (jobId, status) => onMoveJob(jobId, status as JobStatus),
+    canDrop: takesJobs,
+  })
   const lifted = board.liftedId
     ? groups.flatMap((group) => group.jobs).find((job) => job.id === board.liftedId)
     : undefined

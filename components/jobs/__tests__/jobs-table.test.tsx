@@ -185,6 +185,21 @@ describe('Jobs table: dragging rows to another group (after Linear; not in Figma
     expect(onMoveJobs).not.toHaveBeenCalled()
   })
 
+  it('never takes a job into Draft, nor lights it up', () => {
+    const onMoveJobs = vi.fn()
+    renderTable({
+      onMoveJobs,
+      groups: [
+        { status: 'paused', jobs: [job('j3', 'UX Researcher', 'paused')] },
+        { status: 'draft', jobs: [] },
+      ],
+    })
+    dragTo(row('UX Researcher'), group('draft'))
+    expect(group('draft').className).not.toMatch(/bg-bg-table-/)
+    release()
+    expect(onMoveJobs).not.toHaveBeenCalled()
+  })
+
   it('the click that ends a drag does not open the job', () => {
     const onOpenJob = vi.fn()
     renderTable({ onMoveJobs: vi.fn(), onOpenJob })

@@ -28,6 +28,8 @@ interface JobSelectionProps extends SharedSelectionProps {
   kind?: 'jobs'
   /** Statuses the selection can move to; depends on what is selected. */
   statusOptions: JobStatus[]
+  /** Every ticked job is a draft: no Change status, Copy links or Export (see `allDrafts`). */
+  onlyDrafts?: boolean
   /** Only offered when the selection includes an open job. */
   showClosingDate: boolean
   onChangeStatus: (status: JobStatus) => void
@@ -182,6 +184,7 @@ function TemplateActions({ pin, onPin, onDuplicate }: TemplateSelectionProps) {
 
 function JobActions({
   statusOptions,
+  onlyDrafts = false,
   showClosingDate,
   onChangeStatus,
   onChangeClosingDate,
@@ -199,34 +202,36 @@ function JobActions({
 }) {
   return (
     <>
-      <div className="relative flex">
-        <button
-          type="button"
-          aria-haspopup="menu"
-          aria-expanded={menu === 'status'}
-          onClick={() => setMenu(menu === 'status' ? null : 'status')}
-          className={`${control} gap-[4px] px-[8px]`}
-        >
-          <DashboardIcon name="viewfinder-circle-solid" size={14} />
-          <span className="text-body-s leading-19_5 font-medium">Change status</span>
-          <DashboardIcon
-            name={menu === 'status' ? 'chevron-up-solid' : 'chevron-down-solid'}
-            size={14}
-          />
-        </button>
-        {menu === 'status' ? (
-          <Menu label="Change status" className="left-0 mb-[5.5px] origin-bottom-left">
-            {statusOptions.map((status) => (
-              <MenuItem
-                key={status}
-                icon={JOB_STATUS_META[status].icon}
-                label={JOB_STATUS_META[status].shortLabel}
-                onClick={run(() => onChangeStatus(status))}
-              />
-            ))}
-          </Menu>
-        ) : null}
-      </div>
+      {onlyDrafts ? null : (
+        <div className="relative flex">
+          <button
+            type="button"
+            aria-haspopup="menu"
+            aria-expanded={menu === 'status'}
+            onClick={() => setMenu(menu === 'status' ? null : 'status')}
+            className={`${control} gap-[4px] px-[8px]`}
+          >
+            <DashboardIcon name="viewfinder-circle-solid" size={14} />
+            <span className="text-body-s leading-19_5 font-medium">Change status</span>
+            <DashboardIcon
+              name={menu === 'status' ? 'chevron-up-solid' : 'chevron-down-solid'}
+              size={14}
+            />
+          </button>
+          {menu === 'status' ? (
+            <Menu label="Change status" className="left-0 mb-[5.5px] origin-bottom-left">
+              {statusOptions.map((status) => (
+                <MenuItem
+                  key={status}
+                  icon={JOB_STATUS_META[status].icon}
+                  label={JOB_STATUS_META[status].shortLabel}
+                  onClick={run(() => onChangeStatus(status))}
+                />
+              ))}
+            </Menu>
+          ) : null}
+        </div>
+      )}
 
       {showClosingDate ? (
         <button
@@ -259,8 +264,16 @@ function JobActions({
               label="Duplicate"
               onClick={run(onDuplicate)}
             />
-            <MenuItem icon="link-solid" label="Copy links" onClick={run(onCopyLinks)} />
-            <MenuItem icon="arrow-up-tray-solid" label="Export selection" onClick={run(onExport)} />
+            {onlyDrafts ? null : (
+              <>
+                <MenuItem icon="link-solid" label="Copy links" onClick={run(onCopyLinks)} />
+                <MenuItem
+                  icon="arrow-up-tray-solid"
+                  label="Export selection"
+                  onClick={run(onExport)}
+                />
+              </>
+            )}
           </Menu>
         ) : null}
       </div>

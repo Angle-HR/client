@@ -167,6 +167,8 @@ function slotOf(id: string): HTMLElement | null {
 interface BoardDragOptions {
   /** A card let go over another column. */
   onDrop: (id: string, column: string) => void
+  /** Columns that can take a card. One that can't gives no sign of a drop, and the card glides back. */
+  canDrop?: (column: string) => boolean
   /** False when the signed-in person may not move these cards. */
   enabled?: boolean
   /**
@@ -187,6 +189,7 @@ interface BoardDragOptions {
 
 function useBoardDrag({
   onDrop,
+  canDrop,
   enabled = true,
   onAutoScroll,
   grabAt,
@@ -201,9 +204,11 @@ function useBoardDrag({
   // A later drag or settle makes an earlier settle's end a no-op.
   const settleRun = useRef(0)
   const dropRef = useRef(onDrop)
+  const canDropRef = useRef(canDrop)
   const autoScrollRef = useRef(onAutoScroll)
   useEffect(() => {
     dropRef.current = onDrop
+    canDropRef.current = canDrop
     autoScrollRef.current = onAutoScroll
   })
 
@@ -216,7 +221,8 @@ function useBoardDrag({
 
   function hitTest(p: Press): void {
     const column = columnAt(p.x, p.y)
-    const target = column !== null && column !== p.from ? column : null
+    const takes = column !== null && column !== p.from && (canDropRef.current?.(column) ?? true)
+    const target = takes ? column : null
     if (target !== p.over) {
       p.over = target
       setOver(target)

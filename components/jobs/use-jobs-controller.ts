@@ -32,7 +32,7 @@ type JobDialog =
   | {
       type: 'status'
       jobIds: string[]
-      status: Exclude<JobStatus, 'open'>
+      status: Exclude<JobStatus, 'open' | 'draft'>
       /** Runs when the change is confirmed, not when it is cancelled. */
       onConfirmed?: () => void
     }
@@ -437,6 +437,7 @@ function useJobsController() {
    */
   const requestStatus = useCallback(
     (jobIds: string[], status: JobStatus, onConfirmed?: () => void) => {
+      if (status === 'draft') return // Nothing moves to draft: see STATUS_TARGETS.
       const changing = jobs.filter((job) => jobIds.includes(job.id) && job.status !== status)
       if (changing.length === 0) return
       const ids = changing.map((job) => job.id)

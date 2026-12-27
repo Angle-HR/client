@@ -32,6 +32,27 @@ describe('the jobs selection toolbar (Figma Table/SelectionToolbar 7075:115583)'
     expect(screen.getByRole('button', { name: 'Change status' })).toBeTruthy()
   })
 
+  it('keeps only Assign, Duplicate and Delete when every ticked job is a draft', () => {
+    render(
+      <SelectionToolbar
+        count={2}
+        statusOptions={['open']}
+        onlyDrafts
+        showClosingDate={false}
+        onChangeStatus={() => {}}
+        onDelete={() => {}}
+        onClear={() => {}}
+      />,
+    )
+    expect(screen.queryByRole('button', { name: 'Change status' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Delete selected jobs' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
+    expect(screen.getAllByRole('menuitem').map((row) => row.textContent)).toEqual([
+      'Assign to…',
+      'Duplicate',
+    ])
+  })
+
   it('is as wide as its buttons, so they never squeeze into each other', () => {
     // Placed at left 50%, the bar would otherwise get only half the page.
     renderBar(true)
