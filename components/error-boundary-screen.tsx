@@ -3,6 +3,7 @@
 import { useEffect } from 'react'
 
 import { Button, TextButton } from '@/components/ui'
+import { reportError } from '@/lib/error-reporting'
 import { buildFeedbackMailto } from '@/lib/feedback'
 
 interface ErrorBoundaryScreenProps {
@@ -15,6 +16,7 @@ interface ErrorBoundaryScreenProps {
 function ErrorBoundaryScreen({ error, reset, className }: ErrorBoundaryScreenProps) {
   useEffect(() => {
     console.error(error)
+    void reportError(error)
   }, [error])
 
   return (

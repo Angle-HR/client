@@ -24,6 +24,14 @@ ENV NEXT_PUBLIC_GOOGLE_MAPS_API_KEY=$NEXT_PUBLIC_GOOGLE_MAPS_API_KEY
 # "true" shows sidebar entries whose pages aren't built yet (staging only).
 ARG NEXT_PUBLIC_SHOW_UNBUILT_NAV
 ENV NEXT_PUBLIC_SHOW_UNBUILT_NAV=$NEXT_PUBLIC_SHOW_UNBUILT_NAV
+# Where unhandled browser errors are reported. Unset = nothing is reported or downloaded.
+ARG NEXT_PUBLIC_ERROR_DSN
+ENV NEXT_PUBLIC_ERROR_DSN=$NEXT_PUBLIC_ERROR_DSN
+# Which site the reports are from: "staging" there, "production" if unset.
+ARG NEXT_PUBLIC_ERROR_ENVIRONMENT
+ENV NEXT_PUBLIC_ERROR_ENVIRONMENT=$NEXT_PUBLIC_ERROR_ENVIRONMENT
+ARG NEXT_PUBLIC_RELEASE
+ENV NEXT_PUBLIC_RELEASE=$NEXT_PUBLIC_RELEASE
 RUN bun run build
 
 # run: minimal Node image serving the standalone server

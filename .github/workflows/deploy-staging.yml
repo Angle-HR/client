@@ -2,6 +2,7 @@
 # the ECS service. Needs a "staging" GitHub environment with these variables:
 #   AWS_DEPLOY_ROLE_ARN  terraform output frontend_deploy_role_arns in Angle-HR/server infra/envs/staging
 #   API_BASE_URL         https://api.staging.tryopenhr.com/api/v1
+#   ERROR_DSN            optional: the GlitchTip project's DSN. Unset = no error reports
 # and these optional environment secrets: NEXT_PUBLIC_GA_ID, NEXT_PUBLIC_GOOGLE_MAPS_API_KEY
 # NEXT_PUBLIC_* values are inlined into the bundle at build time, so they are build args, not runtime env.
 # Staging shows every sidebar entry, pages not built yet included (NEXT_PUBLIC_SHOW_UNBUILT_NAV).
@@ -56,6 +57,9 @@ jobs:
             NEXT_PUBLIC_GA_ID=${{ secrets.NEXT_PUBLIC_GA_ID }}
             NEXT_PUBLIC_GOOGLE_MAPS_API_KEY=${{ secrets.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY }}
             NEXT_PUBLIC_SHOW_UNBUILT_NAV=true
+            NEXT_PUBLIC_ERROR_DSN=${{ vars.ERROR_DSN }}
+            NEXT_PUBLIC_ERROR_ENVIRONMENT=staging
+            NEXT_PUBLIC_RELEASE=${{ github.sha }}
           tags: |
             ${{ steps.ecr.outputs.registry }}/${{ env.REPOSITORY }}:staging
             ${{ steps.ecr.outputs.registry }}/${{ env.REPOSITORY }}:${{ github.sha }}
