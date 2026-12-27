@@ -10,19 +10,9 @@ import {
   isValidEmail,
   validateApplication,
 } from '../careers/application'
-import { REVOLUT, jobForRole } from '../careers/fixtures'
 
 import type { ApplicationAnswers } from '../careers/application'
 import type { FormQuestion } from '../jobs/application-form'
-
-const REQUIRED_KEYS = [
-  'full-name',
-  'email-address',
-  'phone-number',
-  'location',
-  'resume',
-  'portfolio',
-]
 
 function questionsOf(keys: Array<Pick<FormQuestion, 'key' | 'type' | 'required'>>): FormQuestion[] {
   return keys.map((item) => ({
@@ -127,27 +117,6 @@ describe('attachmentKind', () => {
     expect(attachmentKind('photo.PNG')).toBe('image')
     expect(attachmentKind('sheet.xlsx')).toBe('excel')
     expect(attachmentKind('cv.docx')).toBe('word')
-  })
-})
-
-describe('jobForRole', () => {
-  it('resolves every fixture role to a job with the drawn form', () => {
-    for (const role of REVOLUT.roles) {
-      const job = jobForRole(role)
-      expect(job.id).toBe(role.id)
-      expect(job.title).toBe(role.title)
-      expect(job.team).toBe(role.team)
-      const required = job.questions.filter((question) => question.required).map((q) => q.key)
-      expect(required).toEqual(REQUIRED_KEYS)
-      expect(job.questions[0]?.required).toBe(false)
-    }
-  })
-
-  it('renders the description as the drawn sections', () => {
-    const job = jobForRole(REVOLUT.roles[0]!)
-    expect(job.descriptionHtml).toContain('<strong>About the job</strong>')
-    expect(job.descriptionHtml).toContain('Top 3 skills needed for this role:')
-    expect(job.placeholders['email-address']).toBe('hello@example.com...')
   })
 })
 

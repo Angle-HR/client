@@ -521,7 +521,11 @@ const routes = [
     'GET',
     '/jobs/:id/share-kit',
     ({ id }, _q, _body, headers) => {
-      if (!db.jobs.some((j) => j.id === id)) return fail(404, 'NOT_FOUND', 'job not found')
+      const job = db.jobs.find((j) => j.id === id)
+      if (!job) return fail(404, 'NOT_FOUND', 'job not found')
+      // As on the real server: only a job candidates can reach has links.
+      if (!['published', 'paused'].includes(job.status))
+        return fail(409, 'CONFLICT', 'publish the job to get its share links')
       const url = `http://${headers['x-forwarded-host'] ?? 'localhost:3000'}/j/${id}`
       const share = `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(`${url}?src=linkedin`)}`
       return ok({ job_url: url, links: [{ channel: 'linkedin', label: 'LinkedIn', url: share }] })

@@ -41,6 +41,8 @@ const server = vi.hoisted(() => ({
   /** Company invites sent, and the addresses the server refuses. */
   invites: [] as string[],
   refuseInvites: new Set<string>(),
+  /** The jobs whose link was asked for. */
+  linksRead: [] as string[],
 }))
 
 /** Waits for `release()` when calls named `name` are held. */
@@ -94,6 +96,17 @@ vi.mock('@/lib/requests', () => ({
       if (server.refuseInvites.has(email)) throw new Error('Refused')
       server.invites.push(email)
       return { email }
+    },
+    getShareKit: async (id: string) => {
+      await maybeHold('getShareKit')
+      server.linksRead.push(id)
+      const status = server.jobs.find((job) => job.id === id)?.status
+      // As the server does: the public id is not the job's own, and only a live job has a link.
+      if (server.refuse.has(id) || (status !== 'open' && status !== 'paused'))
+        throw {
+          response: { data: { error: { message: 'publish the job to get its share links' } } },
+        }
+      return { job_url: `https://tryopenhr.com/j/public-${id}` }
     },
     bulkJobs: async (action: string, ids: string[]) => {
       await maybeHold('bulkJobs')
@@ -158,6 +171,7 @@ beforeEach(() => {
   server.saves = []
   server.invites = []
   server.refuseInvites = new Set()
+  server.linksRead = []
 })
 afterEach(cleanup)
 
@@ -577,5 +591,129 @@ describe('inviting from the Managed by list', () => {
       kind: 'error',
       message: 'Not sent to b@example.test',
     })
+  })
+})
+
+describe('copying links', () => {
+  const DRAFT = JOB_FIXTURES.find((job) => job.status === 'draft')!.id
+  const link = (id: string) => `https://tryopenhr.com/j/public-${id}`
+  let clipboard = ''
+  let refuseWrite = false
+  const writeText = async (text: string) => {
+    if (refuseWrite) throw new Error('Not allowed')
+    clipboard = text
+  }
+
+  beforeEach(() => {
+    clipboard = 'before'
+    refuseWrite = false
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+  })
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('copies the link the API gives, not one made from the job’s id', async () => {
+    const { result } = await setup()
+    await act(() => result.current.copyLinks([OPEN[0]!]))
+    expect(clipboard).toBe(link(OPEN[0]!))
+    expect(result.current.toast).toMatchObject({
+      kind: 'undoable',
+      message: 'Link copied to your clipboard',
+    })
+  })
+
+  it('copies a paused job’s link too', async () => {
+    server.jobs[0]!.status = 'paused'
+    const { result } = await setup()
+    await act(() => result.current.copyLinks([server.jobs[0]!.id]))
+    expect(clipboard).toBe(link(server.jobs[0]!.id))
+  })
+
+  it('says so when a job has no link, and leaves the clipboard alone', async () => {
+    const { result } = await setup()
+    await act(() => result.current.copyLinks([DRAFT]))
+    expect(clipboard).toBe('before')
+    expect(server.linksRead).toEqual([])
+    expect(result.current.toast).toMatchObject({
+      kind: 'info',
+      message: 'This job has no link',
+      detail: 'Only open and paused jobs have a link to share.',
+    })
+  })
+
+  it('copies several, one per line, and counts those left out', async () => {
+    const { result } = await setup()
+    await act(() => result.current.copyLinks([OPEN[0]!, DRAFT, OPEN[1]!]))
+    expect(clipboard.split('\n').sort()).toEqual([link(OPEN[0]!), link(OPEN[1]!)].sort())
+    expect(result.current.toast?.message).toBe(
+      '2 links copied to your clipboard. 1 job has no link',
+    )
+  })
+
+  it('leaves out a job the server refuses, and copies the rest', async () => {
+    server.refuse.add(OPEN[0]!)
+    const { result } = await setup()
+    await act(() => result.current.copyLinks([OPEN[0]!, OPEN[1]!]))
+    expect(clipboard).toBe(link(OPEN[1]!))
+    expect(result.current.toast?.message).toBe('Link copied to your clipboard. 1 failed, try again')
+  })
+
+  it('gives the server’s reason when no link could be read', async () => {
+    server.refuse.add(OPEN[0]!)
+    const { result } = await setup()
+    await act(() => result.current.copyLinks([OPEN[0]!]))
+    expect(clipboard).toBe('before')
+    expect(result.current.toast).toMatchObject({
+      kind: 'error',
+      message: 'Could not copy the link',
+      detail: 'Publish the job to get its share links',
+    })
+  })
+
+  it('says so when the browser refuses the copy', async () => {
+    refuseWrite = true
+    const { result } = await setup()
+    await act(() => result.current.copyLinks([OPEN[0]!]))
+    expect(result.current.toast).toMatchObject({
+      kind: 'error',
+      message: 'Could not copy the link',
+    })
+  })
+
+  it('says so when the browser refuses a copy started during the click', async () => {
+    vi.stubGlobal('ClipboardItem', class {})
+    const write = async () => {
+      throw new Error('Not allowed')
+    }
+    Object.defineProperty(navigator, 'clipboard', { value: { write }, configurable: true })
+    const { result } = await setup()
+    await act(() => result.current.copyLinks([OPEN[0]!, OPEN[1]!]))
+    expect(result.current.toast).toMatchObject({
+      kind: 'error',
+      message: 'Could not copy the links',
+    })
+  })
+
+  it('starts the copy during the click, before the link arrives, as Safari needs', async () => {
+    const write = vi.fn(async ([item]: Array<{ parts: Record<string, Promise<Blob>> }>) => {
+      clipboard = await (await item!.parts['text/plain']!).text()
+    })
+    vi.stubGlobal(
+      'ClipboardItem',
+      class {
+        constructor(readonly parts: Record<string, Promise<Blob>>) {}
+      },
+    )
+    Object.defineProperty(navigator, 'clipboard', { value: { write }, configurable: true })
+    server.hold.add('getShareKit')
+    const { result } = await setup()
+    let copied: Promise<void> | undefined
+    act(() => {
+      copied = result.current.copyLinks([OPEN[0]!])
+    })
+    expect(write).toHaveBeenCalledOnce()
+    expect(clipboard).toBe('before')
+    await release('getShareKit')
+    await act(() => copied!)
+    expect(clipboard).toBe(link(OPEN[0]!))
   })
 })

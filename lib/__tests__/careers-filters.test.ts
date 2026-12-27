@@ -9,11 +9,12 @@ import {
   locationOptions,
   teamOptions,
 } from '../careers/filters'
-import { REVOLUT } from '../careers/fixtures'
+
+import { ACME } from './careers-page-fixture'
 
 import type { CareersFilters } from '../careers/filters'
 
-const roles = REVOLUT.roles
+const roles = ACME.roles
 
 function withFilters(overrides: Partial<CareersFilters>): CareersFilters {
   return { ...NO_FILTERS, ...overrides }

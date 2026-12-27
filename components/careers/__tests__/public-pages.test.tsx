@@ -238,7 +238,7 @@ describe('a job that takes no applications', () => {
   )
 })
 
-it('a careers page nobody has says so', async () => {
-  show(<CareersBoard slug="nobody" />)
+it.each(['nobody', 'revolut'])('a careers page nobody has says so: %s', async (slug) => {
+  show(<CareersBoard slug={slug} />)
   await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/isn’t available/))
 })
