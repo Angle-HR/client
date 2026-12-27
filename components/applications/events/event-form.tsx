@@ -298,7 +298,9 @@ function EventForm({
 
       <div hidden={minimised}>
         <div className="flex flex-col gap-[10px] px-[16px] pb-[20px]">
-          <div className="flex flex-col gap-[12px] py-[14px]">
+          {/* Figma fills the panel's width; the user asked for a limit (27 Dec).
+              619px is what its event dialog gives them (12289:174771). */}
+          <div className="flex max-w-[619px] flex-col gap-[12px] py-[14px]">
             <TextInput
               label="Title"
               showHelper={false}
@@ -310,6 +312,8 @@ function EventForm({
               showHelper={false}
               // Figma's placeholder is the component's own, "Enter some Placeholder".
               placeholder="What is this event about?"
+              // As in a dialog, so a long text scrolls and the rest stays near.
+              maxHeight={200}
               value={description}
               onChange={(change) => setDescription(change.target.value)}
             />

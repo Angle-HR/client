@@ -37,6 +37,8 @@ interface TextareaProps {
   maxLength?: number
   /** Lines shown before typing, in browsers that can't size the field to its text. */
   rows?: number
+  /** The tallest the field gets, typed or dragged, in px. 500 typed and no limit dragged when left out. */
+  maxHeight?: number
   disabled?: boolean
   readOnly?: boolean
   required?: boolean

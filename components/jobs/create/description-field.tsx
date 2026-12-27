@@ -201,8 +201,9 @@ function DescribePanel({ onClose }: { onClose: () => void }) {
   return createPortal(
     <aside
       aria-label="Describe what to improve"
-      // Over the right of the content card: under its 44px header, to its foot.
-      className="fixed top-[49px] right-[5px] bottom-[5px] z-40 flex w-[350px] flex-col border-l-[0.5px] border-border-transparent-medium bg-bg-secondary"
+      // Over the right of the content card: under its 44px header, to its foot,
+      // inside the card's 0.5px line and rounded with its corner.
+      className="fixed top-[49px] right-[5.5px] bottom-[5.5px] z-40 flex w-[350px] flex-col rounded-br-lg-10 border-l-[0.5px] border-border-transparent-medium bg-bg-secondary"
     >
       <div className="relative">
         <FloatingHeader title="Describe what to improve" navigation="back" onNavigate={onClose} />

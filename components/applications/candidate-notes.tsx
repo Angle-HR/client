@@ -262,7 +262,8 @@ function CandidateNotes({
       </div>
     )
 
-  // Figma: what is new sits on a fill above "Recent"; at least the newest does.
+  // Figma: what is new sits above "Recent"; at least the newest does. Its fill
+  // there is the hover state (the user's call, 27 Dec), so at rest none has one.
   const lead = notes.findIndex((note) => !note.unread)
   const newest = Math.max(1, lead === -1 ? notes.length : lead)
 
@@ -335,7 +336,12 @@ function CandidateNotes({
                   ) : null}
                   <article
                     aria-label={`Note by ${author.name}`}
-                    className={`flex flex-col gap-[10px] rounded-sm-8 px-[12px] py-[14px] ${index < newest ? 'bg-bg-transparent-lighter' : ''}`}
+                    className={`flex flex-col gap-[10px] rounded-sm-8 px-[12px] py-[14px] transition-colors duration-50 ease-figma-out ${
+                      // The fill stays while its ⋮ menu is open.
+                      editing
+                        ? ''
+                        : 'hover:bg-bg-transparent-lighter hover:ease-figma-in has-aria-expanded:bg-bg-transparent-lighter'
+                    }`}
                   >
                     <div className="flex h-[24px] items-center justify-between gap-[8px]">
                       <UserChip

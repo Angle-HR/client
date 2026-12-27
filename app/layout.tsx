@@ -1,5 +1,6 @@
 import { Inter, Fira_Code } from 'next/font/google'
 
+import { SIDEBAR_WIDTH_INIT_SCRIPT } from '@/lib/sidebar-width'
 import { THEME_INIT_SCRIPT } from '@/lib/theme'
 import { Providers } from '@/providers'
 
@@ -51,7 +52,9 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${inter.variable} ${firaCode.variable}`} suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+        <script
+          dangerouslySetInnerHTML={{ __html: `${THEME_INIT_SCRIPT};${SIDEBAR_WIDTH_INIT_SCRIPT}` }}
+        />
       </head>
       <body>
         <Providers>{children}</Providers>

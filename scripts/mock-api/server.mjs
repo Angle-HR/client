@@ -192,6 +192,15 @@ const routes = [
   ],
 
   ['GET', '/hiring/tags', () => ok(db.tags)],
+  [
+    'POST',
+    '/hiring/tags',
+    (_p, _q, body) => {
+      const tag = { id: randomUUID(), name: body.name, color: body.color }
+      db.tags = [...db.tags, tag]
+      return ok(tag)
+    },
+  ],
   ['GET', '/hiring/disqualification-reasons', () => ok(db.disqualificationReasons)],
   ['GET', '/hiring/applicant-settings', () => ok(db.applicantSettings)],
   ['GET', '/hiring/email-templates', () => ok(db.emailTemplates)],
@@ -916,7 +925,70 @@ function candidateRoutes() {
         return ok(withLink(sent))
       }),
     ],
-    ['GET', '/jobs/:id/applications/:appId/offers', () => ok([])],
+    ['GET', '/jobs/:id/applications/:appId/offers', withExtras((x) => ok(x.offers))],
+    [
+      'POST',
+      '/jobs/:id/applications/:appId/offers',
+      withExtras((x, app, _p, body) => {
+        if (x.offers.some((o) => ['draft', 'sent', 'viewed'].includes(o.status)))
+          return fail(409, 'CONFLICT', 'the application already has a live offer')
+        const offer = {
+          id: `${app.id}-offer-${randomUUID().slice(0, 8)}`,
+          ...offerFields(body),
+          status: 'draft',
+          expires_at: '',
+          created_at: now(),
+        }
+        x.offers.unshift(offer)
+        if (body.send) sendOffer(x, offer, body)
+        return ok(offer)
+      }),
+    ],
+    [
+      'PATCH',
+      '/jobs/:id/applications/:appId/offers/:offerId',
+      withExtras((x, _app, { offerId }, body) => {
+        const offer = x.offers.find((o) => o.id === offerId)
+        if (!offer) return fail(404, 'NOT_FOUND', 'offer not found')
+        if (offer.status !== 'draft')
+          return fail(409, 'CONFLICT', 'only a draft offer can be edited')
+        return ok(Object.assign(offer, offerFields({ ...offer, ...body })))
+      }),
+    ],
+    [
+      'GET',
+      '/jobs/:id/applications/:appId/offers/:offerId/audit',
+      withExtras((x, _app, { offerId }) => {
+        const offer = x.offers.find((o) => o.id === offerId)
+        if (!offer) return fail(404, 'NOT_FOUND', 'offer not found')
+        const steps = [
+          ['created', offer.created_at],
+          ['sent', offer.sent_at],
+          ['viewed', offer.viewed_at],
+          ['signed', offer.signed_at],
+          ['withdrawn', offer.withdrawn_at],
+        ]
+        return ok(
+          steps.flatMap(([type, at], i) => (at ? [{ id: i + 1, type, created_at: at }] : [])),
+        )
+      }),
+    ],
+    [
+      'POST',
+      '/jobs/:id/applications/:appId/offers/:offerId/:action',
+      withExtras((x, _app, { offerId, action }, body) => {
+        const offer = x.offers.find((o) => o.id === offerId)
+        if (!offer) return fail(404, 'NOT_FOUND', 'offer not found')
+        if (action === 'send') return ok(sendOffer(x, offer, body))
+        if (action !== 'withdraw') return null
+        // The API refuses a signed one; here it can be withdrawn, for moving someone back from Hired.
+        if (!['draft', 'sent', 'viewed', 'signed'].includes(offer.status))
+          return fail(409, 'CONFLICT', 'the offer is closed')
+        offer.status = 'withdrawn'
+        offer.withdrawn_at = now()
+        return ok({})
+      }),
+    ],
     // Not in the API yet: the CV as a parser reads it, for the Parsed view.
     [
       'GET',
@@ -1214,6 +1286,23 @@ function applicationDetail(jobId, app) {
   }
 }
 
+const offerFields = (body) => ({
+  title: String(body.title ?? ''),
+  body: String(body.body ?? ''),
+  compensation: body.compensation ?? '',
+  start_date: body.start_date ?? '',
+})
+
+function sendOffer(extras, offer, body) {
+  const days = body.expires_in_days ?? 7
+  offer.status = 'sent'
+  offer.sent_at = now()
+  offer.expires_at = new Date(Date.now() + days * 86_400_000).toISOString()
+  logEvent(extras, 'offer_sent')
+  return offer
+}
+
+/** Not in the API: it moves nobody out of Hired or Disqualified, which are final there. */
 function moveStage(jobId, appId, stageId) {
   const app = appOf(jobId, appId)
   const target = db.stages.find((s) => s.id === stageId)

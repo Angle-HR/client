@@ -954,17 +954,21 @@ body {
  *
  * `linked-scroll` goes on a parent of both, `-head` on the pinned box, `-row`
  * on what moves inside it, `-content` on the scroller. `-pinned` holds a first
- * cell still in the row; it needs `--linked-scroll-width`, the row's least width.
+ * cell still in the row.
+ *
+ * Both move a pixel for every pixel scrolled, whatever the widths are. Tied to
+ * the scroll's end instead (`100cqw`), Chrome keeps drawing the old end after
+ * the page changes width, so the head sits out of line with the content.
  */
 @keyframes linked-scroll-row {
   to {
-    translate: calc(100cqw - 100%) 0;
+    translate: -10000px 0;
   }
 }
 
 @keyframes linked-scroll-pinned {
   to {
-    translate: calc(var(--linked-scroll-width) - 100cqw) 0;
+    translate: 10000px 0;
   }
 }
 
@@ -984,7 +988,6 @@ body {
 @utility linked-scroll-head {
   @supports (animation-timeline: scroll()) and (timeline-scope: --x) {
     overflow-x: clip !important;
-    container-type: inline-size;
     touch-action: pan-y pinch-zoom;
   }
 }
@@ -996,6 +999,7 @@ body {
     animation-timing-function: linear;
     animation-fill-mode: both;
     animation-timeline: --linked-scroll;
+    animation-range: 0px 10000px;
   }
 }
 
@@ -1006,6 +1010,7 @@ body {
     animation-timing-function: linear;
     animation-fill-mode: both;
     animation-timeline: --linked-scroll;
+    animation-range: 0px 10000px;
   }
 }
 

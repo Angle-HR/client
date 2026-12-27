@@ -63,26 +63,41 @@ function browserZone(): string {
   return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
 }
 
+/** "Mon 1 Dec" in this zone. */
+function dayIn(date: Date, zone: string): string {
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone: zone,
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+  }).format(date)
+}
+
+/** "14:30" in this zone. */
+function clockIn(date: Date, zone: string): string {
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone: zone,
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(date)
+}
+
 /** "Mon 1 Dec, 14:30 – 15:15" in the zone the interview was planned in. */
 function formatInterviewTime(startsAt: string, minutes: number, zone: string): string {
   const start = new Date(startsAt)
   if (Number.isNaN(start.getTime())) return ''
   const safeZone = zone || browserZone()
-  const day = new Intl.DateTimeFormat('en-GB', {
-    timeZone: safeZone,
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-  }).format(start)
-  const clock = (date: Date) =>
-    new Intl.DateTimeFormat('en-GB', {
-      timeZone: safeZone,
-      hour: '2-digit',
-      minute: '2-digit',
-      hourCycle: 'h23',
-    }).format(date)
   const end = new Date(start.getTime() + minutes * 60000)
-  return `${day}, ${clock(start)} – ${clock(end)}`
+  return `${dayIn(start, safeZone)}, ${clockIn(start, safeZone)} – ${clockIn(end, safeZone)}`
+}
+
+/** "Mon 1 Dec at 14:30" in the zone the interview was planned in. */
+function formatInterviewStart(startsAt: string, zone: string): string {
+  const start = new Date(startsAt)
+  if (Number.isNaN(start.getTime())) return ''
+  const safeZone = zone || browserZone()
+  return `${dayIn(start, safeZone)} at ${clockIn(start, safeZone)}`
 }
 
 /** The datetime-local value of a Date, in the person's own time zone. */
@@ -91,4 +106,12 @@ function localInput(date: Date): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
 }
 
-export { browserZone, formatInterviewTime, isoToZoned, localInput, timeZones, zonedToIso }
+export {
+  browserZone,
+  formatInterviewStart,
+  formatInterviewTime,
+  isoToZoned,
+  localInput,
+  timeZones,
+  zonedToIso,
+}

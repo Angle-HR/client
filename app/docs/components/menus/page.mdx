@@ -16,6 +16,7 @@ import { ColumnMenu, FloatingMenu, JobRowMenu, MenuRow } from '@/components/jobs
 import { AccessMenu, AccessMenuItem, AccessMenuSection } from '@/components/jobs/create/access-menu'
 import { MoveToMenu } from '@/components/applications/move-to-menu'
 import { EventMenu } from '@/components/ui/event-row/event-menu'
+import { TagPicker } from '@/components/applications/tag-picker'
 ```
 
 ## Which one to use
@@ -26,6 +27,7 @@ import { EventMenu } from '@/components/ui/event-row/event-menu'
 | `CandidateRowMenu`         | A candidate's row                                     | 220px | 28px |
 | `ColumnMenu`               | A board column's title                                | 162px | 24px |
 | `MoveToMenu`               | The candidate panel and the candidates' selection bar | 190px | 24px |
+| `TagPicker`                | A candidate's tags, in the candidate panel            | 220px | 32px |
 | `AccessMenu`               | A person's access, on the Permissions step            | 170px | 24px |
 | `EventMenu`                | An event's row, or a booking link's at 160px          | 190px | 24px |
 | `FloatingMenu` + `MenuRow` | Anything new                                          | Yours | 24px |
@@ -47,6 +49,14 @@ Opens to the left of its button, 3px away, or at the pointer after a right-click
 <Example name="menus/move-to" />
 
 The stage someone is already in is disabled. `variant` sets the trigger: a blue button in the candidate panel, a plain text button in the selection bar. `stagesOnly` leaves out the title and Add new stage.
+
+## Tags
+
+<Example name="menus/tags" />
+
+The tags that are on show as [Tags](/docs/components/tag) with an x, then a wrapped [Text button](/docs/components/text-button): "Add tag" with none, "Edit" after that. Its menu lists every tag with a tick, and stays open so you can pick several.
+
+Search for a name that isn't there and the last row makes it, when you pass `onCreate`. Leave out `onToggle` and the tags only show.
 
 ## Access menu
 
@@ -70,6 +80,7 @@ Each row shows only when you pass its handler. It opens inside the row, not over
 
 - The job menu's 220px width, 28px rows and side list. Figma draws a 190px menu with 24px rows and the statuses listed under it. Add `?jobMenu=a` to a dashboard address to see that one.
 - The candidate row menu's sizes and side list, for the same reason.
+- The tag menu. It's built like the tag list in the candidates' Filter menu.
 - Opening a menu with a right-click.
 - The motion. A menu fades in and grows from 97% out of its trigger, over 150ms on a strong ease-out curve, and closes at once. The Filter menus and the candidate row menu only fade in, since they measure themselves to place their side lists. Side lists open at once.
 - Opened with the keyboard, while typing or with a right-click, a menu is there at once. With reduced motion it only fades.
@@ -118,6 +129,10 @@ Each row shows only when you pass its handler. It opens inside the row, not over
 ### CandidateRowMenu
 
 <PropsTable of="CandidateRowMenu" />
+
+### TagPicker
+
+<PropsTable of="TagPicker" />
 
 ### AccessMenu
 

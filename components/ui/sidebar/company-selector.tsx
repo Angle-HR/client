@@ -221,7 +221,8 @@ function CompanySelector({
 
       {/* The toggle sits in its own box and fills it. Open, Figma's 30 × 28
           box at the row's end (2px top and bottom, 3px each side, so the
-          24px "light" Icon Button). Collapsed, the Tetiary one under the
+          24px "light w hover" Icon Button: Figma's "light" one shows nothing on
+          hover; the user's call, 27 Dec). Collapsed, the Tetiary one under the
           avatar. Not in Figma, whose rail toggle is 24px: there it is the
           items' 33 × 27 at their left edge (sidebar.figma.ts). The box eases
           between the two with the sidebar, and the button follows it. */}
@@ -233,7 +234,7 @@ function CompanySelector({
         }`}
       >
         <IconButton
-          variant={collapsed ? 'tertiary' : 'light'}
+          variant={collapsed ? 'tertiary' : 'light-w-hover'}
           size="sm"
           className="size-full!"
           icon={
@@ -250,8 +251,9 @@ function CompanySelector({
           padding="tight"
           shadow="small"
           scrollable
-          // Fades in from 5px higher, and back out the same way.
-          className={`absolute top-[32px] left-0 z-10 max-h-[240px] w-[246px] rounded-lg-12! transition-[opacity,translate] ease-out-strong motion-reduce:transition-none ${
+          // Fades in from 5px higher, and back out the same way. Over the
+          // page's pinned toolbar (10) and the line round it (20).
+          className={`absolute top-[32px] left-0 z-30 max-h-[240px] w-[246px] rounded-lg-12! transition-[opacity,translate] ease-out-strong motion-reduce:transition-none ${
             open
               ? 'duration-150 starting:-translate-y-[5px] starting:opacity-0'
               : 'pointer-events-none duration-100 -translate-y-[5px] opacity-0'
@@ -352,7 +354,7 @@ function CompanySelector({
           shadow="small"
           // Fades in from 20px left and 11px higher, where Figma's closed
           // state keeps it, and back out the same way.
-          className={`absolute left-[241px] z-20 w-[202px] rounded-lg-12! transition-[opacity,translate] ease-out-strong motion-reduce:transition-none ${
+          className={`absolute left-[241px] z-30 w-[202px] rounded-lg-12! transition-[opacity,translate] ease-out-strong motion-reduce:transition-none ${
             flyoutShown
               ? 'duration-150 starting:-translate-x-[20px] starting:-translate-y-[11px] starting:opacity-0'
               : 'pointer-events-none duration-100 -translate-x-[20px] -translate-y-[11px] opacity-0'

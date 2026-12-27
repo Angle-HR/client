@@ -138,20 +138,14 @@ describe('disqualifyNote', () => {
 describe('moveOptionsFor', () => {
   const inReview = { status: 'in_review', stageId: 's-short' } as const
 
-  it('lists every stage but Applied, in order', () => {
+  it('lists every stage but the one the application is in, in order', () => {
     expect(moveOptionsFor(STAGES, inReview, true).map((option) => option.stage.name)).toEqual([
-      'Shortlisted',
+      'Applied',
       'Interview',
       'Technical test',
       'Hired',
       'Disqualified',
     ])
-  })
-
-  it('disables the stage the application is already in', () => {
-    const options = moveOptionsFor(STAGES, inReview, true)
-    expect(options.find((option) => option.stage.id === 's-short')?.enabled).toBe(false)
-    expect(options.find((option) => option.stage.id === 's-int')?.enabled).toBe(true)
   })
 
   it('enables open stages, Hired and Disqualified for an application that is still open', () => {
@@ -168,11 +162,33 @@ describe('moveOptionsFor', () => {
     expect(options.find((option) => option.stage.kind === 'hired')?.enabled).toBe(false)
   })
 
-  it('disables every move for a finished application, or a person who cannot decide', () => {
-    for (const status of ['rejected', 'hired', 'withdrawn'] as const) {
-      const options = moveOptionsFor(STAGES, { status, stageId: 's-hired' }, true)
-      expect(options.every((option) => !option.enabled)).toBe(true)
-    }
+  const reachable = (status: 'rejected' | 'hired' | 'withdrawn', stageId: string, admin: boolean) =>
+    moveOptionsFor(STAGES, { status, stageId }, true, admin)
+      .filter((option) => option.enabled)
+      .map((option) => option.stage.name)
+
+  it('restores a disqualified application to any other stage', () => {
+    expect(reachable('rejected', 's-disq', false)).toEqual([
+      'Applied',
+      'Shortlisted',
+      'Interview',
+      'Technical test',
+      'Hired',
+    ])
+  })
+
+  it('moves someone back from Hired for an admin only, and never straight to Disqualified', () => {
+    expect(reachable('hired', 's-hired', false)).toEqual([])
+    expect(reachable('hired', 's-hired', true)).toEqual([
+      'Applied',
+      'Shortlisted',
+      'Interview',
+      'Technical test',
+    ])
+  })
+
+  it('disables every move for one the candidate withdrew, or a person who cannot decide', () => {
+    expect(reachable('withdrawn', 's-short', true)).toEqual([])
     expect(moveOptionsFor(STAGES, inReview, false).every((option) => !option.enabled)).toBe(true)
   })
 })

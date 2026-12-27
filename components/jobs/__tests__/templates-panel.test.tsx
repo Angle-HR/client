@@ -1,8 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { TemplatesPanel } from '@/components/jobs/templates/templates-panel'
+import { fakeFetch, json, sentJson } from '@/lib/__tests__/fake-fetch'
 
 import type { JobTemplate } from '@/lib/jobs/templates'
 
@@ -34,7 +35,10 @@ vi.mock('@/lib/queries', () => ({
   useJobTemplates: () => ({ data: TEMPLATES, isPending: false }),
 }))
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
 
 function renderPanel() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -112,6 +116,26 @@ describe('the Templates panel', () => {
       fireEvent.click(box('Alpha'))
       rightClick('Alpha')
       expect(items('Actions for Alpha')).toContain('Rename')
+    })
+
+    it('Pin offers Undo, which unpins only what it pinned', async () => {
+      const calls = fakeFetch(async () => json({ data: {} }))
+      renderPanel()
+      fireEvent.click(box('Alpha'))
+      fireEvent.click(box('Bravo'))
+      rightClick('Alpha')
+      fireEvent.click(screen.getByRole('option', { name: 'Pin' }))
+      fireEvent.click(await screen.findByRole('button', { name: 'Undo' }))
+      await waitFor(() => expect(calls.filter((c) => c.method === 'patch')).toHaveLength(4))
+      const sent = calls
+        .filter((c) => c.method === 'patch')
+        .map((c) => [c.url.split('/').pop(), sentJson<{ pinned: boolean }>(c).pinned])
+      expect(sent).toEqual([
+        ['t1', true],
+        ['t2', true],
+        ['t1', false],
+        ['t2', false],
+      ])
     })
   })
 })

@@ -281,11 +281,36 @@ function makeCandidateDetail({ app, rng, people, meId, stageName, stageKey }) {
   const earlier = { title: pick(rng, EARLIER_ROLES), company: pick(rng, EARLIER_COMPANIES) }
   const grade = pick(rng, GRADES)
   const languages = ['English', ...(rng() < 0.5 ? [pick(rng, LANGUAGES)] : [])]
+
+  // Rolled last, so everything above stays as it was before offers were added.
+  const offers = []
+  if (stageKey === 'offer' || stageKey === 'hired') {
+    const status = stageKey === 'hired' ? 'signed' : pick(rng, ['draft', 'sent', 'viewed'])
+    const made = new Date(later(1, 3)).toISOString()
+    offers.push({
+      id: `${app.id}-offer-1`,
+      title: 'Offer of employment',
+      body: `Hi ${app.name.split(' ')[0]},\n\nWe’re delighted to offer you the role.`,
+      compensation: '£55,000 a year',
+      start_date: new Date(Date.now() + 40 * DAY).toISOString().slice(0, 10),
+      expires_at: new Date(Date.now() + 7 * DAY).toISOString(),
+      status,
+      sent_at: status === 'draft' ? '' : made,
+      viewed_at: status === 'viewed' || status === 'signed' ? made : '',
+      signed_at: status === 'signed' ? made : '',
+      signed_name: status === 'signed' ? app.name : '',
+      declined_at: '',
+      decline_reason: '',
+      has_document: false,
+      created_at: made,
+    })
+  }
   return {
     screening,
     notes,
     emails,
     interviews,
+    offers,
     activity,
     cv: {
       school,
