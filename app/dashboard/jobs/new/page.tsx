@@ -18,7 +18,12 @@ import { BannerSmall, Button, ListItemToggle, TextButton } from '@/components/ui
 import { leavePage, UnsavedChanges } from '@/components/unsaved-changes'
 import { apiMessage } from '@/lib/jobs/api'
 import { EMPTY_DRAFT, validateDraft } from '@/lib/jobs/draft'
-import { draftErrorsFrom, draftFromView, draftToBody } from '@/lib/jobs/draft-api'
+import {
+  draftErrorsFrom,
+  draftFromView,
+  draftToBody,
+  withCompanyAddress,
+} from '@/lib/jobs/draft-api'
 import { openJobPreview } from '@/lib/jobs/job-preview'
 import {
   useDepartments,
@@ -26,6 +31,7 @@ import {
   useHiringMe,
   useJob,
   useJobTemplates,
+  useKyb,
   useMe,
   useSkills,
 } from '@/lib/queries'
@@ -93,7 +99,11 @@ function NewJobPage() {
   const departments = departmentsQuery.data
   const catalog = catalogQuery.data
   const skills = skillsQuery.data
-  const companyAddress = hiringMeQuery.data?.company_address
+  // Undefined until it loads; empty when the company has none saved.
+  const companyAddress = hiringMeQuery.data
+    ? (hiringMeQuery.data.company_address?.trim() ?? '')
+    : undefined
+  const companyCountry = useKyb().data?.country_code
   // A draft or template fills the form only once it, and the lists that turn
   // its ids into names (departments, the catalogue), have loaded. Until then
   // the form is not shown: typing into the empty form would hide the saved
@@ -108,19 +118,24 @@ function NewJobPage() {
     (fillsFromSaved && (!departmentsQuery.isFetched || !catalogQuery.isFetched))
   const jobFailed = Boolean(jobId && jobQuery.isError)
   const lookups = useMemo(
-    () => ({ departments, catalog, skills, companyAddress }),
-    [departments, catalog, skills, companyAddress],
+    () => ({ departments, catalog, skills, companyAddress, companyCountry }),
+    [departments, catalog, skills, companyAddress, companyCountry],
   )
 
   const startingDraft = useMemo<JobDraft>(() => {
-    if (job) return draftFromView(job, lookups)
-    if (template)
-      return { ...draftFromView(template.details ?? {}, lookups), title: template.title }
+    if (job) return withCompanyAddress(draftFromView(job, lookups), companyAddress)
+    if (template) {
+      const details = draftFromView(template.details ?? {}, lookups)
+      return { ...withCompanyAddress(details, companyAddress), title: template.title }
+    }
     return EMPTY_DRAFT
-  }, [job, template, lookups])
+  }, [job, template, lookups, companyAddress])
   // Null until the user edits, so data that loads late still fills the form.
   const [edited, setEdited] = useState<JobDraft | null>(null)
-  const draft = edited ?? startingDraft
+  const draft = useMemo(
+    () => (edited ? withCompanyAddress(edited, companyAddress) : startingDraft),
+    [edited, startingDraft, companyAddress],
+  )
   // The details as last saved here, once they have been.
   const [savedDraft, setSavedDraft] = useState<JobDraft | null>(null)
   const [errors, setErrors] = useState<DraftErrors>({})

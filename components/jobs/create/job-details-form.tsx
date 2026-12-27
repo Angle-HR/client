@@ -220,7 +220,7 @@ function JobDetailsForm({ draft, errors, onChange, ai, onToast }: JobDetailsForm
   const timezones = useTimezones().data
   const skills = useSkills().data
   // Empty when the company has no registered address yet.
-  const companyAddress = useHiringMe().data?.company_address ?? ''
+  const companyAddress = useHiringMe().data?.company_address?.trim() ?? ''
   const [creatingTeam, setCreatingTeam] = useState(false)
   const teamNames = named(departments).map((team) => team.value)
   // A job being edited may belong to a team this list does not know yet.
@@ -415,7 +415,9 @@ function JobDetailsForm({ draft, errors, onChange, ai, onToast }: JobDetailsForm
               ) : null}
 
               <div className="flex flex-col gap-[8px]">
-                {draft.hiringArea === 'area' ? (
+                {/* Not offered when the company has no address saved (not in Figma):
+                    there would be no place to save, and the API refuses that. */}
+                {draft.hiringArea === 'area' && (companyAddress || draft.sameAsCompanyAddress) ? (
                   <Checkbox
                     size="sm"
                     label="Same as company address"
