@@ -151,6 +151,20 @@ describe('draftToBody', () => {
     expect(body.markets).toEqual([{ market_code: 'UK' }, { market_code: 'UK', city: 'Leeds' }])
   })
 
+  it('takes the company’s own country when its address doesn’t name one', () => {
+    const companyAddress = '1 Example Street, London, EC1A 1AA'
+    const draft = {
+      ...EMPTY_DRAFT,
+      hiringArea: 'area' as const,
+      areas: [companyAddress],
+      sameAsCompanyAddress: true,
+    }
+    const markets = (companyCountry: string) =>
+      draftToBody(draft, { ...lookups, companyAddress, companyCountry }, today).markets
+    expect(markets('GB')).toEqual([{ market_code: 'UK' }])
+    expect(markets('DE')).toEqual([{ market_code: 'EU' }])
+  })
+
   it('sends no markets for a job open anywhere', () => {
     const body = draftToBody({ ...EMPTY_DRAFT, areas: ['London, UK'] }, lookups, today)
     expect(body.location_mode).toBe('anywhere')

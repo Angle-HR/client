@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import JobDetailsRoute from '@/app/dashboard/jobs/new/page'
@@ -18,17 +18,23 @@ let status = 'draft'
 let jobArrives: Promise<void> = Promise.resolve()
 let jobFails = false
 let companyAddress = ''
+// More of the saved job, and the bodies the page saves.
+let saved: Record<string, unknown> = {}
+let bodies: unknown[] = []
 
 beforeEach(() => {
   status = 'draft'
   jobArrives = Promise.resolve()
   jobFails = false
   companyAddress = ''
-  fakeFetch(async ({ url }) => {
+  saved = {}
+  bodies = []
+  fakeFetch(async ({ url, method, body }) => {
+    if (method === 'patch') bodies.push(JSON.parse(String(body)))
     if (url.endsWith(`/jobs/${JOB}`)) {
       await jobArrives
       if (jobFails) return json({ error: { message: 'Down' } }, 500)
-      return json({ data: { id: JOB, title: 'Designer', status, revision: 1 } })
+      return json({ data: { id: JOB, title: 'Designer', status, revision: 1, ...saved } })
     }
     if (url.endsWith('/hiring/me')) return json({ data: { company_address: companyAddress } })
     if (/departments|templates|people|timezones|skills|members/.test(url)) return json({ data: [] })
@@ -89,8 +95,10 @@ describe('the job details step while the draft loads', () => {
 })
 
 describe('"Same as company address"', () => {
+  const ADDRESS = '1 High Street, London, UK'
   const country = () => screen.getByRole('textbox', { name: 'Country' })
   const tick = () => screen.getByRole('checkbox', { name: 'Same as company address' })
+  const chip = () => screen.queryByRole('button', { name: `Remove ${ADDRESS}` })
 
   async function openArea() {
     renderPage()
@@ -99,6 +107,7 @@ describe('"Same as company address"', () => {
   }
 
   it('locks the Country field while ticked, and empties a half-typed search', async () => {
+    companyAddress = ADDRESS
     await openArea()
     expect(country()).toBeEnabled()
     fireEvent.change(country(), { target: { value: 'Lon' } })
@@ -112,13 +121,40 @@ describe('"Same as company address"', () => {
   })
 
   it('removing the address’s chip unticks the box and unlocks the field', async () => {
-    companyAddress = '1 High Street, London, UK'
+    companyAddress = ADDRESS
     await openArea()
     fireEvent.click(tick())
     expect(country()).toBeDisabled()
 
-    fireEvent.click(await screen.findByRole('button', { name: /remove 1 high street/i }))
+    fireEvent.click(chip()!)
     expect(tick()).not.toBeChecked()
+    expect(country()).toBeEnabled()
+  })
+
+  it('a draft saved ticked but with no place gets the address, and saves it as its place', async () => {
+    companyAddress = ADDRESS
+    saved = { location_mode: 'specific_area', use_company_address: true }
+    renderPage()
+    await waitFor(() => expect(chip()).toBeTruthy())
+    expect(tick()).toBeChecked()
+
+    fireEvent.change(screen.getByDisplayValue('Designer'), { target: { value: 'Engineer' } })
+    fireEvent.click(screen.getByRole('button', { name: /save (as draft|changes)/i }))
+    await waitFor(() => expect(bodies).toHaveLength(1))
+    expect(bodies[0]).toMatchObject({
+      use_company_address: true,
+      location_text: ADDRESS,
+      markets: [{ market_code: 'UK' }],
+    })
+  })
+
+  it('isn’t offered when the company has no address saved, so Country is always there to fill in', async () => {
+    saved = { location_mode: 'specific_area', use_company_address: true }
+    renderPage()
+    await screen.findByDisplayValue('Designer')
+    await waitFor(() =>
+      expect(screen.queryByRole('checkbox', { name: 'Same as company address' })).toBeNull(),
+    )
     expect(country()).toBeEnabled()
   })
 })
