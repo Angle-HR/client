@@ -29,7 +29,7 @@ import { TemplatesPanel } from '@/components/jobs/templates/templates-panel'
 import { useJobsController } from '@/components/jobs/use-jobs-controller'
 import { Button, Tabs, TextButton, TextInput } from '@/components/ui'
 import { isUnauthorized } from '@/lib/api-error'
-import { searchJobs, statusTargets } from '@/lib/jobs/actions'
+import { allDrafts, searchJobs, statusTargets } from '@/lib/jobs/actions'
 import { serverJobQuery } from '@/lib/jobs/api'
 import { applyFilters, applySort } from '@/lib/jobs/filters'
 import {
@@ -529,6 +529,7 @@ function JobsPage() {
         <SelectionToolbar
           count={selectedJobs.length}
           statusOptions={statusTargets(selectedJobs)}
+          onlyDrafts={allDrafts(selectedJobs)}
           showClosingDate={canChangeClosingDate(permissions, selectedJobs)}
           onChangeStatus={(status) => changeStatus(selectedJobIds, status)}
           onChangeClosingDate={() =>

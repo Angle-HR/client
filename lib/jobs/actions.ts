@@ -12,28 +12,44 @@ const JOB_STATUS_ORDER: JobStatus[] = ['open', 'paused', 'draft', 'closed', 'arc
  * Which statuses a job in a given status can move to. Not simply "every other
  * status": closed and draft jobs cannot be paused, and archived jobs cannot go
  * straight to paused either. Figma: the "muselection state" frame
- * (7964:212845).
+ * (7964:212845), except that nothing moves to draft (the user's call, 27 Dec;
+ * Figma offers it). A draft can be rewritten and deleted, so a job people have
+ * applied to could change under them; the API refuses it for closed and
+ * archived jobs already.
  */
 const STATUS_TARGETS: Record<JobStatus, JobStatus[]> = {
-  open: ['paused', 'closed', 'draft', 'archived'],
-  paused: ['open', 'closed', 'draft', 'archived'],
-  closed: ['open', 'draft', 'archived'],
+  open: ['paused', 'closed', 'archived'],
+  paused: ['open', 'closed', 'archived'],
+  closed: ['open', 'archived'],
   draft: ['open', 'closed', 'archived'],
-  archived: ['open', 'closed', 'draft'],
+  archived: ['open', 'closed'],
 }
 
 /** Menu order for status lists, which differs from the table's group order. */
-const STATUS_MENU_ORDER: JobStatus[] = ['open', 'paused', 'closed', 'draft', 'archived']
+const STATUS_MENU_ORDER: JobStatus[] = ['open', 'paused', 'closed', 'archived']
+
+/** Whether jobs can be dropped on a status's group or column: any but Draft. */
+const takesJobs = (status: string) => status !== 'draft'
 
 /**
  * The statuses offered for a selection. A selection within one status gets
- * that status's targets; a selection spanning several gets every status.
+ * that status's targets; a selection spanning several gets every status but draft.
  */
 function statusTargets(jobs: Pick<Job, 'status'>[]): JobStatus[] {
   const statuses = new Set(jobs.map((job) => job.status))
   if (statuses.size !== 1) return STATUS_MENU_ORDER
   const [only] = statuses
   return only ? STATUS_TARGETS[only] : STATUS_MENU_ORDER
+}
+
+/**
+ * Whether every one of these jobs is a draft. Drafts aren't offered Change
+ * status, Copy link or Export (the user's call, 27 Dec; not in Figma): the API
+ * refuses to close or archive one, Open would publish it without the publish
+ * step's checks on screen, and it has no public link yet.
+ */
+function allDrafts(jobs: Pick<Job, 'status'>[]): boolean {
+  return jobs.length > 0 && jobs.every((job) => job.status === 'draft')
 }
 
 const SINGLE_TOAST: Record<JobStatus, string> = {
@@ -146,10 +162,12 @@ function parseFutureDate(day: string, month: string, year: string, today: Date):
 export {
   JOB_STATUS_ORDER,
   STATUS_TARGETS,
+  allDrafts,
   exportJobs,
   parseFutureDate,
   searchJobs,
   statusChangeMessage,
   statusTargets,
+  takesJobs,
   toIsoDate,
 }

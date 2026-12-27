@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  JOB_STATUS_ORDER,
   exportJobs,
   parseFutureDate,
   searchJobs,
@@ -34,12 +35,11 @@ function job(overrides: Partial<Job>): Job {
 }
 
 describe('statusTargets', () => {
-  it('offers every status when the selection spans statuses', () => {
+  it('offers every status but draft when the selection spans statuses', () => {
     expect(statusTargets([job({ status: 'open' }), job({ status: 'draft' })])).toEqual([
       'open',
       'paused',
       'closed',
-      'draft',
       'archived',
     ])
   })
@@ -48,8 +48,14 @@ describe('statusTargets', () => {
     expect(statusTargets([job({ status: 'open' })])).not.toContain('open')
   })
 
+  it('never moves a job back to draft', () => {
+    for (const status of JOB_STATUS_ORDER) {
+      expect(statusTargets([job({ status })])).not.toContain('draft')
+    }
+  })
+
   it('does not let closed or draft jobs be paused', () => {
-    expect(statusTargets([job({ status: 'closed' })])).toEqual(['open', 'draft', 'archived'])
+    expect(statusTargets([job({ status: 'closed' })])).toEqual(['open', 'archived'])
     expect(statusTargets([job({ status: 'draft' })])).toEqual(['open', 'closed', 'archived'])
   })
 })

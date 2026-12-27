@@ -30,7 +30,7 @@ import type { JobManager, JobStatus } from '@/lib/jobs/types'
 // spacing to its neighbours.
 const bodyText = '-my-[5px] text-body-s leading-19_5 font-medium text-text-secondary'
 
-type ConfirmableStatus = Exclude<JobStatus, 'open'>
+type ConfirmableStatus = Exclude<JobStatus, 'open' | 'draft'>
 
 const STATUS_CONFIRM: Record<ConfirmableStatus, { title: string; body: string; action: string }> = {
   paused: {
@@ -43,11 +43,6 @@ const STATUS_CONFIRM: Record<ConfirmableStatus, { title: string; body: string; a
     body: 'The job listing will be closed, removed from job boards, and unavailable for applications until reopened.',
     action: 'Close',
   },
-  draft: {
-    title: 'Move to draft',
-    body: 'The job listing will be unpublished from job boards and moved to draft immediately.',
-    action: 'Draft',
-  },
   archived: {
     title: 'Archive jobs',
     body: 'The job listing will be archived and removed from job boards.',
@@ -56,7 +51,7 @@ const STATUS_CONFIRM: Record<ConfirmableStatus, { title: string; body: string; a
 }
 
 interface StatusConfirmModalProps {
-  /** Reopening a job needs no confirmation, so `open` is never passed. */
+  /** Reopening a job needs no confirmation, and none moves to draft. */
   status: ConfirmableStatus
   onConfirm: () => void
   onClose: () => void

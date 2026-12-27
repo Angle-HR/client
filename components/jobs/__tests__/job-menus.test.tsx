@@ -185,7 +185,7 @@ describe('job menu B, built like the Filter menu (the A/B test; not in Figma)', 
     fireEvent.pointerMove(screen.getByRole('option', { name: 'Change status' }))
     const list = screen.getByRole('listbox', { name: 'Change status of Product Designer' })
     const rows = within(list).getAllByRole('option')
-    expect(rows.map((row) => row.textContent)).toEqual(['Paused', 'Closed', 'Draft', 'Archived'])
+    expect(rows.map((row) => row.textContent)).toEqual(['Paused', 'Closed', 'Archived'])
     for (const row of rows) expect(row.className).toContain('h-[32px]')
     fireEvent.click(within(list).getByRole('option', { name: 'Closed' }))
     expect(onClose).toHaveBeenCalled()
@@ -312,5 +312,35 @@ describe('sideListSide: where Change status and Move to stage open', () => {
   it('where there is more room when neither side fits', () => {
     expect(sideListSide({ left: 100, right: 300 }, 400, 600)).toBe('right')
     expect(sideListSide({ left: 300, right: 500 }, 400, 600)).toBe('left')
+  })
+})
+
+describe.each(['a', 'b'])('a draft’s menu, version %s', (variant) => {
+  beforeEach(() => window.history.replaceState(null, '', `/dashboard/jobs?jobMenu=${variant}`))
+  afterEach(() => {
+    window.sessionStorage.clear()
+    window.history.replaceState(null, '', '/')
+  })
+
+  const rowsOf = (changes: Partial<Job>) => {
+    render(
+      <JobRowMenu
+        job={{ ...job, status: 'draft', ...changes }}
+        anchor={anchor}
+        onAction={() => {}}
+        onChangeStatus={() => {}}
+        onClose={() => {}}
+        canChangeClosingDate={false}
+      />,
+    )
+    return screen.getAllByRole('option').map((row) => row.textContent)
+  }
+
+  it('offers only what a draft can do', () => {
+    expect(rowsOf({})).toEqual(['Edit Job', 'Assign to…', 'Duplicate', 'Delete'])
+  })
+
+  it('keeps View applicants when the job has some from being open before', () => {
+    expect(rowsOf({ totalApplicants: 3 })[0]).toBe('View applicants')
   })
 })
