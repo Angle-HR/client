@@ -8,6 +8,7 @@ import {
   searchJobs,
   statusChangeMessage,
   statusTargets,
+  takesJobs,
   toIsoDate,
 } from '../jobs/actions'
 
@@ -56,7 +57,13 @@ describe('statusTargets', () => {
 
   it('does not let closed or draft jobs be paused', () => {
     expect(statusTargets([job({ status: 'closed' })])).toEqual(['open', 'archived'])
-    expect(statusTargets([job({ status: 'draft' })])).toEqual(['open', 'closed', 'archived'])
+    expect(statusTargets([job({ status: 'draft' })])).toEqual(['open'])
+  })
+
+  it('takes no job into Draft, and a draft only into Open', () => {
+    for (const from of JOB_STATUS_ORDER) expect(takesJobs('draft', from)).toBe(false)
+    expect(JOB_STATUS_ORDER.filter((to) => takesJobs(to, 'draft'))).toEqual(['open'])
+    expect(takesJobs('closed', 'open')).toBe(true)
   })
 })
 

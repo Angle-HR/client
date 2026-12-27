@@ -39,7 +39,7 @@ interface JobsBoardProps {
   /** The column whose menu is open, so its trigger can show as pressed. */
   menuStatus: JobStatus | null
   onSelect: SelectJob
-  /** A plain click (or Enter) on a card: the job's candidates. */
+  /** A plain click (or Enter) on a card: the job's candidates, or a draft's form. */
   onOpen: (jobId: string) => void
   onMoveJob: (jobId: string, status: JobStatus) => void
   onOpenColumnMenu: (status: JobStatus, anchor: DOMRect) => void

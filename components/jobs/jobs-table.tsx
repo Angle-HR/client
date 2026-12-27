@@ -62,7 +62,7 @@ interface JobsTableProps {
   menuJobId: string | null
   onSelect: SelectJob
   onOpenMenu: OpenJobMenu
-  /** Opens the job's candidates. A click anywhere on the row does this. */
+  /** Opens the job's candidates, or a draft's form. A click anywhere on the row does this. */
   onOpenJob: OpenJob
   /** Everyone who could manage a job, offered by the Managed by chip. */
   people?: ReadonlyArray<JobManager>

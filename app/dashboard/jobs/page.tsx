@@ -221,8 +221,24 @@ function JobsPage() {
       return next
     })
   }, [])
-  const changeStatus = (jobIds: string[], status: JobStatus) =>
-    controller.requestStatus(jobIds, status, () => deselect(jobIds))
+  const changeStatus = (jobIds: string[], status: JobStatus) => {
+    // A draft going to Open is published from its Publish step, with the checks
+    // on screen, rather than at once (the user's call, 27 Dec; not in Figma).
+    const [only, ...others] = jobs.filter((job) => jobIds.includes(job.id) && job.status !== status)
+    if (status === 'open' && only?.status === 'draft' && others.length === 0) {
+      router.push(`/dashboard/jobs/new/publish?job=${toShortId(only.id)}`)
+    } else controller.requestStatus(jobIds, status, () => deselect(jobIds))
+  }
+
+  const editHref = (jobId: string) => `/dashboard/jobs/new?job=${toShortId(jobId)}`
+  // A click on a job: its candidates, or for a draft, which has none yet, the
+  // form to carry on with (the user's call, 27 Dec; not in Figma).
+  const openJob = (jobId: string) => {
+    const draft = groups.some(
+      (group) => group.status === 'draft' && group.jobs.some((job) => job.id === jobId),
+    )
+    router.push(draft ? editHref(jobId) : applicantsFromJobs(jobId, tab, view))
+  }
 
   // Selected jobs that still exist — a deleted job drops out on its own.
   const selectedJobs = jobs.filter((job) => selectedIds.has(job.id))
@@ -257,7 +273,7 @@ function JobsPage() {
     else if (action === 'closing-date') {
       controller.openDialog({ type: 'closing-date', jobIds: [job.id] })
     } else if (action === 'applicants') router.push(applicantsFromJobs(job.id, tab, view))
-    else if (action === 'edit') router.push(`/dashboard/jobs/new?job=${toShortId(job.id)}`)
+    else if (action === 'edit') router.push(editHref(job.id))
   }
 
   // Coming back from the job form: confirm the save once, then tidy the URL.
@@ -492,7 +508,7 @@ function JobsPage() {
             onOpenMenu={(jobId, rect, atPoint = false) =>
               setRowMenu({ jobId, anchor: toAnchor(rect), atPoint })
             }
-            onOpenJob={(jobId) => router.push(applicantsFromJobs(jobId, tab, view))}
+            onOpenJob={openJob}
             people={people}
             onAddManager={controller.addManager}
             onRemoveManager={controller.removeManager}
@@ -507,7 +523,7 @@ function JobsPage() {
           selectedIds={selectedIds}
           menuStatus={columnMenu?.status ?? null}
           onSelect={selectJob}
-          onOpen={(jobId) => router.push(applicantsFromJobs(jobId, tab, view))}
+          onOpen={openJob}
           // A drop asks as the Change status menu does (the user's call, 20 Dec).
           onMoveJob={(jobId, status) => changeStatus([jobId], status)}
           onOpenColumnMenu={(status, rect) => setColumnMenu({ status, anchor: toAnchor(rect) })}

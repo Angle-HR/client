@@ -15,10 +15,8 @@ const AFTER: Record<string, JobStatus> = {
   pause: 'paused',
   resume: 'open',
   reopen: 'open',
-  publish: 'open',
   close: 'closed',
   archive: 'archived',
-  'to-draft': 'draft',
 }
 
 /** A fake hiring API: its jobs, the calls held until `release()`, and the jobs it refuses to change. */
@@ -255,6 +253,23 @@ describe('changing a job status', () => {
     await waitFor(() => expect(result.current.toast?.kind).toBe('error'))
     expect(result.current.toast?.message).toBe('2 jobs could not be changed')
     expect(statusOf(OPEN[0]!)).toBe('open')
+  })
+
+  it('moves the rest but never publishes a draft that was ticked with them', async () => {
+    server.jobs[0]!.status = 'paused'
+    const paused = server.jobs[0]!.id
+    const draft = JOB_FIXTURES.find((job) => job.status === 'draft')!.id
+    const { result, statusOf } = await setup()
+    act(() => result.current.requestStatus([paused, draft], 'open'))
+    await waitFor(() =>
+      expect(result.current.toast).toMatchObject({
+        kind: 'error',
+        message: '1 job could not be changed',
+        detail: 'Drafts are published one at a time, from their Publish step.',
+      }),
+    )
+    expect(statusOf(paused)).toBe('open')
+    expect(statusOf(draft)).toBe('draft')
   })
 
   it('says it is done when the server answers, without waiting for the reload', async () => {
