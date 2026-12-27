@@ -129,3 +129,61 @@ describe('a careers page job', () => {
     await expect(requests.getPublicJob('acme', 'job1')).rejects.toThrow()
   })
 })
+
+describe('a company’s careers page', () => {
+  const job = (id: string) => ({
+    public_id: id,
+    title: `Role ${id}`,
+    team: 'Design',
+    location: 'Berlin, Germany',
+    workplace_type: 'hybrid',
+    employment_type: 'part_time',
+    url: `https://tryopenhr.com/j/${id}`,
+  })
+  const company = { slug: 'acme', name: 'Acme', about: 'We make things.', teams: ['Design'] }
+
+  it('reads every page of open jobs, and draws them under the company', async () => {
+    const pages = [
+      { ...company, logo_url: 'https://acme.test/logo.png', jobs: [job('a')], next_cursor: 'c1' },
+      { ...company, logo_url: 'https://acme.test/logo.png', jobs: [job('b')] },
+    ]
+    const calls = fakeFetch(() => json({ data: pages.shift() }))
+    const page = await requests.getCareersPage('acme')
+    expect(calls.map(({ url, params }) => [url, params])).toEqual([
+      ['/public/companies/acme', { limit: '50' }],
+      ['/public/companies/acme', { limit: '50', cursor: 'c1' }],
+    ])
+    expect(page?.company).toEqual({
+      name: 'Acme',
+      about: 'We make things.',
+      logo: 'https://acme.test/logo.png',
+    })
+    expect(page?.roles.map((role) => role.id)).toEqual(['a', 'b'])
+    expect(page?.roles[0]).toEqual({
+      id: 'a',
+      title: 'Role a',
+      team: 'Design',
+      location: 'Berlin, Germany',
+      workplace: 'Hybrid',
+      employmentType: 'Part time',
+    })
+  })
+
+  it('leaves out what a job doesn’t say, rather than guess', async () => {
+    fakeFetch(() => json({ data: { ...company, jobs: [{ public_id: 'a', title: 'Role' }, {}] } }))
+    expect((await requests.getCareersPage('acme'))?.roles).toEqual([
+      { id: 'a', title: 'Role', team: '', location: undefined, workplace: '', employmentType: '' },
+    ])
+  })
+
+  it('is null when no company has that address, and an error when any page fails', async () => {
+    fakeFetch(() => json({}, 404))
+    expect(await requests.getCareersPage('nobody')).toBeNull()
+    const answers = [
+      json({ data: { ...company, jobs: [job('a')], next_cursor: 'c1' } }),
+      json({}, 500),
+    ]
+    fakeFetch(() => answers.shift()!)
+    await expect(requests.getCareersPage('acme')).rejects.toThrow()
+  })
+})

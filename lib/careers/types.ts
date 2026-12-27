@@ -57,12 +57,13 @@ interface CareersJobPage {
 interface CareersRole {
   id: string
   title: string
-  /** Rows are grouped by team, and the Team filter picks one. */
+  /** Rows are grouped by team, and the Team filter picks one. Empty when the job has none. */
   team: string
-  /** Country the role is open in. Absent where the design's meta line has none. */
+  /** Where the role is, as the employer wrote it. Absent where the design's meta line has none. */
   location?: string
-  workplace: CareersWorkplace
-  employmentType: CareersEmploymentType
+  /** Empty when the API sends none, or one we don't know; the meta line then leaves it out. */
+  workplace: CareersWorkplace | ''
+  employmentType: CareersEmploymentType | ''
 }
 
 interface CareersPage {

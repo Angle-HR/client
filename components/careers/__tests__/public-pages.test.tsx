@@ -31,6 +31,11 @@ const JOB = {
 }
 const OFFER = { title: 'Synthetic offer', body: 'Dear Test', status: 'sent', can_respond: true }
 
+const COMPANY = {
+  name: 'Synthetic Co',
+  jobs: [{ public_id: 'p1', title: 'Synthetic role', team: 'Design' }],
+}
+
 let answer: () => Response | Promise<Response>
 let client: QueryClient
 
@@ -61,9 +66,10 @@ const PAGES = [
   { page: 'job (plain)', element: <PlainJobPage publicId="p1" />, data: JOB },
   { page: 'apply', element: <PlainApplyPage publicId="p1" />, data: JOB },
   { page: 'offer', element: <PublicOfferPage token="t1" />, data: OFFER },
+  { page: 'careers', element: <CareersBoard slug="test" />, data: COMPANY },
 ]
 
-describe.each(PAGES)('the $page page', ({ element, data }) => {
+describe.each(PAGES)('the $page page', ({ page, element, data }) => {
   it('says that it is loading', async () => {
     answer = never
     show(element)
@@ -119,7 +125,8 @@ describe.each(PAGES)('the $page page', ({ element, data }) => {
     expect(await screen.findByRole('heading', { name: /Synthetic/ })).toBeTruthy()
   })
 
-  it('opened again, it shows what it had without asking', async () => {
+  // The careers page has no form to lose, so its list is read again (in the app, once it is a minute old).
+  it.skipIf(page === 'careers')('opened again, it shows what it had without asking', async () => {
     answer = () => json({ data })
     show(element)
     await screen.findByRole('heading', { name: /Synthetic/ })
@@ -238,7 +245,19 @@ describe('a job that takes no applications', () => {
   )
 })
 
-it.each(['nobody', 'revolut'])('a careers page nobody has says so: %s', async (slug) => {
-  show(<CareersBoard slug={slug} />)
+it('a careers page nobody has says so', async () => {
+  answer = gone
+  show(<CareersBoard slug="nobody" />)
   await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/isn’t available/))
+})
+
+it('the careers page, opened again, shows what it had while it reads the jobs again', async () => {
+  answer = () => json({ data: COMPANY })
+  show(<CareersBoard slug="test" />)
+  await screen.findByRole('link', { name: /Synthetic role/ })
+  cleanup()
+  answer = () => json({ data: { ...COMPANY, jobs: [{ public_id: 'p2', title: 'Newer role' }] } })
+  show(<CareersBoard slug="test" />)
+  expect(screen.getByRole('link', { name: /Synthetic role/ })).toBeTruthy()
+  expect(await screen.findByRole('link', { name: /Newer role/ })).toBeTruthy()
 })

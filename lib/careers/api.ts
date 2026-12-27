@@ -6,13 +6,21 @@ import { toE164 } from './phone'
 
 import type {
   ApiApplicationBody,
+  ApiPublicCompanyData,
+  ApiPublicCompanyJob,
   ApiPublicJob,
   ApiPublicJobData,
   ApiPublicPay,
   ApiUploadBody,
 } from './api-types'
 import type { ApplicationAnswers } from './application'
-import type { CareersEmploymentType, CareersJobPage, CareersWorkplace } from './types'
+import type {
+  CareersEmploymentType,
+  CareersJobPage,
+  CareersPage,
+  CareersRole,
+  CareersWorkplace,
+} from './types'
 import type { FormQuestion } from '../jobs/application-form'
 
 const EMPLOYMENT_FROM_API: Record<string, CareersEmploymentType> = {
@@ -121,6 +129,31 @@ function toCareersJobPage(data: ApiPublicJobData, jobId: string): CareersJobPage
   }
 }
 
+/** A job of the careers page. Null without an id: there would be nothing to open. */
+function toCareersRole(job: ApiPublicCompanyJob): CareersRole | null {
+  if (!job.public_id) return null
+  return {
+    id: job.public_id,
+    title: job.title ?? '',
+    team: job.team ?? '',
+    location: job.location || undefined,
+    workplace: WORKPLACE_FROM_API[job.workplace_type ?? ''] ?? '',
+    employmentType: EMPLOYMENT_FROM_API[job.employment_type ?? ''] ?? '',
+  }
+}
+
+/** The careers page, from every page of the company's jobs. */
+function toCareersPage(company: ApiPublicCompanyData, jobs: ApiPublicCompanyJob[]): CareersPage {
+  return {
+    company: {
+      name: company.name ?? '',
+      about: company.about ?? '',
+      logo: company.logo_url || undefined,
+    },
+    roles: jobs.map(toCareersRole).filter((role) => role !== null),
+  }
+}
+
 /** A question's answer as the API takes it. Files are replaced by upload tokens before this runs. */
 function answerToApi(
   question: FormQuestion,
@@ -196,5 +229,12 @@ function toUploadBody(question: FormQuestion, file: File): ApiUploadBody {
   }
 }
 
-export { descriptionHtml, payText, toApplicationBody, toCareersJobPage, toUploadBody }
+export {
+  descriptionHtml,
+  payText,
+  toApplicationBody,
+  toCareersJobPage,
+  toCareersPage,
+  toUploadBody,
+}
 export type { ApplicationBodyInput, PublicJobState }
