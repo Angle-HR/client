@@ -44,6 +44,10 @@ interface TextareaProps {
   id?: string
   'aria-label'?: string
   'aria-labelledby'?: string
+  /** Red border without an error message here (a form shows its own). */
+  'aria-invalid'?: boolean
+  'aria-required'?: boolean
+  'aria-describedby'?: string
   className?: string
 }
 

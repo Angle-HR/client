@@ -27,6 +27,8 @@ interface UploadedFile {
 
 interface FileUploadProps {
   label?: string
+  /** Figma's Show Label 🏷️. Off, `label` still names the field for screen readers. */
+  showLabel?: boolean
   helperText?: string
   /** Sets the error state. Small shows it in the helper; Medium and Large inside the field. */
   errorText?: string
@@ -35,9 +37,10 @@ interface FileUploadProps {
   /**
    * Medium and Large: the field stretches to fill its container, as Figma's
    * instances set to Fill do (the application form's File upload question).
-   * Off, it stops at Figma's 300px.
+   * Off, it stops at Figma's 300px. `narrow` fills only while the nearest
+   * `@container` is a phone's width.
    */
-  fill?: boolean
+  fill?: boolean | 'narrow'
   /** Figma's Type once there are files. */
   uploadedLayout?: FileUploadedLayout
   fileType?: FileUploadFileType
@@ -53,6 +56,8 @@ interface FileUploadProps {
   accept?: string
   multiple?: boolean
   maxSizeMb?: number
+  /** Figma's "Live on the website": Large's Attach is a Secondary button. */
+  live?: boolean
   required?: boolean
   disabled?: boolean
   id?: string
@@ -80,6 +85,7 @@ const acceptFor: Record<FileUploadFileType, string | undefined> = {
 /** Figma's File Upload (4944:11786). */
 function FileUpload({
   label,
+  showLabel = true,
   helperText,
   errorText,
   size = 'large',
@@ -96,6 +102,7 @@ function FileUpload({
   accept,
   multiple = true,
   maxSizeMb,
+  live = false,
   required,
   disabled = false,
   id,
@@ -152,6 +159,7 @@ function FileUpload({
         describedBy={helper ? helperId : undefined}
         disabled={disabled}
         fill={fill}
+        live={live}
         onOpen={open}
         onDropFiles={select}
       />
@@ -224,7 +232,9 @@ function FileUpload({
     <div
       className={`flex flex-col ${size === 'button' && !files.length ? 'gap-8' : 'gap-6'} ${disabled ? 'opacity-40' : ''} ${className}`}
     >
-      {label ? <LabelWrapper label={label} required={required} htmlFor={fieldId} /> : null}
+      {showLabel && label ? (
+        <LabelWrapper label={label} required={required} htmlFor={fieldId} />
+      ) : null}
       {body}
       <input
         ref={inputRef}

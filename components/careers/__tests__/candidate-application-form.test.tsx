@@ -1,9 +1,10 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { CandidateApplicationForm } from '../candidate-application-form'
 
 import type { CareersJob } from '@/lib/careers/types'
+import type { FormQuestion } from '@/lib/jobs/application-form'
 
 const mutate = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/mutations', () => ({
@@ -29,6 +30,54 @@ const show = (job: Partial<CareersJob> = {}) =>
 const send = () => fireEvent.click(screen.getByRole('button', { name: 'SUBMIT APPLICATION' }))
 const privacy = () => screen.getByRole('checkbox', { name: /privacy notice/ })
 const consent = () => screen.getByRole('checkbox', { name: /I consent to Acme/ })
+
+describe('a linear scale question (Figma 5402:57590)', () => {
+  const SCALE: FormQuestion = {
+    key: 'fit',
+    section: 'screening',
+    description: '',
+    locked: false,
+    config: {},
+    system_key: null,
+    type: 'linear_scale',
+    label: 'How well do you know Figma?',
+    required: true,
+    options: [],
+    scale: { min: 1, max: 5 },
+  }
+
+  it("draws the design system's 34 × 36px answers, one of which can be chosen", () => {
+    show({ questions: [SCALE] })
+    const answers = within(screen.getByRole('radiogroup', { name: SCALE.label })).getAllByRole(
+      'radio',
+    )
+    expect(answers).toHaveLength(5)
+    expect(answers[0]!.closest('label')).toHaveClass('w-[34px]', 'h-[36px]')
+    expect(answers.some((answer) => (answer as HTMLInputElement).checked)).toBe(false)
+
+    fireEvent.click(answers[3]!)
+    expect(answers[3]).toBeChecked()
+    expect(answers[3]!.closest('label')).toHaveAttribute('data-state', 'active')
+    fireEvent.click(privacy())
+    send()
+    expect(mutate.mock.lastCall![0].answers.fit).toBe(4)
+  })
+
+  it('not in Figma: Submit goes to the first question with a problem', () => {
+    show({ questions: [SCALE] })
+    send()
+    expect(screen.getByText('Choose an answer.')).toBeInTheDocument()
+    expect(document.activeElement).toBe(screen.getAllByRole('radio')[0])
+  })
+
+  it('labels the question at 13px, Semi Bold', () => {
+    show({ questions: [SCALE] })
+    expect(screen.getByText(SCALE.label).closest('label')).toHaveClass(
+      'text-body-s',
+      'font-semibold',
+    )
+  })
+})
 
 describe('consent on the apply form', () => {
   beforeEach(() => mutate.mockClear())

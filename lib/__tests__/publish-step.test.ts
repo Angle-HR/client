@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
 
-import { accessSentence, canPublish, complianceView, headerTeam } from '../jobs/publish-step'
+import { canPublish, complianceView, headerTeam } from '../jobs/publish-step'
 
 describe('publish compliance view', () => {
   it('is null until the check has loaded', () => {
@@ -92,10 +92,5 @@ describe('publish header team', () => {
 
   it('is empty when nobody is known yet', () => {
     expect(headerTeam(null, [])).toEqual([])
-  })
-
-  it('words the access as the tooltip does', () => {
-    expect(accessSentence('manage')).toBe('Can manage this job')
-    expect(accessSentence('view')).toBe('Can view this job')
   })
 })

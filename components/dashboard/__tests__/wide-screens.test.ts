@@ -149,8 +149,11 @@ describe('wide screens: the dashboard text and page spacing are a step bigger fr
     // between wrapped lines; the helper trims 5px off a 19.2px line. All in rem.
     const label = read('components/ui/input/label-wrapper.tsx')
     expect(label).toContain(
-      "flex ${withIcon ? 'min-h-[0.625rem]' : 'min-h-[0.5625rem]'} items-start gap-[2px] text-body-xs",
+      "flex ${withIcon ? 'min-h-[0.625rem]' : 'min-h-[0.5625rem]'} items-start gap-[2px] leading-none",
     )
+    // 12px, or 13px on a live form's question; both utilities are in rem.
+    expect(label).toContain("'text-body-s font-semibold text-text-primary'")
+    expect(label).toContain('text-body-xs font-medium-550')
     expect(label).toContain(
       "'pt-[calc((0.625rem-0.727em)/2)]' : 'pt-[calc((0.5625rem-0.727em)/2)]'",
     )

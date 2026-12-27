@@ -16,6 +16,16 @@ describe('previewPageFrom', () => {
     expect(required('contract')).toBe(false)
   })
 
+  it('asks for a country, as the careers page will, when the job is open in more than one', () => {
+    const markets = (hiringArea: 'anywhere' | 'area', areas: string[] = []) =>
+      previewPageFrom({ ...EMPTY_DRAFT, hiringArea, areas }, defaultApplicationForm(), company).job
+        .markets
+    expect(markets('anywhere')).toEqual([])
+    expect(markets('area', ['Berlin, Germany'])).toEqual(['EU'])
+    expect(markets('area', ['London, UK'])).toEqual(['UK'])
+    expect(markets('area')).toBeUndefined()
+  })
+
   it('fills the careers page from the flow', () => {
     const form = defaultApplicationForm()
     const page = previewPageFrom(

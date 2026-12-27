@@ -45,6 +45,11 @@ interface TooltipProps extends HTMLAttributes<HTMLSpanElement> {
   children: ReactNode
   /** Large's sub-text, in text/Tetiary under the title. */
   subText?: ReactNode
+  /**
+   * Not in Figma: Large's title counts towards the width too, up to 240px, so
+   * a person's name isn't wrapped to a short sub-text such as "Can view".
+   */
+  fitTitle?: boolean
 }
 
 /**
@@ -58,6 +63,7 @@ const Tooltip = forwardRef<HTMLSpanElement, TooltipProps>(function Tooltip(
     direction = 'down',
     children,
     subText,
+    fitTitle = false,
     className = '',
     role = 'tooltip',
     ...props
@@ -100,7 +106,7 @@ const Tooltip = forwardRef<HTMLSpanElement, TooltipProps>(function Tooltip(
       role={role}
       data-size={size}
       data-direction={direction}
-      className={`relative inline-flex ${BOX[size]} ${outline ? '' : `${UNMEASURED[size]} ${UNMEASURED_LOOK}`} ${className}`}
+      className={`relative inline-flex ${BOX[size]} ${fitTitle ? 'w-max max-w-[240px]' : ''} ${outline ? '' : `${UNMEASURED[size]} ${UNMEASURED_LOOK}`} ${className}`}
       {...props}
     >
       {outline && (
@@ -133,7 +139,7 @@ const Tooltip = forwardRef<HTMLSpanElement, TooltipProps>(function Tooltip(
         <>
           {/* The title fills the width the sub-text sets, and wraps to it, as in Figma. */}
           <span
-            className={`relative text-trim-cap-lines text-body-xs leading-19_2 font-medium text-text-inverted ${subText ? 'self-stretch [contain:inline-size]' : 'whitespace-nowrap'}`}
+            className={`relative text-trim-cap-lines text-body-xs leading-19_2 font-medium text-text-inverted ${fitTitle ? '[overflow-wrap:anywhere]' : subText ? 'self-stretch [contain:inline-size]' : 'whitespace-nowrap'}`}
           >
             {children}
           </span>

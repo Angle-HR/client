@@ -36,7 +36,7 @@ interface CareersJob {
   questions: readonly FormQuestion[]
   /** Input placeholders by question key. The form model has none, so the job carries them. */
   placeholders: Readonly<Record<string, string>>
-  /** Markets the job is open in, ISO 3166-1 alpha-2. Absent on fixtures. */
+  /** Markets the job is open in; none when it is open anywhere. Absent on fixtures, and in the preview when not known. */
   markets?: readonly string[]
   /** Whether the candidate must consent, as the job's lawful basis is consent. */
   consentRequired?: boolean

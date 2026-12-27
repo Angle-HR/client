@@ -107,6 +107,60 @@ describe('InputSelection, plain', () => {
     expect(trigger).toHaveAttribute('aria-expanded', 'false')
     expect(trigger).toHaveTextContent('Sales')
   })
+
+  describe('keys in the open list (not in Figma)', () => {
+    const OPTIONS = ['Design', 'Marketing', 'Sales', 'Support'].map((label) => ({
+      value: label.toLowerCase(),
+      label,
+    }))
+    function open(value?: string) {
+      const onChange = vi.fn()
+      render(
+        <InputSelection label="Team" options={OPTIONS} defaultValue={value} onChange={onChange} />,
+      )
+      const trigger = screen.getByRole('combobox')
+      fireEvent.click(trigger)
+      expect(trigger).toHaveFocus()
+      const lit = () =>
+        screen
+          .queryAllByRole('option')
+          .filter((row) => row.hasAttribute('data-active'))
+          .map((row) => row.textContent)
+      return { onChange, trigger, lit, press: (key: string) => fireEvent.keyDown(trigger, { key }) }
+    }
+
+    it('a letter goes to the row that starts with it, and Enter picks it', () => {
+      const { onChange, trigger, lit, press } = open()
+      press('M')
+      expect(lit()).toEqual(['Marketing'])
+      expect(trigger).toHaveAttribute(
+        'aria-activedescendant',
+        screen.getByRole('option', { name: 'Marketing' }).id,
+      )
+      press('Enter')
+      expect(onChange).toHaveBeenCalledWith('marketing')
+      expect(trigger).toHaveAttribute('aria-expanded', 'false')
+      expect(trigger).not.toHaveAttribute('aria-activedescendant')
+    })
+
+    it('↓ and ↑ start from the chosen row and wrap round', () => {
+      const { lit, press } = open('sales')
+      press('ArrowDown')
+      expect(lit()).toEqual(['Support'])
+      press('ArrowDown')
+      expect(lit()).toEqual(['Design'])
+      press('ArrowUp')
+      expect(lit()).toEqual(['Support'])
+    })
+
+    it('does nothing while the list is closed', () => {
+      const { onChange, trigger, press } = open()
+      fireEvent.click(trigger)
+      press('m')
+      press('Enter')
+      expect(onChange).not.toHaveBeenCalled()
+    })
+  })
 })
 
 describe('InputSelection in a dialog', () => {

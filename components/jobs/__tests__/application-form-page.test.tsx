@@ -43,6 +43,7 @@ beforeEach(() => {
     if (url.endsWith(`/jobs/${JOB}`)) {
       return json({ data: { id: JOB, title: 'Designer', status: 'draft', revision: 1 } })
     }
+    if (/people|members/.test(url)) return json({ data: [] })
     return json({ data: {} })
   })
 })

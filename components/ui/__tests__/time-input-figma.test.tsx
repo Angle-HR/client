@@ -148,6 +148,16 @@ describe('TimeInput behaviour (not in Figma)', () => {
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Choose a time' }))
   })
 
+  it('typing an hour goes to it, with or without its 0, and Enter picks', () => {
+    const onChange = vi.fn()
+    render(<TimeInput label="Time" value={FILLED} onChange={onChange} />)
+    openList()
+    const list = screen.getByRole('listbox')
+    fireEvent.keyDown(list, { key: '2' })
+    fireEvent.keyDown(list, { key: 'Enter' })
+    expect(onChange).toHaveBeenCalledWith({ hour: '02', minute: '00', period: 'PM' })
+  })
+
   it('↓ lights the chosen time, ↓ again moves on, Enter picks', () => {
     const onChange = vi.fn()
     render(<TimeInput label="Time" value={FILLED} onChange={onChange} />)

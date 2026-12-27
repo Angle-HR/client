@@ -26,7 +26,7 @@ const LIST_ITEM_SIZES = {
 const LIST_ITEM_CONTENT = {
   gap: 6, // icon to text
   textGap: 4, // main text to sub-text
-  main: { style: 'Body/S/Regular', size: 13, colour: 'text-secondary' }, // same in Rest and Hover
+  main: { style: 'Body/S/Regular', size: 13, colour: 'text-secondary' }, // same in Rest, Hover and Selected
   sub: { style: 'Body/xS/Regular', size: 12, colour: 'text-light' },
   separator: { char: '·', style: 'Body/S/Regular', colour: 'text-light' },
   icon: { rest: 'text-tertiary', hover: 'text-secondary' },
@@ -280,8 +280,6 @@ const LIST_ITEM_CUSTOM_ILLUSTRATION = {
 //
 // Not in Figma, kept in code:
 // - Disabled for Button, Toggle and Multi-select rows.
-// - A selected Default row (aria-selected) shows its main text text/primary,
-//   used by the Selection dropdown.
 // - Default's leadingVisual slot (flags).
 
 export {

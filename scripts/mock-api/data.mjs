@@ -358,7 +358,7 @@ export const catalog = {
   ],
   markets: [
     { code: 'UK', name: 'United Kingdom', is_open: true, currencies: ['GBP'] },
-    { code: 'IE', name: 'Ireland', is_open: true, currencies: ['EUR'] },
+    { code: 'EU', name: 'European Union', is_open: true, currencies: ['EUR'] },
   ],
   max_title_length: 120,
 }

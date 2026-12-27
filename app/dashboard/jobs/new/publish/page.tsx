@@ -7,20 +7,19 @@ import { Suspense, useMemo, useState } from 'react'
 import { ComplianceGates } from '@/components/jobs/create/compliance-gates'
 import { JobFlowHeader } from '@/components/jobs/create/job-flow-header'
 import { JobPublishedModal } from '@/components/jobs/create/job-published-modal'
-import { JobTeamAvatars } from '@/components/jobs/create/job-team-avatars'
 import { PublishStep } from '@/components/jobs/create/publish-step'
 import { CENTRED_STEP } from '@/components/jobs/create/step-layout'
 import { JobToast } from '@/components/jobs/job-toast'
 import { apiMessage } from '@/lib/jobs/api'
-import { toAccessMembers } from '@/lib/jobs/permissions-step'
-import { canPublish, complianceView, headerTeam } from '@/lib/jobs/publish-step'
+import { previewJobFrom } from '@/lib/jobs/application-preview'
+import { linkedInPost } from '@/lib/jobs/linkedin-post'
+import { canPublish, complianceView } from '@/lib/jobs/publish-step'
 import { useConfirmGate } from '@/lib/mutations'
 import {
   useComplianceGates,
+  useHiringMe,
   useJob,
-  useJobMembers,
   useKyb,
-  usePeople,
   usePublishCheck,
   useShareKit,
 } from '@/lib/queries'
@@ -29,21 +28,27 @@ import { requests } from '@/lib/requests'
 import { idFromAddress, toShortId } from '@/lib/short-id'
 
 import type { JobToastState } from '@/components/jobs/job-toast'
-import type { ApiGate } from '@/lib/compliance/api-types'
-import type { ApiJobMember } from '@/lib/jobs/api-types'
-import type { JobManager } from '@/lib/jobs/types'
+import type { ApiGate, ApiShareKit } from '@/lib/compliance/api-types'
 
 /**
  * The "Publish" step of job creation. Figma: "Publish Job" 9270:377288, with
- * the "Job published" modal 9270:377331.
+ * the "Job published" modal 9270:377374.
  *
  * `?job=<id>` is the job being published. Publishing is the API's publish
  * call; a blocked job is refused and the check is read again to show why.
  */
 
-const NO_PEOPLE: JobManager[] = []
-const NO_MEMBERS: ApiJobMember[] = []
 const NO_GATES: ApiGate[] = []
+
+/** Sharp enough to print. */
+const QR_CODE_SIZE = 1024
+
+/** The job's link as LinkedIn's own share link carries it (`?src=linkedin`), so its applicants are counted. */
+function linkedInUrl(kit: ApiShareKit): string {
+  const share = kit.links?.find((link) => link.channel === 'linkedin')?.url
+  const tracked = share && URL.canParse(share) ? new URL(share).searchParams.get('url') : null
+  return tracked ?? kit.job_url ?? ''
+}
 
 function PublishPage() {
   const router = useRouter()
@@ -59,13 +64,6 @@ function PublishPage() {
   const check = checkQuery.data
   const gates = useComplianceGates(jobId).data ?? NO_GATES
   const confirmGate = useConfirmGate(jobId ?? '')
-  const people = usePeople().data ?? NO_PEOPLE
-  const teamRows = useJobMembers(jobId).data ?? NO_MEMBERS
-  const creatorId = job?.created_by
-
-  const creator = creatorId ? (people.find((person) => person.id === creatorId) ?? null) : null
-  const members = useMemo(() => toAccessMembers(teamRows, creatorId), [teamRows, creatorId])
-  const team = useMemo(() => headerTeam(creator, members), [creator, members])
   const individual = useKyb().data?.kind === 'individual'
   const view = useMemo(() => complianceView(check, individual), [check, individual])
   const publishable = Boolean(jobId) && canPublish(view)
@@ -78,8 +76,12 @@ function PublishPage() {
   // The title of the job that was just published; null while the modal is closed.
   const [published, setPublished] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
+  const [postCopied, setPostCopied] = useState(false)
+  const [qrCode, setQrCode] = useState<string | null>(null)
+  const companyName = useHiringMe().data?.company_name ?? ''
   // The share kit exists only once the job is live, so it is asked for after publishing.
-  const shareKit = useShareKit(published === null ? null : jobId).data
+  const shareKitQuery = useShareKit(published === null ? null : jobId)
+  const shareKit = shareKitQuery.data
   const publicUrl = shareKit?.job_url || null
   const [toast, setToast] = useState<JobToastState | null>(null)
 
@@ -94,6 +96,8 @@ function PublishPage() {
       await queryClient.invalidateQueries({ queryKey: queryKeys.job(jobId) })
       await queryClient.invalidateQueries({ queryKey: queryKeys.publishCheck(jobId) })
       setCopied(false)
+      setPostCopied(false)
+      setQrCode(null)
       setPublished(jobTitle)
     } catch (error) {
       setToast({ id: Date.now(), kind: 'error', message: apiMessage(error) })
@@ -114,7 +118,44 @@ function PublishPage() {
     }
   }
 
-  // Done, View job and the close button all leave for the job list: there is no job page yet.
+  async function copyPost() {
+    if (!job || !shareKit?.job_url) return
+    try {
+      await navigator.clipboard.writeText(
+        linkedInPost(previewJobFrom(job, companyName), linkedInUrl(shareKit)),
+      )
+      setPostCopied(true)
+    } catch (error) {
+      setToast({ id: Date.now(), kind: 'error', message: apiMessage(error) })
+    }
+  }
+
+  async function generateQrCode() {
+    if (!publicUrl) return
+    try {
+      // Loaded on the click: few people need it, and it is only used here.
+      const { default: QRCode } = await import('qrcode')
+      setQrCode(await QRCode.toDataURL(publicUrl, { margin: 2, width: QR_CODE_SIZE }))
+    } catch {
+      setToast({ id: Date.now(), kind: 'error', message: 'Couldn’t generate the QR code' })
+    }
+  }
+
+  function downloadQrCode() {
+    if (!qrCode) return
+    const link = document.createElement('a')
+    link.href = qrCode
+    link.download = `${jobTitle.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '')}-QR-code.png`
+    link.click()
+  }
+
+  /** The job as candidates see it, in a new tab, so the sharing here stays open. */
+  function viewJob() {
+    if (publicUrl) window.open(publicUrl, '_blank', 'noopener')
+    else leave()
+  }
+
+  // Done and the close button leave for the job list.
   function leave() {
     router.push('/dashboard/jobs')
   }
@@ -127,7 +168,6 @@ function PublishPage() {
         mode="create"
         jobId={jobId}
         onSave={() => router.push('/dashboard/jobs?saved=draft')}
-        avatars={<JobTeamAvatars team={team} />}
       />
 
       {/* `relative` makes this scroll area the box absolutely placed things
@@ -179,15 +219,17 @@ function PublishPage() {
         open={published !== null}
         jobTitle={published ?? ''}
         url={publicUrl}
-        shareLinks={(shareKit?.links ?? []).map((link) => ({
-          channel: link.channel ?? '',
-          label: link.label ?? link.channel ?? '',
-          url: link.url ?? '',
-        }))}
+        urlFailed={shareKitQuery.isError && !shareKitQuery.isFetching}
+        onRetryUrl={() => void shareKitQuery.refetch()}
         copied={copied}
         onCopy={() => void copyUrl()}
+        postCopied={postCopied}
+        onCopyPost={() => void copyPost()}
+        qrCode={qrCode}
+        onGenerateQrCode={() => void generateQrCode()}
+        onDownloadQrCode={downloadQrCode}
         onDone={leave}
-        onViewJob={leave}
+        onViewJob={viewJob}
         onClose={leave}
       />
 

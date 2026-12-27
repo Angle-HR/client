@@ -31,7 +31,7 @@ The sidebar's closed rail uses it too, for each item's label.
 
 ## On anything else
 
-`HoverTooltip` wraps anything that isn't an Icon Button, such as a table row's Starred and Following marks or an assignee's avatar. It shows on hover and keyboard focus, in the same place as Icon Button's: Small, Down, centred above the thing with its box 7px above it. It's drawn in a layer of its own, so a table that scrolls sideways can't cut it off. Hover the marks:
+`HoverTooltip` wraps anything that isn't an Icon Button, such as a table row's Starred and Following marks or an assignee's avatar. It shows on hover and keyboard focus, in the same place as Icon Button's: Small, Down, centred above the thing with its box 7px above it. It's drawn in a layer of its own, so a table that scrolls sideways can't cut it off. With a `subText` it draws Large, and `below` keeps it under the thing for the page's top bar, as the job's team does on the Publish step. Hover the marks:
 
 <Example name="tooltip/hover-marks" />
 
@@ -103,7 +103,7 @@ Not in Figma, where a tooltip fades with its button's hover (100ms, or 50ms on t
 - Icon Button's tooltip also shows on keyboard focus, as the sidebar's does. Figma's Focus variants have none.
 - Until the browser has measured the box, the tooltip is a plain rounded box with no arrow. That's what the server sends; the arrow is drawn before the first paint.
 - Icon Button at `xs` can have a tooltip. Figma has one only at 24 and 32px.
-- `HoverTooltip`: Figma only puts tooltips on Icon Buttons and the closed sidebar. It always sits above, as Icon Button's does, and goes under the thing only when the window's top edge would cut it off.
+- `HoverTooltip`: Figma only puts tooltips on Icon Buttons and the closed sidebar. It always sits above, as Icon Button's does, and goes under the thing only when the window's top edge would cut it off, or when `below` is set.
 - Large: a sub-text too long for the space the tooltip has (a long email, say) wraps, and the title wraps with it. Figma's sub-text is always one line.
 
 ## Accessibility

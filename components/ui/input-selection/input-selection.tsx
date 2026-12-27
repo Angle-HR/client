@@ -19,6 +19,7 @@ import { ListItemMultiSelect } from '../list/list-item-multi-select'
 import { ListItemSelected } from '../list/list-item-selected'
 import { Divider } from '../notification/divider'
 import { useDismiss } from '../shared/use-dismiss'
+import { useTypeAhead } from '../shared/use-type-ahead'
 import { Slots } from '../slots/slots'
 import { Chip } from '../tags/chip'
 import { Tag } from '../tags/tag'
@@ -42,6 +43,9 @@ interface SelectOption {
   /** A header drawn above the first option of this group, e.g. "Not a match". */
   group?: string
 }
+
+/** The height of the list's bottom fade (Slots). */
+const SCROLLING_FADE = 28
 
 interface InputSelectionProps {
   label?: string
@@ -261,6 +265,84 @@ function InputSelection({
     onSearchKeyDown(event)
   }
 
+  // Not in Figma: keys in an open list without a search. Focus stays on the
+  // field; ↑, ↓, Home, End and typing a row's first letters move a highlight
+  // (`data-active`, as in the Floating Input), and Enter or Space picks it.
+  const plainList = !searchable && !listSearchPlaceholder
+  const listRef = useRef<HTMLUListElement>(null)
+  const activeRow = useRef<HTMLElement | null>(null)
+  const [keyed, setKeyed] = useState(false)
+  const spacePicked = useRef(false)
+  const typeAhead = useTypeAhead()
+  if (!open && keyed) setKeyed(false)
+
+  function highlight(row: HTMLElement | null) {
+    const field = document.getElementById(fieldId)
+    activeRow.current?.removeAttribute('data-active')
+    activeRow.current = row
+    setKeyed(row !== null)
+    if (!row) {
+      listRef.current?.removeAttribute('data-keyboard')
+      field?.removeAttribute('aria-activedescendant')
+      return
+    }
+    listRef.current?.setAttribute('data-keyboard', '')
+    if (!row.id) row.id = `${listboxId}-${rowsOf().indexOf(row)}`
+    row.setAttribute('data-active', '')
+    field?.setAttribute('aria-activedescendant', row.id)
+    // Scroll the list, not the page, to show the row clear of the bottom fade.
+    const scroller = listRef.current?.parentElement
+    if (!scroller) return
+    const box = scroller.getBoundingClientRect()
+    const rect = row.getBoundingClientRect()
+    const bottom = box.bottom - SCROLLING_FADE
+    if (rect.top < box.top) scroller.scrollTop -= box.top - rect.top
+    else if (rect.bottom > bottom) scroller.scrollTop += rect.bottom - bottom
+  }
+
+  // Closed, however it closed: the highlight went with the list.
+  useEffect(() => {
+    if (open) return
+    activeRow.current = null
+    document.getElementById(fieldId)?.removeAttribute('aria-activedescendant')
+  }, [open, fieldId])
+
+  function rowsOf(): HTMLElement[] {
+    return Array.from(
+      listRef.current?.querySelectorAll<HTMLElement>('[role="option"]') ?? [],
+    ).filter((row) => row.getAttribute('aria-disabled') !== 'true')
+  }
+
+  function onPlainListKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
+    if (!open || !plainList || (event.target as HTMLElement).id !== fieldId) return
+    const rows = rowsOf()
+    const lit = activeRow.current && rows.includes(activeRow.current) ? activeRow.current : null
+    const from = lit ?? rows.find((row) => row.getAttribute('aria-selected') === 'true') ?? null
+    const typed = typeAhead(event, rows, from)
+    const index = from ? rows.indexOf(from) : -1
+    if (typed) {
+      if (typed.row) highlight(typed.row)
+    } else if (rows.length === 0) {
+      return
+    } else if (event.key === 'ArrowDown') {
+      event.preventDefault()
+      highlight(rows[(index + 1) % rows.length]!)
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault()
+      highlight(rows.at(index <= 0 ? -1 : index - 1)!)
+    } else if (event.key === 'Home' || event.key === 'End') {
+      event.preventDefault()
+      highlight(rows.at(event.key === 'Home' ? 0 : -1)!)
+    } else if (lit && (event.key === 'Enter' || event.key === ' ')) {
+      // Picks the row instead of the field's own "Enter closes the list".
+      event.preventDefault()
+      event.stopPropagation()
+      spacePicked.current = event.key === ' '
+      lit.click()
+      setInstant(true)
+    }
+  }
+
   function renderOption(opt: SelectOption) {
     const isSelected = selectedArray.includes(opt.value)
     // With chips, a chosen row is ticked at its right rather than
@@ -295,7 +377,8 @@ function InputSelection({
         mainText={opt.label}
         withIcon={false}
         leadingVisual={opt.icon}
-        state={isSelected ? 'hover' : 'rest'}
+        // While the keys are in use only the row they're on looks hovered.
+        state={isSelected && !keyed ? 'hover' : 'rest'}
         selected={isSelected}
         onClick={() => selectOption(opt.value)}
       />
@@ -380,6 +463,12 @@ function InputSelection({
         const target = event.target as Element
         if (!target.closest('[role="combobox"], label, input, textarea')) event.preventDefault()
       }}
+      onKeyDownCapture={onPlainListKeyDown}
+      // Firefox clicks a button when Space is let go, which would open the list again.
+      onKeyUpCapture={(event) => {
+        if (event.key === ' ' && spacePicked.current) event.preventDefault()
+        spacePicked.current = false
+      }}
       // Tabbing on to another control closes the list, as a click outside does.
       onBlur={(event) => {
         const next = event.relatedTarget
@@ -459,7 +548,12 @@ function InputSelection({
         }
         disabled={disabled}
         // A click with no pointer position (detail 0) came from Enter or Space.
-        onClick={(event) => openList((was) => !was, event.detail === 0)}
+        onClick={(event) => {
+          // Safari doesn't focus a button on click, and the open list's keys need it.
+          if (plainList) event.currentTarget.focus({ preventScroll: true })
+          highlight(null)
+          openList((was) => !was, event.detail === 0)
+        }}
         role="combobox"
         aria-haspopup="listbox"
         aria-expanded={open}
@@ -509,9 +603,15 @@ function InputSelection({
           className={`absolute z-10 left-0 right-0 max-h-[249px] [&>div:first-child]:p-[5px]! transition-[opacity,scale] ease-out-strong motion-reduce:scale-100 ${dropUp ? 'bottom-full mb-[4px] origin-bottom' : 'top-full mt-[4px] origin-top'} ${visible ? 'opacity-100 scale-100 duration-150' : 'pointer-events-none opacity-0 scale-[0.96] duration-100'}`}
         >
           <ul
+            ref={listRef}
             id={listboxId}
             role="listbox"
             aria-multiselectable={multiple || undefined}
+            // The mouse takes the highlight back when it moves onto a row.
+            onPointerMove={(event) => {
+              const row = (event.target as HTMLElement).closest('[role="option"]')
+              if (activeRow.current && row && row !== activeRow.current) highlight(null)
+            }}
             className="flex w-full flex-col gap-[2px]"
           >
             {shownOptions.map((opt, index) => (

@@ -1,3 +1,5 @@
+import { marketOf } from '../markets'
+
 import { parseFutureDate } from './actions'
 import { EMPLOYMENT_FROM_API, EMPLOYMENT_TO_API, WORKPLACE_FROM_API, WORKPLACE_TO_API } from './api'
 import { flagCodeFor } from './areas'
@@ -65,13 +67,14 @@ const nameOf = (items: ApiCatalogItem[] | undefined, id: string | undefined): st
 
 /**
  * The market a place belongs to, from the country its text ends with:
- * "London, UK" → UK with the city London; "United States" → US.
+ * "London, UK" → UK with the city London; "Berlin, Germany" → EU with the city
+ * Berlin, as the EU is one market; "United States" → US.
  */
 function marketFor(place: string): ApiJobMarket {
   const parts = place.split(',').map((part) => part.trim())
   const flag = flagCodeFor(place)
-  // The API's code for the United Kingdom is UK, not the ISO "GB".
-  const code = flag?.startsWith('gb') ? 'UK' : (flag?.toUpperCase() ?? '')
+  // England, Scotland and Wales have flags of their own ("gb-eng").
+  const code = marketOf((flag ?? '').toUpperCase().split('-')[0] ?? '')
   const city = parts.length > 1 ? parts[0] : undefined
   return city ? { market_code: code, city } : { market_code: code }
 }

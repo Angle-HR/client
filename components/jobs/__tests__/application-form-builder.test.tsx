@@ -62,6 +62,22 @@ describe('ApplicationFormBuilder questions', () => {
     expect(after.indexOf('Socials - LinkedIn / Twitter')).toBe(a)
   })
 
+  it('typing a letter in the open type list goes to that type, and Enter picks it', () => {
+    render(<Harness />)
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Location' }))
+    const editor = document.querySelector<HTMLElement>('[data-question-editor]')!
+    fireEvent.click(within(editor).getByRole('button', { name: /Short text Field/ }))
+    const list = within(editor).getByRole('listbox', { name: 'Question type' })
+    expect(list).toHaveFocus()
+    fireEvent.keyDown(list, { key: 'm' })
+    expect(within(list).getByRole('option', { name: 'Multiple choice' })).toHaveAttribute(
+      'data-active',
+    )
+    fireEvent.keyDown(list, { key: 'Enter' })
+    expect(within(editor).queryByRole('listbox', { name: 'Question type' })).toBeNull()
+    expect(within(editor).getByRole('button', { name: /Multiple choice/ })).toHaveFocus()
+  })
+
   it('opens a question into the editor on click; Save keeps the change, Escape drops it', () => {
     render(<Harness />)
     fireEvent.click(screen.getByRole('button', { name: 'Edit Location' }))

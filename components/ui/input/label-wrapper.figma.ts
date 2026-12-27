@@ -9,6 +9,8 @@ const LABEL_FIGMA = {
   /** Between the label and the asterisk. */
   gap: 2,
   label: { style: 'Inter/Body/xS/SemiBold', utility: 'text-body-xs', weight: 'font-medium-550' },
+  /** Prod's label is larger and bolder: 13px, Semi Bold (read again 23 Dec 2026). */
+  prodLabel: { style: 'Inter/Body/S/Semibold', utility: 'text-body-s', weight: 'font-semibold' },
   /** Field labels are tertiary; Prod (form questions) is primary. */
   colour: { default: 'text-tertiary', prod: 'text-primary' },
   /** Required: "*" at 9px, Semi Bold, text/Error. */

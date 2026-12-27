@@ -2,8 +2,9 @@
 
 import { useState } from 'react'
 
+import { DashboardIcon } from '@/components/dashboard/nav-config'
 import { PublicQuery } from '@/components/public-query'
-import { Avatar, Checkbox, InputSelection, TextButton, getInitials } from '@/components/ui'
+import { Checkbox, InputSelection, TextButton } from '@/components/ui'
 import {
   EMPLOYMENT_TYPES,
   NO_FILTERS,
@@ -16,6 +17,7 @@ import {
 import { useCareersPage } from '@/lib/queries'
 
 import { CareersRoleList } from './careers-role-list'
+import { CompanyMark } from './company-mark'
 
 import type { CareersFilters } from '@/lib/careers/filters'
 import type { CareersPage, CareersRole } from '@/lib/careers/types'
@@ -62,30 +64,32 @@ function CareersPageView({ slug, page }: { slug: string; page: CareersPage }): R
   const hidden = roles.length - shown.length
 
   return (
-    <div className="mx-auto flex w-full max-w-[600px] flex-col pb-[48px]">
-      <header className="flex items-center justify-center gap-[4px] py-[12px]">
-        <Avatar
-          type="initials"
-          text={getInitials(page.company.name)}
-          size={24}
-          src={page.company.logo}
-          alt={page.company.name}
-        />
-        <span className="text-subtitle-m font-semibold text-text-primary">{page.company.name}</span>
+    <div className="mx-auto flex w-full max-w-[600px] flex-col pt-[32px] pb-[48px]">
+      <header className="flex items-center justify-center gap-[4px] px-[16px] py-[12px]">
+        <CompanyMark name={page.company.name} logo={page.company.logo} size={24} />
+        <span className="min-w-0 text-[20.9px] leading-[33.1px] font-semibold text-trim-cap-lines [overflow-wrap:anywhere] text-text-primary">
+          {page.company.name}
+        </span>
       </header>
 
-      <section className="px-[16px] py-[32px] md:px-[32px]">
-        <p className="text-body-l leading-26_5 text-text-primary">{page.company.about}</p>
-      </section>
+      <div className="flex flex-col pt-[12px]">
+        <section className="px-[16px] py-[32px] md:px-[32px]">
+          <p className="text-[14px] leading-[26.5px] tracking-[0.2px] text-trim-cap-lines [overflow-wrap:anywhere] text-text-primary">
+            {page.company.about}
+          </p>
+        </section>
 
-      <section className="flex flex-col gap-[20px] px-[16px] md:px-[32px]">
-        <h2 className="flex items-baseline gap-[4px]">
-          <span className="text-subtitle-s font-semibold text-text-primary">Open roles</span>
-          <span className="text-body-l font-semibold text-text-secondary">({shown.length})</span>
+        {/* Every open role, whatever the filters hide, as Figma's filtered frames count them. */}
+        <h2 className="flex items-baseline gap-[4px] px-[16px] py-[32px] font-semibold md:px-[32px]">
+          <span className="text-[18.6px] text-trim-cap text-text-primary">Open roles</span>
+          <span className="text-[14px] text-trim-cap text-text-secondary">({roles.length})</span>
         </h2>
 
-        <div className="flex flex-col gap-[16px]">
-          <div className="flex flex-col gap-[16px] md:flex-row md:flex-wrap">
+        <section
+          aria-label="Filter roles"
+          className="flex flex-col gap-[20px] px-[16px] py-[32px] md:px-[32px]"
+        >
+          <div className="flex flex-col gap-[20px] md:flex-row md:flex-wrap md:gap-x-[16px]">
             <InputSelection
               label="Location"
               showLabel={false}
@@ -125,7 +129,7 @@ function CareersPageView({ slug, page }: { slug: string; page: CareersPage }): R
               }
               className={FIELD}
             />
-            <div className="flex h-[32px] items-center md:w-[260px]">
+            <div className="flex h-[32px] items-end md:w-[260px]">
               <Checkbox
                 label="Remote only"
                 textPosition="right"
@@ -136,21 +140,26 @@ function CareersPageView({ slug, page }: { slug: string; page: CareersPage }): R
           </div>
 
           {hasActiveFilters(filters) ? (
-            <div>
-              <TextButton size="sm" onClick={() => setFilters(NO_FILTERS)}>
-                Clear filters
-              </TextButton>
-            </div>
+            <TextButton
+              size="sm"
+              underline="never"
+              wrapped
+              iconLeft={<DashboardIcon name="x-mark-outline" size={10} />}
+              onClick={() => setFilters(NO_FILTERS)}
+              className="self-start"
+            >
+              Clear filters
+            </TextButton>
           ) : null}
-        </div>
-      </section>
+        </section>
 
-      <CareersRoleList
-        slug={slug}
-        groups={groups}
-        hidden={hidden}
-        onClear={() => setFilters(NO_FILTERS)}
-      />
+        <CareersRoleList
+          slug={slug}
+          groups={groups}
+          hidden={hidden}
+          onClear={() => setFilters(NO_FILTERS)}
+        />
+      </div>
     </div>
   )
 }

@@ -2,10 +2,9 @@
 
 import { useLayoutEffect, useRef } from 'react'
 
-import { QuestionControl } from '@/components/careers/question-field'
+import { QuestionField } from '@/components/careers/question-field'
 import { SafeHtml } from '@/components/safe-html'
 import { Button, getInitials } from '@/components/ui'
-import { LabelWrapper } from '@/components/ui/input/label-wrapper'
 import { LEGAL_TEXT } from '@/lib/careers/legal-text'
 
 import type { FormQuestion } from '@/lib/jobs/application-form'
@@ -28,13 +27,24 @@ const TABS: ReadonlyArray<{ key: PreviewTab; label: string }> = [
   { key: 'application', label: 'Application' },
 ]
 
-const SUMMARY_ROWS: ReadonlyArray<{
+interface DetailRow {
   label: string
   value: (job: PreviewJob) => string
-}> = [
+}
+
+const SUMMARY_ROWS: readonly DetailRow[] = [
   { label: 'Location', value: (job) => job.location },
   { label: 'Employment type', value: (job) => job.employmentType },
   { label: 'Department', value: (job) => job.team },
+]
+
+/** Not in Figma: the rest of what candidates see on the job page, on Overview. */
+const OVERVIEW_ROWS: readonly DetailRow[] = [
+  { label: 'Workplace type', value: (job) => job.workplace },
+  { label: 'Pay', value: (job) => job.pay },
+  { label: 'Seniority', value: (job) => job.seniority },
+  { label: 'Experience', value: (job) => job.experience },
+  { label: 'Skills', value: (job) => job.skills },
 ]
 
 /**
@@ -137,31 +147,15 @@ function ApplicationPreview({
           </div>
         ) : null}
 
-        {/* Figma's Overview (9270:378261) goes from the company straight to the tabs. */}
-        {tab === 'application' ? (
-          <div className="flex flex-col">
-            <h2 className="px-[18px] py-[12px] text-[14px] leading-[21px] font-semibold text-text-primary">
-              <span className="block text-trim-cap-lines [overflow-wrap:anywhere]">
-                {job.title}
-              </span>
-            </h2>
-            <dl className="flex flex-col gap-[12px] px-[18px] py-[12px]">
-              {SUMMARY_ROWS.map((row) => (
-                <div
-                  key={row.label}
-                  className="flex flex-col gap-[10px] py-[6px] shadow-[inset_0_-0.5px_0_var(--color-border-transparent-light)]"
-                >
-                  <dt className="text-[9px] font-medium text-trim-cap text-text-tertiary">
-                    {row.label}
-                  </dt>
-                  <dd className="min-h-[9px] text-[12px] leading-[19.2px] font-medium text-trim-cap-lines [overflow-wrap:anywhere] text-text-primary">
-                    {row.value(job)}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          </div>
-        ) : null}
+        {/* Figma's Overview (9270:378261) leaves the title and details out; they
+            are kept on both tabs (the user's call, 23 Dec), so Overview shows
+            what was filled in on Job details and the tabs don't move. */}
+        <div className="flex flex-col">
+          <h2 className="px-[18px] py-[12px] text-[14px] leading-[21px] font-semibold text-text-primary">
+            <span className="block text-trim-cap-lines [overflow-wrap:anywhere]">{job.title}</span>
+          </h2>
+          <DetailRows rows={SUMMARY_ROWS} job={job} className="px-[18px] py-[12px]" />
+        </div>
 
         <PhoneTabs ref={tabsRef} tab={tab} onTabChange={changeTab} />
 
@@ -174,6 +168,35 @@ function ApplicationPreview({
         </div>
       </div>
     </div>
+  )
+}
+
+/** The job's details, each over a hairline. One with nothing to show is left out, as on the job page. */
+function DetailRows({
+  rows,
+  job,
+  className = '',
+}: {
+  rows: readonly DetailRow[]
+  job: PreviewJob
+  className?: string
+}): ReactElement | null {
+  const filled = rows.filter((row) => row.value(job))
+  if (filled.length === 0) return null
+  return (
+    <dl className={`flex flex-col gap-[12px] ${className}`}>
+      {filled.map((row) => (
+        <div
+          key={row.label}
+          className="flex flex-col gap-[10px] py-[6px] shadow-[inset_0_-0.5px_0_var(--color-border-transparent-light)]"
+        >
+          <dt className="text-[9px] font-medium text-trim-cap text-text-tertiary">{row.label}</dt>
+          <dd className="text-[12px] leading-[19.2px] font-medium text-trim-cap-lines [overflow-wrap:anywhere] text-text-primary">
+            {row.value(job)}
+          </dd>
+        </div>
+      ))}
+    </dl>
   )
 }
 
@@ -243,7 +266,12 @@ function ApplicationTab({ questions }: { questions: readonly FormQuestion[] }): 
   return (
     <div className={`flex flex-col gap-[12px] ${FORM_SCALE}`}>
       {questions.map((question) => (
-        <PreviewField key={question.key} question={question} />
+        <QuestionField
+          key={question.key}
+          question={question}
+          inputId={`preview-${question.key}`}
+          placeholder="Description"
+        />
       ))}
       <div className="flex flex-col gap-[20px] py-[25px]">
         <Button type="button" variant="primary" accent="blue" size="md" className="w-full">
@@ -257,16 +285,25 @@ function ApplicationTab({ questions }: { questions: readonly FormQuestion[] }): 
   )
 }
 
-/** The job description and the Apply button. Figma: 9270:378274. */
+/** The job's other details, its description and the Apply button. Figma: 9270:378274. */
 function OverviewTab({ job }: { job: PreviewJob }): ReactElement {
   return (
     <div className="flex flex-col gap-[9.6px]">
+      {/* 3.6px in, so the rows line up with the ones above the tabs. */}
+      <DetailRows rows={OVERVIEW_ROWS} job={job} className="px-[3.6px] pb-[14px]" />
       <div className="flex flex-col gap-[14px] text-text-input-filled">
         <h3 className="text-[13.39px] leading-[16.56px] font-semibold">About the job</h3>
-        <SafeHtml
-          className="text-[9.36px] leading-[14.04px] [overflow-wrap:anywhere] [&_:is(b,strong,h1,h2,h3,h4)]:text-[10.08px] [&_:is(b,strong,h1,h2,h3,h4)]:leading-[15.12px] [&_:is(b,strong,h1,h2,h3,h4)]:font-semibold [&_:is(p,ul,ol,h1,h2,h3,h4)+*]:mt-[14.04px] [&_ol]:list-decimal [&_ol]:pl-[14px] [&_ul]:list-disc [&_ul]:pl-[14px]"
-          html={job.descriptionHtml}
-        />
+        {hasText(job.descriptionHtml) ? (
+          <SafeHtml
+            className="text-[9.36px] leading-[14.04px] [overflow-wrap:anywhere] [&_:is(b,strong,h1,h2,h3,h4)]:text-[10.08px] [&_:is(b,strong,h1,h2,h3,h4)]:leading-[15.12px] [&_:is(b,strong,h1,h2,h3,h4)]:font-semibold [&_:is(p,ul,ol,h1,h2,h3,h4)+*]:mt-[14.04px] [&_ol]:list-decimal [&_ol]:pl-[14px] [&_ul]:list-disc [&_ul]:pl-[14px]"
+            html={job.descriptionHtml}
+          />
+        ) : (
+          // Not in Figma: says why it's empty, instead of a bare heading.
+          <p className="text-[9.36px] leading-[14.04px] text-text-tertiary">
+            No description yet. Add one in Job details.
+          </p>
+        )}
       </div>
       <div className={`py-[25px] ${FORM_SCALE}`}>
         <Button type="button" variant="primary" accent="blue" size="md" className="w-full">
@@ -277,21 +314,9 @@ function OverviewTab({ job }: { job: PreviewJob }): ReactElement {
   )
 }
 
-/** One question: Figma's label for live forms, then the input for its type. */
-function PreviewField({ question }: { question: FormQuestion }): ReactElement {
-  return (
-    <div
-      className={`flex flex-col ${question.type === 'autofill_resume' ? 'gap-[8px]' : 'gap-[6px]'}`}
-    >
-      <LabelWrapper
-        prod
-        label={question.label}
-        required={question.required}
-        subtext={question.description || undefined}
-      />
-      <QuestionControl question={question} surface="card" placeholder="Description" />
-    </div>
-  )
+/** Whether a description has any words: an emptied editor can leave bare tags behind. */
+function hasText(html: string): boolean {
+  return html.replace(/<[^>]*>|&nbsp;/g, '').trim() !== ''
 }
 
 export { ApplicationPreview }

@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
 
+import { EMPLOYER_COUNTRIES } from '../employer-countries'
 import { EMPTY_DRAFT } from '../jobs/draft'
 import {
   draftErrorsFrom,
@@ -10,6 +11,7 @@ import {
   timezoneLabel,
 } from '../jobs/draft-api'
 
+import type { ApiJobView } from '../jobs/api-types'
 import type { DraftLookups } from '../jobs/draft-api'
 
 const today = new Date('2026-10-09T10:00:00Z')
@@ -28,11 +30,29 @@ const lookups: DraftLookups = {
   skills: [{ id: 'skill-1', name: 'Figma' }],
 }
 
+describe('a job in EU places', () => {
+  it('opens again with the places as they were written', () => {
+    const areas = ['Berlin, Germany', 'France']
+    const body = draftToBody({ ...EMPTY_DRAFT, hiringArea: 'area', areas }, {}, today)
+    expect(body.markets).toEqual([{ market_code: 'EU', city: 'Berlin' }, { market_code: 'EU' }])
+    expect(draftFromView(body as ApiJobView, {}).areas).toEqual(areas)
+  })
+})
+
 describe('marketFor', () => {
   it('takes the market from the country and the city from what comes before it', () => {
     expect(marketFor('London, UK')).toEqual({ market_code: 'UK', city: 'London' })
     expect(marketFor('United States')).toEqual({ market_code: 'US' })
     expect(marketFor('Lagos, Nigeria')).toEqual({ market_code: 'NG', city: 'Lagos' })
+  })
+
+  it('puts the EU’s countries in the one EU market, the only code the server knows for them', () => {
+    expect(marketFor('Berlin, Germany')).toEqual({ market_code: 'EU', city: 'Berlin' })
+    expect(marketFor('France')).toEqual({ market_code: 'EU' })
+    expect(marketFor('European Union')).toEqual({ market_code: 'EU' })
+    expect(marketFor('Edinburgh, Scotland')).toEqual({ market_code: 'UK', city: 'Edinburgh' })
+    for (const { code, name } of EMPLOYER_COUNTRIES)
+      expect(marketFor(name).market_code, name).toBe(code === 'GB' ? 'UK' : 'EU')
   })
 
   it('leaves the market empty for a place it cannot read a country from', () => {

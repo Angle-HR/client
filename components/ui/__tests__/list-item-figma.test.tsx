@@ -207,6 +207,12 @@ describe('List item Selected matches Figma (2336:64258)', () => {
             expect(classes(check)).toContain(text(LIST_ITEM_SELECTED.trailing.colour))
             expect(check!.innerHTML).toContain(LIST_ITEM_SELECTED.trailing.icon)
           } else expect(check).toBeNull()
+          if (type === 'list-item') {
+            // Selecting a row only adds the check mark: the text keeps its grey.
+            const main = container.querySelector('[data-truncates]')!
+            expect(classes(main)).toContain(text(LIST_ITEM_CONTENT.main.colour))
+            expect(main.className).not.toContain('text-primary')
+          }
           if (type === 'tag') {
             expect(container.innerHTML).toContain('tags-green')
             expect(container.querySelector('button')).not.toBeNull() // removable

@@ -27,8 +27,11 @@ interface UploadDropzoneProps {
   controlLabel: string
   describedBy?: string
   disabled?: boolean
-  /** Medium and Large: stretch to the container instead of stopping at 300px. */
-  fill?: boolean
+  /**
+   * Medium and Large: stretch to the container instead of stopping at 300px.
+   * `narrow` stretches only while the nearest `@container` is a phone's width.
+   */
+  fill?: boolean | 'narrow'
   /** Large: Attach as a Secondary button (Figma's "Live on the website"). */
   live?: boolean
   onOpen: () => void
@@ -91,7 +94,13 @@ function UploadDropzone({
   onOpen,
   onDropFiles,
 }: UploadDropzoneProps) {
-  const width = fill ? 'w-full' : 'w-full max-w-[300px]'
+  // 378px is Figma's live Form block, where the box is still 300px.
+  const width =
+    fill === 'narrow'
+      ? 'w-full max-w-[300px] @max-[378px]:max-w-none'
+      : fill
+        ? 'w-full'
+        : 'w-full max-w-[300px]'
   const drop = useDrop(disabled, onDropFiles)
   const max = maxSizeMb !== undefined ? `Max ${maxSizeMb} MB` : undefined
 

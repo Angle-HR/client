@@ -17,6 +17,7 @@ import { FLOATING_PANEL } from '../floating-input/floating-input.figma'
 import { MaskIcon } from '../icons/mask-icon'
 import { ListItemSelected } from '../list/list-item-selected'
 import { useDismiss } from '../shared/use-dismiss'
+import { useTypeAhead } from '../shared/use-type-ahead'
 
 import {
   SEGMENT_FIELD_STATES,
@@ -266,6 +267,8 @@ function TimeInput({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, placement !== null])
 
+  const typeAhead = useTypeAhead()
+
   function openList() {
     const fallback = options.findIndex((o) => formatTime(o) === formatTime(DEFAULT_SCROLL))
     setActive(chosenIndex >= 0 ? chosenIndex : Math.max(fallback, 0))
@@ -304,6 +307,12 @@ function TimeInput({
       setActive(next)
       setKeyed(true)
       document.getElementById(`${listId}-${next}`)?.scrollIntoView?.({ block: 'nearest' })
+    }
+    const rows = options.map((_, index) => document.getElementById(`${listId}-${index}`)!)
+    const typed = typeAhead(event, rows, rows[active] ?? null)
+    if (typed) {
+      if (typed.row) move(rows.indexOf(typed.row))
+      return
     }
     // The first arrow press lights up the chosen time rather than skipping it.
     if (event.key === 'ArrowDown') move(keyed ? active + 1 : active)
