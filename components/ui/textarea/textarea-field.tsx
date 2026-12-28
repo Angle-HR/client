@@ -235,7 +235,7 @@ const TextareaField = forwardRef<HTMLTextAreaElement, TextareaFieldProps>(functi
   const [formats, setFormats] = useState<Partial<Record<TextFormat, boolean>>>({})
   // Set by dragging the corner handle; null while the field hugs its text.
   const [height, setHeight] = useState<number | null>(null)
-  const drag = useRef({ startY: 0, startHeight: 0, height: 0 })
+  const drag = useRef({ startY: 0, startHeight: 0, height: 0, min: 0, max: Infinity })
   const isError =
     state === 'error' || props['aria-invalid'] === true || props['aria-invalid'] === 'true'
   const locked = disabled || readOnly
@@ -388,10 +388,17 @@ const TextareaField = forwardRef<HTMLTextAreaElement, TextareaFieldProps>(functi
     if (!field) return
     event.preventDefault()
     event.currentTarget.setPointerCapture?.(event.pointerId)
+    const startHeight = field.getBoundingClientRect().height
+    // `editorHeight` limits the text, so the field's limits are those plus its
+    // toolbar and padding. Past them the text spilled out of the field.
+    const text = editorRef.current?.getBoundingClientRect().height ?? 0
+    const around = startHeight - text
     drag.current = {
       startY: event.clientY,
-      startHeight: field.getBoundingClientRect().height,
+      startHeight,
       height: 0,
+      min: editorHeight?.min ? Math.ceil(around + editorHeight.min) : TEXTAREA_LAYOUT.minHeight,
+      max: editorHeight?.max ? Math.floor(around + editorHeight.max) : Infinity,
     }
   }
 
@@ -402,8 +409,9 @@ const TextareaField = forwardRef<HTMLTextAreaElement, TextareaFieldProps>(functi
     if (!field || !event.currentTarget.hasPointerCapture?.(event.pointerId)) return
     const next = Math.min(
       maxHeight ?? (capInModal ? MODAL_MAX_HEIGHT : Infinity),
+      drag.current.max,
       Math.max(
-        TEXTAREA_LAYOUT.minHeight,
+        drag.current.min,
         Math.round(drag.current.startHeight + event.clientY - drag.current.startY),
       ),
     )
@@ -556,7 +564,8 @@ const TextareaField = forwardRef<HTMLTextAreaElement, TextareaFieldProps>(functi
             onKeyDown={onEditorKeyDown}
             dangerouslySetInnerHTML={initialHtml}
             style={
-              editorHeight
+              // In a dragged field the text fills it, whatever its own limits.
+              editorHeight && height === null
                 ? { minHeight: editorHeight.min, maxHeight: editorHeight.max }
                 : undefined
             }

@@ -220,6 +220,27 @@ describe('Jobs board: dragging between columns, as Figma 7964:212736', () => {
     expect(shield()).toBeNull()
   })
 
+  it('never takes a card into Draft: no veil, no move', () => {
+    const { onMoveJob } = renderBoard({ groups: [...GROUPS, { status: 'draft', jobs: [] }] })
+    press(card('Visual Designer'))
+    moveTo(column('Draft'))
+    expect(screen.queryByText('Board ordered by date created')).toBeNull()
+    release()
+    expect(onMoveJob).not.toHaveBeenCalled()
+  })
+
+  it('takes a draft into Open and nowhere else', () => {
+    const { onMoveJob } = renderBoard({
+      groups: [...GROUPS, { status: 'draft', jobs: [job('j4', 'Copywriter', 'draft')] }],
+    })
+    press(card('Copywriter'))
+    moveTo(column('Paused jobs'))
+    expect(screen.queryByText('Board ordered by date created')).toBeNull()
+    moveTo(column('Open jobs'))
+    release()
+    expect(onMoveJob).toHaveBeenCalledExactlyOnceWith('j4', 'open')
+  })
+
   it('veils the other column under the pointer, not its own', () => {
     renderBoard()
     press(card('Visual Designer'))

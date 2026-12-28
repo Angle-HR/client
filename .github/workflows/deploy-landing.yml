@@ -44,6 +44,10 @@ jobs:
         env:
           NEXT_PUBLIC_GA_ID: ${{ secrets.NEXT_PUBLIC_GA_ID }}
           NEXT_PUBLIC_WAITLIST_API_URL: ${{ vars.WAITLIST_API_URL }}
+          # Unset = the live site reports no errors. Update the privacy policy before setting it.
+          NEXT_PUBLIC_ERROR_DSN: ${{ vars.LANDING_ERROR_DSN }}
+          NEXT_PUBLIC_ERROR_ENVIRONMENT: landing
+          NEXT_PUBLIC_RELEASE: ${{ github.sha }}
 
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4

@@ -33,6 +33,12 @@ interface ModalProps {
   padding?: ModalPadding
   /** Where focus starts when it opens, such as a form's first field. The dialog itself by default. */
   initialFocus?: RefObject<HTMLElement | null>
+  /**
+   * `false` leaves out the close button and ignores Escape and the scrim, for
+   * a block the person can't step round ("Company Status Inactive",
+   * 6091:17369). The content must then have its own way on. Yes by default.
+   */
+  dismissible?: boolean
 }
 
 type ModalWidth = 400 | 500 | 584 | 661 | 700 | 820
@@ -83,6 +89,7 @@ function Modal({
   gap = 28,
   padding = 18,
   initialFocus,
+  dismissible = true,
 }: ModalProps): ReactNode {
   const titleId = useId()
   const layerRef = useRef<HTMLDivElement>(null)
@@ -95,20 +102,25 @@ function Modal({
 
   // Escape closes it, once any menu opened inside it has closed (a menu
   // opened later takes Escape first). The overlay takes the presses outside.
-  useDismiss(open, { outsidePress: false, onDismiss: onClose })
+  useDismiss(open && dismissible, { outsidePress: false, onDismiss: onClose })
 
   if (!open || typeof document === 'undefined') return null
 
   return createPortal(
-    <div ref={layerRef} className="fixed inset-0 z-50 flex items-center justify-center p-[16px]">
-      <Overlay onClick={onClose} />
+    // Not in Figma: a modal taller than the screen (a long form on a phone)
+    // scrolls. m-auto on the panel centres it but never above the top edge.
+    <div
+      ref={layerRef}
+      className="fixed inset-0 z-50 flex overflow-y-auto overscroll-contain p-[16px]"
+    >
+      <Overlay onClick={dismissible ? onClose : undefined} />
       <div
         ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className={`relative z-50 flex max-w-full flex-col rounded-lg-12 bg-bg-primary pb-[3px] outline-none ${WIDTHS[width]}`}
+        className={`relative z-50 m-auto flex max-w-full flex-col rounded-lg-12 bg-bg-primary pb-[3px] outline-none ${WIDTHS[width]}`}
       >
         {/* Not in Figma: a title too long for one line wraps and the bar grows
             (12px above and below, so one line still centres in Figma's 42px). */}
@@ -126,15 +138,17 @@ function Modal({
               {title}
             </span>
           </h2>
-          <span className="flex h-full items-center px-[10px]">
-            <IconButton
-              variant="tertiary"
-              size="sm"
-              aria-label="Close"
-              onClick={onClose}
-              icon={<MaskIcon src="/dashboard/icons/x-mark-solid.svg" size={14} />}
-            />
-          </span>
+          {dismissible ? (
+            <span className="flex h-full items-center px-[10px]">
+              <IconButton
+                variant="tertiary"
+                size="sm"
+                aria-label="Close"
+                onClick={onClose}
+                icon={<MaskIcon src="/dashboard/icons/x-mark-solid.svg" size={14} />}
+              />
+            </span>
+          ) : null}
         </div>
         <div
           className={`mx-[3px] flex flex-col rounded-lg-10 bg-bg-secondary ${GAPS[gap]} ${PADDINGS[padding]}`}

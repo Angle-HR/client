@@ -101,12 +101,17 @@ describe('statuses', () => {
   })
 
   it('picks the single-job action for a change of status', () => {
-    expect(transitionFor('draft', 'open')).toBe('publish')
     expect(transitionFor('paused', 'open')).toBe('resume')
     expect(transitionFor('closed', 'open')).toBe('reopen')
     expect(transitionFor('open', 'paused')).toBe('pause')
-    expect(transitionFor('open', 'draft')).toBe('to-draft')
     expect(transitionFor('open', 'open')).toBeNull()
+  })
+
+  it('has no action out of draft, which the Publish step does, nor back into it', () => {
+    for (const status of ['open', 'paused', 'closed', 'archived'] as const) {
+      expect(transitionFor('draft', status)).toBeNull()
+      expect(transitionFor(status, 'draft')).toBeNull()
+    }
   })
 
   it('knows which changes the bulk endpoint can make', () => {
@@ -116,7 +121,6 @@ describe('statuses', () => {
       close: 'close',
       reopen: 'reopen',
       archive: 'archive',
-      'to-draft': 'to_draft',
     })
     // Publishing is done one job at a time.
     expect(BULK_ACTIONS.publish).toBeUndefined()

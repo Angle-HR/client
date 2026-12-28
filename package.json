@@ -4,7 +4,8 @@
   "private": true,
   "sideEffects": [
     "*.css",
-    "*.scss"
+    "*.scss",
+    "./instrumentation-client.ts"
   ],
   "scripts": {
     "dev": "node scripts/copy-flags.mjs && node scripts/build-docs.mjs && next dev",
@@ -42,6 +43,7 @@
     "@mdx-js/react": "3.1.1",
     "@next/mdx": "16.4.6",
     "@next/third-parties": "^16.4.6",
+    "@sentry/browser": "^11.29.0",
     "@tanstack/react-query": "^5.101.2",
     "flag-icons": "^7.5.0",
     "next": "^16.4.6",

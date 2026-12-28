@@ -32,7 +32,7 @@ type JobDialog =
   | {
       type: 'status'
       jobIds: string[]
-      status: Exclude<JobStatus, 'open'>
+      status: Exclude<JobStatus, 'open' | 'draft'>
       /** Runs when the change is confirmed, not when it is cancelled. */
       onConfirmed?: () => void
     }
@@ -149,8 +149,18 @@ function useJobsController() {
     const byAction = new Map<string, Job[]>()
     for (const job of targets) {
       const action = transitionFor(job.status, status)
-      if (!action) failed.push({ error: new Error('No such change') })
-      else byAction.set(action, [...(byAction.get(action) ?? []), job])
+      if (!action) {
+        failed.push(
+          job.status === 'draft'
+            ? {
+                reason:
+                  status === 'open'
+                    ? 'Drafts are published one at a time, from their Publish step.'
+                    : 'A draft hasn’t been published yet.',
+              }
+            : { error: new Error('No such change') },
+        )
+      } else byAction.set(action, [...(byAction.get(action) ?? []), job])
     }
 
     await Promise.all(
@@ -437,6 +447,7 @@ function useJobsController() {
    */
   const requestStatus = useCallback(
     (jobIds: string[], status: JobStatus, onConfirmed?: () => void) => {
+      if (status === 'draft') return // Nothing moves to draft: see STATUS_TARGETS.
       const changing = jobs.filter((job) => jobIds.includes(job.id) && job.status !== status)
       if (changing.length === 0) return
       const ids = changing.map((job) => job.id)

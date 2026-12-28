@@ -2,7 +2,9 @@
 # the ECS service. Needs a "staging" GitHub environment with these variables:
 #   AWS_DEPLOY_ROLE_ARN  terraform output frontend_deploy_role_arns in Angle-HR/server infra/envs/staging
 #   API_BASE_URL         https://api.staging.tryopenhr.com/api/v1
+#   ERROR_DSN            optional: the GlitchTip project's DSN. Unset = no error reports
 # and these optional environment secrets: NEXT_PUBLIC_GA_ID, NEXT_PUBLIC_GOOGLE_MAPS_API_KEY
+#   GLITCHTIP_TOKEN      a GlitchTip token with project:releases. Unset = errors point at compressed files
 # NEXT_PUBLIC_* values are inlined into the bundle at build time, so they are build args, not runtime env.
 # Staging shows every sidebar entry, pages not built yet included (NEXT_PUBLIC_SHOW_UNBUILT_NAV).
 name: Deploy staging
@@ -30,6 +32,15 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     environment: staging
+    env:
+      BUILD_ARGS: |
+        NEXT_PUBLIC_API_BASE_URL=${{ vars.API_BASE_URL }}
+        NEXT_PUBLIC_GA_ID=${{ secrets.NEXT_PUBLIC_GA_ID }}
+        NEXT_PUBLIC_GOOGLE_MAPS_API_KEY=${{ secrets.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY }}
+        NEXT_PUBLIC_SHOW_UNBUILT_NAV=true
+        NEXT_PUBLIC_ERROR_DSN=${{ vars.ERROR_DSN }}
+        NEXT_PUBLIC_ERROR_ENVIRONMENT=staging
+        NEXT_PUBLIC_RELEASE=${{ github.sha }}
     steps:
       - uses: actions/checkout@v4
 
@@ -51,16 +62,39 @@ jobs:
           context: .
           platforms: linux/amd64
           push: true
-          build-args: |
-            NEXT_PUBLIC_API_BASE_URL=${{ vars.API_BASE_URL }}
-            NEXT_PUBLIC_GA_ID=${{ secrets.NEXT_PUBLIC_GA_ID }}
-            NEXT_PUBLIC_GOOGLE_MAPS_API_KEY=${{ secrets.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY }}
-            NEXT_PUBLIC_SHOW_UNBUILT_NAV=true
+          build-args: ${{ env.BUILD_ARGS }}
           tags: |
             ${{ steps.ecr.outputs.registry }}/${{ env.REPOSITORY }}:staging
             ${{ steps.ecr.outputs.registry }}/${{ env.REPOSITORY }}:${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      # Lets GlitchTip show our real files and lines. A failure here never stops the deploy.
+      - name: Take the source maps out of the build
+        id: maps
+        continue-on-error: true
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          target: maps
+          outputs: type=local,dest=maps
+          build-args: ${{ env.BUILD_ARGS }}
+          cache-from: type=gha
+
+      - name: Send the source maps to GlitchTip
+        if: steps.maps.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          SENTRY_URL: https://errors.tryopenhr.com
+          SENTRY_AUTH_TOKEN: ${{ secrets.GLITCHTIP_TOKEN }}
+          SENTRY_CLI_NO_TELEMETRY: '1'
+        run: |
+          if [ -z "$SENTRY_AUTH_TOKEN" ]; then echo "GLITCHTIP_TOKEN is not set: skipped"; exit 0; fi
+          # --no-rewrite: the uploaded scripts must stay the same as the ones visitors get.
+          npx -y -p @sentry/cli@4.9.0 sentry sourcemaps upload angle/openhr-client maps \
+            --release "$GITHUB_SHA" --url-prefix '~/_next/static/' --no-rewrite
 
       - name: Redeploy
         run: |

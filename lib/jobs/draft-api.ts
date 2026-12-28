@@ -31,6 +31,8 @@ interface DraftLookups {
   skills?: ApiCatalogItem[]
   /** The company's registered address, which the job can be based at. */
   companyAddress?: string
+  /** The company's country (ISO), for an address that doesn't name one: "London, EC1A 1AA". */
+  companyCountry?: string
 }
 
 const HIRING_AREA_TO_API: Record<HiringArea, string> = {
@@ -79,12 +81,30 @@ function marketFor(place: string): ApiJobMarket {
   return city ? { market_code: code, city } : { market_code: code }
 }
 
-function marketsOf(draft: JobDraft, companyAddress: string | undefined): ApiJobMarket[] {
+/**
+ * "Same as company address" always stands for a place, or the API refuses the
+ * job ("pick at least one place"). A ticked draft with no place gets the
+ * address, and one whose company has no address saved is unticked, so the
+ * Country field can be filled in instead. `undefined` is an address still
+ * loading, which changes nothing.
+ */
+function withCompanyAddress(draft: JobDraft, companyAddress: string | undefined): JobDraft {
+  if (!draft.sameAsCompanyAddress || companyAddress === undefined) return draft
+  if (!companyAddress) return { ...draft, sameAsCompanyAddress: false }
+  return draft.areas.length > 0 ? draft : { ...draft, areas: [companyAddress] }
+}
+
+function marketsOf(
+  draft: JobDraft,
+  { companyAddress, companyCountry }: DraftLookups,
+): ApiJobMarket[] {
   if (draft.hiringArea === 'area') {
     const seen = new Set<string>()
     const markets = draft.areas.map((area) =>
       // The API has the company's address itself, so only its market is named.
-      area === companyAddress ? { market_code: marketFor(area).market_code } : marketFor(area),
+      area === companyAddress
+        ? { market_code: marketFor(area).market_code || marketOf(companyCountry ?? '') }
+        : marketFor(area),
     )
     return markets.filter((market) => {
       const key = `${market.market_code}/${market.city ?? ''}`
@@ -141,7 +161,7 @@ function draftToBody(draft: JobDraft, lookups: DraftLookups, today: Date): ApiJo
       const id = idOf(lookups.skills, skill)
       return id ? { skill_id: id } : { custom_label: skill }
     }),
-    markets: marketsOf(draft, lookups.companyAddress),
+    markets: marketsOf(draft, lookups),
     // Publishing needs one (`lawful_basis_missing`); a full `PUT /details` clears it when omitted.
     lawful_basis: draft.lawfulBasis,
     lia_reference: draft.lawfulBasis === 'legitimate_interests' ? draft.liaReference.trim() : '',
@@ -262,5 +282,5 @@ function draftErrorsFrom(error: unknown): { errors: DraftErrors; other: string[]
   return { errors, other }
 }
 
-export { draftErrorsFrom, draftFromView, draftToBody, marketFor, timezoneLabel }
+export { draftErrorsFrom, draftFromView, draftToBody, marketFor, timezoneLabel, withCompanyAddress }
 export type { DraftLookups }

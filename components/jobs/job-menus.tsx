@@ -22,7 +22,7 @@ import {
 import { JOB_STATUS_META } from '@/components/jobs/job-status'
 import { ListItemDefault, ListItemWithIcon } from '@/components/ui'
 import { FloatingInput, FloatingInputSection } from '@/components/ui/floating-input'
-import { statusTargets } from '@/lib/jobs/actions'
+import { allDrafts, statusTargets } from '@/lib/jobs/actions'
 import { jobMenuVariant } from '@/lib/jobs/menu-variant'
 
 import type { AnchorRect, FloatingProps } from '@/components/jobs/floating'
@@ -122,6 +122,9 @@ function rowMenuPlace(anchor: AnchorRect, atPoint: boolean): FloatingProps['plac
         }
 }
 
+/** A draft has applicants only if it was open before and moved back. */
+const showsApplicants = (job: Job) => !allDrafts([job]) || job.totalApplicants > 0
+
 function JobRowMenuA({
   job,
   anchor,
@@ -131,6 +134,8 @@ function JobRowMenuA({
   atPoint = false,
   canChangeClosingDate,
 }: JobRowMenuProps) {
+  const draft = allDrafts([job])
+
   const act = (action: JobRowAction) => () => {
     onClose()
     onAction(action)
@@ -147,7 +152,9 @@ function JobRowMenuA({
       width={190}
     >
       <FloatingInputSection>
-        <MenuRow icon="user-circle-solid" label="View applicants" onClick={act('applicants')} />
+        {showsApplicants(job) ? (
+          <MenuRow icon="user-circle-solid" label="View applicants" onClick={act('applicants')} />
+        ) : null}
         <MenuRow icon="pencil-square-solid" label="Edit Job" onClick={act('edit')} />
         {/* Only a published listing has a closing date to change, and only Tier 1 may. */}
         {canChangeClosingDate ? (
@@ -159,23 +166,29 @@ function JobRowMenuA({
         ) : null}
         <MenuRow icon="user-circle-solid" label="Assign to…" onClick={act('assign')} />
         <MenuRow icon="document-duplicate-solid" label="Duplicate" onClick={act('duplicate')} />
-        <MenuRow icon="link-solid" label="Copy link" onClick={act('copy-link')} />
-        <MenuRow icon="arrow-up-tray-solid" label="Export" onClick={act('export')} />
+        {draft ? null : (
+          <>
+            <MenuRow icon="link-solid" label="Copy link" onClick={act('copy-link')} />
+            <MenuRow icon="arrow-up-tray-solid" label="Export" onClick={act('export')} />
+          </>
+        )}
       </FloatingInputSection>
       {/* The list depends on the job's current status. */}
-      <FloatingInputSection title="Change status">
-        {statusTargets([job]).map((status) => (
-          <MenuRow
-            key={status}
-            icon={JOB_STATUS_META[status].icon}
-            label={JOB_STATUS_META[status].shortLabel}
-            onClick={() => {
-              onClose()
-              onChangeStatus(status)
-            }}
-          />
-        ))}
-      </FloatingInputSection>
+      {draft ? null : (
+        <FloatingInputSection title="Change status">
+          {statusTargets([job]).map((status) => (
+            <MenuRow
+              key={status}
+              icon={JOB_STATUS_META[status].icon}
+              label={JOB_STATUS_META[status].shortLabel}
+              onClick={() => {
+                onClose()
+                onChangeStatus(status)
+              }}
+            />
+          ))}
+        </FloatingInputSection>
+      )}
       <FloatingInputSection>
         <MenuRow icon="trash-solid" label="Delete" danger onClick={act('delete')} />
       </FloatingInputSection>
@@ -229,7 +242,8 @@ function JobRowMenuB({
   const cancelTimer = () => clearTimeout(timer.current)
   useEffect(() => cancelTimer, [])
   const trail = usePointerTrail()
-  const targets = statusTargets([job])
+  const draft = allDrafts([job])
+  const targets = draft ? [] : statusTargets([job])
 
   const act = (action: JobRowAction) => () => {
     onClose()
@@ -285,7 +299,13 @@ function JobRowMenuB({
       >
         {/* One run of rows, then the panel's divider above Delete. */}
         <FloatingInputSection border>
-          <MenuRowB icon="user-circle-solid" label="View applicants" onClick={act('applicants')} />
+          {showsApplicants(job) ? (
+            <MenuRowB
+              icon="user-circle-solid"
+              label="View applicants"
+              onClick={act('applicants')}
+            />
+          ) : null}
           <MenuRowB icon="pencil-square-solid" label="Edit Job" onClick={act('edit')} />
           {canChangeClosingDate ? (
             <MenuRowB
@@ -296,8 +316,12 @@ function JobRowMenuB({
           ) : null}
           <MenuRowB icon="user-circle-solid" label="Assign to…" onClick={act('assign')} />
           <MenuRowB icon="document-duplicate-solid" label="Duplicate" onClick={act('duplicate')} />
-          <MenuRowB icon="link-solid" label="Copy link" onClick={act('copy-link')} />
-          <MenuRowB icon="arrow-up-tray-solid" label="Export" onClick={act('export')} />
+          {draft ? null : (
+            <>
+              <MenuRowB icon="link-solid" label="Copy link" onClick={act('copy-link')} />
+              <MenuRowB icon="arrow-up-tray-solid" label="Export" onClick={act('export')} />
+            </>
+          )}
           {targets.length > 0 ? (
             <ListItemWithIcon
               id={STATUS_ROW_ID}

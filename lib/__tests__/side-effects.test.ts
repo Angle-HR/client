@@ -34,7 +34,7 @@ describe('what the sideEffects setting relies on', () => {
     for (const line of bare) expect(line).toMatch(/\.s?css$/)
   })
 
-  it('no module does anything when it loads', () => {
+  it('no module but the start-up file does anything when it loads', () => {
     const doers = parsed.flatMap(({ file, source }) =>
       source.statements
         .filter(
@@ -49,6 +49,11 @@ describe('what the sideEffects setting relies on', () => {
     )
     // The API client keeps its token handling inside each request, not in
     // interceptors set up on load, so nothing here needs to be kept for its effects.
-    expect([...new Set(doers)]).toEqual([])
+    // Next loads instrumentation-client.ts for its effect, so package.json names it to keep it.
+    expect([...new Set(doers)]).toEqual(['instrumentation-client.ts'])
+    const { sideEffects } = JSON.parse(readFileSync('package.json', 'utf8')) as {
+      sideEffects: string[]
+    }
+    expect(sideEffects).toContain('./instrumentation-client.ts')
   })
 })

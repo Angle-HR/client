@@ -90,12 +90,19 @@ import ModalOverview from './modal/overview'
 import ModalPicker from './modal/picker'
 import NoMatchesOverview from './no-matches/overview'
 import NoMatchesUnknown from './no-matches/unknown'
+import NoteFieldOverview from './note-field/overview'
+import NoteFieldStates from './note-field/states'
+import NoteFieldText from './note-field/text'
 import NotificationContactUs from './notification/contact-us'
 import NotificationDivider from './notification/divider'
 import NotificationOverview from './notification/overview'
 import OTPInputOverview from './otp-input/overview'
 import OTPInputValidation from './otp-input/validation'
 import PageTitleOverview from './page-title/overview'
+import PeoplePickersChip from './people-pickers/chip'
+import PeoplePickersOverview from './people-pickers/overview'
+import PeoplePickersPersonCard from './people-pickers/person-card'
+import PeoplePickersReviewers from './people-pickers/reviewers'
 import RadioButtonLabelPosition from './radio-button/label-position'
 import RadioButtonOverview from './radio-button/overview'
 import RadioButtonSizes from './radio-button/sizes'
@@ -161,6 +168,7 @@ import ToggleSizes from './toggle/sizes'
 import TooltipHoverMarks from './tooltip/hover-marks'
 import TooltipIconButtons from './tooltip/icon-buttons'
 import TooltipLarge from './tooltip/large'
+import UnsavedChangesOverview from './unsaved-changes/overview'
 import UserChipOverview from './user-chip/overview'
 
 import type { ComponentType } from 'react'
@@ -323,6 +331,14 @@ const EXAMPLES: Record<string, ComponentType> = {
   'menus/tags': MenusTags,
   'no-matches/overview': NoMatchesOverview,
   'no-matches/unknown': NoMatchesUnknown,
+  'people-pickers/chip': PeoplePickersChip,
+  'people-pickers/overview': PeoplePickersOverview,
+  'people-pickers/person-card': PeoplePickersPersonCard,
+  'people-pickers/reviewers': PeoplePickersReviewers,
+  'note-field/overview': NoteFieldOverview,
+  'note-field/states': NoteFieldStates,
+  'note-field/text': NoteFieldText,
+  'unsaved-changes/overview': UnsavedChangesOverview,
   'selection-bar/candidates': SelectionBarCandidates,
   'selection-bar/overview': SelectionBarOverview,
   'selection-bar/templates': SelectionBarTemplates,

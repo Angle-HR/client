@@ -1,5 +1,5 @@
 import { clearSession } from './auth-session'
-import { JOB_PREVIEW_PREFIX } from './storage-keys'
+import { JOB_PREVIEW_PREFIX, VERIFICATION_WAITING } from './storage-keys'
 
 /**
  * Where a signed-in session ends, whether by signing out or by the API answering
@@ -21,6 +21,13 @@ let epoch = 0
 let confirmed = false
 /** The last session ended by itself, rather than by signing out. */
 let expired = false
+/**
+ * Why the person was signed out, for sign-in to say. After a support message
+ * from the inactive-company block: `support-sent` once it has been sent
+ * (Figma 6132:42136), `support-drafted` while it only opened in their email app.
+ */
+type SignOutNotice = 'support-sent' | 'support-drafted'
+let notice: SignOutNotice | null = null
 /** The dashboard page to go back to after signing in again. */
 let returnPath: string | null = null
 
@@ -68,6 +75,15 @@ function clearJobPreviews(): void {
   }
 }
 
+/** Signing out leaves nothing behind. A session that only ran out keeps this for the next visit. */
+function clearVerificationWaiting(): void {
+  try {
+    window.localStorage.removeItem(VERIFICATION_WAITING)
+  } catch {
+    // Storage blocked: nothing was kept there either.
+  }
+}
+
 function leave(): void {
   epoch += 1
   confirmed = false
@@ -80,15 +96,18 @@ function leave(): void {
 function confirmSession(): void {
   confirmed = true
   expired = false
+  notice = null
   if (status === 'held') {
     epoch += 1
     setStatus('live')
   }
 }
 
-function signedOut(): void {
+function signedOut(why: SignOutNotice | null = null): void {
   expired = false
+  notice = why
   returnPath = null
+  clearVerificationWaiting()
   leave()
 }
 
@@ -131,6 +150,11 @@ function sessionExpired(): boolean {
   return expired
 }
 
+/** What sign-in should say after signing out, if anything. */
+function signOutNotice(): SignOutNotice | null {
+  return notice
+}
+
 /** Where to go once signed in: the page the last session ended on, else the dashboard. Read once. */
 function takeReturnPath(): string {
   const path = returnPath ?? '/dashboard'
@@ -149,6 +173,7 @@ export {
   sessionLeft,
   sessionStatus,
   signedOut,
+  signOutNotice,
   takeReturnPath,
 }
-export type { SessionStatus }
+export type { SessionStatus, SignOutNotice }

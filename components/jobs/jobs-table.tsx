@@ -22,6 +22,7 @@ import {
   TableRow,
   TableTitle,
 } from '@/components/ui'
+import { takesJobs } from '@/lib/jobs/actions'
 
 import type { Job, JobManager, JobStatus } from '@/lib/jobs/types'
 
@@ -61,7 +62,7 @@ interface JobsTableProps {
   menuJobId: string | null
   onSelect: SelectJob
   onOpenMenu: OpenJobMenu
-  /** Opens the job's candidates. A click anywhere on the row does this. */
+  /** Opens the job's candidates, or a draft's form. A click anywhere on the row does this. */
   onOpenJob: OpenJob
   /** Everyone who could manage a job, offered by the Managed by chip. */
   people?: ReadonlyArray<JobManager>
@@ -242,6 +243,7 @@ function JobsTable({
     selectedIds.has(jobId) && selectedIds.size > 1 ? [...selectedIds] : [jobId]
   const board = useBoardDrag({
     onDrop: (jobId, status) => onMoveJobs?.(movingIds(jobId), status as JobStatus),
+    canDrop: takesJobs,
     enabled: Boolean(onMoveJobs),
     // The pointer sits 16px into the pill, level with its middle.
     grabAt: { x: 16, y: 16 },

@@ -13,6 +13,7 @@ import {
 import { ManagersChip } from '@/components/jobs/managers-chip'
 import { ManagersPicker } from '@/components/jobs/managers-picker'
 import { Chip } from '@/components/ui'
+import { takesJobs } from '@/lib/jobs/actions'
 
 import type { JobGroup, SelectJob } from '@/components/jobs/jobs-table'
 import type { Job, JobManager, JobStatus } from '@/lib/jobs/types'
@@ -38,7 +39,7 @@ interface JobsBoardProps {
   /** The column whose menu is open, so its trigger can show as pressed. */
   menuStatus: JobStatus | null
   onSelect: SelectJob
-  /** A plain click (or Enter) on a card: the job's candidates. */
+  /** A plain click (or Enter) on a card: the job's candidates, or a draft's form. */
   onOpen: (jobId: string) => void
   onMoveJob: (jobId: string, status: JobStatus) => void
   onOpenColumnMenu: (status: JobStatus, anchor: DOMRect) => void
@@ -375,7 +376,10 @@ function JobsBoard({
   onOpenJobMenu,
   managing,
 }: JobsBoardProps) {
-  const board = useBoardDrag({ onDrop: (jobId, status) => onMoveJob(jobId, status as JobStatus) })
+  const board = useBoardDrag({
+    onDrop: (jobId, status) => onMoveJob(jobId, status as JobStatus),
+    canDrop: takesJobs,
+  })
   const lifted = board.liftedId
     ? groups.flatMap((group) => group.jobs).find((job) => job.id === board.liftedId)
     : undefined

@@ -28,6 +28,11 @@ const labelWrapClasses: Record<RadioSize, string> = {
   md: 'pt-[calc((24px-0.727em)/2)] leading-21',
 }
 
+// Figma's 7.63px white dot. Painted in the middle of a box as big as the circle:
+// the browser rounds a 7.63px box to whole screen pixels, which left the dot up
+// to half a pixel off centre. The half-pixel fade at its edge smooths it.
+const DOT = 'size-full rounded-full bg-[radial-gradient(circle,white_3.565px,transparent_4.065px)]'
+
 const RadioButton = forwardRef<HTMLInputElement, RadioButtonProps>(function RadioButton(
   { label, textPosition = 'right', size = 'sm', disabled, checked, className = '', ...props },
   ref,
@@ -82,9 +87,7 @@ const RadioButton = forwardRef<HTMLInputElement, RadioButtonProps>(function Radi
           className="sr-only"
           {...props}
         />
-        <span className={circleClassName}>
-          {checked && <span className="size-[7.63px] rounded-full bg-white" />}
-        </span>
+        <span className={circleClassName}>{checked && <span className={DOT} />}</span>
       </span>
       {labelled && (
         <span

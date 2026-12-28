@@ -28,6 +28,7 @@ import { queryKeys } from '@/lib/query-keys'
 import { requests } from '@/lib/requests'
 import { isSameData } from '@/lib/same-data'
 import { idFromAddress, toShortId } from '@/lib/short-id'
+import { useCompanyAddress } from '@/lib/use-company-address'
 
 import type { PreviewTab } from '@/components/jobs/create/application-preview'
 import type { JobToastState } from '@/components/jobs/job-toast'
@@ -78,6 +79,7 @@ function ApplicationFormPage() {
 
   const job = useJob(jobId).data
   const hiringMe = useHiringMe().data
+  const companyAddress = useCompanyAddress()
   const catalog = useHiringCatalog().data
   const skills = useSkills().data
   // Null until the job and its form load: the preview shows its loading card.
@@ -87,10 +89,10 @@ function ApplicationFormPage() {
         ? previewJobFrom(job, hiringMe?.company_name ?? '', {
             catalog,
             skills,
-            companyAddress: hiringMe?.company_address,
+            companyAddress,
           })
         : null,
-    [job, hiringMe, catalog, skills, form],
+    [job, hiringMe, companyAddress, catalog, skills, form],
   )
 
   // The builder updates the form the way useState does, from the latest edit.

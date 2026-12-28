@@ -74,7 +74,11 @@ function ListItemRadioSelection({
     </span>
   ) : null
   const valueLine = value ? (
-    <span className="text-body-s font-medium text-trim-cap text-text-primary">{value}</span>
+    // A long address wraps, and keeps a line break it is given: Figma sets it on
+    // two lines 19.5px apart in "Address verification" (6106:109906).
+    <span className="min-w-0 text-body-s leading-19_5 font-medium whitespace-pre-line text-trim-cap-lines text-text-primary">
+      {value}
+    </span>
   ) : null
   const icon =
     labelIcon ?? (infoIcon ? <InformationCircle className="size-[12px] shrink-0" /> : null)
