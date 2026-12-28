@@ -32,7 +32,14 @@ ARG NEXT_PUBLIC_ERROR_ENVIRONMENT
 ENV NEXT_PUBLIC_ERROR_ENVIRONMENT=$NEXT_PUBLIC_ERROR_ENVIRONMENT
 ARG NEXT_PUBLIC_RELEASE
 ENV NEXT_PUBLIC_RELEASE=$NEXT_PUBLIC_RELEASE
+ENV SOURCE_MAPS=true
 RUN bun run build
+# The maps go to GlitchTip (deploy-staging.yml), not to visitors.
+RUN mkdir -p /maps && cp -r .next/static/chunks /maps/ && find .next -name '*.map' -delete
+
+# maps: only the browser scripts and their source maps, for the workflow to upload
+FROM scratch AS maps
+COPY --from=builder /maps/ /
 
 # run: minimal Node image serving the standalone server
 FROM node:20-alpine AS runner
