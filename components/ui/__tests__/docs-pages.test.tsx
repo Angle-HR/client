@@ -31,7 +31,8 @@ describe('docs pages', () => {
     }
   })
 
-  const added = /^(stage-chip|selection-bar|menus|board|no-matches)\//
+  const added =
+    /^(stage-chip|selection-bar|menus|board|no-matches|people-pickers|note-field|unsaved-changes)\//
   for (const name of Object.keys(EXAMPLES).filter((key) => added.test(key)))
     it(`${name} renders`, () => {
       const Component = EXAMPLES[name]!

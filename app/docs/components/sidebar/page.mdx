@@ -6,7 +6,7 @@ export const metadata = { title: 'Sidebar' }
 
 # Sidebar
 
-The app's main navigation: the workspace selector, a few top links, groups of pages under titles that open and close, and a call to action at the bottom. It collapses to a 49px rail of icons. The dashboard uses it, and so does this docs site.
+The app's main navigation: the workspace selector, a few top links, groups of pages under titles that open and close, and a call to action at the bottom. It collapses to a 49px rail of icons, and people can drag its edge to make it wider. The dashboard uses it, and so does this docs site.
 
 ```tsx
 import { CompanySelector, Sidebar, SidebarGroupItem, SidebarItem } from '@/components/ui/sidebar'
@@ -18,7 +18,7 @@ import { CompanySelector, Sidebar, SidebarGroupItem, SidebarItem } from '@/compo
 
 | Part      | Value                                                                                                                                                          |
 | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Sidebar   | 220px open, 49px closed. Padding 12px top and bottom, 8px each side. 8px between the nav, the CTA and the footer (40px closed)                                 |
+| Sidebar   | 220px open, or up to 320px when dragged; 49px closed. Padding 12px top and bottom, 8px each side. 8px between the nav, the CTA and the footer (40px closed)    |
 | Nav       | The selector 24px above the items, groups 13px apart, items 2px apart                                                                                          |
 | Item      | 27px tall, 7px corners, padding 7px top and bottom and 8px each side, 8px gap. A 13px icon, then the label in Body/S Medium (13/19.5)                          |
 | Tag       | Optional, 6px after the label (Figma's "Show Tag")                                                                                                             |
@@ -32,7 +32,7 @@ import { CompanySelector, Sidebar, SidebarGroupItem, SidebarItem } from '@/compo
 
 Figma only draws the two states. Here every part moves between them together, over 200ms on the strong ease-out, so nothing jumps:
 
-- **Sidebar:** the width eases between 220px and 49px.
+- **Sidebar:** the width eases between its open width and 49px.
 - **Labels and counts:** they stay while the items narrow and clip them, fading out over 100ms. Opening, they fade back in over 150ms, starting 50ms in.
 - **Titles:** they fold away, so the items below glide to their place on the rail.
 - **Company selector:** the name folds away, and the toggle glides between the end of the row and its place under the avatar.
@@ -40,6 +40,22 @@ Figma only draws the two states. Here every part moves between them together, ov
 - **CTA:** it fades out, clipped to the sidebar, then leaves the layout.
 
 With reduced motion the sidebar changes at once, and only the fades remain.
+
+### The edge (not in Figma)
+
+Pass `onEdgeToggle` and the line on the sidebar's right becomes a handle. Without it the sidebar is always 220px open. Try it in the example above.
+
+| What                 | How it works                                                                                                      |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Drag                 | Any width from 220px to 320px, following the pointer exactly                                                      |
+| Drag in, under 140px | The sidebar closes. Drag back out past 140px and it opens                                                         |
+| Click                | Closes or opens it. Moving less than 4px counts as a click                                                        |
+| Handle               | 8px wide, centred on the line, with the resize pointer                                                            |
+| Line                 | 2px, darkest level with the pointer and fading to both ends. 25% on hover, 45% while dragged or on keyboard focus |
+| Line fading in       | 100ms, after 100ms on it, so passing over doesn't flash it                                                        |
+| Touch screens        | No handle, so it can't catch scrolling. The toggle does the job                                                   |
+
+The width is saved in the browser and used again on the next visit. There's one saved width, so dragging the example here changes the dashboard's sidebar in this browser too.
 
 ## States
 
@@ -93,6 +109,8 @@ All from Figma's prototype.
 ## Accessibility
 
 The sidebar is a `nav` named "Primary". The current page's item has `aria-current="page"`. Group titles are buttons with `aria-expanded`, and a closed group's items leave the tab order.
+
+The edge is a `separator` named "Sidebar width" that you can tab to. ← and → change the width by 10px, ← at 220px closes the sidebar, → opens it, and Enter does either.
 
 **Not in Figma, kept in code:**
 

@@ -8,7 +8,7 @@ import { CompanySelector, Sidebar, SidebarGroupItem, SidebarItem } from '@/compo
 
 // Figma's Side-bar frame (7747:274577): the selector, two top links, two
 // groups and the CTA. Click an item, a group title, the workspace name or the
-// sidebar toggle.
+// sidebar toggle, or drag the sidebar's right edge.
 const GROUPS = [
   {
     key: 'hiring',
@@ -49,9 +49,12 @@ export default function SidebarOverview() {
   const themeRow = THEMES.find(([key]) => key === theme)!
 
   return (
-    <div className="flex h-[560px] items-stretch">
+    // As wide as the sidebar gets, so its left side stays put while you drag.
+    <div className="flex h-[560px] w-[320px] max-w-full items-stretch">
       <Sidebar
         collapsed={collapsed}
+        // The line on the right: drag it, or click it. Leave this out for a fixed width.
+        onEdgeToggle={() => setCollapsed(!collapsed)}
         companySelector={
           <CompanySelector
             currentCompany={{ name: 'Revolut International' }}
