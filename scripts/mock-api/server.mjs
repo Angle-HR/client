@@ -23,6 +23,13 @@ import { hash, seeded } from './applications.mjs'
 import { makeCandidateDetail, makeParsedResume, makeResumePdf } from './candidate-detail.mjs'
 import * as seed from './data.mjs'
 import { refuseJobWrite } from './revisions.mjs'
+import {
+  findPlaces,
+  placeDetails,
+  submitVerification,
+  VERIFICATION_STATES,
+  verificationFor,
+} from './verification.mjs'
 
 /** The answers the real server checks the form of (Angle-HR/server, pkg/formschema). */
 const ANSWER_FORMS = {
@@ -46,7 +53,10 @@ const db = structuredClone({
   /** Application forms saved with PUT, by job id. A job without one has the default. */
   forms: {},
   catalog: seed.catalog,
-  verification: seed.verification,
+  /** See verification.mjs for the states and how to pick one. */
+  verification: VERIFICATION_STATES.includes(process.env.MOCK_VERIFICATION)
+    ? verificationFor(process.env.MOCK_VERIFICATION, seed.verification)
+    : seed.verification,
   companySetup: seed.companySetup,
   stages: seed.stages,
   tags: seed.tags,
@@ -313,6 +323,36 @@ const routes = [
   ],
 
   ['GET', '/organization/verification', () => ok(db.verification)],
+  [
+    'POST',
+    '/organization/verification',
+    (_p, _q, body) => {
+      const { refused, state } = submitVerification(db.verification, body)
+      if (refused) return fail(refused.status, refused.code, refused.message, refused.details)
+      db.verification = verificationFor(state, seed.verification)
+      return ok(db.verification)
+    },
+  ],
+  [
+    'PUT',
+    '/__mock/verification',
+    (_p, _q, body) => {
+      if (!VERIFICATION_STATES.includes(body.state)) {
+        return fail(400, 'VALIDATION_ERROR', `state is one of ${VERIFICATION_STATES.join(', ')}`)
+      }
+      db.verification = verificationFor(body.state, seed.verification)
+      return ok(db.verification)
+    },
+  ],
+  // Google Places, when NEXT_PUBLIC_GOOGLE_PLACES_URL points here (dev.mjs).
+  [
+    'POST',
+    '/__mock/google/places:autocomplete',
+    (_p, _q, body) => ({ status: 200, body: findPlaces(body.input) }),
+  ],
+  ['GET', '/__mock/google/places/:id', () => ({ status: 200, body: placeDetails })],
+  ['GET', '/onboarding/status', () => ok(seed.onboardingStatus)],
+  ['GET', '/countries', () => ok(seed.countries)],
   ['GET', '/organization/agreements', () => ok(db.companySetup)],
 
   ['GET', '/jobs/counts', () => ok(jobCounts())],

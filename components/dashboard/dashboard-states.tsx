@@ -8,6 +8,8 @@ import { SupportDialog } from '@/components/dashboard/support-dialog'
 import { Button, TextButton } from '@/components/ui'
 import { Skeleton } from '@/components/ui/skeleton'
 
+import type { VerificationState } from '@/lib/organization/verification'
+
 /**
  * The states the dashboard shows before it has anything to list.
  *
@@ -15,9 +17,6 @@ import { Skeleton } from '@/components/ui/skeleton'
  * (7725:262577) and the failure states (4122:17041) do not share a type ramp,
  * so they are written out separately rather than folded into one layout.
  */
-
-/** Whether the workspace's KYB check has cleared. */
-type VerificationState = 'pending' | 'verified'
 
 interface WelcomeEmptyStateProps {
   verification: VerificationState
@@ -63,10 +62,15 @@ function WelcomeEmptyState({
             </div>
           ) : (
             <p className="w-full text-center text-body-s leading-19_5 text-text-secondary">
-              {verification === 'pending' ? (
+              {verification !== 'verified' ? (
                 <>
-                  We’re reviewing your account and will follow up shortly.
-                  <br />
+                  {/* Only while it is being reviewed; the sidebar says what a failed one needs. */}
+                  {verification === 'pending' ? (
+                    <>
+                      We’re reviewing your account and will follow up shortly.
+                      <br />
+                    </>
+                  ) : null}
                   {hasJobs
                     ? `In the meantime, you can manage your ${plural(jobCount)}.`
                     : 'In the meantime, you can create and manage Jobs.'}
@@ -172,4 +176,4 @@ function DashboardErrorState({ kind, onRetry }: DashboardErrorStateProps) {
 }
 
 export { DashboardErrorState, WelcomeEmptyState }
-export type { DashboardErrorKind, VerificationState }
+export type { DashboardErrorKind }

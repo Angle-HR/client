@@ -16,6 +16,8 @@ interface TextInputProps {
   helperText?: string
   helperState?: HelperTextState
   errorText?: string
+  /** The error look without a message, when the message is shown elsewhere (the address fields, 6106:108040). */
+  invalid?: boolean
   placeholder?: string
   value?: string
   defaultValue?: string
@@ -49,6 +51,7 @@ const TextInput = forwardRef<HTMLInputElement, TextInputProps>(function TextInpu
     helperText,
     helperState = 'neutral',
     errorText,
+    invalid = false,
     placeholder,
     value,
     defaultValue,
@@ -106,8 +109,8 @@ const TextInput = forwardRef<HTMLInputElement, TextInputProps>(function TextInpu
         autoComplete={autoComplete}
         aria-label={props['aria-label']}
         aria-labelledby={props['aria-labelledby']}
-        aria-invalid={hasError}
-        status={hasError ? 'error' : helperState === 'success' ? 'success' : undefined}
+        aria-invalid={hasError || invalid}
+        status={hasError || invalid ? 'error' : helperState === 'success' ? 'success' : undefined}
         aria-required={required}
         aria-describedby={showHelper || hasError ? helperId : props['aria-describedby']}
       />

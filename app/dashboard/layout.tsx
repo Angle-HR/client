@@ -5,12 +5,16 @@ import { useEffect, useState } from 'react'
 import { DashboardSidebar } from '@/components/dashboard/dashboard-sidebar'
 import { BannerLarge, Toaster } from '@/components/ui'
 import { leavePage } from '@/components/unsaved-changes'
+import { MoreInfoBar } from '@/components/verification/more-info-bar'
+import { VerificationProvider } from '@/components/verification/verification-provider'
 import { isUnauthorized } from '@/lib/api-error'
+import { verificationState } from '@/lib/organization/verification'
 import { useHiringMe, useKyb, useMe } from '@/lib/queries'
 import { requests } from '@/lib/requests'
 import { signedOut } from '@/lib/session'
 import { useSessionStatus } from '@/lib/use-session-status'
 
+import type { SignOutNotice } from '@/lib/session'
 import type { ReactNode } from 'react'
 
 type SidebarKind = 'open' | 'rail'
@@ -45,7 +49,7 @@ function DashboardLayout({ children }: { children: ReactNode }) {
     return () => narrow.removeEventListener('change', follow)
   }, [])
 
-  async function handleSignOut() {
+  async function handleSignOut(why?: SignOutNotice) {
     setSignOutFailed(false)
     try {
       await requests.logout()
@@ -58,7 +62,7 @@ function DashboardLayout({ children }: { children: ReactNode }) {
         return
       }
     }
-    signedOut()
+    signedOut(why)
   }
 
   const workspaceName =
@@ -71,13 +75,7 @@ function DashboardLayout({ children }: { children: ReactNode }) {
   // The company's KYB state decides it; until that has loaded, or where none can
   // be read, a workspace counts as still under review until onboarding completes.
   const kyb = useKyb()
-  const verification = kyb.data
-    ? kyb.data.status === 'verified'
-      ? 'verified'
-      : 'pending'
-    : me.data?.onboarding?.status === 'completed'
-      ? 'verified'
-      : 'pending'
+  const verification = verificationState(kyb.data, me.data?.onboarding?.status === 'completed')
 
   // While the account loads, the shell and the page draw straight away with
   // placeholders (Not in Figma), so the page's own requests (the jobs list,
@@ -122,26 +120,38 @@ function DashboardLayout({ children }: { children: ReactNode }) {
   return (
     // data-dashboard-shell: from 1600px wide the text is a step bigger (globals.css).
     // inert: on the way to sign-in, a click on another page would cancel the move.
-    <div data-dashboard-shell className="flex h-dvh w-full bg-bg-primary" inert={leaving}>
-      {/* Both sidebars at first, and CSS shows the right one, so on a phone the page doesn't start
+    <div data-dashboard-shell className="flex h-dvh w-full flex-col bg-bg-primary" inert={leaving}>
+      <VerificationProvider
+        state={verification}
+        kyb={kyb.data}
+        userId={me.data?.id}
+        onSignOut={(why) => void handleSignOut(why)}
+      >
+        {/* Waits for the API, which doesn't say yet that details were asked for. */}
+        {kyb.data?.more_info_requested && verification === 'pending' ? <MoreInfoBar /> : null}
+        <div className="flex min-h-0 w-full flex-1">
+          {/* Both sidebars at first, and CSS shows the right one, so on a phone the page doesn't start
           beside the open sidebar and slide over as it closes. Then only that one stays. */}
-      {(['open', 'rail'] as const)
-        .filter((kind) => !sidebar || kind === sidebar.first)
-        .map((kind) => (
-          <div key={kind} className={sidebar ? 'contents' : SHOWN_ON[kind]}>
-            <DashboardSidebar
-              workspaceName={workspaceName}
-              collapsed={sidebar ? sidebar.collapsed : kind === 'rail'}
-              verification={verification}
-              loading={accountLoading}
-              onToggleCollapsed={() =>
-                setSidebar((current) => current && { ...current, collapsed: !current.collapsed })
-              }
-              onSignOut={() => leavePage(() => void handleSignOut())}
-            />
-          </div>
-        ))}
-      {/* The frame insets the content card 5px from the shell on three sides
+          {(['open', 'rail'] as const)
+            .filter((kind) => !sidebar || kind === sidebar.first)
+            .map((kind) => (
+              <div key={kind} className={sidebar ? 'contents' : SHOWN_ON[kind]}>
+                <DashboardSidebar
+                  workspaceName={workspaceName}
+                  collapsed={sidebar ? sidebar.collapsed : kind === 'rail'}
+                  verification={verification}
+                  failureReason={kyb.data?.failure_reason}
+                  loading={accountLoading}
+                  onToggleCollapsed={() =>
+                    setSidebar(
+                      (current) => current && { ...current, collapsed: !current.collapsed },
+                    )
+                  }
+                  onSignOut={() => leavePage(() => void handleSignOut())}
+                />
+              </div>
+            ))}
+          {/* The frame insets the content card 5px from the shell on three sides
           and gives it its own surface, hairline and 10px radius (Figma's Slot
           in 10670:729360). The hairline is an inset outline so it takes no
           layout space, like a Figma stroke; a real border would push every
@@ -151,13 +161,15 @@ function DashboardLayout({ children }: { children: ReactNode }) {
           card's clear side and foot borders keep its content inside the line
           (Figma's starts 0.5px in at the sides): both are see-through, so a
           line running across it would show a brighter spot where they cross. */}
-      <main className="flex min-w-0 flex-1 flex-col py-[5px] pr-[5px]">
-        <div className="relative flex min-h-0 flex-1 flex-col after:pointer-events-none after:absolute after:inset-0 after:z-20 after:rounded-lg-10 after:outline-[0.5px] after:-outline-offset-[0.5px] after:outline-border-transparent-medium after:content-['']">
-          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto rounded-lg-10 border-x-[0.5px] border-b-[0.5px] border-transparent bg-bg-secondary">
-            {leaving ? null : children}
-          </div>
+          <main className="flex min-w-0 flex-1 flex-col py-[5px] pr-[5px]">
+            <div className="relative flex min-h-0 flex-1 flex-col after:pointer-events-none after:absolute after:inset-0 after:z-20 after:rounded-lg-10 after:outline-[0.5px] after:-outline-offset-[0.5px] after:outline-border-transparent-medium after:content-['']">
+              <div className="flex min-h-0 flex-1 flex-col overflow-y-auto rounded-lg-10 border-x-[0.5px] border-b-[0.5px] border-transparent bg-bg-secondary">
+                {leaving ? null : children}
+              </div>
+            </div>
+          </main>
         </div>
-      </main>
+      </VerificationProvider>
       {/* Not in Figma. Neither has a timer: they have to be seen. */}
       <Toaster
         toast={notice ? { ...notice, position: 'bottom-right' } : null}

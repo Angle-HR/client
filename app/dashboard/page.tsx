@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation'
 
 import { DashboardErrorState, WelcomeEmptyState } from '@/components/dashboard/dashboard-states'
+import { verificationState } from '@/lib/organization/verification'
 import { useJobs, useKyb, useMe } from '@/lib/queries'
 
 function DashboardPage() {
@@ -26,13 +27,7 @@ function DashboardPage() {
 
   // The organization's verification decides it (a company's KYB or an individual's identity review). Until
   // it has loaded, or where none can be read, completing onboarding counts as verified, as in the layout.
-  const verification = kyb.data
-    ? kyb.data.status === 'verified'
-      ? 'verified'
-      : 'pending'
-    : me.data?.onboarding?.status === 'completed'
-      ? 'verified'
-      : 'pending'
+  const verification = verificationState(kyb.data, me.data?.onboarding?.status === 'completed')
 
   return (
     <WelcomeEmptyState

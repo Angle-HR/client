@@ -9,6 +9,16 @@ import { buildFeedbackMailto } from '@/lib/feedback'
 interface SupportDialogProps {
   open: boolean
   onClose: () => void
+  /**
+   * `false` where Send and Back are the only ways out: over the inactive-company
+   * block, whose note says "send and go back no exit" (6132:42231). Figma still
+   * draws a close button there (6132:38859); the note wins.
+   */
+  dismissible?: boolean
+  /** Told whether a message is waiting in the box. */
+  onDraftChange?: (drafted: boolean) => void
+  /** After Send, instead of `onClose`. */
+  onSent?: () => void
 }
 
 /**
@@ -22,22 +32,34 @@ interface SupportDialogProps {
  *   message written out to support, as "Send us feedback" does, then closes.
  * - Back or Close keeps what was typed, for the next time it opens.
  */
-function SupportDialog({ open, onClose }: SupportDialogProps): ReactNode {
+function SupportDialog({
+  open,
+  onClose,
+  dismissible = true,
+  onDraftChange,
+  onSent = onClose,
+}: SupportDialogProps): ReactNode {
   const [message, setMessage] = useState('')
   const fieldRef = useRef<HTMLTextAreaElement>(null)
+
+  function write(text: string): void {
+    setMessage(text)
+    onDraftChange?.(text.trim() !== '')
+  }
 
   function send(event: FormEvent): void {
     event.preventDefault()
     if (!message.trim()) return
     openMail(buildFeedbackMailto({ subject: 'Open HR support', message }))
-    setMessage('')
-    onClose()
+    write('')
+    onSent()
   }
 
   return (
     <Modal
       open={open}
       onClose={onClose}
+      dismissible={dismissible}
       title="Support"
       icon={<MaskIcon src="/dashboard/icons/chat-bubble-left-right-solid.svg" size={14} />}
       width={584}
@@ -50,7 +72,7 @@ function SupportDialog({ open, onClose }: SupportDialogProps): ReactNode {
           label="How can we help?"
           showHelper={false}
           value={message}
-          onChange={(event) => setMessage(event.target.value)}
+          onChange={(event) => write(event.target.value)}
         />
         <div className="flex items-center gap-[10px]">
           <Button type="button" variant="primary" accent="default" size="md" onClick={onClose}>

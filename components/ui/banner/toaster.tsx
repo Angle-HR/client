@@ -26,7 +26,12 @@ import type { PointerEvent, ReactNode } from 'react'
  * arriving can be dismissed or replaced at once.
  */
 
-type ToastPosition = 'top-center' | 'bottom-right'
+/**
+ * `top-center` is over the dashboard's own header; `page-top` is the 37px of
+ * the account's banners ("Company Account verified" 6094:98311, "Message
+ * sent" 6132:42136).
+ */
+type ToastPosition = 'top-center' | 'page-top' | 'bottom-right'
 
 interface ToastEntry {
   /**
@@ -52,16 +57,19 @@ const TIME_BEFORE_UNMOUNT = 200
 
 const PLACE: Record<ToastPosition, string> = {
   'top-center': 'top-[9px] left-1/2 -translate-x-1/2',
+  'page-top': 'top-[37px] left-1/2 -translate-x-1/2',
   'bottom-right': 'right-[10px] bottom-[10px]',
 }
 
 // Kept whole so Tailwind finds every class.
+const FROM_TOP = {
+  shown:
+    'translate-y-0 opacity-100 duration-400 starting:-translate-y-full starting:opacity-0 motion-reduce:starting:translate-y-0',
+  gone: '-translate-y-full opacity-0 duration-400 motion-reduce:translate-y-0',
+}
 const MOTION: Record<ToastPosition, { shown: string; gone: string }> = {
-  'top-center': {
-    shown:
-      'translate-y-0 opacity-100 duration-400 starting:-translate-y-full starting:opacity-0 motion-reduce:starting:translate-y-0',
-    gone: '-translate-y-full opacity-0 duration-400 motion-reduce:translate-y-0',
-  },
+  'top-center': FROM_TOP,
+  'page-top': FROM_TOP,
   'bottom-right': {
     shown:
       'translate-y-0 opacity-100 duration-400 starting:translate-y-full starting:opacity-0 motion-reduce:starting:translate-y-0',
@@ -73,6 +81,7 @@ const SUNK = 'translate-y-[40%] opacity-0 duration-[500ms,200ms] motion-reduce:t
 /** The directions a toast can be swiped away in, from where it sits (Sonner's default). */
 const SWIPE_OUT: Record<ToastPosition, ('up' | 'down' | 'left' | 'right')[]> = {
   'top-center': ['up'],
+  'page-top': ['up'],
   'bottom-right': ['down', 'right'],
 }
 
@@ -158,7 +167,7 @@ function ToastItem({
     el.style.translate = `${moved.x}px ${moved.y}px`
   }
 
-  function onPointerUp(event: PointerEvent<HTMLDivElement>) {
+  function onPointerUp() {
     const start = drag.current
     const el = box.current
     drag.current = null

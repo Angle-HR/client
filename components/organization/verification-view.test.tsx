@@ -8,15 +8,10 @@ let kyb: Record<string, unknown>
 
 vi.mock('@/lib/queries', () => ({
   useKyb: () => ({ data: kyb, isPending: false, isError: false }),
-  useHiringCatalog: () => ({ data: { markets: [] } }),
 }))
 
 const idle = { mutate: vi.fn(), isPending: false, isError: false }
 vi.mock('@/lib/mutations', () => ({
-  useSubmitKyb: () => idle,
-  useRetryKyb: () => idle,
-  useConfirmKybName: () => idle,
-  useConfirmKybAddress: () => idle,
   useRequestKybReview: () => ({ ...idle, mutate: requestReview }),
 }))
 
@@ -45,13 +40,5 @@ describe('VerificationView for an individual', () => {
     kyb = { kind: 'individual', status: 'verified' }
     render(<VerificationView />)
     expect(screen.getByText('Your account is verified')).toBeInTheDocument()
-  })
-})
-
-describe('VerificationView for a business', () => {
-  it('keeps the company form', () => {
-    kyb = { kind: 'business', status: 'pending', display: 'not_started' }
-    render(<VerificationView />)
-    expect(screen.getByText('Verify your company')).toBeInTheDocument()
   })
 })

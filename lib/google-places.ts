@@ -12,8 +12,10 @@ import type { ProductAddressSuggestion } from './types'
  * HTTP referrer and to the Places API in the Google Cloud console.
  */
 
-const AUTOCOMPLETE_URL = 'https://places.googleapis.com/v1/places:autocomplete'
-const DETAILS_URL = 'https://places.googleapis.com/v1/places'
+// Only the local mock API sets the variable (scripts/mock-api/dev.mjs).
+const PLACES_API = process.env.NEXT_PUBLIC_GOOGLE_PLACES_URL ?? 'https://places.googleapis.com/v1'
+const AUTOCOMPLETE_URL = `${PLACES_API}/places:autocomplete`
+const DETAILS_URL = `${PLACES_API}/places`
 
 /** Only what we map below, so Google bills for the smallest useful response. */
 const DETAILS_FIELD_MASK = 'id,formattedAddress,addressComponents'
@@ -172,7 +174,7 @@ async function fetchPlaceAddress(
   const key = apiKey()
   if (!key) return null
 
-  const url = new URL(`${DETAILS_URL}/${placeId}`)
+  const url = new URL(`${DETAILS_URL}/${placeId}`, globalThis.location?.href)
   if (sessionToken) url.searchParams.set('sessionToken', sessionToken)
 
   const response = await fetch(url, {
