@@ -27,10 +27,13 @@ import type { SignOutNotice } from '@/lib/session'
 /** As long as the dashboard's other banners stay (job-toast.tsx). */
 const VERIFIED_BANNER_MS = 6000
 
-const VerificationContext = createContext<() => void>(() => undefined)
+const VerificationContext = createContext<() => boolean>(() => false)
 
-/** Opens what the account's verification needs now: the form, or the note that it's in progress. */
-function useOpenVerification(): () => void {
+/**
+ * Opens what the account's verification needs now: the form, or the note that
+ * it's in progress. False when there was nothing to open.
+ */
+function useOpenVerification(): () => boolean {
   return use(VerificationContext)
 }
 
@@ -79,7 +82,7 @@ function VerificationProvider({
   const status = useOnboardingStatus(needsForm)
   const countries = useCountries(needsForm)
 
-  function open(): void {
+  function open(): boolean {
     if (state === 'failed') setMode(verificationFailure(kyb?.failure_reason).mode)
     else if (state === 'not-started') setMode('start')
     if (needsForm) setFormOpen(true)
@@ -87,6 +90,7 @@ function VerificationProvider({
       setNote('in-progress')
       setNoteOpen(true)
     }
+    return needsForm || state === 'pending'
   }
 
   const company = kyb !== undefined && kyb.kind !== 'individual'

@@ -9,6 +9,7 @@ import DashboardLayout from '@/app/dashboard/layout'
 import DashboardPage from '@/app/dashboard/page'
 import VerificationPage from '@/app/dashboard/verification/page'
 import LoginPage from '@/app/login/page'
+import { ComplianceStatus } from '@/components/jobs/create/compliance-status'
 import { IDLE_LIMIT_MS } from '@/components/verification/company-inactive-dialogs'
 import { fakeFetch, json, sentJson } from '@/lib/__tests__/fake-fetch'
 import { sessionLeft, sessionStatus, signedOut } from '@/lib/session'
@@ -483,5 +484,47 @@ describe('/dashboard/verification', () => {
       await screen.findByRole('dialog', { name: 'Account Re-Verification' }),
     ).toBeInTheDocument()
     expect(replace).toHaveBeenCalledWith('/dashboard')
+  })
+})
+
+describe('Fix this on the Publish step', () => {
+  const fixThis = () => (
+    <ComplianceStatus
+      state="unverified"
+      bullets={['Unverified account can’t post job']}
+      links={['/dashboard/verification']}
+    />
+  )
+  /** Clicks the link, and says whether it would have left the page. */
+  async function follow(init: MouseEventInit = {}): Promise<boolean> {
+    // The red card shows once the check has loaded.
+    await screen.findByRole('region', { name: "Address doesn't match" })
+    const link = screen.getByRole('link', { name: 'Fix this' })
+    let left = false
+    const stop = (event: Event) => {
+      left = !event.defaultPrevented
+      event.preventDefault()
+    }
+    window.addEventListener('click', stop)
+    fireEvent.click(link, init)
+    window.removeEventListener('click', stop)
+    return left
+  }
+
+  it('opens the form over the step, and closing it stays there', async () => {
+    show('address_mismatch', fixThis())
+    expect(await follow()).toBe(false)
+    const form = await screen.findByRole('dialog', { name: 'Account Re-Verification' })
+    fireEvent.click(within(form).getByRole('button', { name: /close/i }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(screen.getByRole('link', { name: 'Fix this' })).toBeInTheDocument()
+    expect(replace).not.toHaveBeenCalled()
+    expect(router.push).not.toHaveBeenCalled()
+  })
+
+  it('a Command-click keeps the link’s own page', async () => {
+    show('address_mismatch', fixThis())
+    expect(await follow({ metaKey: true })).toBe(true)
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 })

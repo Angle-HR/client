@@ -42,6 +42,9 @@ function issueText(issue: ApiPublishIssue): string {
   return issue.message?.trim() || issue.code || 'Issue'
 }
 
+/** Where an unverified account's Fix this leads. */
+const VERIFICATION_HREF = '/dashboard/verification'
+
 /**
  * The status row for a check. Null while the check has not loaded. An
  * unverified company shows only that reason, as drawn; any other blocking
@@ -59,7 +62,7 @@ function complianceView(
     return {
       state: 'unverified',
       bullets: [UNVERIFIED_BULLET],
-      links: ['/dashboard/verification'],
+      links: [VERIFICATION_HREF],
       ...(individual ? { individual } : {}),
     }
   }
@@ -100,5 +103,5 @@ function headerTeam(creator: JobManager | null, members: AccessMember[]): Header
   return [...creatorRow, ...memberRows]
 }
 
-export { UNVERIFIED_CODE, canPublish, complianceView, headerTeam }
+export { UNVERIFIED_CODE, VERIFICATION_HREF, canPublish, complianceView, headerTeam }
 export type { ComplianceState, ComplianceView, HeaderMember }
