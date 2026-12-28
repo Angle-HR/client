@@ -12,8 +12,11 @@ import { useFocusTrap } from '@/components/ui/shared/use-focus-trap'
 import { Overlay } from '@/components/ui/sidebar/overlay'
 
 /**
- * What "Verification in progress" in the sidebar opens, from Figma's
- * Business Verification section (frame 6138:43200, dialog 6138:44126): a
+ * The two notes about a check that is under way, from Figma's Business
+ * Verification section: what "Verification in progress" in the sidebar opens
+ * (frame 6138:43200, dialog 6138:44126), and "Account Re-Verification
+ * submitted" after the form (6127:31368), which is the same card with a
+ * shield for the loader. A
  * 584 × 362 card on bg/primary with 12px corners, a close button in a 44 × 42
  * corner frame, and a 291px column centred in it: the loader in its outlined
  * square, the title, then the note, 16px apart. The scrim is Figma's overlay,
@@ -28,9 +31,30 @@ import { Overlay } from '@/components/ui/sidebar/overlay'
 interface VerificationDialogProps {
   open: boolean
   onClose: () => void
+  /** `submitted` follows a re-verification, `first-submitted` a first one (Not in Figma, which only has the other). */
+  note?: VerificationNote
 }
 
-function VerificationDialog({ open, onClose }: VerificationDialogProps): ReactNode {
+type VerificationNote = 'in-progress' | 'submitted' | 'first-submitted'
+
+const RECEIVED = "We've received your updated details. We'll review them and follow up shortly."
+const NOTES: Record<VerificationNote, { title: string; text: string }> = {
+  'in-progress': {
+    title: 'Verification in progress',
+    text: "We're reviewing your details and will follow up shortly.",
+  },
+  submitted: { title: 'Account Re-Verification submitted', text: RECEIVED },
+  'first-submitted': {
+    title: 'Account Verification submitted',
+    text: "We've received your details. We'll review them and follow up shortly.",
+  },
+}
+
+function VerificationDialog({
+  open,
+  onClose,
+  note = 'in-progress',
+}: VerificationDialogProps): ReactNode {
   const titleId = useId()
   const noteId = useId()
   const layerRef = useRef<HTMLDivElement>(null)
@@ -66,18 +90,24 @@ function VerificationDialog({ open, onClose }: VerificationDialogProps): ReactNo
         </span>
 
         <div className="flex w-[291px] max-w-full flex-col items-center gap-[16px] text-center">
-          <LoaderTile />
+          <OutlinedTile>
+            {note === 'in-progress' ? (
+              <DualSpinner className="size-full" />
+            ) : (
+              <MaskIcon src="/dashboard/icons/shield-check-solid.svg" size={17} />
+            )}
+          </OutlinedTile>
           <h2
             id={titleId}
             className="text-body-m leading-21 font-semibold whitespace-nowrap text-trim-cap text-text-primary"
           >
-            Verification in progress
+            {NOTES[note].title}
           </h2>
           <p
             id={noteId}
             className="w-full text-body-s leading-19_5 text-trim-cap-lines text-text-secondary"
           >
-            {"We're reviewing your details and will follow up shortly."}
+            {NOTES[note].text}
           </p>
         </div>
       </div>
@@ -115,10 +145,10 @@ const OUTLINE_PATH =
  * Figma's 44px frame (6138:44130): a 29.59px square with 6px corners outlined
  * at 0.5px, dashed, centred stroke (an SVG stroke, since a CSS border sits
  * inside, rounds to whole pixels and can't set its dash lengths), and the 17px
- * dual spinner centred on it. Not in Figma, whose outline is text/Secondary:
+ * dual spinner, or the shield (6127:31368), centred on it. Not in Figma, whose outline is text/Secondary:
  * it is text/Tetiary (the designer, 16 Dec 2026).
  */
-function LoaderTile(): ReactNode {
+function OutlinedTile({ children }: { children: ReactNode }): ReactNode {
   return (
     <span className="relative size-[44px] shrink-0" aria-hidden="true">
       <svg
@@ -135,11 +165,11 @@ function LoaderTile(): ReactNode {
         />
       </svg>
       <span className="absolute top-[13.5px] left-[13.5px] size-[17px] text-text-primary">
-        <DualSpinner className="size-full" />
+        {children}
       </span>
     </span>
   )
 }
 
 export { VerificationDialog }
-export type { VerificationDialogProps }
+export type { VerificationDialogProps, VerificationNote }

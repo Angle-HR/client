@@ -378,6 +378,34 @@ export const verification = {
   verified_at: days(60),
 }
 
+/** The countries sign-up offers, and the answers this company gave there. */
+export const countries = [
+  { id: 'c-uk', name: 'United Kingdom', slug: 'united-kingdom', region: 'uk', icon_key: 'flag-uk' },
+  { id: 'c-eu', name: 'European Union', slug: 'european-union', region: 'eu', icon_key: 'flag-eu' },
+  { id: 'c-de', name: 'Germany', slug: 'germany', region: 'eu', icon_key: 'flag-de' },
+]
+
+export const onboardingStatus = {
+  status: 'completed',
+  account_type: 'business',
+  current_step: 'done',
+  profile: {
+    account_type: 'business',
+    legal_business_name: 'Northwind Studio Ltd',
+    legal_full_name: 'Jerry Demo',
+    country_id: 'c-uk',
+  },
+  address: {
+    country_id: 'c-uk',
+    entry_mode: 'search',
+    line_1: '1 Example Street',
+    city: 'London',
+    post_code: 'EC1A 1AA',
+    formatted_address: '1 Example Street, London, EC1A 1AA',
+    identification: { registration_number: '12345678' },
+  },
+}
+
 export const companySetup = {
   dpa_version: '2026-01',
   dpa_accepted: true,

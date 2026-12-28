@@ -51,6 +51,11 @@ interface ApiKybState {
   registry_name?: string
   registered_address?: string
   failure_reason?: string
+  /**
+   * We emailed the company for more details while the check is still going.
+   * Not in the API yet: only the mock sends it, for Figma's yellow bar (6094:99166).
+   */
+  more_info_requested?: boolean
   checked_at?: string
   verified_at?: string
 }

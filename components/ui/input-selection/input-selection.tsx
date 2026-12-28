@@ -97,6 +97,8 @@ interface InputSelectionProps {
   footerAction?: { label: string; icon?: ReactNode; onClick: () => void; section?: string }
   /** Inside a group input: Figma's ⛔ Position, which sets the field's corners. */
   groupPosition?: 'left' | 'center' | 'right'
+  /** The chosen option's icon in the field. `false` keeps icons to the list (Figma 6106:104715). */
+  showValueIcon?: boolean
   /** Red border without an error message here (a group shows its own). */
   invalid?: boolean
   /** Describes the field when the helper text lives outside it. */
@@ -133,6 +135,7 @@ function InputSelection({
   footerAction,
   groupPosition,
   invalid = false,
+  showValueIcon = true,
   ...props
 }: InputSelectionProps) {
   const generatedId = useId()
@@ -488,7 +491,9 @@ function InputSelection({
         withSelection={withSelection}
         placeholder={placeholder}
         leadingVisual={
-          showsValue ? options.find((o) => o.value === selectedArray[0])?.icon : undefined
+          showsValue && showValueIcon
+            ? options.find((o) => o.value === selectedArray[0])?.icon
+            : undefined
         }
         value={
           withSelection

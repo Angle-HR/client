@@ -17,6 +17,9 @@ const child = spawn('npm', ['run', 'dev', '--', ...process.argv.slice(2)], {
     ...process.env,
     NEXT_PUBLIC_API_BASE_URL: '/api/v1',
     DEV_API_PROXY_TARGET: `http://localhost:${port}`,
+    // Address search answers from the mock too, never from Google.
+    NEXT_PUBLIC_GOOGLE_PLACES_URL: '/api/v1/__mock/google',
+    NEXT_PUBLIC_GOOGLE_MAPS_API_KEY: 'mock',
   },
 })
 
