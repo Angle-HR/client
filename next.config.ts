@@ -5,6 +5,9 @@ import type { NextConfig } from 'next'
 const nextConfig: NextConfig = {
   // Self-contained server bundle (.next/standalone) for a small Docker image on Dokploy.
   output: 'standalone',
+  // Source maps, which let GlitchTip show our real files and lines. Asked for by the Dockerfile,
+  // which takes them out again before the app is served.
+  productionBrowserSourceMaps: process.env.SOURCE_MAPS === 'true',
   // The live design-system docs at /docs are written in MDX (app/docs/**/page.mdx).
   pageExtensions: ['ts', 'tsx', 'mdx'],
   // Browser bundles get an empty Buffer instead of Next's polyfill: see lib/no-buffer.ts.
