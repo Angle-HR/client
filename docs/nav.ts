@@ -174,6 +174,24 @@ const DOCS_NAV: DocsNavGroup[] = [
         href: '/docs/components/time-input',
         keywords: ['time picker', 'clock', 'hour'],
       },
+      {
+        label: 'People pickers',
+        href: '/docs/components/people-pickers',
+        keywords: [
+          'managed by',
+          'reviewers',
+          'team',
+          'hover card',
+          'ManagersPicker',
+          'ReviewersPicker',
+          'PersonCard',
+        ],
+      },
+      {
+        label: 'Note field',
+        href: '/docs/components/note-field',
+        keywords: ['mention', '@', 'comment', 'NoteField'],
+      },
     ],
   },
   {
@@ -231,6 +249,11 @@ const DOCS_NAV: DocsNavGroup[] = [
       },
       { label: 'Modal', href: '/docs/components/modal', keywords: ['dialog', 'popup'] },
       {
+        label: 'Unsaved changes',
+        href: '/docs/components/unsaved-changes',
+        keywords: ['discard', 'leave page', 'prompt', 'UnsavedChanges'],
+      },
+      {
         label: 'Floating input',
         href: '/docs/components/floating-input',
         keywords: ['menu', 'popover', 'dropdown', 'filter', 'search', 'picker'],
@@ -251,7 +274,7 @@ const DOCS_NAV: DocsNavGroup[] = [
       {
         label: 'Sidebar',
         href: '/docs/components/sidebar',
-        keywords: ['navigation', 'nav', 'company selector'],
+        keywords: ['navigation', 'nav', 'company selector', 'resize'],
       },
       {
         label: 'Stepper',

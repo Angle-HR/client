@@ -1,0 +1,85 @@
+import { DoDont, Guideline } from '@/docs/components/do-dont'
+import { Example } from '@/docs/components/example'
+import { FigmaReference } from '@/docs/components/figma-reference'
+import { PropsTable } from '@/docs/components/props-table'
+
+export const metadata = { title: 'Note field' }
+
+# Note field
+
+A text area where typing @ mentions a teammate. It's used in the Notes tab of the candidate panel, to write a note and to edit one.
+
+<Example name="note-field/overview" />
+
+```tsx
+import { NoteField, NoteText } from '@/components/applications/notes/note-field'
+```
+
+## Mentions
+
+- Type @ and the start of a first or last name. Up to six people show.
+- Picking someone puts their first name in the text. If two teammates share it, the full name goes in.
+- An @ inside a word, as in an email address, isn't a mention.
+- `mentions` can hold people whose names were deleted from the text since. Run `keptMentions(text, mentions)` before saving.
+
+## States
+
+<Example name="note-field/states" />
+
+With an empty `team`, an @ is only text and the placeholder changes. `failed` turns the border red; the message and the Retry button are up to you.
+
+## Posted notes
+
+<Example name="note-field/text" />
+
+`NoteText` draws a saved note with its mentions in blue.
+
+## Parts
+
+| Part         | Value                                                                                                                        |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| Label, field | The [Text area](/docs/components/text-area) without its toolbar, 6px under its label                                         |
+| Text         | Body/S (13/19.5). The text area's own text is see-through, and the same text is drawn over it so mentions can have a colour  |
+| Mention      | text/blue-accent on bg/Transparent/blue-accent-light, 2px corners                                                            |
+| List         | [Floating input](/docs/components/floating-input) without search, 243px wide, 4px under the @. Above it when there's no room |
+| Row          | [List item](/docs/components/list-item) with a 16px avatar, then "Alice · Hiring manager", or the full name without a `role` |
+
+## Usage
+
+<DoDont>
+  <Guideline kind="do">Pass only people who can read the note as `team`.</Guideline>
+  <Guideline kind="dont">
+    Use it where nobody is told about a mention. Use a plain Text area there.
+  </Guideline>
+</DoDont>
+
+## Accessibility
+
+| Key               | What it does                                      |
+| ----------------- | ------------------------------------------------- |
+| ↑ and ↓           | Move through the list, round from end to end      |
+| Enter or Tab      | Pick the person. With no list, they work as usual |
+| Escape            | Close the list                                    |
+| ⌘ or Ctrl + Enter | Post the note                                     |
+
+Focus stays in the text area while the list is open, and the highlighted person is read out. The drawn copy of the text is hidden from screen readers.
+
+## Props
+
+### NoteField
+
+<PropsTable of="NoteField" />
+
+### NoteText
+
+<PropsTable of="NoteText" />
+
+## Figma
+
+<FigmaReference
+  src="/docs/figma/note-field.png"
+  href="https://www.figma.com/design/7jCMwDng7HF5g7F3tGXf0E/Open-HR?node-id=12472-132565"
+  taken="28 Dec 2026"
+  alt="Add a note, with a blue border and @Alice in blue in the text, above Attach files, who can see the note, Cancel and Post."
+  width={674}
+/>

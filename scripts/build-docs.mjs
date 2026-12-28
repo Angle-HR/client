@@ -220,6 +220,13 @@ const documented = [
   { file: 'components/applications/candidates-board.tsx', name: 'CandidatesBoard' },
   { file: 'components/jobs/board-drag.tsx', name: 'BoardDropOverlay' },
   { file: 'components/dashboard/no-matches.tsx', name: 'NoMatches' },
+  { file: 'components/jobs/managers-picker.tsx', name: 'ManagersPicker' },
+  { file: 'components/jobs/managers-chip.tsx', name: 'ManagersChip' },
+  { file: 'components/applications/reviewers-picker.tsx', name: 'ReviewersPicker' },
+  { file: 'components/applications/reviewers-picker.tsx', name: 'PeopleList' },
+  { file: 'components/applications/person-card.tsx', name: 'PersonCard' },
+  { file: 'components/applications/notes/note-field.tsx', name: 'NoteField' },
+  { file: 'components/applications/notes/note-field.tsx', name: 'NoteText' },
 ]
 
 // Split across worker threads: each file needs its own TypeScript program
