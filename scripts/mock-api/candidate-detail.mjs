@@ -215,7 +215,8 @@ function makeCandidateDetail({ app, rng, people, meId, stageName, stageKey }) {
     }
   }
 
-  // The timeline, newest first, as the server sends it.
+  // The timeline, newest first, as the server sends it: ids and short labels, no texts.
+  const byWhom = (person) => ({ actor_id: person.user_id, actor_name: person.name })
   const events = [
     {
       type: 'applied',
@@ -226,12 +227,25 @@ function makeCandidateDetail({ app, rng, people, meId, stageName, stageKey }) {
     },
   ]
   if (past) {
+    const at = new Date(later(0.3, 2)).toISOString()
+    // A decision is written with the stage it moves to, and says why.
+    if (stageKey === 'disqualified' || stageKey === 'hired') {
+      events.push({
+        type: 'status_changed',
+        ...byWhom(sender),
+        created_at: at,
+        data: {
+          from: 'in_review',
+          to: stageKey === 'hired' ? 'hired' : 'rejected',
+          reason: stageKey === 'hired' ? '' : 'not_qualified',
+        },
+      })
+    }
     events.push({
       type: 'stage_changed',
-      actor_id: sender.user_id,
-      actor_name: sender.name,
-      created_at: new Date(later(0.3, 2)).toISOString(),
-      data: { from_stage: 'Applied', to_stage: stageName },
+      ...byWhom(sender),
+      created_at: at,
+      data: { from_stage: 'Applied', to_stage: stageName, to_kind: stageKey },
     })
   }
   for (const note of notes) {
@@ -241,17 +255,23 @@ function makeCandidateDetail({ app, rng, people, meId, stageName, stageKey }) {
       actor_id: author.user_id,
       actor_name: author.name,
       created_at: note.created_at,
-      data: {},
+      data: { note_id: note.id },
     })
   }
   for (const mail of emails) {
-    // Sending is the server's doing, so the line names nobody.
+    // Written by someone, then sent by the server, whose line names nobody.
+    events.push({
+      type: 'message_queued',
+      ...byWhom(sender),
+      created_at: new Date(Date.parse(mail.sent_at) - 5000).toISOString(),
+      data: { message_id: mail.id, scheduled: false },
+    })
     events.push({
       type: 'message_sent',
       actor_id: '',
       actor_name: '',
       created_at: mail.sent_at,
-      data: {},
+      data: { message_id: mail.id },
     })
   }
   for (const interview of interviews) {
@@ -260,7 +280,7 @@ function makeCandidateDetail({ app, rng, people, meId, stageName, stageKey }) {
       actor_id: sender.user_id,
       actor_name: sender.name,
       created_at: new Date(later(1, 4)).toISOString(),
-      data: {},
+      data: { interview_id: interview.id, starts_at: interview.starts_at, kind: interview.kind },
     })
   }
   const activity = events

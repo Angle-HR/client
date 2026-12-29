@@ -67,6 +67,8 @@ interface CandidateCommunicationsProps {
   /** The application is still open, so an offer can be made. */
   canOffer: boolean
   initialTab?: CommsTab
+  /** The email to open first, from the Activity log. */
+  openMessageId?: string
   /** The email being written, once the panel has checked the mailbox. */
   draft: EmailDraft | null
   /** Figma's "with CC and Bcc": sending from their own mailbox. */
@@ -373,11 +375,12 @@ function EmailItem({
 }
 
 /** The newest email in a thread starts open; the others are a click away. */
-function useOpenEmails(): [
-  (thread: EmailThread, id: string) => boolean,
-  (id: string, open: boolean) => void,
-] {
-  const [toggled, setToggled] = useState<Record<string, boolean>>({})
+function useOpenEmails(
+  first?: string,
+): [(thread: EmailThread, id: string) => boolean, (id: string, open: boolean) => void] {
+  const [toggled, setToggled] = useState<Record<string, boolean>>(() =>
+    first ? { [first]: true } : {},
+  )
   return [
     (thread, id) => toggled[id] ?? id === thread.messages[thread.messages.length - 1]?.id,
     (id, open) => setToggled((current) => ({ ...current, [id]: open })),
@@ -402,6 +405,7 @@ function EmailsPane({
   onNotify,
   onToast,
   onError,
+  openMessageId,
   messages,
   failed,
 }: CandidateCommunicationsProps & {
@@ -421,7 +425,7 @@ function EmailsPane({
       setSelectedKey(null)
     }
   }
-  const [isOpen, setOpen] = useOpenEmails()
+  const [isOpen, setOpen] = useOpenEmails(openMessageId)
 
   if (failed) return <Failed what="the emails" />
   if (!messages) return <p className="text-body-s text-text-secondary">Loading…</p>
@@ -461,6 +465,7 @@ function EmailsPane({
     : threads
   const selected =
     threads.find((thread) => thread.key === selectedKey) ??
+    threads.find((thread) => thread.messages.some((message) => message.id === openMessageId)) ??
     // Brought back in a panel opened again: the thread it answers.
     threads.find((thread) => draft?.kept && thread.subject === draft.replyTo) ??
     threads[0]

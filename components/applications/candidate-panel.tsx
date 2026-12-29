@@ -39,6 +39,7 @@ import { useApplication, useMailbox } from '@/lib/queries'
 import type { EmailDraft, RestoredDraft } from '@/components/applications/candidate-communications'
 import type { EventTask } from '@/components/applications/events/events-pane'
 import type { JobToastState } from '@/components/jobs/job-toast'
+import type { LogTarget } from '@/lib/applications/activity-log'
 import type { Applicant } from '@/lib/applications/api'
 import type { Offer } from '@/lib/applications/communications'
 import type { MailboxProvider } from '@/lib/applications/mailbox'
@@ -210,6 +211,8 @@ function CandidatePanel({
   )
   // Remembered for the next candidate, and for coming back.
   useEffect(() => keepPanelView({ tab }), [tab])
+  /** What the Activity log opened: the note to point out, or the email to show. */
+  const [focus, setFocus] = useState<{ noteId?: string; messageId?: string } | null>(null)
   // "Add note" on a row opens the tab ready to write.
   const [drafts, setDrafts] = useState<NoteDrafts>(
     () => initialNotes ?? { ...NO_DRAFTS, fresh: initialTab === 'notes' ? EMPTY_NOTE : null },
@@ -268,14 +271,23 @@ function CandidatePanel({
    * Changes tab. Not in Figma: once the tabs are stuck to the top, the new tab
    * starts at its top, just under them, rather than part way down.
    */
-  function selectTab(next: PanelTab): void {
+  function selectTab(next: PanelTab, opened: typeof focus = null): void {
     const root = scrollerRef.current
     const details = detailsRef.current
     if (root && details) {
       const under = details.offsetTop + details.offsetHeight
       if (root.scrollTop > under) root.scrollTop = under
     }
+    setFocus(opened)
     setTab(next)
+  }
+
+  /** Goes to what a line of the Activity log is about. */
+  function openLogTarget(target: LogTarget): void {
+    if (target.to === 'application') return selectTab('overview')
+    if (target.to === 'notes') return selectTab('notes', { noteId: target.noteId })
+    keepPanelView({ comms: target.to })
+    selectTab('communications', target.to === 'emails' ? { messageId: target.messageId } : null)
   }
 
   function compose(replyTo?: string): void {
@@ -761,7 +773,7 @@ function CandidatePanel({
                     : item,
                 )}
                 value={tab}
-                onValueChange={selectTab}
+                onValueChange={(next) => selectTab(next)}
                 aria-label="Candidate details"
               />
             </div>
@@ -797,6 +809,7 @@ function CandidatePanel({
                   jobTitle={jobTitle}
                   canAct={canDecide}
                   canOffer={status === 'in_review'}
+                  openMessageId={focus?.messageId}
                   draft={dialog?.kind === 'compose' && writerReady ? dialog : null}
                   withCcAndBcc={Boolean(mailbox.data?.canEmail)}
                   onCompose={compose}
@@ -817,13 +830,28 @@ function CandidatePanel({
                   jobId={jobId}
                   appId={appId}
                   canModerate={canCreateTags}
+                  focusNoteId={focus?.noteId}
                   drafts={drafts}
                   onDrafts={setDrafts}
                   onToast={toast}
                   onError={onError}
                 />
               ) : tab === 'activity' ? (
-                <CandidateActivity jobId={jobId} appId={appId} />
+                <CandidateActivity
+                  jobId={jobId}
+                  appId={appId}
+                  candidateName={name}
+                  jobTitle={jobTitle}
+                  application={detail}
+                  stages={stages}
+                  reasons={reasons}
+                  onOpen={openLogTarget}
+                  onRestore={
+                    target && !pending && moveOptions.some((option) => option.enabled)
+                      ? (picked) => onPick(target, picked)
+                      : undefined
+                  }
+                />
               ) : null}
             </div>
           </div>

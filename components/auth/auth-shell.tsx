@@ -20,8 +20,10 @@ interface AuthShellProps {
 function AuthShell({ children, footer, variant = 'split', previewName }: AuthShellProps) {
   if (variant === 'centered') {
     return (
-      <div className="flex min-h-dvh flex-col bg-bg-secondary px-[24px] pb-[24px] pt-[32px]">
-        <header className="flex shrink-0 justify-center">
+      // As much under the content as the header takes above it (32px and the
+      // 24px logo), so it sits in the exact middle of the page, as in Figma.
+      <div className="flex min-h-dvh flex-col bg-bg-secondary px-[24px] pt-[32px] pb-[56px]">
+        <header className="flex h-[24px] shrink-0 items-center justify-center">
           <BrandLogo />
         </header>
         <main className="flex flex-1 flex-col items-center justify-center">{children}</main>
