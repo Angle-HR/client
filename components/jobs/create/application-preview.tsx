@@ -4,7 +4,7 @@ import { useLayoutEffect, useRef } from 'react'
 
 import { QuestionField } from '@/components/careers/question-field'
 import { SafeHtml } from '@/components/safe-html'
-import { Button, getInitials } from '@/components/ui'
+import { Button } from '@/components/ui'
 import { LEGAL_TEXT } from '@/lib/careers/legal-text'
 
 import type { FormQuestion } from '@/lib/jobs/application-form'
@@ -121,8 +121,6 @@ function ApplicationPreview({
     )
   }
 
-  const initial = getInitials(job.companyName, 1)
-
   return (
     // A fixed 612px phone (9270:375985); a long form scrolls inside it.
     <div data-fixed-type className={PHONE}>
@@ -132,21 +130,7 @@ function ApplicationPreview({
         ref={scrollerRef}
         className="flex min-h-0 flex-1 flex-col gap-[12px] overflow-y-auto overscroll-none"
       >
-        {initial ? (
-          <div className="flex items-center gap-[4px] px-[18px] py-[12px]">
-            {/* The company logo is not in the API, so its first letter stands in for it. */}
-            <span
-              aria-hidden="true"
-              className="flex size-[12px] shrink-0 items-center justify-center rounded-[3px] bg-bg-logo text-[7px] leading-none font-semibold text-text-logo"
-            >
-              {initial}
-            </span>
-            <span className="min-w-0 text-[12px] leading-[19.2px] font-medium text-trim-cap-lines [overflow-wrap:anywhere] text-text-primary">
-              {job.companyName}
-            </span>
-          </div>
-        ) : null}
-
+        {/* No company name row above the title: removed at the user's request (29 Dec). */}
         {/* Figma's Overview (9270:378261) leaves the title and details out; they
             are kept on both tabs (the user's call, 23 Dec), so Overview shows
             what was filled in on Job details and the tabs don't move. */}
