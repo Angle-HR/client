@@ -159,7 +159,8 @@ function CandidateApplicationForm({
             This is a preview, so applications can&apos;t be sent.
           </p>
         ) : null}
-        <p className="text-[9.6px] leading-[15.36px] text-trim-cap-lines text-text-tertiary">
+        {/* Figma draws it at 9.6px; 12px (13px wide) so it can be read (the user's call, 29 Dec). */}
+        <p className="text-[12px] leading-[19px] text-trim-cap-lines text-text-tertiary min-[100rem]:text-[13px] min-[100rem]:leading-[20px]">
           {LEGAL_TEXT}
         </p>
       </div>
