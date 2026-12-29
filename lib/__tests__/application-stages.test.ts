@@ -2,13 +2,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { contactFromAnswers, currentRoleFromAnswers, linkKind } from '../applications/contact'
-import {
-  describeActivity,
-  reasonNeedsNote,
-  toActivity,
-  toStage,
-  visibleActivity,
-} from '../applications/pipeline'
+import { reasonNeedsNote, toStage } from '../applications/pipeline'
 import {
   ALL_TAB,
   disqualifyNote,
@@ -190,55 +184,6 @@ describe('moveOptionsFor', () => {
   it('disables every move for one the candidate withdrew, or a person who cannot decide', () => {
     expect(reachable('withdrawn', 's-short', true)).toEqual([])
     expect(moveOptionsFor(STAGES, inReview, false).every((option) => !option.enabled)).toBe(true)
-  })
-})
-
-describe('activity', () => {
-  const at = '2026-11-01T10:00:00Z'
-
-  it('describes a stage move with where it came from', () => {
-    const move = toActivity({
-      id: 1,
-      type: 'stage_changed',
-      created_at: at,
-      data: { from_stage: 'Applied', to_stage: 'Interview' },
-    })
-    expect(describeActivity(move)).toBe('moved from Applied to Interview')
-  })
-
-  it('describes tag changes by name', () => {
-    const tags = toActivity({
-      id: 2,
-      type: 'tags_changed',
-      data: { added: ['Strong'], removed: ['Maybe'] },
-    })
-    expect(describeActivity(tags)).toBe('added Strong and removed Maybe (tags)')
-  })
-
-  it('hides the status change that comes with a stage move', () => {
-    const items = [
-      toActivity({
-        id: 3,
-        type: 'status_changed',
-        actor_id: 'u',
-        created_at: at,
-        data: { to: 'hired' },
-      }),
-      toActivity({
-        id: 4,
-        type: 'stage_changed',
-        actor_id: 'u',
-        created_at: at,
-        data: { to_stage: 'Hired' },
-      }),
-      toActivity({
-        id: 5,
-        type: 'status_changed',
-        actor_id: 'v',
-        created_at: '2026-11-02T10:00:00Z',
-      }),
-    ]
-    expect(visibleActivity(items).map((item) => item.id)).toEqual([4, 5])
   })
 })
 

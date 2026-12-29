@@ -14,9 +14,9 @@ const theme = globals.slice(
 )
 
 describe('wide screens: the dashboard text and page spacing are a step bigger from 1600px (not in Figma)', () => {
-  it('from 1600px, the root font size is 13/12 of the reader’s own, only with the dashboard shell on the page', () => {
+  it('from 1600px, the root font size is 13/12 of the reader’s own, only with the dashboard shell or the public job page', () => {
     const rule =
-      /@media \(min-width: 1600px\) \{\s*html:has\(\[data-dashboard-shell\]\) \{\s*font-size: ([\d.]+)%;/.exec(
+      /@media \(min-width: 1600px\) \{\s*html:has\(\[data-dashboard-shell\], \[data-wide-type\]\) \{\s*font-size: ([\d.]+)%;/.exec(
         globals,
       )
     expect(rule).not.toBeNull()

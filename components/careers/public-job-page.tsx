@@ -11,6 +11,7 @@ import { PublicQuery } from '@/components/public-query'
 import { SafeHtml } from '@/components/safe-html'
 import { FlowButton, Tag, TextButton } from '@/components/ui'
 import { JOB_MISSING, NOT_TAKING_APPLICATIONS, takesApplications } from '@/lib/careers/application'
+import { descriptionHtml } from '@/lib/careers/description'
 import { usePublicJob } from '@/lib/queries'
 
 import type { CareersCompany, CareersJob } from '@/lib/careers/types'
@@ -56,15 +57,27 @@ interface JobPageViewProps {
 
 /**
  * Sections 44px apart, and each one's heading and text 24px apart, measured
- * between the capitals and the baselines as Figma's trimmed text is.
+ * between the capitals and the baselines as Figma's trimmed text is. A heading
+ * further down a section has the same 44px above it (24px and 20px more).
  */
 const DESCRIPTION =
   'flex flex-col gap-[44px] text-[14px] leading-[26.5px] tracking-[0.2px] text-text-primary [overflow-wrap:anywhere] ' +
   '[&_section]:flex [&_section]:flex-col [&_section]:gap-[24px] [&_section>*]:text-trim-cap-lines ' +
   '[&_:is(h1,h2,h3,h4)]:font-semibold [&_strong]:font-semibold ' +
-  '[&_ol]:list-decimal [&_ol]:ps-[21px] [&_ul]:list-disc [&_ul]:ps-[21px]'
+  '[&_section>:is(h1,h2,h3,h4):not(:first-child)]:mt-[20px] ' +
+  '[&_ol]:list-decimal [&_ol]:ps-[21px] [&_ul]:list-disc [&_ul]:ps-[21px] ' +
+  // Wide screens, see JobPageView.
+  'min-[100rem]:gap-[56px] min-[100rem]:text-[16px] min-[100rem]:leading-[29px] min-[100rem]:[&_section]:gap-[30px]'
 
-/** The public job page itself, drawn from data already loaded. */
+/**
+ * The public job page itself, drawn from data already loaded.
+ *
+ * Not in Figma, which draws it at 1280px only: from 1600px, where the
+ * dashboard's text grows too, the page is 1040px wide instead of 832 and its
+ * text a step bigger. The description is 16px on lines of about 75 letters.
+ * `data-wide-type` grows the form's own text with it (globals.css).
+ * Written as 100rem (1600px), so Tailwind puts it after md and it wins.
+ */
 function JobPageView({ slug, company, job, preview = false }: JobPageViewProps): ReactElement {
   const [tab, setTab] = useState<JobTab>('description')
   const tabsId = useId()
@@ -85,11 +98,14 @@ function JobPageView({ slug, company, job, preview = false }: JobPageViewProps):
   ].filter((row): row is { label: string; value: string } => Boolean(row.value))
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-[832px] flex-col px-[16px] pt-[17.5px] pb-[53px]">
+    <div
+      data-wide-type=""
+      className="mx-auto flex min-h-dvh w-full max-w-[832px] flex-col px-[16px] pt-[17.5px] pb-[53px] min-[100rem]:max-w-[1040px]"
+    >
       <div className="flex flex-col gap-[64px]">
         <header className="flex items-center gap-[4px] py-[12px]">
           <CompanyMark name={company.name} logo={company.logo} size={20} />
-          <span className="min-w-0 text-[15.9px] leading-[24px] font-semibold text-trim-cap-lines [overflow-wrap:anywhere] text-text-primary">
+          <span className="min-w-0 text-[15.9px] leading-[24px] font-semibold text-trim-cap-lines [overflow-wrap:anywhere] text-text-primary min-[100rem]:text-[17px]">
             {company.name}
           </span>
         </header>
@@ -109,23 +125,23 @@ function JobPageView({ slug, company, job, preview = false }: JobPageViewProps):
                 View all Jobs
               </TextButton>
             ) : null}
-            <h1 className="max-w-full px-[8px] text-[25.3px] leading-[39.7px] font-medium text-trim-cap-lines [overflow-wrap:anywhere] text-text-primary">
+            <h1 className="max-w-full px-[8px] text-[25.3px] leading-[39.7px] font-medium text-trim-cap-lines [overflow-wrap:anywhere] text-text-primary min-[100rem]:text-[30px] min-[100rem]:leading-[44px]">
               {job.title}
             </h1>
           </div>
 
-          <div className="flex flex-col gap-[32px] md:flex-row md:gap-[64px]">
-            <aside className="flex flex-col gap-[18px] px-[8px] py-[12px] md:w-[250px] md:shrink-0">
+          <div className="flex flex-col gap-[32px] md:flex-row md:gap-[64px] min-[100rem]:gap-[80px]">
+            <aside className="flex flex-col gap-[18px] px-[8px] py-[12px] md:w-[250px] md:shrink-0 min-[100rem]:w-[290px]">
               <dl className="flex flex-col gap-[18px]">
                 {meta.map((row) => (
                   <div
                     key={row.label}
                     className="flex flex-col gap-[16px] py-[12px] shadow-[inset_0_-0.5px_0_0_var(--color-border-transparent-light)]"
                   >
-                    <dt className="text-[12px] font-medium text-trim-cap text-text-tertiary">
+                    <dt className="text-[12px] font-medium text-trim-cap text-text-tertiary min-[100rem]:text-[13px]">
                       {row.label}
                     </dt>
-                    <dd className="text-[13.8px] leading-[21px] font-semibold text-trim-cap-lines [overflow-wrap:anywhere] text-text-secondary">
+                    <dd className="text-[13.8px] leading-[21px] font-semibold text-trim-cap-lines [overflow-wrap:anywhere] text-text-secondary min-[100rem]:text-[15px] min-[100rem]:leading-[23px]">
                       {row.value}
                     </dd>
                   </div>
@@ -139,7 +155,7 @@ function JobPageView({ slug, company, job, preview = false }: JobPageViewProps):
                     type="button"
                     variant="primary"
                     size="xs"
-                    className="h-[32px]! w-full"
+                    className="h-[32px]! w-full min-[100rem]:h-[36px]!"
                     onClick={() => setTab('application')}
                   >
                     Apply for the role
@@ -161,7 +177,11 @@ function JobPageView({ slug, company, job, preview = false }: JobPageViewProps):
                 hidden={tab !== 'description'}
                 className="px-[8px] py-[16px] md:px-[18px]"
               >
-                <SafeHtml className={DESCRIPTION} html={job.descriptionHtml} />
+                <SafeHtml
+                  className={DESCRIPTION}
+                  html={job.descriptionHtml}
+                  clean={descriptionHtml}
+                />
               </div>
               <div
                 role="tabpanel"
