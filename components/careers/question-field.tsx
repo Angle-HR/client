@@ -106,6 +106,7 @@ function QuestionControl({
           mediumIcon="arrow-up-tray-solid"
           error={false}
           controlLabel={question.label}
+          fill
           onOpen={nothing}
           onDropFiles={nothing}
         />
@@ -364,8 +365,9 @@ function UploadControl({
     label: question.label,
     showLabel: false,
     live: true,
-    // Figma: 300px in the block (5402:57602), the whole width on a phone (9270:378255).
-    fill: 'narrow' as const,
+    // Figma stops at 300px in the block (5402:57602); the whole width instead,
+    // as on a phone (9270:378255), at the user's request (29 Dec).
+    fill: true,
     maxSizeMb: question.config.max_mb ?? DEFAULT_MAX_UPLOAD_MB,
     accept: question.config.accept?.join(','),
     // Figma has one error text. Not in Figma: a missing file says so instead.

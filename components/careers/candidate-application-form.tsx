@@ -15,6 +15,7 @@ import {
 import { LabelWrapper } from '@/components/ui/input/label-wrapper'
 import { candidateCountries } from '@/lib/careers/application'
 import { LEGAL_TEXT } from '@/lib/careers/legal-text'
+import { autofillFirst } from '@/lib/jobs/application-form'
 
 import type { CareersJob } from '@/lib/careers/types'
 
@@ -75,7 +76,7 @@ function CandidateApplicationForm({
     >
       {/* Figma: 20px between questions, and 16px more after Autofill. */}
       <div className="flex flex-col gap-[20px] [&>[data-question^=autofill]]:mb-[16px]">
-        {job.questions.map((question) => {
+        {autofillFirst(job.questions).map((question) => {
           const { control, error } = form.fieldOf(question)
           return <QuestionField key={question.key} {...control} error={error} />
         })}
@@ -158,7 +159,8 @@ function CandidateApplicationForm({
             This is a preview, so applications can&apos;t be sent.
           </p>
         ) : null}
-        <p className="text-[9.6px] leading-[15.36px] text-trim-cap-lines text-text-tertiary">
+        {/* Figma draws it at 9.6px; 12px (13px wide) so it can be read (the user's call, 29 Dec). */}
+        <p className="text-[12px] leading-[19px] text-trim-cap-lines text-text-tertiary min-[100rem]:text-[13px] min-[100rem]:leading-[20px]">
           {LEGAL_TEXT}
         </p>
       </div>

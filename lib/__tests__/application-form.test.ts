@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   addQuestion,
+  autofillFirst,
   changeQuestionType,
   createQuestion,
   declarationIssues,
@@ -421,5 +422,27 @@ describe('readyQuestion', () => {
       description: 'more',
       options: [],
     })
+  })
+})
+
+describe('autofillFirst', () => {
+  it('puts Autofill with resume first and keeps the rest in order', () => {
+    const questions = [
+      { key: 'name', type: 'short_text' },
+      { key: 'cv', type: 'file_upload' },
+      { key: 'autofill', type: 'autofill_resume' },
+      { key: 'phone', type: 'phone_number' },
+    ] as const
+    expect(autofillFirst(questions).map((q) => q.key)).toEqual(['autofill', 'name', 'cv', 'phone'])
+  })
+})
+
+describe('the starting form', () => {
+  it('gives every choice question at least two options, as the server needs', () => {
+    const choices = defaultApplicationForm().questions.filter((q) =>
+      ['single_choice', 'multiple_choice', 'checkbox', 'dropdown'].includes(q.type),
+    )
+    expect(choices.length).toBeGreaterThan(0)
+    for (const question of choices) expect(question.options.length).toBeGreaterThanOrEqual(2)
   })
 })

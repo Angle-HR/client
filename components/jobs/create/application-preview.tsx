@@ -6,8 +6,8 @@ import { QuestionField } from '@/components/careers/question-field'
 import { SafeHtml } from '@/components/safe-html'
 import { Button } from '@/components/ui'
 import { LEGAL_TEXT } from '@/lib/careers/legal-text'
+import { autofillFirst, type FormQuestion } from '@/lib/jobs/application-form'
 
-import type { FormQuestion } from '@/lib/jobs/application-form'
 import type { PreviewJob } from '@/lib/jobs/application-preview'
 import type { KeyboardEvent, ReactElement, Ref } from 'react'
 
@@ -249,7 +249,7 @@ function PhoneTabs({
 function ApplicationTab({ questions }: { questions: readonly FormQuestion[] }): ReactElement {
   return (
     <div className={`flex flex-col gap-[12px] ${FORM_SCALE}`}>
-      {questions.map((question) => (
+      {autofillFirst(questions).map((question) => (
         <QuestionField
           key={question.key}
           question={question}
