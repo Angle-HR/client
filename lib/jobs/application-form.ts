@@ -192,6 +192,17 @@ function isChoiceType(type: QuestionType): boolean {
   return CHOICE_TYPES.includes(type)
 }
 
+/**
+ * The questions as a candidate sees them: Autofill with resume always first,
+ * wherever it sits in the form's sections; the rest keep their order.
+ */
+function autofillFirst<T extends { type: QuestionType }>(questions: readonly T[]): T[] {
+  return [
+    ...questions.filter((question) => question.type === 'autofill_resume'),
+    ...questions.filter((question) => question.type !== 'autofill_resume'),
+  ]
+}
+
 /** Autofill with resume is drawn without a Required toggle. */
 function hasRequiredToggle(type: QuestionType): boolean {
   return type !== 'autofill_resume'
@@ -599,6 +610,7 @@ function findLastIndex<T>(items: readonly T[], test: (item: T) => boolean): numb
 }
 
 export {
+  autofillFirst,
   PURPOSE_MAX_LENGTH,
   QUESTION_SECTIONS,
   QUESTION_TYPES,

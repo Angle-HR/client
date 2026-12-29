@@ -116,7 +116,8 @@ function UploadDropzone({
         disabled={disabled}
         aria-describedby={describedBy}
         {...drop}
-        className="w-[186px]"
+        // Figma's 186px; `fill` stretches it to the container (not in Figma).
+        className={fill === true ? 'w-full' : 'w-[186px]'}
       >
         {buttonLabel}
       </Button>
