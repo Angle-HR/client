@@ -56,18 +56,22 @@ interface JobPageViewProps {
 }
 
 /**
- * Sections 44px apart, and each one's heading and text 24px apart, measured
- * between the capitals and the baselines as Figma's trimmed text is. A heading
- * further down a section has the same 44px above it (24px and 20px more).
+ * Sections 44px apart, and each one's heading and paragraphs 16px apart,
+ * measured between the capitals and the baselines as Figma's trimmed text is.
+ * A heading further down a section has 36px above it (16px and 20px more).
+ *
+ * Not Figma's text settings (26.5px lines, 0.2px letter spacing, 24px between
+ * paragraphs): the designer asked for the tighter reading text of Ashby's job
+ * pages instead (2026-12-29), lines 1.5 times the size and no added spacing.
  */
 const DESCRIPTION =
-  'flex flex-col gap-[44px] text-[14px] leading-[26.5px] tracking-[0.2px] text-text-primary [overflow-wrap:anywhere] ' +
-  '[&_section]:flex [&_section]:flex-col [&_section]:gap-[24px] [&_section>*]:text-trim-cap-lines ' +
+  'flex flex-col gap-[44px] text-[14px] leading-[21px] text-text-primary [overflow-wrap:anywhere] ' +
+  '[&_section]:flex [&_section]:flex-col [&_section]:gap-[16px] [&_section>*]:text-trim-cap-lines ' +
   '[&_:is(h1,h2,h3,h4)]:font-semibold [&_strong]:font-semibold ' +
   '[&_section>:is(h1,h2,h3,h4):not(:first-child)]:mt-[20px] ' +
   '[&_ol]:list-decimal [&_ol]:ps-[21px] [&_ul]:list-disc [&_ul]:ps-[21px] ' +
   // Wide screens, see JobPageView.
-  'min-[100rem]:gap-[56px] min-[100rem]:text-[16px] min-[100rem]:leading-[29px] min-[100rem]:[&_section]:gap-[30px]'
+  'min-[100rem]:gap-[56px] min-[100rem]:text-[16px] min-[100rem]:leading-[24px] min-[100rem]:[&_section]:gap-[18px]'
 
 /**
  * The public job page itself, drawn from data already loaded.

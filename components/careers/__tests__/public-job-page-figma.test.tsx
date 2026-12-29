@@ -108,5 +108,5 @@ it('is wider with bigger text from 1600px (not in Figma)', () => {
   expect(page).toHaveAttribute('data-wide-type')
   expect(page).toHaveClass('max-w-[832px]', 'min-[100rem]:max-w-[1040px]')
   const text = screen.getByText('About the job').parentElement
-  expect(text).toHaveClass('text-[14px]', 'min-[100rem]:text-[16px]', 'min-[100rem]:leading-[29px]')
+  expect(text).toHaveClass('text-[14px]', 'min-[100rem]:text-[16px]', 'min-[100rem]:leading-[24px]')
 })
