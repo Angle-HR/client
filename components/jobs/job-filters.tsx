@@ -401,6 +401,14 @@ function FilterMenu({ jobs, filters, anchor, align, onChange, onClose }: FilterM
     const side = panel ? sideListSide(panel, box.offsetWidth) : 'right'
     box.style.left = side === 'right' ? '100%' : ''
     box.style.right = side === 'left' ? '100%' : ''
+    // Neither side has room (a narrow window): slide it back inside the window,
+    // over the menu, rather than cut it off at the edge.
+    const across = box.getBoundingClientRect()
+    const shift =
+      across.left < VIEWPORT_MARGIN
+        ? VIEWPORT_MARGIN - across.left
+        : Math.min(0, window.innerWidth - VIEWPORT_MARGIN - across.right)
+    box.style.translate = shift ? `${shift}px 0` : ''
     const rect = box.getBoundingClientRect()
     const over = rect.bottom - (window.innerHeight - VIEWPORT_MARGIN)
     if (over > 0) {
