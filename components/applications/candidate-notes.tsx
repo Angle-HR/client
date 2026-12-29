@@ -40,6 +40,8 @@ interface CandidateNotesProps {
   appId: string
   /** May delete other people's notes (an admin). */
   canModerate: boolean
+  /** The note to bring into view and point out, from the Activity log. */
+  focusNoteId?: string
   /** What is being written; the panel keeps it, so changing tab loses nothing. */
   drafts: NoteDrafts
   onDrafts: (change: (drafts: NoteDrafts) => NoteDrafts) => void
@@ -126,6 +128,7 @@ function CandidateNotes({
   jobId,
   appId,
   canModerate,
+  focusNoteId,
   drafts,
   onDrafts,
   onToast,
@@ -145,6 +148,18 @@ function CandidateNotes({
 
   const notes = list.data?.notes ?? []
   const full = list.data?.full ?? false
+
+  // Figma 12876:297705: "Notes tab, note highlighted". Its hover fill, for two seconds.
+  const [lit, setLit] = useState(focusNoteId)
+  const loaded = list.isSuccess
+  useEffect(() => {
+    if (!focusNoteId || !loaded) return
+    document
+      .getElementById(`note-${focusNoteId}`)
+      ?.scrollIntoView?.({ block: 'center', behavior: 'instant' })
+    const fade = window.setTimeout(() => setLit(undefined), 2000)
+    return () => window.clearTimeout(fade)
+  }, [focusNoteId, loaded])
 
   // Seen once shown. The dots stay until the notes load again, so they can be noticed.
   const unseen = full && notes.some((note) => note.unread)
@@ -335,8 +350,9 @@ function CandidateNotes({
                     </div>
                   ) : null}
                   <article
+                    id={`note-${note.id}`}
                     aria-label={`Note by ${author.name}`}
-                    className={`flex flex-col gap-[10px] rounded-sm-8 px-[12px] py-[14px] transition-colors duration-50 ease-figma-out ${
+                    className={`${lit === note.id ? 'bg-bg-transparent-lighter ' : ''}flex flex-col gap-[10px] rounded-sm-8 px-[12px] py-[14px] transition-colors duration-50 ease-figma-out ${
                       // The fill stays while its ⋮ menu is open.
                       editing
                         ? ''

@@ -244,96 +244,6 @@ function toActivity(row: ApiActivityEvent): ActivityItem {
   }
 }
 
-function text(value: unknown): string {
-  return typeof value === 'string' ? value : ''
-}
-
-function names(value: unknown): string[] {
-  return Array.isArray(value)
-    ? value.filter((item): item is string => typeof item === 'string')
-    : []
-}
-
-const STATUS_WORDS: Record<string, string> = {
-  received: 'received',
-  in_review: 'in review',
-  flagged: 'flagged',
-  rejected: 'disqualified',
-  hired: 'hired',
-  withdrawn: 'withdrawn',
-}
-
-/**
- * One timeline line as a sentence, without the person: "moved to Interview".
- * The status change that comes with a stage move is left out of the list by
- * `visibleActivity`, so each move reads once.
- */
-function describeActivity(item: ActivityItem): string {
-  const d = item.data
-  switch (item.type) {
-    case 'applied':
-      return 'applied for the job'
-    case 'stage_changed': {
-      const to = text(d.to_stage) || 'another stage'
-      const from = text(d.from_stage)
-      return from ? `moved from ${from} to ${to}` : `moved to ${to}`
-    }
-    case 'status_changed': {
-      const to = STATUS_WORDS[text(d.to)] ?? text(d.to)
-      return to ? `marked the application ${to}` : 'changed the status'
-    }
-    case 'note_added':
-      return 'added a note'
-    case 'note_edited':
-      return 'edited a note'
-    case 'note_deleted':
-      return 'deleted a note'
-    case 'tags_changed': {
-      const added = names(d.added)
-      const removed = names(d.removed)
-      const parts = [
-        added.length ? `added ${added.join(', ')}` : '',
-        removed.length ? `removed ${removed.join(', ')}` : '',
-      ].filter(Boolean)
-      return parts.length ? `${parts.join(' and ')} (tags)` : 'changed the tags'
-    }
-    case 'message_queued':
-      return d.calendar === true ? 'sent a calendar invite' : 'wrote an email to the candidate'
-    case 'message_sent':
-      return 'the email was sent to the candidate'
-    case 'message_cancelled':
-      return 'cancelled a scheduled email'
-    case 'interview_scheduled':
-      return 'scheduled an interview'
-    case 'interview_updated':
-      return 'rescheduled an interview'
-    case 'interview_cancelled':
-      return 'cancelled an interview'
-    case 'interview_completed':
-      return 'marked an interview as held'
-    case 'offer_sent':
-      return 'sent an offer'
-    default:
-      return 'made a change'
-  }
-}
-
-/**
- * The timeline without the status change a stage move already explains: both
- * are written in the same moment by the same person.
- */
-function visibleActivity(items: ActivityItem[]): ActivityItem[] {
-  return items.filter((item) => {
-    if (item.type !== 'status_changed') return true
-    return !items.some(
-      (other) =>
-        other.type === 'stage_changed' &&
-        other.actorId === item.actorId &&
-        Math.abs(new Date(other.at).getTime() - new Date(item.at).getTime()) < 2000,
-    )
-  })
-}
-
 function reasonNeedsNote(code: string): boolean {
   return NOTE_REQUIRED_REASONS.includes(code)
 }
@@ -342,14 +252,12 @@ export {
   NOTE_VISIBILITY,
   STAGE_KINDS,
   TAG_COLORS,
-  describeActivity,
   reasonNeedsNote,
   toActivity,
   toNote,
   toReason,
   toStage,
   toTag,
-  visibleActivity,
 }
 export type {
   ActivityItem,

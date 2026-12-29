@@ -41,6 +41,8 @@ type Call = FakeRequest
 let calls: Call[] = []
 /** What the server keeps when tags are set; by default, the known ones it was sent. */
 let keptTags: string[] | null = null
+/** Every candidate's timeline, newest first. */
+let activity: unknown[] = []
 /** Every candidate's interviews. */
 let interviews: unknown[] = []
 /** Added to every candidate's own record, e.g. links and answers. */
@@ -90,7 +92,7 @@ function reply(config: Call): unknown {
   const one = ROWS.find((row) => url === `/jobs/${JOB}/applications/${row.id}`)
   if (one) unopened.delete(one.id)
   if (one) return { ...one, can_decide: true, tags: [], ...detailExtra }
-  if (url.endsWith('/activity')) return { items: [] }
+  if (url.endsWith('/activity')) return { items: activity }
   if (url.endsWith('/interviews')) return interviews
   if (url.endsWith('/emails')) {
     if (config.method !== 'post') return emails
@@ -164,6 +166,7 @@ beforeEach(() => {
   hold = null
   holdRead = null
   keptTags = null
+  activity = []
   interviews = []
   detailExtra = {}
   mailbox = null
@@ -717,6 +720,68 @@ describe('the tab the panel was left on', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     await openCandidate('Ben Cole')
     expect(on('Activity log')).toBe('true')
+  })
+})
+
+describe('the activity log', () => {
+  const by = { actor_id: 'u2', actor_name: 'Jerry Ol', created_at: new Date().toISOString() }
+  const openLog = async () => {
+    renderPage()
+    await openCandidate('Anna Bell')
+    fireEvent.click(screen.getByRole('tab', { name: 'Activity log' }))
+    return screen.findByRole('radiogroup', { name: 'Show' })
+  }
+
+  it('shows the details of a line that has some, and follows its link', async () => {
+    activity = [{ id: 1, type: 'applied', ...by, data: {} }]
+    await openLog()
+    const line = await screen.findByRole('button', { name: /Anna Bell applied via Careers page/ })
+    expect(line).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(line)
+    expect(line).toHaveAttribute('aria-expanded', 'true')
+    fireEvent.click(screen.getByRole('button', { name: 'View application' }))
+    expect(screen.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true')
+  })
+
+  it('opens the email a line is about, in its own thread', async () => {
+    const mail = { status: 'sent', sender_id: 'u2', sent_at: by.created_at }
+    emails = [
+      { id: 'm1', subject: 'Follow up', body: 'First words', ...mail },
+      { id: 'm2', subject: 'Interview times', body: 'Second words', ...mail },
+    ]
+    activity = [
+      { id: 2, type: 'message_queued', ...by, data: { message_id: 'm2' } },
+      { id: 1, type: 'message_queued', ...by, data: { message_id: 'm1' } },
+    ]
+    for (const [name, body] of [
+      ['Follow up', 'First words'],
+      ['Interview times', 'Second words'],
+    ] as const) {
+      await openLog()
+      fireEvent.click(await screen.findByRole('button', { name: new RegExp(`sent ${name}`) }))
+      expect(await screen.findByText(body)).toBeVisible()
+      cleanup()
+    }
+  })
+
+  it('filters, and closes a week without losing the others', async () => {
+    const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString()
+    activity = [
+      { id: 3, type: 'note_deleted', ...by, data: {} },
+      { id: 2, type: 'tags_changed', ...by, data: { added: ['Strong'] }, created_at: daysAgo(40) },
+      { id: 1, type: 'note_deleted', ...by, data: {}, created_at: daysAgo(40) },
+    ]
+    await openLog()
+    const week = await screen.findByRole('list', { name: 'This week' })
+    expect(within(week).getAllByRole('listitem')).toHaveLength(1)
+    const day = screen.getByRole('button', { name: /^\d\d \w{3} \d{4}$/ })
+    expect(day).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(day)
+    expect(screen.getByText('added the tag')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('radio', { name: 'Notes' }))
+    expect(screen.queryByText('added the tag')).toBeNull()
+    fireEvent.click(screen.getByRole('radio', { name: 'Compliance' }))
+    expect(screen.getByText('Nothing has happened yet.')).toBeVisible()
   })
 })
 

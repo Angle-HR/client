@@ -681,7 +681,7 @@ const routes = [
       return ok(
         ids.map((appId) => ({
           application_id: appId,
-          ok: Boolean(moveStage(id, appId, body.stage_id)),
+          ok: Boolean(moveStage(id, appId, body)),
           reason: '',
         })),
       )
@@ -706,7 +706,7 @@ const routes = [
     'POST',
     '/jobs/:id/applications/:appId/stage',
     ({ id, appId }, _q, body) => {
-      const app = moveStage(id, appId, body.stage_id)
+      const app = moveStage(id, appId, body)
       if (!app) return fail(404, 'NOT_FOUND', 'application not found')
       return ok({ status: app.status, decided_at: app.decided_at, stage_id: app.stage_id })
     },
@@ -717,7 +717,15 @@ const routes = [
     ({ id, appId }, _q, body) => {
       const app = appOf(id, appId)
       if (!app) return fail(404, 'NOT_FOUND', 'application not found')
+      const before = app.tag_ids ?? []
       app.tag_ids = (body.tag_ids ?? []).filter((tagId) => db.tags.some((t) => t.id === tagId))
+      const named = (ids, not) =>
+        db.tags.filter((t) => ids.includes(t.id) && !not.includes(t.id)).map((t) => t.name)
+      const added = named(app.tag_ids, before)
+      const removed = named(before, app.tag_ids)
+      if (added.length + removed.length > 0) {
+        logEvent(extrasOf(id, app), 'tags_changed', { added, removed })
+      }
       return ok(db.tags.filter((t) => app.tag_ids.includes(t.id)))
     },
   ],
@@ -821,7 +829,7 @@ function candidateRoutes() {
         }
         x.notes.unshift(note)
         app.note_count = x.notes.length
-        logEvent(x, 'note_added')
+        logEvent(x, 'note_added', { note_id: note.id })
         return ok(note)
       }),
     ],
@@ -833,7 +841,7 @@ function candidateRoutes() {
         if (!note) return fail(404, 'NOT_FOUND', 'note not found')
         Object.assign(note, { body: String(body.body ?? note.body), updated_at: now() })
         Object.assign(note, noteExtras(x, body, note))
-        logEvent(x, 'note_edited')
+        logEvent(x, 'note_edited', { note_id: note.id })
         return ok(note)
       }),
     ],
@@ -845,7 +853,7 @@ function candidateRoutes() {
         x.deletedNotes = [...(x.deletedNotes ?? []), ...x.notes.filter((n) => n.id === noteId)]
         x.notes = x.notes.filter((n) => n.id !== noteId)
         app.note_count = x.notes.length
-        logEvent(x, 'note_deleted')
+        logEvent(x, 'note_deleted', { note_id: noteId })
         return ok({})
       }),
     ],
@@ -903,7 +911,10 @@ function candidateRoutes() {
         }
         x.mailFiles = (x.mailFiles ?? []).filter((f) => !message.attachments.includes(f))
         x.emails.unshift(message)
-        logEvent(x, 'message_queued')
+        logEvent(x, 'message_queued', {
+          message_id: message.id,
+          scheduled: Boolean(body.schedule_at),
+        })
         return ok(message)
       }),
     ],
@@ -934,7 +945,11 @@ function candidateRoutes() {
         }
         Object.assign(interview, eventExtras(app, body, interview))
         x.interviews.push(interview)
-        logEvent(x, 'interview_scheduled')
+        logEvent(x, 'interview_scheduled', {
+          interview_id: interview.id,
+          starts_at: interview.starts_at,
+          kind: interview.kind,
+        })
         return ok(interview)
       }),
     ],
@@ -950,7 +965,10 @@ function candidateRoutes() {
         interview.ends_at = new Date(
           Date.parse(interview.starts_at) + minutes * 60_000,
         ).toISOString()
-        logEvent(x, 'interview_updated')
+        logEvent(x, 'interview_updated', {
+          interview_id: interview.id,
+          starts_at: interview.starts_at,
+        })
         return ok(interview)
       }),
     ],
@@ -967,7 +985,10 @@ function candidateRoutes() {
           return ok(interview)
         }
         interview.status = action === 'complete' ? 'completed' : 'cancelled'
-        logEvent(x, action === 'complete' ? 'interview_completed' : 'interview_cancelled')
+        logEvent(x, action === 'complete' ? 'interview_completed' : 'interview_cancelled', {
+          interview_id: interview.id,
+          starts_at: interview.starts_at,
+        })
         return ok(interview)
       }),
     ],
@@ -1279,11 +1300,23 @@ function applicationPage(jobId, q) {
 function applicationDetail(jobId, app) {
   const { detail } = app
   const fileId = `${app.id}-cv`
+  // Seeded decisions are only in the made-up timeline.
+  const decision = ['hired', 'rejected'].includes(app.status)
+    ? extrasOf(jobId, app).activity.find((event) => event.type === 'status_changed')
+    : null
+  const decidedAt = app.decided_at ?? decision?.created_at
   return {
     ...summary(app),
     job_id: jobId,
     can_decide: true,
-    decided_at: app.decided_at,
+    decided_at: decidedAt,
+    status_note: app.status_note ?? '',
+    disqualify_reason: app.disqualify_reason ?? '',
+    consent_given_at: app.submitted_at,
+    // Kept a year from the decision.
+    retention_until: decidedAt
+      ? new Date(Date.parse(decidedAt) + 365 * 86_400_000).toISOString()
+      : '',
     tags: db.tags.filter((t) => app.tag_ids.includes(t.id)),
     // The sections and types the real apply form uses, so the panel reads them.
     answers: [
@@ -1377,12 +1410,12 @@ function sendOffer(extras, offer, body) {
   offer.status = 'sent'
   offer.sent_at = now()
   offer.expires_at = new Date(Date.now() + days * 86_400_000).toISOString()
-  logEvent(extras, 'offer_sent')
+  logEvent(extras, 'offer_sent', { offer_id: offer.id })
   return offer
 }
 
 /** Not in the API: it moves nobody out of Hired or Disqualified, which are final there. */
-function moveStage(jobId, appId, stageId) {
+function moveStage(jobId, appId, { stage_id: stageId, reason, note } = {}) {
   const app = appOf(jobId, appId)
   const target = db.stages.find((s) => s.id === stageId)
   if (!app || !target) return null
@@ -1395,9 +1428,17 @@ function moveStage(jobId, appId, stageId) {
   app.decided_at = target.final ? now() : undefined
   app.opened = true
   if (from?.id !== target.id) {
+    app.disqualify_reason = target.key === 'disqualified' ? (reason ?? '') : ''
+    app.status_note = target.key === 'disqualified' ? (note ?? '') : ''
+    if (target.final) {
+      logEvent(extras, 'status_changed', { to: app.status, reason: reason ?? '' })
+    }
     logEvent(extras, 'stage_changed', {
+      from_stage_id: from?.id ?? '',
       from_stage: from?.name ?? '',
+      to_stage_id: target.id,
       to_stage: target.name,
+      to_kind: target.key,
     })
   }
   return app
