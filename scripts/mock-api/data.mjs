@@ -286,7 +286,20 @@ export function defaultFormQuestions() {
     ['cv-resume', 'profile', 'file_upload', 'CV / Resume'],
     ['socials', 'profile', 'link', 'Socials - LinkedIn / Twitter'],
     ['portfolio', 'profile', 'link', 'Portfolio Link / Github'],
-    ['right-to-work', 'eligibility', 'single_choice', 'Right to work'],
+    [
+      'right-to-work',
+      'eligibility',
+      'single_choice',
+      'Right to work',
+      {
+        config: {
+          options: [
+            { id: 'opt-rtw-yes', label: 'Yes' },
+            { id: 'opt-rtw-no', label: 'No, I will need sponsorship' },
+          ],
+        },
+      },
+    ],
     ['notice-period', 'eligibility', 'short_text', "What's your notice period?"],
     ['salary-expectations', 'eligibility', 'number', 'What are your salary expectations?'],
     [

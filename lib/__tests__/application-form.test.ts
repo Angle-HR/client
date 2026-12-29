@@ -436,3 +436,13 @@ describe('autofillFirst', () => {
     expect(autofillFirst(questions).map((q) => q.key)).toEqual(['autofill', 'name', 'cv', 'phone'])
   })
 })
+
+describe('the starting form', () => {
+  it('gives every choice question at least two options, as the server needs', () => {
+    const choices = defaultApplicationForm().questions.filter((q) =>
+      ['single_choice', 'multiple_choice', 'checkbox', 'dropdown'].includes(q.type),
+    )
+    expect(choices.length).toBeGreaterThan(0)
+    for (const question of choices) expect(question.options.length).toBeGreaterThanOrEqual(2)
+  })
+})
