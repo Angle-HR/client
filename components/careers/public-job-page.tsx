@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useState, type ReactElement } from 'react'
+import { useId, useRef, useState, type ReactElement } from 'react'
 
 import { CandidateApplicationForm } from '@/components/careers/candidate-application-form'
 import { CompanyMark } from '@/components/careers/company-mark'
@@ -69,9 +69,10 @@ const DESCRIPTION =
   '[&_section]:flex [&_section]:flex-col [&_section]:gap-[16px] [&_section>*]:text-trim-cap-lines ' +
   '[&_:is(h1,h2,h3,h4)]:font-semibold [&_strong]:font-semibold ' +
   '[&_section>:is(h1,h2,h3,h4):not(:first-child)]:mt-[20px] ' +
-  '[&_ol]:list-decimal [&_ol]:ps-[21px] [&_ul]:list-disc [&_ul]:ps-[21px] ' +
+  // Lists as Ashby's job pages set them: indented 2.5em, items 8px apart (10px wide).
+  '[&_ol]:list-decimal [&_ol]:ps-[2.5em] [&_ul]:list-disc [&_ul]:ps-[2.5em] [&_li+li]:mt-[8px] ' +
   // Wide screens, see JobPageView.
-  'min-[100rem]:gap-[56px] min-[100rem]:text-[16px] min-[100rem]:leading-[24px] min-[100rem]:[&_section]:gap-[18px]'
+  'min-[100rem]:gap-[56px] min-[100rem]:text-[16px] min-[100rem]:leading-[24px] min-[100rem]:[&_section]:gap-[18px] min-[100rem]:[&_li+li]:mt-[10px]'
 
 /**
  * The public job page itself, drawn from data already loaded.
@@ -84,6 +85,15 @@ const DESCRIPTION =
  */
 function JobPageView({ slug, company, job, preview = false }: JobPageViewProps): ReactElement {
   const [tab, setTab] = useState<JobTab>('description')
+  const tabsTopRef = useRef<HTMLDivElement>(null)
+
+  // From the foot of a long description the form would open far down the page:
+  // bring the tabs back into view with it.
+  function applyFromFoot() {
+    setTab('application')
+    const tabs = tabsTopRef.current
+    if (tabs && tabs.getBoundingClientRect().top < 0) tabs.scrollIntoView({ block: 'start' })
+  }
   const tabsId = useId()
   const open = takesApplications(job)
   // Not in Figma, which only draws open jobs.
@@ -170,7 +180,7 @@ function JobPageView({ slug, company, job, preview = false }: JobPageViewProps):
               </div>
             </aside>
 
-            <div className="flex min-w-0 flex-1 flex-col gap-[18px]">
+            <div ref={tabsTopRef} className="flex min-w-0 flex-1 flex-col gap-[18px]">
               <JobTabs idPrefix={tabsId} value={tab} onValueChange={setTab} />
 
               {/* The description is kept mounted so a half-filled application survives a tab switch. */}
@@ -186,6 +196,19 @@ function JobPageView({ slug, company, job, preview = false }: JobPageViewProps):
                   html={job.descriptionHtml}
                   clean={descriptionHtml}
                 />
+                {/* Not in Figma (the user's call, 29 Dec): a second way in once the
+                    description has been read, as Ashby's job pages have. */}
+                {open ? (
+                  <FlowButton
+                    type="button"
+                    variant="primary"
+                    size="md"
+                    className="mt-[44px] w-full min-[100rem]:mt-[56px]"
+                    onClick={applyFromFoot}
+                  >
+                    Apply for the role
+                  </FlowButton>
+                ) : null}
               </div>
               <div
                 role="tabpanel"

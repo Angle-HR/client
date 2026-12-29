@@ -83,10 +83,19 @@ describe("the job page's tabs (Figma 9328:560487)", () => {
   it('Apply opens the form, where neither it nor the description is left', () => {
     show()
     expect(screen.queryByRole('img', { name: 'Open HR' })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Apply for the role' }))
+    fireEvent.click(screen.getAllByRole('button', { name: 'Apply for the role' })[0])
     expect(tab('Application form')).toHaveAttribute('aria-selected', 'true')
     expect(screen.queryByRole('button', { name: 'Apply for the role' })).toBeNull()
     expect(screen.getByRole('img', { name: 'Open HR' })).toBeInTheDocument()
+  })
+
+  it('a second Apply under the description opens the form too', () => {
+    show()
+    const applies = screen.getAllByRole('button', { name: 'Apply for the role' })
+    expect(applies).toHaveLength(2)
+    fireEvent.click(applies[1])
+    expect(tab('Application form')).toHaveAttribute('aria-selected', 'true')
+    expect(screen.queryByRole('button', { name: 'Apply for the role' })).toBeNull()
   })
 })
 
