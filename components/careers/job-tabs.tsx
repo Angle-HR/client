@@ -20,7 +20,8 @@ interface JobTabsProps {
  * The public job page's own tabs, not the dashboard's Tab/Tab. Figma: Tabs
  * (9328:560487): 34px, a 1px line under each inside its height, blue when
  * selected, bg/primary on hover, 30ms ease in on a click. The last one fills
- * the row. Not in Figma: keyboard focus shows as Hover does.
+ * the row. Not in Figma: keyboard focus shows as Hover does,
+ * and the tabs grow with the page from 1600px.
  */
 function JobTabs({ idPrefix, value, onValueChange }: JobTabsProps): ReactElement {
   const list = useRef<HTMLDivElement>(null)
@@ -61,7 +62,7 @@ function JobTabs({ idPrefix, value, onValueChange }: JobTabsProps): ReactElement
             aria-selected={selected}
             tabIndex={selected ? 0 : -1}
             onClick={() => onValueChange(key)}
-            className={`flex h-[34px] cursor-pointer items-center border-b px-[12px] pt-px text-[14px] font-medium whitespace-nowrap text-text-primary transition-[border-color] duration-[30ms] ease-figma-in outline-none last:flex-1 hover:bg-bg-primary focus-visible:bg-bg-primary ${
+            className={`flex h-[34px] cursor-pointer items-center border-b px-[12px] pt-px text-[14px] font-medium whitespace-nowrap text-text-primary min-[100rem]:h-[38px] min-[100rem]:text-[15px] transition-[border-color] duration-[30ms] ease-figma-in outline-none last:flex-1 hover:bg-bg-primary focus-visible:bg-bg-primary ${
               selected ? 'border-border-blue-accent' : 'border-border-transparent-medium'
             }`}
           >

@@ -807,11 +807,11 @@ body {
    and a 40px gap 43px. Every text size and spacing token is in rem, so a
    bigger root grows them all together, portals included; component boxes,
    their insides and icons stay in px as Figma draws them. A percentage keeps
-   a reader's own browser font size. Only pages inside the dashboard shell, so
-   the docs still show components at Figma's size. Outside any @layer: nested
+   a reader's own browser font size. Only pages inside the dashboard shell and
+   the public job page (data-wide-type), so the docs still show components at Figma's size. Outside any @layer: nested
    in @layer base, the dev server's CSS build dropped it. */
 @media (min-width: 1600px) {
-  html:has([data-dashboard-shell]) {
+  html:has([data-dashboard-shell], [data-wide-type]) {
     font-size: 108.333%;
   }
 }
