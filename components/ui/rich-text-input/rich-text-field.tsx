@@ -26,10 +26,11 @@ interface RichTextFieldProps {
   actionButton?: ReactNode
   /**
    * The text's own height in px, inside the toolbar and padding: it starts at
-   * `min` and scrolls past `max`. Not in Figma, whose field grows from 80px;
+   * `min` and scrolls past `max`. The corner handle stops at `dragMax`, or at
+   * `max` without one. Not in Figma, whose field grows from 80px;
    * for long text such as a job description. Rich text only.
    */
-  editorHeight?: { min?: number; max?: number }
+  editorHeight?: { min?: number; max?: number; dragMax?: number }
   /** Toolbar buttons in place of the two lists, as in the Signatures dialog. */
   tools?: ReadonlyArray<ToolbarTool>
   /** Cleans the HTML the field is given; see the text area's field. */

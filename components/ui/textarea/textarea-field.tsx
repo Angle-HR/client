@@ -52,10 +52,11 @@ interface TextareaFieldProps extends Omit<TextareaHTMLAttributes<HTMLTextAreaEle
   action?: ReactNode
   /**
    * The text's own height in px, inside the toolbar and padding: it starts at
-   * `min` and scrolls past `max`. Not in Figma, whose field grows from 80px;
+   * `min` and scrolls past `max`. The corner handle stops at `dragMax`, or at
+   * `max` without one. Not in Figma, whose field grows from 80px;
    * for long text such as a job description. Rich text only.
    */
-  editorHeight?: { min?: number; max?: number }
+  editorHeight?: { min?: number; max?: number; dragMax?: number }
   /**
    * Figma's Input/Rich-text: pasted formatting is kept, the text is laid out
    * in blocks (headings, paragraphs, lists) that can be dragged into a new
@@ -393,12 +394,13 @@ const TextareaField = forwardRef<HTMLTextAreaElement, TextareaFieldProps>(functi
     // toolbar and padding. Past them the text spilled out of the field.
     const text = editorRef.current?.getBoundingClientRect().height ?? 0
     const around = startHeight - text
+    const dragMax = editorHeight?.dragMax ?? editorHeight?.max
     drag.current = {
       startY: event.clientY,
       startHeight,
       height: 0,
       min: editorHeight?.min ? Math.ceil(around + editorHeight.min) : TEXTAREA_LAYOUT.minHeight,
-      max: editorHeight?.max ? Math.floor(around + editorHeight.max) : Infinity,
+      max: dragMax ? Math.floor(around + dragMax) : Infinity,
     }
   }
 
