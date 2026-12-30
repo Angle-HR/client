@@ -60,6 +60,9 @@ function NoteField({
       errorText={missing ? 'Enter a note' : undefined}
       showToolbar={false}
       rows={3}
+      // The panel's menu isn't a modal, so it needs a modal's 200px said, or
+      // dragging the corner has no end (the user's call, 30 Dec).
+      maxHeight={bare ? 200 : undefined}
       value={value}
       onChange={(event) => onChange(event.target.value)}
     />
