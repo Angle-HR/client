@@ -202,8 +202,11 @@ interface EmailComposerProps {
   /** A subject and body to start from. */
   initial?: { subject: string; body: string }
   onSent: (message: string) => void
-  /** The bin: the draft is thrown away, unless Undo brings it back as `kept`. */
-  onDiscard: (kept: KeptEmail | null) => void
+  /** The bin: the draft is thrown away, unless Undo brings it back as `kept`. No bin without it. */
+  onDiscard?: (kept: KeptEmail | null) => void
+  /** In a dialog: Back, and the words on the button beside it (ComposerWindow). */
+  onBack?: () => void
+  sendLabel?: string
   kept?: KeptEmail
   /** Figma's "Template applied · Undo" and "Template saved" (10670:731537, 10670:733050). */
   onToast?: (toast: Omit<JobToastState, 'id'>) => void
@@ -861,7 +864,7 @@ function ComposerWindow({
       // Figma's Closed (both Reply? variants): only the top corners round, as it
       // sits on the bottom edge.
       // In a dialog the card's own padding is enough (Figma 11311:250516).
-      className={`flex w-full flex-col gap-[12px] pt-[10px] ${onBack ? '' : 'px-[6px]'} ${closed ? 'rounded-t-lg-10' : 'rounded-lg-10 pb-[10px]'} ${box}`}
+      className={`flex w-full flex-col gap-[12px] pt-[10px] ${onBack || (surface === 'plain' && !onSend) ? '' : 'px-[6px]'} ${closed ? 'rounded-t-lg-10' : 'rounded-lg-10 pb-[10px]'} ${box}`}
     >
       {onSend && !onBack ? (
         <div className="flex w-full items-center justify-between pr-[4px] pl-[10px]">
@@ -1185,7 +1188,7 @@ function ComposerWindow({
                 )}
               </div>
             ) : null}
-            <div className="flex min-w-0 items-center justify-end">
+            <div className="ml-auto flex min-w-0 items-center justify-end">
               <TextButton
                 ref={templatesButton}
                 size="md"
@@ -1439,7 +1442,7 @@ function EmailComposer({
 
   function discard(draft: KeptDraft | null): void {
     for (const stop of stops.current.values()) stop.abort()
-    onDiscard(draft && { ...draft, files: attached.filter((file) => !file.upload) })
+    onDiscard?.(draft && { ...draft, files: attached.filter((file) => !file.upload) })
   }
 
   // What the variables are filled with (lib/applications/email-variables.ts).
@@ -1484,7 +1487,7 @@ function EmailComposer({
         },
       }}
       kept={kept}
-      onDiscard={discard}
+      onDiscard={onDiscard && discard}
       sending={send.isPending}
       onSend={(draft, fail) =>
         send.mutate(

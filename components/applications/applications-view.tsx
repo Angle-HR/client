@@ -28,6 +28,7 @@ import { InterviewInviteDialog, MoveBackDialog } from '@/components/applications
 import { DiscardNoteDialog } from '@/components/applications/notes/note-dialogs'
 import { OfferPromptDialog } from '@/components/applications/offer-dialog'
 import { PANEL_LEAVE_MS, PanelFrame } from '@/components/applications/panel-frame'
+import { FollowUpDialog } from '@/components/applications/reengage-menu'
 import { NoMatches } from '@/components/dashboard/no-matches'
 import { JobToast, type JobToastState } from '@/components/jobs/job-toast'
 import { Button } from '@/components/ui'
@@ -79,6 +80,7 @@ import {
   useHiringMe,
   useJob,
   useJobMembers,
+  useMailbox,
   usePeople,
   useStages,
   useTags,
@@ -93,6 +95,7 @@ import type { RestoredDraft } from '@/components/applications/candidate-communic
 import type { PanelTab } from '@/components/applications/candidate-panel'
 import type { DisqualifyDecision } from '@/components/applications/disqualify-dialog'
 import type { MoveBackDecision } from '@/components/applications/move-dialogs'
+import type { ReengageChoice } from '@/components/applications/reengage-menu'
 import type { Applicant } from '@/lib/applications/api'
 import type { MessageBody } from '@/lib/applications/communications'
 import type { CandidateFilters } from '@/lib/applications/filters'
@@ -183,6 +186,14 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
       }
     | null
   >(null)
+  // A re-engaged candidate being written to.
+  const [followUp, setFollowUp] = useState<{
+    target: CandidateTarget
+    stage: PipelineStage
+    /** Why they were disqualified: moving them back clears it. */
+    reason: string
+  } | null>(null)
+  const mailbox = useMailbox()
   const [toast, setToast] = useState<JobToastState | null>(null)
 
   const job = useJob(jobId)
@@ -447,7 +458,7 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
     target: CandidateTarget,
     stage: PipelineStage,
     { then, decision }: { then?: 'offer' | 'schedule'; decision?: MoveBackDecision } = {},
-  ): Promise<void> {
+  ): Promise<boolean> {
     setOfferTarget(null)
     setAsking(null)
     const appId = target.id
@@ -486,6 +497,11 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
       await move.mutateAsync({ appId, stage_id: stage.id })
       // Only once they are back: the server doesn't write to someone disqualified.
       if (decision?.email) await write(decision.email)
+      // After the move, so one that is refused doesn't lose the email.
+      if (decision?.cancelEmailId)
+        await requests.cancelApplicationEmail(jobId, appId, decision.cancelEmailId).catch(() => {
+          missed.push('the scheduled email wasn’t cancelled')
+        })
     } catch (cause) {
       if (went.length === 0) reportError(cause)
       else
@@ -495,7 +511,7 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
           message: `${name} wasn’t moved to ${stage.name}`,
           detail: [...new Set(went), apiMessage(cause, 'Try the move again.')].join(' '),
         })
-      return
+      return false
     } finally {
       if (decision) void queryClient.invalidateQueries({ queryKey: queryKeys.applications(jobId) })
     }
@@ -507,6 +523,34 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
       onUndo: undoOf(target, stage),
     })
     if (then) openCandidate(appId, 'communications', then)
+    return true
+  }
+
+  /**
+   * Re-engage (Figma 11311:249972 and 11311:249973): moves them back at once,
+   * then opens the follow-up email if it was asked for.
+   */
+  async function reengage(
+    target: CandidateTarget,
+    stage: PipelineStage,
+    { cancelEmailId, followUp, reason }: ReengageChoice & { reason: string },
+  ): Promise<void> {
+    const back = await moveTo(target, stage, { decision: { cancelInterviews: [], cancelEmailId } })
+    if (back && followUp) setFollowUp({ target, stage, reason })
+  }
+
+  /** The move's toast again, once the follow-up email is sent or left. */
+  function endFollowUp(sent: boolean): void {
+    if (!followUp) return
+    const { target, stage } = followUp
+    setFollowUp(null)
+    const moved = `${firstName(target.name)} moved to ${stage.name}`
+    setToast({
+      id: Date.now(),
+      kind: 'done',
+      message: sent ? `${moved} and follow-up email sent` : moved,
+      onUndo: undoOf(target, stage),
+    })
   }
 
   /**
@@ -1031,6 +1075,7 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
             canCreateTags={isAdmin}
             onPick={pickStage}
             onDisqualify={disqualifyCandidate}
+            onReengage={(target, stage, choice) => void reengage(target, stage, choice)}
             onToggleFollow={toggleFollow}
             starred={stars.ids.has(openId)}
             onToggleStar={stars.ready ? stars.setStarred : undefined}
@@ -1172,6 +1217,18 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
           onConfirm={(decision) => void moveTo(asking.target, asking.stage, { decision })}
           onToast={(next) => setToast({ ...next, id: Date.now() })}
           onClose={() => setAsking(null)}
+        />
+      ) : null}
+      {followUp ? (
+        <FollowUpDialog
+          jobId={jobId}
+          appId={followUp.target.id}
+          candidateName={followUp.target.name}
+          reason={followUp.reason}
+          withCcAndBcc={Boolean(mailbox.data?.canEmail)}
+          onSent={() => endFollowUp(true)}
+          onClose={() => endFollowUp(false)}
+          onToast={(next) => setToast({ ...next, id: Date.now() })}
         />
       ) : null}
       {addingStage ? (

@@ -8,7 +8,6 @@ import {
   filledEmail,
   nameVariables,
   textBlocked,
-  textProblems,
   useSharedVariables,
   type EmailText,
 } from '@/components/applications/email-composer'
@@ -215,11 +214,10 @@ function DisqualifyForm({
   const showNote = noteOpen || needsNote
   const sendsAt = when === 'tomorrow' ? atTime(isoDay(dayAfter(today)), time) : atTime(day, time)
   const late = sendEmail && when !== 'now' && sendsAt.getTime() <= today.getTime() + 60_000
-  const blocked =
-    !reason || (needsNote && !note.trim()) || (sendEmail && (!text || textBlocked(text, [data])))
-  // Not in Figma: what stops the email (a link to type in, say), fixed in the preview.
-  const emailProblem =
-    sendEmail && text ? textProblems(text, [data]).find((item) => item.blocks)?.message : undefined
+  const blocked = !reason || (needsNote && !note.trim()) || (sendEmail && !text)
+  // Not in Figma: an email that can't go yet (a link to type in, say) opens in
+  // the preview, which says what it needs, rather than a line of red text here.
+  const emailUnfinished = Boolean(sendEmail && text && textBlocked(text, [data]))
 
   if (!reason) {
     return (
@@ -357,11 +355,6 @@ function DisqualifyForm({
             Preview and edit email
           </TextButton>
         ) : null}
-        {emailProblem ? (
-          <p role="alert" className="-mt-[12px] text-body-xs leading-19_2 text-text-error">
-            {emailProblem}
-          </p>
-        ) : null}
 
         {showNote ? (
           <div ref={noteRef}>
@@ -398,7 +391,7 @@ function DisqualifyForm({
           className="ml-auto"
           disabled={blocked || late || pending}
           loading={pending}
-          onClick={confirm}
+          onClick={() => (emailUnfinished ? setPreviewing(true) : confirm())}
         >
           Disqualify
         </Button>
@@ -410,6 +403,7 @@ function DisqualifyForm({
           candidateName={candidateName}
           data={data}
           initial={text}
+          reason={reasons.find((item) => item.code === reason)?.label ?? reason}
           onCancel={() => setPreviewing(false)}
           onSave={(next) => {
             setEdited(next)
@@ -617,8 +611,9 @@ function DatePick({
 }
 
 /**
- * Not in Figma: "Preview and edit email" opens the designed composer in a
- * dialog, as Disqualify from the list does. Save keeps the edits for this
+ * "Preview and edit email": the content of Figma's Disqualification email
+ * (11311:250515), with this title and Cancel and Save instead of its Disqualify
+ * & send and Back (the user's call, 30 Dec). Save keeps the edits for this
  * disqualification only.
  */
 function PreviewDialog({
@@ -626,6 +621,7 @@ function PreviewDialog({
   candidateName,
   data,
   initial,
+  reason,
   onCancel,
   onSave,
 }: {
@@ -633,6 +629,8 @@ function PreviewDialog({
   candidateName: string
   data: ReturnType<typeof nameVariables>
   initial: EmailText
+  /** The reason's words, over the email. */
+  reason: string
   onCancel: () => void
   onSave: (text: EmailText) => void
 }): ReactElement {
@@ -643,15 +641,18 @@ function PreviewDialog({
       title="Preview and edit email"
       icon={<DashboardIcon name="envelope-solid" size={14} />}
       onClose={onCancel}
-      width={584}
+      width={661}
       gap={24}
     >
+      <p className="text-body-s leading-19_5 font-medium text-trim-cap-lines text-text-secondary">
+        Reason: {reason}
+      </p>
       <ComposerWindow
         jobId={jobId}
         recipients={[candidateName]}
         data={data}
         checks={[data]}
-        surface="card"
+        surface="plain"
         value={text}
         onValueChange={setText}
       />

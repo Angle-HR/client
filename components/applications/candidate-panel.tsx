@@ -14,6 +14,7 @@ import { ConnectMailboxDialog } from '@/components/applications/connect-mailbox-
 import { DisqualifyPopover } from '@/components/applications/disqualify-popover'
 import { MoveToMenu } from '@/components/applications/move-to-menu'
 import { OfferDialog } from '@/components/applications/offer-dialog'
+import { ReengageMenu, waitingRejection } from '@/components/applications/reengage-menu'
 import { ShortcutsDialog } from '@/components/applications/shortcuts-dialog'
 import { StageChip } from '@/components/applications/stage-chip'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
@@ -28,16 +29,18 @@ import { keepPanelView, readPanelView, type PanelTab } from '@/lib/applications/
 import {
   disqualifyPlan,
   findStage,
+  firstName,
   moveOptionsFor,
   stageAfter,
   type CandidateTarget,
 } from '@/lib/applications/stages'
 import { formatDateTime } from '@/lib/dates'
 import { useMailboxActions } from '@/lib/mutations'
-import { useApplication, useMailbox } from '@/lib/queries'
+import { useApplication, useApplicationEmails, useMailbox } from '@/lib/queries'
 
 import type { EmailDraft, RestoredDraft } from '@/components/applications/candidate-communications'
 import type { EventTask } from '@/components/applications/events/events-pane'
+import type { ReengageChoice } from '@/components/applications/reengage-menu'
 import type { JobToastState } from '@/components/jobs/job-toast'
 import type { LogTarget } from '@/lib/applications/activity-log'
 import type { Applicant } from '@/lib/applications/api'
@@ -109,6 +112,12 @@ interface CandidatePanelProps {
   canCreateTags: boolean
   onPick: (target: CandidateTarget, stage: PipelineStage) => void
   onDisqualify: (target: CandidateTarget, decision: { reason: string; note: string }) => void
+  /** Moves a disqualified candidate back. `reason` is why they were disqualified, in words. */
+  onReengage: (
+    target: CandidateTarget,
+    stage: PipelineStage,
+    choice: ReengageChoice & { reason: string },
+  ) => void
   onToggleFollow: (appId: string, follow: boolean) => void
   /** Whether the signed-in person starred this candidate (a star is not a follow). */
   starred: boolean
@@ -164,6 +173,7 @@ function CandidatePanel({
   canCreateTags,
   onPick,
   onDisqualify,
+  onReengage,
   onToggleFollow,
   starred,
   onToggleStar,
@@ -255,6 +265,7 @@ function CandidatePanel({
     observer.observe(target)
     return () => observer.disconnect()
   }, [])
+  const emails = useApplicationEmails(jobId, appId)
   const mailbox = useMailbox()
   const mailboxActions = useMailboxActions()
   // Not in the API yet (lib/applications/mailbox.ts): where mailboxes exist,
@@ -641,17 +652,22 @@ function CandidatePanel({
               />
             </div>
             <div className="flex items-center gap-[8px]">
-              {/* A rejected candidate cannot be re-engaged: the server's status is final (18, 19). */}
+              {/* Not in the API yet: a rejected status is final there, so it answers
+                with an error, which is shown (canReopen in lib/applications/stages). */}
               {status === 'rejected' ? (
-                <Button
-                  variant="secondary"
-                  accent="default"
-                  size="sm"
-                  disabled
-                  iconSuffix={<DashboardIcon name="chev-down-solid" size={14} />}
-                >
-                  Re-engage
-                </Button>
+                <ReengageMenu
+                  name={firstName(name)}
+                  stages={stages}
+                  waiting={waitingRejection(emails.data ?? [], detail?.decidedAt)}
+                  decidedAt={detail?.decidedAt}
+                  // Until their emails are read, it isn't known which of the two menus it is.
+                  disabled={!target || pending || !canDecide || !detail || emails.isPending}
+                  onPick={(picked, choice) => {
+                    const code = detail?.disqualifyReason ?? ''
+                    const reason = reasons.find((item) => item.code === code)?.label ?? ''
+                    if (target) onReengage(target, picked, { ...choice, reason })
+                  }}
+                />
               ) : (
                 <>
                   <DisqualifyPopover
@@ -797,7 +813,9 @@ function CandidatePanel({
                     keepPanelView({ comms: 'events' })
                     selectTab('communications')
                   }}
+                  onOpenEmail={(messageId) => openLogTarget({ to: 'emails', messageId })}
                   onCompose={canDecide ? () => compose() : undefined}
+                  onToast={toast}
                   canAssign={canDecide}
                   onNotify={onNotify}
                 />

@@ -54,6 +54,11 @@ interface FloatingInputProps extends Omit<HTMLAttributes<HTMLDivElement>, 'child
   autoFocusSearch?: boolean
   /** The sections (Figma's ✨ ITEM 0–3): `FloatingInputSection`s holding list items. */
   children?: ReactNode
+  /**
+   * Under the list and outside it, for what isn't one of its options: a
+   * section with a checkbox, say. It doesn't scroll with the list.
+   */
+  footer?: ReactNode
   /** Figma's panel is 246px wide. */
   width?: number
   /**
@@ -97,6 +102,7 @@ function FloatingInput({
   subHeader,
   search,
   children,
+  footer,
   width = FLOATING_PANEL.width,
   maxHeight,
   fade = true,
@@ -345,6 +351,7 @@ function FloatingInput({
             {scrolls ? <Scrollbar target={listRef} /> : null}
           </div>
         ) : null}
+        {footer}
         {scrolls && fade && overflowing ? <ScrollFade edge="bottom" hidden={atBottom} /> : null}
       </div>
     </FloatingPanelContext.Provider>

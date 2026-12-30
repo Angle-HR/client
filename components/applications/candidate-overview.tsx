@@ -18,10 +18,12 @@ import { Status } from '@/components/ui/status'
 import { contactFromAnswers, type CandidateLink } from '@/lib/applications/contact'
 import { formatDate, formatDateTime, formatTime } from '@/lib/dates'
 import { marketName } from '@/lib/markets'
-import { useApplicationInterviews, usePeople } from '@/lib/queries'
+import { useCancelApplicationEmail, useSendApplicationEmail } from '@/lib/mutations'
+import { useApplicationEmails, useApplicationInterviews, usePeople } from '@/lib/queries'
 
+import type { JobToastState } from '@/components/jobs/job-toast'
 import type { ApplicantDetail, ApplicantLink } from '@/lib/applications/api'
-import type { Interview } from '@/lib/applications/communications'
+import type { Interview, Message } from '@/lib/applications/communications'
 
 const NEXT_UP_KIND: Record<Interview['kind'], string> = {
   phone: 'Call',
@@ -51,6 +53,26 @@ function nextInterview(items: ReadonlyArray<Interview>, now: number): Interview 
   return items
     .filter((item) => item.status === 'scheduled' && Date.parse(item.endsAt || item.startsAt) > now)
     .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt))[0]
+}
+
+/**
+ * Figma's "Email sends tomorrow 9am" (11311:252027), in the app's 24-hour
+ * clock: "Email sends tomorrow at 09:00".
+ */
+function emailSendsText(scheduledAt: string, now: number): string {
+  const at = new Date(scheduledAt)
+  const day = (offset: number): string => {
+    const date = new Date(now)
+    date.setDate(date.getDate() + offset)
+    return date.toDateString()
+  }
+  const when =
+    at.toDateString() === day(0)
+      ? 'today'
+      : at.toDateString() === day(1)
+        ? 'tomorrow'
+        : formatDate(at)
+  return `Email sends ${when} at ${formatTime(at)}`
 }
 
 /** The API's links and any the candidate typed into an answer, each once. */
@@ -217,6 +239,10 @@ interface CandidateOverviewProps {
   onError: (cause: unknown) => void
   /** Opens the Communications tab, where the interviews are. */
   onOpenEvents?: () => void
+  /** Opens a scheduled email in the Communications tab. */
+  onOpenEmail?: (messageId: string) => void
+  /** A toast with an Undo, e.g. "Email deleted". */
+  onToast?: (toast: Omit<JobToastState, 'id'>) => void
   /** Opens the email composer. Without it the email row only shows the address. */
   onCompose?: () => void
   /** Whether the plus under Assigned shows, to add or remove people. */
@@ -236,6 +262,8 @@ function CandidateOverview({
   detail,
   onError,
   onOpenEvents,
+  onOpenEmail,
+  onToast,
   onCompose,
   canAssign = false,
   onNotify,
@@ -245,6 +273,39 @@ function CandidateOverview({
   // When the panel opened: what counts as still to come.
   const [openedAt] = useState(() => Date.now())
   const next = nextInterview(interviews.data ?? [], openedAt)
+  const emails = useApplicationEmails(jobId, detail.id)
+  const waiting = (emails.data ?? [])
+    .filter((message) => message.status === 'scheduled')
+    .sort((a, b) => Date.parse(a.scheduledAt) - Date.parse(b.scheduledAt))[0]
+  const cancelEmail = useCancelApplicationEmail(jobId, detail.id)
+  const sendEmail = useSendApplicationEmail(jobId, detail.id)
+
+  /** Figma's "Email deleted · Undo" (11311:251765): Undo schedules it again. */
+  function deleteEmail(message: Message): void {
+    cancelEmail.mutate(message.id, {
+      onSuccess: () =>
+        onToast?.({
+          kind: 'done',
+          message: 'Email deleted',
+          // Its files went with it, so one that had any can't come back whole.
+          onUndo: message.attachments.length
+            ? undefined
+            : () =>
+                sendEmail.mutate(
+                  {
+                    subject: message.subject,
+                    body: message.body,
+                    template_id: message.templateId || undefined,
+                    schedule_at: message.scheduledAt,
+                    signature_html: message.signatureHtml || undefined,
+                  },
+                  { onError },
+                ),
+        }),
+      onError,
+    })
+  }
+
   const screening = detail.answers.filter((answer) => answer.section === 'screening')
   const resume = findResume(detail.files)
   const attachments = detail.files.filter((file) => file !== resume)
@@ -312,15 +373,42 @@ function CandidateOverview({
 
       <aside className="flex w-[301px] shrink-0 flex-col py-[5px] @max-[640px]:w-full">
         {/* With nothing coming up, there's no Next up (the user's call, 21 Dec). */}
-        {next ? (
+        {next || waiting ? (
           <>
             <Block title="Next up">
-              <ListItemDefault
-                as="button"
-                onClick={onOpenEvents}
-                mainText={nextUpText(next)}
-                icon={<DashboardIcon name="calendar-solid" size={14} />}
-              />
+              <div className="flex flex-col gap-[2px]">
+                {next ? (
+                  <ListItemDefault
+                    as="button"
+                    onClick={onOpenEvents}
+                    mainText={nextUpText(next)}
+                    icon={<DashboardIcon name="calendar-solid" size={14} />}
+                  />
+                ) : null}
+                {/* Figma 11311:252027. Its pencil, which edits the email, isn't built yet. */}
+                {waiting ? (
+                  <ListItemButton
+                    as={onOpenEmail ? 'row' : 'static'}
+                    onClick={() => onOpenEmail?.(waiting.id)}
+                    mainText={emailSendsText(waiting.scheduledAt, openedAt)}
+                    icon={<DashboardIcon name="envelope-solid" size={14} />}
+                    alwaysShowButton
+                    trailingButton={
+                      canAssign ? (
+                        <IconButton
+                          variant="tertiary"
+                          size="sm"
+                          aria-label="Delete scheduled email"
+                          tooltip="Delete"
+                          disabled={cancelEmail.isPending}
+                          onClick={() => deleteEmail(waiting)}
+                          icon={<DashboardIcon name="x-mark-solid" size={14} />}
+                        />
+                      ) : undefined
+                    }
+                  />
+                ) : null}
+              </div>
             </Block>
             <BlockDivider />
           </>
