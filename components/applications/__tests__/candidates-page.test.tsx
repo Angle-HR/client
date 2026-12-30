@@ -1158,6 +1158,18 @@ describe('the Parsed resume (Figma 10670:730212, mocked: not in the API yet)', (
     expect(within(panel).getByText('(1)')).toBeInTheDocument()
   })
 
+  it('keeps its room and the drawn pages when the view is switched', async () => {
+    detailExtra = pdf
+    const panel = await openParsed()
+    const original = panel.querySelector('[data-resume-original]')
+    // jsdom has no layout: the class is what stops the panel scrolling back.
+    expect(original?.closest('section')).toHaveClass('min-h-dvh')
+    expect(original).toHaveClass('invisible')
+    fireEvent.click(within(panel).getByRole('radio', { name: 'Original' }))
+    expect(panel.querySelector('[data-resume-original]')).toBe(original)
+    expect(original).not.toHaveClass('invisible')
+  })
+
   it("says there's no parsed version where the API has none", async () => {
     detailExtra = pdf
     const panel = await openParsed()

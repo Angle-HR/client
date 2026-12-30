@@ -102,8 +102,14 @@ function Resume({ jobId, appId, file, onError, footer }: ResumeProps): ReactElem
   const link = useApplicationFileLink(jobId, appId, file.id)
   const bytes = useFileBytes(link.data?.url)
   const [view, setView] = useState<ResumeView>('original')
+  const [switched, setSwitched] = useState(false)
   return (
-    <section className="flex flex-col gap-[28px] p-[12px]">
+    <section
+      // Not in Figma: the two views differ in height, and Parsed is one line
+      // while it loads. Once they switch, this stays at least as tall as the
+      // window, so the panel can't run out of room and scroll under the pointer.
+      className={`flex flex-col gap-[28px] p-[12px] ${switched ? 'min-h-dvh' : ''}`}
+    >
       <div className="flex h-[26px] items-center gap-[6px]">
         <SectionTitle icon="document-text-solid" className="min-w-0 flex-1">
           Applicant resume
@@ -111,7 +117,10 @@ function Resume({ jobId, appId, file, onError, footer }: ResumeProps): ReactElem
         <SegmentedControl
           options={RESUME_VIEWS}
           value={view}
-          onValueChange={setView}
+          onValueChange={(next) => {
+            setView(next)
+            setSwitched(true)
+          }}
           aria-label="Resume view"
         />
         <TextButton
@@ -129,17 +138,21 @@ function Resume({ jobId, appId, file, onError, footer }: ResumeProps): ReactElem
           Download
         </TextButton>
       </div>
-      {view === 'parsed' ? (
-        <ParsedResumeView jobId={jobId} appId={appId} />
-      ) : bytes ? (
-        <div className="max-w-[700px]">
-          <PdfPages data={bytes} title={file.filename} />
+      <div>
+        {view === 'parsed' ? <ParsedResumeView jobId={jobId} appId={appId} /> : null}
+        {/* Kept while Parsed shows, so coming back doesn't draw it again. Its
+            width stays too, as the pages are drawn to it. */}
+        <div
+          data-resume-original=""
+          className={`max-w-[700px] ${view === 'parsed' ? 'invisible h-0 overflow-hidden' : ''}`}
+        >
+          {bytes ? (
+            <PdfPages data={bytes} title={file.filename} />
+          ) : bytes === null && !link.isError ? (
+            <ResumePlaceholder />
+          ) : null}
         </div>
-      ) : bytes === null && !link.isError ? (
-        <div className="max-w-[700px]">
-          <ResumePlaceholder />
-        </div>
-      ) : null}
+      </div>
       {footer}
     </section>
   )

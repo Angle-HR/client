@@ -87,6 +87,7 @@ const writes = (method: string) => calls.filter((call) => call.method === method
 describe('writing a note', () => {
   it('starts empty, mentions a teammate with the keyboard, and posts who it was', async () => {
     show()
+    expect(await screen.findByText('Add a note or comment')).toBeInTheDocument()
     fireEvent.click(await screen.findByRole('button', { name: 'Write a note' }))
     expect(screen.getByRole('button', { name: 'Post' })).toBeDisabled()
     await waitFor(() => expect(field().placeholder).toMatch(/Use @/))
