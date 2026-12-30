@@ -171,6 +171,37 @@ function useCancelApplicationEmail(jobId: string, appId: string) {
   })
 }
 
+/** What went wrong with changing a scheduled email, in words the composer shows. */
+const EMAIL_GONE = 'It may have gone already, so it wasn’t changed.'
+
+/**
+ * Changes a scheduled email. The API can't edit one, so a new one takes its
+ * place: written first, so a refusal leaves the old one as it was. When the
+ * old one can't be stopped (it has gone), the new one is stopped instead, or
+ * the candidate would get both.
+ */
+function useEditScheduledEmail(jobId: string, appId: string) {
+  const refresh = useApplicationRefresh(jobId)
+  return useMutation({
+    mutationFn: async ({ id, body }: { id: string; body: MessageBody }) => {
+      const saved = await requests.sendApplicationEmail(jobId, appId, body)
+      try {
+        await requests.cancelApplicationEmail(jobId, appId, id)
+      } catch {
+        await requests.cancelApplicationEmail(jobId, appId, saved.id).catch(() => {
+          throw new Error(
+            'The old email couldn’t be stopped, so both are scheduled. Delete one of them.',
+          )
+        })
+        throw new Error(EMAIL_GONE)
+      }
+      return saved
+    },
+    // Refused halfway, there may be one more or one fewer than there was.
+    onSettled: refresh,
+  })
+}
+
 function useUploadAttachment(jobId: string, appId: string) {
   const refresh = useApplicationRefresh(jobId)
   return useMutation({
@@ -1056,6 +1087,7 @@ export {
   useSendBulkEmail,
   usePreviewApplicationEmail,
   useCancelApplicationEmail,
+  useEditScheduledEmail,
   useUploadAttachment,
   useDeleteAttachment,
   useInterviewActions,
