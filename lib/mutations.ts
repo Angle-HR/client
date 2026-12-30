@@ -586,6 +586,7 @@ function useDisqualifyApplication(jobId: string) {
       reason,
       note,
       message,
+      notify,
     }: {
       appId: string
       status: ApplicationStatus
@@ -596,6 +597,11 @@ function useDisqualifyApplication(jobId: string) {
       note?: string
       /** Written to the candidate instead of the standard email. */
       message?: MessageBody
+      /**
+       * False: no email at all. Not in the API yet: the server sends the
+       * standard email when status emails are on (the mock API honours it).
+       */
+      notify?: boolean
     }): Promise<void> => {
       const plan = disqualifyPlan(status, canDecide)
       if (!plan) throw new Error('This application cannot be disqualified.')
@@ -613,6 +619,7 @@ function useDisqualifyApplication(jobId: string) {
         reason,
         note,
         message,
+        ...(notify === false ? { notify: false } : {}),
       })
     },
     onSettled: refresh,

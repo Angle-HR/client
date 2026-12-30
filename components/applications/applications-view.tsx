@@ -33,6 +33,7 @@ import { JobToast, type JobToastState } from '@/components/jobs/job-toast'
 import { Button } from '@/components/ui'
 import { usePresence } from '@/components/ui/shared/use-presence'
 import { canDecideApplications } from '@/lib/applications/access'
+import { withCatalog } from '@/lib/applications/disqualify-reasons'
 import {
   NO_FILTERS,
   activeFilters,
@@ -194,6 +195,8 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
   const stages = useMemo<PipelineStage[]>(() => stageList.data ?? [], [stageList.data])
   const tags = useTags()
   const reasons = useDisqualificationReasons()
+  // Figma's reasons, and any the server sends that they don't cover.
+  const reasonList = useMemo(() => withCatalog(reasons.data), [reasons.data])
 
   // The job-wide counts come from the unfiltered list, so the tabs keep their
   // numbers while one stage is open. A tab whose stage was removed shows All.
@@ -542,14 +545,16 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
         stageId: disqualifiedStage.id,
         reason: decision.reason,
         note: decision.note || undefined,
-        message: decision.messages?.get(target.id),
+        message: decision.message ?? decision.messages?.get(target.id),
+        notify: decision.sendEmail,
       },
       {
         onSuccess: () =>
           setToast({
             id: Date.now(),
             kind: 'done',
-            message: `${firstName(target.name)} disqualified`,
+            // Figma 11311:251231: "Sofia Disqualified".
+            message: `${firstName(target.name)} Disqualified`,
             onUndo: undoOf(target, disqualifiedStage),
           }),
         onError: reportError,
@@ -1013,7 +1018,7 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
             appId={openId}
             rows={rows}
             stages={stages}
-            reasons={reasons.data ?? []}
+            reasons={reasonList}
             initialTab={openTab}
             initialAction={openAction}
             jobTitle={view?.title ?? ''}
@@ -1022,7 +1027,6 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
             onOpen={(id) => leaveNotes(() => openCandidate(id))}
             onClose={() => leaveNotes(closeCandidate)}
             onError={reportError}
-            sendEmails={sendEmails}
             pending={saving}
             canDecide={canDecide}
             isAdmin={isAdmin}
@@ -1081,7 +1085,7 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
                 }
               : undefined
           }
-          reasons={reasons.data ?? []}
+          reasons={reasonList}
           sendEmails={sendEmails}
           pending={saving}
           onCancel={() => setDisqualifyTarget(null)}

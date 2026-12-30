@@ -53,14 +53,18 @@ interface NoteFieldProps {
   onChange: (note: string) => void
   /** "Other (requires a note)" makes the note required (12, 13). */
   required: boolean
+  /** Without its label, as the panel's Disqualify menu draws it (Figma 11311:254553). */
+  bare?: boolean
 }
 
 /** The private note, with its helper copy and the error when a required note is empty. */
-function NoteField({ value, onChange, required }: NoteFieldProps): ReactElement {
+function NoteField({ value, onChange, required, bare = false }: NoteFieldProps): ReactElement {
   const missing = required && !value.trim()
+  const label = required ? 'Add a note' : 'Add a note (optional)'
   return (
     <Textarea
-      label={required ? 'Add a note' : 'Add a note (optional)'}
+      label={bare ? undefined : label}
+      aria-label={bare ? label : undefined}
       placeholder="Add context for your team"
       helperText="This will not be shared with the candidate"
       errorText={missing ? 'Enter a note' : undefined}
@@ -76,6 +80,10 @@ interface DisqualifyDecision {
   reason: string
   note: string
   messages?: ReadonlyMap<string, MessageBody>
+  /** One candidate's email, from the panel's menu (template, when it goes, edits). */
+  message?: MessageBody
+  /** Unticked "Send email": no email at all. */
+  sendEmail?: boolean
 }
 
 type Notify = 'standard' | 'own'

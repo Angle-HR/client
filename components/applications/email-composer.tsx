@@ -1495,6 +1495,7 @@ export {
   nameVariables,
   templateIcon,
   textBlocked,
+  textProblems,
   useSharedVariables,
 }
 export type { ComposerSurface, EmailComposerProps, EmailDraft, EmailText, KeptDraft, KeptEmail }
