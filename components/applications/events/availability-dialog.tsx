@@ -61,6 +61,8 @@ function DayRow({
       hideLabel
       size="sm"
       withButton={false}
+      // One width for every time, so the rows line up (time-input.figma.ts).
+      className="w-[5.75rem] shrink-0"
       value={timePartsOf(range[edge])}
       onChange={(value: TimeParts) => {
         const clock = clockOf(value)
@@ -70,8 +72,16 @@ function DayRow({
   )
 
   return (
-    <div className="flex w-full items-start gap-[20px] py-[3px] pr-[8px]">
-      <ul role="listbox" aria-label={name} aria-multiselectable className="w-[120px] shrink-0">
+    // Not in Figma: on phones the times go under the day, where both fit.
+    <div
+      className={`flex w-full items-start gap-[20px] py-[3px] pr-[8px] ${open ? 'max-sm:flex-wrap max-sm:gap-y-0' : ''}`}
+    >
+      <ul
+        role="listbox"
+        aria-label={name}
+        aria-multiselectable
+        className={`w-[120px] shrink-0 ${open ? 'max-sm:flex-1' : ''}`}
+      >
         <ListItemMultiSelect
           mainText={name}
           withIcon={false}
@@ -86,7 +96,9 @@ function DayRow({
           }
         />
       </ul>
-      <div className="flex min-h-[32px] min-w-0 flex-1 flex-col justify-center gap-[10px]">
+      <div
+        className={`flex min-h-[32px] min-w-0 flex-1 flex-col justify-center gap-[10px] ${open ? 'max-sm:order-last max-sm:basis-full max-sm:pl-[28px]' : ''}`}
+      >
         {open ? (
           day.ranges.map((range, index) => (
             <div key={index} className="group/range flex items-center gap-[6px]">

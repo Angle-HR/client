@@ -131,6 +131,8 @@ describe('the Disqualify menu', () => {
     pick('Other (requires a note)')
     await screen.findByText('Early stage disqualification')
     expect(confirmButton()).toBeDisabled()
+    // Needed, so it can't be hidden.
+    expect(screen.queryByRole('button', { name: /^(Add|Hide|Show) note$/ })).toBeNull()
     fireEvent.change(screen.getByRole('textbox', { name: 'Add a note' }), {
       target: { value: 'Moved abroad' },
     })
@@ -139,6 +141,26 @@ describe('the Disqualify menu', () => {
     await screen.findByText('Sofia Disqualified')
     expect(moved()).toMatchObject({ stage_id: 'disqualified', reason: 'other' })
     expect(window.localStorage.getItem('openhr.disqualify.recent')).toContain('other')
+  })
+
+  it('Hide note puts the note away without losing it, and it is still saved', async () => {
+    await openMenu()
+    pick('Duplicate application')
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Send email' }))
+    const field = () => screen.queryByRole('textbox', { name: 'Add a note (optional)' })
+    fireEvent.click(screen.getByRole('button', { name: 'Add note' }))
+    expect(field()).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Hide note' }))
+    expect(field()).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Add note' }))
+    fireEvent.change(field()!, { target: { value: 'Applied twice' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Hide note' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Show note' }))
+    expect(field()).toHaveValue('Applied twice')
+    fireEvent.click(screen.getByRole('button', { name: 'Hide note' }))
+    fireEvent.click(confirmButton())
+    await screen.findByText('Sofia Disqualified')
+    expect(JSON.stringify(moved())).toContain('Applied twice')
   })
 
   it('sends no email at all when Send email is unticked', async () => {
