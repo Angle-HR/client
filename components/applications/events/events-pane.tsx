@@ -331,24 +331,7 @@ function EventsPane({
 
   return (
     <div className="relative flex flex-col gap-[10px]">
-      {task?.kind === 'form' ? (
-        <EventForm
-          key={`${task.mode}:${task.event?.id ?? ''}`}
-          jobId={jobId}
-          appId={appId}
-          candidateName={candidateName}
-          mode={task.mode}
-          event={task.event}
-          full={full}
-          onSaved={(event) => saved(task.mode, task.event, event)}
-          onClose={() => onTask(null)}
-        />
-      ) : null}
-      {nothing ? (
-        task?.kind === 'form' ? null : (
-          empty(create)
-        )
-      ) : (
+      {nothing ? null : (
         <>
           <div className="flex min-h-[34px] flex-wrap items-end justify-between gap-[10px]">
             <div className="flex flex-col gap-[10px] py-[3px]">
@@ -394,6 +377,30 @@ function EventsPane({
             ) : null}
           </div>
           <Divider padded />
+        </>
+      )}
+      {/* Under the heading, over the list, open or minimised (the user's call,
+          30 Dec). Always the same child here, so what's typed stays if the
+          first event arrives meanwhile. */}
+      {task?.kind === 'form' ? (
+        <EventForm
+          key={`${task.mode}:${task.event?.id ?? ''}`}
+          jobId={jobId}
+          appId={appId}
+          candidateName={candidateName}
+          mode={task.mode}
+          event={task.event}
+          full={full}
+          onSaved={(event) => saved(task.mode, task.event, event)}
+          onClose={() => onTask(null)}
+        />
+      ) : null}
+      {nothing ? (
+        task?.kind === 'form' ? null : (
+          empty(create)
+        )
+      ) : (
+        <>
           {groups.upcoming.length + waiting.length > 0 ? (
             <Section title="Upcoming">
               {waiting.map((sent) => (

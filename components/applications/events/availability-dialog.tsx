@@ -12,6 +12,7 @@ import {
   TimeInput,
   type TimeParts,
 } from '@/components/ui'
+import { HoverTooltip } from '@/components/ui/tooltip/hover-tooltip'
 import { DAY_NAMES, nextRange, rangesProblem } from '@/lib/applications/events'
 
 import { ZonePicker } from './pickers'
@@ -109,14 +110,15 @@ function DayRow({
               {time(index, 'to', range)}
               {/* Figma draws it on hover; it stays on a touch screen and on focus. */}
               <span className="inline-flex transition-opacity duration-100 ease-figma-out group-has-focus-visible/range:opacity-100 pointer-fine:opacity-0 pointer-fine:group-hover/range:opacity-100">
-                <IconButton
-                  variant="light-w-hover"
-                  size="sm"
-                  aria-label={`Delete ${name} ${range.from} to ${range.to}`}
-                  tooltip="Delete"
-                  onClick={() => removeRange(index)}
-                  icon={<DashboardIcon name="x-mark-solid" size={14} />}
-                />
+                <HoverTooltip label="Delete">
+                  <IconButton
+                    variant="light-w-hover"
+                    size="sm"
+                    aria-label={`Delete ${name} ${range.from} to ${range.to}`}
+                    onClick={() => removeRange(index)}
+                    icon={<DashboardIcon name="x-mark-solid" size={14} />}
+                  />
+                </HoverTooltip>
               </span>
             </div>
           ))
@@ -130,18 +132,19 @@ function DayRow({
         ) : null}
       </div>
       <span className="flex h-[32px] items-center">
-        <IconButton
-          variant="tertiary"
-          size="sm"
-          aria-label={`Add new time slot on ${name}`}
-          tooltip="Add new time slot"
-          disabled={!added}
-          onClick={() =>
-            added &&
-            onChange({ ...day, enabled: true, ranges: open ? [...day.ranges, added] : [added] })
-          }
-          icon={<DashboardIcon name="plus-solid" size={14} />}
-        />
+        <HoverTooltip label="Add new time slot">
+          <IconButton
+            variant="tertiary"
+            size="sm"
+            aria-label={`Add new time slot on ${name}`}
+            disabled={!added}
+            onClick={() =>
+              added &&
+              onChange({ ...day, enabled: true, ranges: open ? [...day.ranges, added] : [added] })
+            }
+            icon={<DashboardIcon name="plus-solid" size={14} />}
+          />
+        </HoverTooltip>
       </span>
     </div>
   )
@@ -168,6 +171,8 @@ function AvailabilityDialog({
       onClose={onClose}
       width={661}
     >
+      {/* It scrolls, so it clips: tooltips in here are HoverTooltips, drawn over
+          the page, not Icon Button's own. */}
       <div className="-my-[8px] flex max-h-[calc(100dvh-220px)] flex-col gap-[12px] overflow-y-auto py-[10px]">
         <p className="text-body-s leading-19_5 font-medium text-text-secondary">
           Candidates can only book inside these hours. Busy times in your calendar are hidden

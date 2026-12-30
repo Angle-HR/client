@@ -89,6 +89,32 @@ describe('HoverTooltip', () => {
     expect(tip.querySelector('[data-direction]')).toHaveAttribute('data-direction', 'top')
   })
 
+  it('goes to the left where the window’s right edge would cut it off', () => {
+    const width = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(120)
+    render(
+      <HoverTooltip label="Add new time slot">
+        <span role="img" aria-label="Add">
+          x
+        </span>
+      </HoverTooltip>,
+    )
+    const mark = screen.getByRole('img', { name: 'Add' })
+    const left = window.innerWidth - 40
+    vi.spyOn(mark.parentElement!, 'getBoundingClientRect').mockReturnValue({
+      top: 200,
+      bottom: 224,
+      left,
+      width: 24,
+      height: 24,
+    } as DOMRect)
+    fireEvent.pointerOver(mark)
+    const tip = document.querySelector('[data-hover-tooltip]') as HTMLElement
+    expect(tip.style.left).toBe(`${left - 7}px`)
+    expect(tip.style.top).toBe('212px')
+    expect(tip.querySelector('[data-direction]')).toHaveAttribute('data-direction', 'right')
+    width.mockRestore()
+  })
+
   it('goes under when the scrolling page would leave no room above', () => {
     render(
       <div data-testid="page" style={{ overflowY: 'auto' }}>

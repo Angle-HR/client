@@ -125,7 +125,40 @@ describe('the events list', () => {
   })
 })
 
+describe('the booking hours', () => {
+  it('draws its tooltips over the page, so the list it scrolls in can’t cut them off', async () => {
+    extras = true
+    events = [event('a')]
+    show()
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit availability' }))
+    const add = (await screen.findAllByRole('button', { name: /^Add new time slot on/ }))[0]!
+    fireEvent.pointerEnter(add.parentElement!)
+    const shown = document.querySelector('[data-hover-tooltip]')
+    expect(shown).toHaveTextContent('Add new time slot')
+    expect(shown?.parentElement).toBe(document.body)
+    expect(screen.getByRole('dialog', { name: /availability/ })).not.toContainElement(
+      shown as HTMLElement,
+    )
+  })
+})
+
 describe('the event form', () => {
+  it('sits under the heading and over the list, open or minimised', async () => {
+    events = [event('a')]
+    show()
+    const row = await screen.findByRole('button', { name: 'Event a' })
+    fireEvent.click(screen.getByRole('button', { name: 'Create event' }))
+    const placed = () => {
+      const form = screen.getByRole('region', { name: 'Create Event' })
+      const after = (first: Element, second: Element) =>
+        Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING)
+      return after(screen.getByRole('heading', { name: 'Events' }), form) && after(form, row)
+    }
+    expect(placed()).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Minimise' }))
+    expect(placed()).toBe(true)
+  })
+
   it('titles the event after its type until you write your own', async () => {
     show({ kind: 'form', mode: 'create' })
     const title = await screen.findByLabelText<HTMLInputElement>('Title')
