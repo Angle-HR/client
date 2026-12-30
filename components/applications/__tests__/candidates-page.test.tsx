@@ -1259,6 +1259,25 @@ describe('the Emails tab (Figma 10670:730604)', () => {
     )
   })
 
+  it('stays minimised over another thread, and opens back in its own place', async () => {
+    emails = [email('m1', 'Follow up mail', '2026-12-01T09:00:00Z')]
+    renderPage()
+    const panel = await openEmails()
+    fireEvent.click(await within(panel).findByRole('button', { name: 'New email' }))
+    let composer = await within(panel).findByRole('region', { name: 'New mail' })
+    fireEvent.click(within(composer).getByRole('button', { name: 'Minimise' }))
+    fireEvent.click(within(panel).getByRole('button', { name: 'Follow up mail' }))
+    composer = within(panel).getByRole('region', { name: 'New mail' })
+    // Still minimised while the thread shows.
+    expect(within(composer).queryByRole('button', { name: 'Minimise' })).toBeNull()
+    expect(within(panel).getByRole('heading', { name: 'Follow up mail' })).toBeInTheDocument()
+    fireEvent.click(within(composer).getByRole('button', { name: 'Open new mail' }))
+    composer = within(panel).getByRole('region', { name: 'New mail' })
+    // Back in the tab, not popped out over the thread.
+    expect(within(composer).getByRole('button', { name: 'Pop out' })).toBeInTheDocument()
+    expect(within(panel).queryByRole('heading', { name: 'Follow up mail' })).toBeNull()
+  })
+
   it('starts from one of the first four templates, with an Undo', async () => {
     templates = [
       {

@@ -547,7 +547,13 @@ function EmailsPane({
         poppedOut={replyTo === undefined ? poppedOut : undefined}
         // Figma's First time state has Pop out too, with no thread to cover.
         onPopOut={replyTo === undefined ? setPoppedOut : undefined}
-        onMinimise={setMinimised}
+        startClosed={minimised}
+        onMinimise={(closed) => {
+          setMinimised(closed)
+          // A new email opened again goes back to its own place, not over
+          // whichever thread is open (the user's call, 30 Dec).
+          if (!closed && replyTo === undefined) setPoppedOut(false)
+        }}
         roomy={surface === 'plain' && replyTo === undefined}
         onSent={(message) => {
           setPoppedOut(false)
