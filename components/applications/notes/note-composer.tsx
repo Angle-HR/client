@@ -83,7 +83,7 @@ function NoteComposer({
     <div className="flex flex-col gap-[6px]">
       <div className="flex flex-col gap-[12px]">
         <NoteField
-          label={mode === 'add' ? 'Add a note' : 'Edit note'}
+          label={mode === 'add' ? 'Add a note or comment' : 'Edit note'}
           value={draft.body}
           mentions={draft.mentions}
           team={full ? team : []}

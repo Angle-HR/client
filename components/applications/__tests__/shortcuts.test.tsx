@@ -79,7 +79,7 @@ function press(key: string, options: KeyboardEventInit = {}): boolean {
   return fireEvent.keyDown(document.activeElement ?? document.body, { key, code, ...options })
 }
 const moves = () => calls.filter((call) => call.method !== 'get' && /stage/.test(call.url))
-const noteField = () => screen.findByRole('textbox', { name: 'Add a note' })
+const noteField = () => screen.findByRole('textbox', { name: 'Add a note or comment' })
 
 describe('not typing', () => {
   it.each([
