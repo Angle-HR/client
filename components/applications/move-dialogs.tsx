@@ -21,7 +21,7 @@ import { formatInterviewStart } from '@/lib/applications/time'
 import { useMailbox } from '@/lib/queries'
 
 import type { JobToastState } from '@/components/jobs/job-toast'
-import type { MessageBody } from '@/lib/applications/communications'
+import type { Message, MessageBody } from '@/lib/applications/communications'
 import type { PipelineStage } from '@/lib/applications/pipeline'
 
 /** The one paragraph every one of these dialogs starts with. */
@@ -124,7 +124,7 @@ interface MoveBackDecision {
   /** Written to a disqualified candidate once they are back. */
   email?: MessageBody
   /** Their rejection email, scheduled and not gone: stopped once they are back. */
-  cancelEmailId?: string
+  cancelEmail?: Message
 }
 
 type Step =

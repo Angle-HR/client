@@ -69,7 +69,7 @@ function reply(request: FakeRequest): unknown {
       can_decide: true,
       tags: [],
       ...(stage === 'disqualified'
-        ? { decided_at: DECIDED, disqualify_reason: 'not_qualified' }
+        ? { decided_at: DECIDED, disqualify_reason: 'not_qualified', status_note: 'No visa' }
         : {}),
     }
   if (url === `${APP}/emails` && method === 'get') return emails
@@ -185,6 +185,7 @@ describe('Re-engage', () => {
     expect(
       within(dialog).getByText('Reason: Doesn’t meet required qualifications'),
     ).toBeInTheDocument()
+    expect(document.activeElement).toBe(within(dialog).getByRole('textbox', { name: 'Subject' }))
     // Figma has no bin here.
     expect(within(dialog).queryByRole('button', { name: 'Delete draft' })).toBeNull()
     const send = within(dialog).getByRole('button', { name: 'Send follow-up mail' })
@@ -220,6 +221,54 @@ describe('Re-engage', () => {
     fireEvent.click(within(list).getByRole('option', { name: 'Offer' }))
     await screen.findByText('Sofia moved to Offer')
     expect(screen.queryByRole('dialog', { name: 'Follow up email' })).toBeNull()
+  })
+})
+
+describe('Undo of a re-engagement', () => {
+  const AGAIN = {
+    stage_id: 'disqualified',
+    reason: 'not_qualified',
+    note: 'No visa',
+    notify: false,
+  }
+  const stageSent = () => sentJson(calls.findLast((call) => call.url === `${APP}/stage`)!)
+
+  it('disqualifies them again for the same reason, asking nothing, and closes the follow-up', async () => {
+    emails = [{ ...WAITING, status: 'sent' }]
+    const list = await openMenu()
+    fireEvent.click(within(list).getByRole('option', { name: 'Shortlisted' }))
+    await screen.findByRole('dialog', { name: 'Follow up email' })
+    fireEvent.click(screen.getByRole('button', { name: 'Undo', hidden: true }))
+    await screen.findByText('Sofia moved back to Disqualified')
+    expect(stageSent()).toEqual(AGAIN)
+    expect(writes()).toEqual(['post /stage', 'post /stage'])
+    expect(screen.queryByRole('dialog', { name: 'Follow up email' })).toBeNull()
+    expect(screen.queryByRole('dialog', { name: /Disqualification Reason/ })).toBeNull()
+  })
+
+  it('puts back the scheduled email it stopped', async () => {
+    emails = [WAITING]
+    const list = await openMenu()
+    fireEvent.click(within(list).getByRole('option', { name: 'Shortlisted' }))
+    await screen.findByText('Sofia moved to Shortlisted')
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    await screen.findByText('Sofia moved back to Disqualified')
+    expect(writes()).toEqual(['post /stage', 'delete /emails/m1', 'post /stage', 'post /emails'])
+    expect(sentJson(calls.findLast((call) => call.method === 'post')!)).toMatchObject({
+      subject: 'Your application',
+      schedule_at: WAITING.scheduled_at,
+    })
+  })
+
+  it('says so when that email can’t be put back', async () => {
+    emails = [WAITING]
+    refuse = /\/emails$/
+    const list = await openMenu()
+    fireEvent.click(within(list).getByRole('option', { name: 'Shortlisted' }))
+    await screen.findByText('Sofia moved to Shortlisted')
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    await screen.findByText(/scheduled email couldn’t be put back/)
+    expect(stage).toBe('disqualified')
   })
 })
 

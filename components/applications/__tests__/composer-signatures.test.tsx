@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { EmailComposer, type KeptEmail } from '@/components/applications/email-composer'
+import { EmailDialog } from '@/components/applications/email-dialog'
 import { fakeFetch, json, sentJson } from '@/lib/__tests__/fake-fetch'
 
 import type { JobToastState } from '@/components/jobs/job-toast'
@@ -172,6 +173,46 @@ describe('signatures', () => {
     fireEvent.click(button('Add signature'))
     expect(screen.getByText('Short text').closest('.invisible')).toBeNull()
     expect(button('Remove signature')).toBeInTheDocument()
+  })
+
+  it('has its delete button centred on its top right corner', async () => {
+    rows = [row('s1', 'Short', true)]
+    show()
+    await screen.findByText('Short text')
+    expect(button('Remove signature')).toHaveClass(
+      'top-0',
+      'right-0',
+      'translate-x-1/2',
+      '-translate-y-1/2',
+    )
+  })
+
+  it('scrolls with the message in a dialog, as part of the email', async () => {
+    rows = [row('s1', 'Short', true)]
+    render(
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        <EmailDialog title="Follow up email" onClose={() => {}}>
+          <Composer />
+        </EmailDialog>
+      </QueryClientProvider>,
+    )
+    const signature = await screen.findByText('Short text')
+    const box = screen.getByRole('textbox', { name: 'Message' }).parentElement!
+    expect(box).toHaveClass('overflow-y-auto')
+    expect(box).toContainElement(signature)
+  })
+
+  it('opens Templates held by its bottom edge, so a search keeps it on its button', async () => {
+    show()
+    const templates = button('Templates')
+    const top = 600
+    templates.getBoundingClientRect = () => new DOMRect(300, top, 90, 24)
+    fireEvent.click(templates)
+    const panel = document.querySelector('[data-floating-panel]')!.closest<HTMLElement>('.fixed')!
+    expect(panel.style.bottom).toBe(`${window.innerHeight - top + 4}px`)
+    expect(panel.style.top).toBe('')
   })
 
   it('sends no signature once it is removed', async () => {

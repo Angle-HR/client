@@ -211,6 +211,7 @@ function AttendeesField({
           place={(size) => ({
             top: Math.max(8, anchor.top - 6 - size.height),
             left: clampLeft(anchor.left, size.width),
+            above: true,
           })}
           onClose={close}
           focusFirstItem={false}

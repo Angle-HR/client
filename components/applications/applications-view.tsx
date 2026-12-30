@@ -35,6 +35,7 @@ import { JobToast, type JobToastState } from '@/components/jobs/job-toast'
 import { Button } from '@/components/ui'
 import { usePresence } from '@/components/ui/shared/use-presence'
 import { canDecideApplications } from '@/lib/applications/access'
+import { bodyOf } from '@/lib/applications/communications'
 import { withCatalog } from '@/lib/applications/disqualify-reasons'
 import {
   NO_FILTERS,
@@ -99,7 +100,7 @@ import type { DisqualifyDecision } from '@/components/applications/disqualify-di
 import type { MoveBackDecision } from '@/components/applications/move-dialogs'
 import type { ReengageChoice } from '@/components/applications/reengage-menu'
 import type { Applicant } from '@/lib/applications/api'
-import type { MessageBody } from '@/lib/applications/communications'
+import type { Message, MessageBody } from '@/lib/applications/communications'
 import type { CandidateFilters } from '@/lib/applications/filters'
 import type { PipelineStage } from '@/lib/applications/pipeline'
 import type { CandidateSort } from '@/lib/applications/sort'
@@ -110,6 +111,14 @@ interface ApplicationsViewProps {
   jobId: string
   /** The jobs page this was opened from, for the top bar's "Jobs" link. */
   backHref?: string | null
+}
+
+/** What Undo needs to disqualify someone again as they were. */
+interface Disqualification {
+  reason?: string
+  note?: string
+  /** Their rejection email, if moving them back stopped it. */
+  email?: Message
 }
 
 /**
@@ -194,6 +203,7 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
     stage: PipelineStage
     /** Why they were disqualified: moving them back clears it. */
     reason: string
+    onUndo: (() => void) | undefined
   } | null>(null)
   const mailbox = useMailbox()
   const [toast, setToast] = useState<JobToastState | null>(null)
@@ -461,10 +471,11 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
     target: CandidateTarget,
     stage: PipelineStage,
     { then, decision }: { then?: 'offer' | 'schedule'; decision?: MoveBackDecision } = {},
-  ): Promise<boolean> {
+  ): Promise<{ onUndo: (() => void) | undefined } | null> {
     setOfferTarget(null)
     setAsking(null)
     const appId = target.id
+    const was = await disqualificationOf(target)
     const name = firstName(target.name)
     // What can't be taken back, and what went wrong beside the move itself.
     const went: string[] = []
@@ -501,10 +512,16 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
       // Only once they are back: the server doesn't write to someone disqualified.
       if (decision?.email) await write(decision.email)
       // After the move, so one that is refused doesn't lose the email.
-      if (decision?.cancelEmailId)
-        await requests.cancelApplicationEmail(jobId, appId, decision.cancelEmailId).catch(() => {
-          missed.push('the scheduled email wasn’t cancelled')
-        })
+      const cancelled = decision?.cancelEmail
+      if (cancelled)
+        await requests.cancelApplicationEmail(jobId, appId, cancelled.id).then(
+          () => {
+            was.email = cancelled
+          },
+          () => {
+            missed.push('the scheduled email wasn’t cancelled')
+          },
+        )
     } catch (cause) {
       if (went.length === 0) reportError(cause)
       else
@@ -514,19 +531,20 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
           message: `${name} wasn’t moved to ${stage.name}`,
           detail: [...new Set(went), apiMessage(cause, 'Try the move again.')].join(' '),
         })
-      return false
+      return null
     } finally {
       if (decision) void queryClient.invalidateQueries({ queryKey: queryKeys.applications(jobId) })
     }
     const moved = `${name} moved to ${stage.name}`
+    const onUndo = undoOf(target, stage, was)
     setToast({
       id: Date.now(),
       kind: missed.length > 0 ? 'error' : 'done',
       message: missed.length > 0 ? `${moved}, but ${missed.join(' and ')}` : moved,
-      onUndo: undoOf(target, stage),
+      onUndo,
     })
     if (then) openCandidate(appId, 'communications', then)
-    return true
+    return { onUndo }
   }
 
   /**
@@ -536,36 +554,40 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
   async function reengage(
     target: CandidateTarget,
     stage: PipelineStage,
-    { cancelEmailId, followUp, reason }: ReengageChoice & { reason: string },
+    { cancelEmail, followUp, reason }: ReengageChoice & { reason: string },
   ): Promise<void> {
-    const back = await moveTo(target, stage, { decision: { cancelInterviews: [], cancelEmailId } })
-    if (back && followUp) setFollowUp({ target, stage, reason })
+    const back = await moveTo(target, stage, { decision: { cancelInterviews: [], cancelEmail } })
+    if (back && followUp) setFollowUp({ target, stage, reason, onUndo: back.onUndo })
   }
 
   /** The move's toast again, once the follow-up email is sent or left. */
   function endFollowUp(sent: boolean): void {
     if (!followUp) return
-    const { target, stage } = followUp
+    const { target, stage, onUndo } = followUp
     setFollowUp(null)
     const moved = `${firstName(target.name)} moved to ${stage.name}`
     setToast({
       id: Date.now(),
       kind: 'done',
       message: sent ? `${moved} and follow-up email sent` : moved,
-      onUndo: undoOf(target, stage),
+      onUndo,
     })
   }
 
   /**
    * Takes one candidate back to the stage they were in. What went out with the
    * move (an email, a withdrawn offer) stays as it is. Someone who was
-   * disqualified goes back through the Disqualify dialog, which needs a reason.
+   * disqualified is again at once, for the same reason and with no new email
+   * (the user's call, 30 Dec); a scheduled one that was stopped is put back.
    */
-  function undoOf(target: CandidateTarget, stage: PipelineStage): (() => void) | undefined {
+  function undoOf(
+    target: CandidateTarget,
+    stage: PipelineStage,
+    was: Disqualification = {},
+  ): (() => void) | undefined {
     const from = findStage(stages, target.stageId)
     if (!from) return undefined
-    if (from.kind === 'disqualified')
-      return () => setDisqualifyTarget({ ...target, status: 'in_review', stageId: stage.id })
+    if (from.kind === 'disqualified') return () => void disqualifyAgain(target, from, was)
     return () => {
       move
         .mutateAsync({
@@ -576,6 +598,63 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
         })
         .then(() => done(`${firstName(target.name)} moved back to ${from.name}`))
         .catch(reportError)
+    }
+  }
+
+  /** Why someone was disqualified, read before a move clears it. Empty for anyone else. */
+  async function disqualificationOf(target: CandidateTarget): Promise<Disqualification> {
+    if (findStage(stages, target.stageId)?.kind !== 'disqualified') return {}
+    try {
+      const record = await queryClient.fetchQuery({
+        queryKey: queryKeys.application(jobId, target.id),
+        queryFn: () => requests.getApplication(jobId, target.id),
+        // As the panel has it: reading it again is logged as opening it.
+        staleTime: Infinity,
+      })
+      return {
+        reason: record.disqualifyReason || undefined,
+        note: record.statusNote || undefined,
+      }
+    } catch {
+      // They can still be moved; Undo then says what the server makes of it.
+      return {}
+    }
+  }
+
+  /** Undo of moving a disqualified candidate back. */
+  async function disqualifyAgain(
+    target: CandidateTarget,
+    stage: PipelineStage,
+    { reason, note, email }: Disqualification,
+  ): Promise<void> {
+    // A follow-up being written is about the move this takes back.
+    setFollowUp(null)
+    const appId = target.id
+    try {
+      await move.mutateAsync({ appId, stage_id: stage.id, reason, note, notify: false })
+    } catch (cause) {
+      reportError(cause)
+      return
+    }
+    const back = `${firstName(target.name)} moved back to ${stage.name}`
+    if (!email) {
+      done(back)
+      return
+    }
+    try {
+      // Its files went with it, so one that had any can't come back whole.
+      if (email.attachments.length > 0) throw new Error('attachments')
+      await requests.sendApplicationEmail(jobId, appId, bodyOf(email))
+      done(back)
+    } catch {
+      setToast({
+        id: Date.now(),
+        kind: 'error',
+        message: back,
+        detail: 'Their scheduled email couldn’t be put back. Write it again from Communications.',
+      })
+    } finally {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.emails(jobId, appId) })
     }
   }
 
@@ -612,8 +691,11 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
   }
 
   /** Moves every ticked candidate. The server answers for each, so some may be refused. */
-  function moveChecked(stage: PipelineStage, decision?: DisqualifyDecision): void {
-    const ids = [...checked]
+  function moveChecked(
+    stage: PipelineStage,
+    decision?: DisqualifyDecision,
+    ids: string[] = [...checked],
+  ): void {
     // Where each was, for Undo.
     const before = new Map(checkedRows().map((row) => [row.id, row.stageId]))
     setDisqualifyTarget(null)
@@ -704,8 +786,15 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
     return [...checked].flatMap((id) => known.current.get(id) ?? [])
   }
 
+  /** Asks for a reason for everyone ticked who isn't disqualified already. */
+  function disqualifyChecked(): void {
+    const rows = checkedRows().filter((row) => row.stageId !== disqualifiedStage?.id)
+    if (rows.length > 0) setDisqualifyTarget(rows)
+    else setToast({ id: Date.now(), kind: 'info', message: 'They’re already disqualified' })
+  }
+
   function pickBulkStage(stage: PipelineStage): void {
-    if (stage.kind === 'disqualified') setDisqualifyTarget(checkedRows())
+    if (stage.kind === 'disqualified') disqualifyChecked()
     else moveChecked(stage)
   }
 
@@ -927,6 +1016,8 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
   const bulkOptions = stages
     .filter((stage) => !allShown || checkedShown.some((row) => row.stageId !== stage.id))
     .map((stage) => ({ stage, enabled: canDecide && !bulk.isPending }))
+  const allDisqualified =
+    allShown && checkedShown.every((row) => row.stageId === disqualifiedStage?.id)
   const allFollowed = allShown && checkedShown.every((row) => row.followed)
   // The selection's count and actions: over the table's header row, or in
   // the grid's search row (the grid has no header row; see BulkBar).
@@ -942,7 +1033,7 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
         onClear={clearChecked}
         onSelect={(group) => void selectGroup(group)}
         onEmail={() => setEmailing(checkedRows())}
-        onDisqualify={() => setDisqualifyTarget(checkedRows())}
+        onDisqualify={allDisqualified ? undefined : disqualifyChecked}
         allFollowed={allFollowed}
         onFollow={(next) => void followChecked(next)}
         allStarred={[...checked].every((id) => stars.ids.has(id))}
@@ -1219,7 +1310,12 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
           onToast={(next) => setToast({ ...next, id: Date.now() })}
           onConfirm={(decision) => {
             if (Array.isArray(disqualifyTarget)) {
-              if (disqualifiedStage) moveChecked(disqualifiedStage, decision)
+              if (disqualifiedStage)
+                moveChecked(
+                  disqualifiedStage,
+                  decision,
+                  disqualifyTarget.map((row) => row.id),
+                )
             } else {
               disqualifyCandidate(disqualifyTarget, decision)
             }
