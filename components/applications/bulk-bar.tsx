@@ -42,7 +42,8 @@ interface BulkBarProps {
   onClear: () => void
   onSelect: (group: SelectGroup) => void
   onEmail: () => void
-  onDisqualify: () => void
+  /** Left out when everyone ticked is disqualified already. */
+  onDisqualify?: () => void
   /** Everyone ticked is followed already, so the menu offers Unfollow. */
   allFollowed: boolean
   onFollow: (follow: boolean) => void
@@ -205,14 +206,16 @@ function BulkBar({
         <TextButton {...textButton} aria-haspopup="dialog" disabled={blocked} onClick={onEmail}>
           Email
         </TextButton>
-        <TextButton
-          {...textButton}
-          aria-haspopup="dialog"
-          disabled={blocked}
-          onClick={onDisqualify}
-        >
-          Disqualify
-        </TextButton>
+        {onDisqualify ? (
+          <TextButton
+            {...textButton}
+            aria-haspopup="dialog"
+            disabled={blocked}
+            onClick={onDisqualify}
+          >
+            Disqualify
+          </TextButton>
+        ) : null}
         <BarMenu
           label="More actions"
           icon="ellipsis-horizontal-solid"

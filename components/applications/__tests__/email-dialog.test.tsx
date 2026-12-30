@@ -59,6 +59,18 @@ it('has Figma’s padding: 8px round the card, 12px between its rows', () => {
   )
 })
 
+it('has the follow-up’s own spacing: 10px round the card, 24px under the reason', () => {
+  render(
+    <EmailDialog title="Follow up email" reason="Overqualified" followUp onClose={() => {}}>
+      <p>Mail</p>
+    </EmailDialog>,
+  )
+  const card = screen.getByRole('dialog').children[1]!
+  expect([...card.classList]).toEqual(expect.arrayContaining(['p-[10px]', 'gap-[24px]']))
+  expect(card.children[0]).toHaveTextContent('Reason: Overqualified')
+  expect(card.children[0]!.className).toBe('')
+})
+
 it('stays the same height as text is added, which scrolls inside', () => {
   const { unmount } = render(<Dialog />)
   expect(screen.getByRole('textbox', { name: 'Message' })).toHaveClass('h-[208px]')

@@ -3,10 +3,11 @@
 import { useCallback, useRef, useState, type ReactElement } from 'react'
 
 import { EmailComposer } from '@/components/applications/email-composer'
+import { EmailDialog } from '@/components/applications/email-dialog'
 import { StageAvatar } from '@/components/applications/stage-chip'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 import { Floating, toAnchor, underOrOver } from '@/components/jobs/floating'
-import { Button, Checkbox, ListItemDefault, Modal } from '@/components/ui'
+import { Button, Checkbox, ListItemDefault } from '@/components/ui'
 import { FloatingInput, FloatingInputSection } from '@/components/ui/floating-input'
 import { formatDate } from '@/lib/dates'
 
@@ -49,7 +50,7 @@ function reengageStages(stages: ReadonlyArray<PipelineStage>): PipelineStage[] {
 
 interface ReengageChoice {
   /** The scheduled rejection email to stop. */
-  cancelEmailId?: string
+  cancelEmail?: Message
   /** Write to them once they are back. */
   followUp: boolean
 }
@@ -147,7 +148,7 @@ function ReengageMenu({
                   onClick={() => {
                     close()
                     onPick(stage, {
-                      cancelEmailId: ticked ? waiting?.id : undefined,
+                      cancelEmail: ticked ? waiting : undefined,
                       followUp: ticked && !waiting,
                     })
                   }}
@@ -186,12 +187,7 @@ function FollowUpDialog({
   onToast: (toast: Omit<JobToastState, 'id'>) => void
 }): ReactElement {
   return (
-    <Modal open title="Follow up email" onClose={onClose} width={661} gap={24}>
-      {reason ? (
-        <p className="text-body-s leading-19_5 font-medium text-trim-cap-lines text-text-secondary">
-          Reason: {reason}
-        </p>
-      ) : null}
+    <EmailDialog title="Follow up email" reason={reason} followUp onClose={onClose}>
       <EmailComposer
         jobId={jobId}
         appId={appId}
@@ -203,7 +199,7 @@ function FollowUpDialog({
         onSent={onSent}
         onToast={onToast}
       />
-    </Modal>
+    </EmailDialog>
   )
 }
 

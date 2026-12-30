@@ -334,4 +334,4 @@ export {
   underOrOver,
   usePointerTrail,
 }
-export type { AnchorRect, FloatingProps }
+export type { AnchorRect, FloatingProps, Placement }

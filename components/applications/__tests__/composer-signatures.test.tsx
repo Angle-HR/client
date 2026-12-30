@@ -174,6 +174,29 @@ describe('signatures', () => {
     expect(button('Remove signature')).toBeInTheDocument()
   })
 
+  it('has its delete button centred on its top right corner', async () => {
+    rows = [row('s1', 'Short', true)]
+    show()
+    await screen.findByText('Short text')
+    expect(button('Remove signature')).toHaveClass(
+      'top-0',
+      'right-0',
+      'translate-x-1/2',
+      '-translate-y-1/2',
+    )
+  })
+
+  it('opens Templates held by its bottom edge, so a search keeps it on its button', async () => {
+    show()
+    const templates = button('Templates')
+    const top = 600
+    templates.getBoundingClientRect = () => new DOMRect(300, top, 90, 24)
+    fireEvent.click(templates)
+    const panel = document.querySelector('[data-floating-panel]')!.closest<HTMLElement>('.fixed')!
+    expect(panel.style.bottom).toBe(`${window.innerHeight - top + 4}px`)
+    expect(panel.style.top).toBe('')
+  })
+
   it('sends no signature once it is removed', async () => {
     rows = [row('s1', 'Short', true)]
     show()

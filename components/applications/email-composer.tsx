@@ -82,7 +82,7 @@ import {
   useStages,
 } from '@/lib/queries'
 
-import type { AnchorRect } from '@/components/jobs/floating'
+import type { AnchorRect, Placement } from '@/components/jobs/floating'
 import type { JobToastState } from '@/components/jobs/job-toast'
 import type { StageKind } from '@/lib/applications/pipeline'
 
@@ -273,7 +273,7 @@ function placeBy(
   size: { width: number; height: number },
   side: 'above' | 'below',
   gap: number,
-): { top: number; left: number } {
+): Placement {
   const below = at.bottom + gap
   const above = at.top - size.height - gap
   const fitsBelow = below + size.height <= window.innerHeight - 8
@@ -281,7 +281,12 @@ function placeBy(
     side === 'below' ? (fitsBelow || above < 8 ? below : above) : above >= 8 ? above : below
   // Too tall for either side (the calendar in a short window): over the button, inside the window.
   const lowest = window.innerHeight - size.height - 8
-  return { top: Math.max(8, Math.min(top, lowest)), left: clampLeft(at.left, size.width) }
+  return {
+    top: Math.max(8, Math.min(top, lowest)),
+    left: clampLeft(at.left, size.width),
+    // Held by its bottom edge, so searching the templates doesn't lift it off its button.
+    above: top === above && above >= 8 && above <= lowest,
+  }
 }
 
 const WHEN = new Intl.DateTimeFormat('en-GB', {
@@ -1199,11 +1204,13 @@ function ComposerWindow({
               {starters.length > 0 ? (
                 <ul
                   aria-label="Start from a template"
-                  className="pointer-events-auto flex w-fit flex-col items-start gap-[8px] py-[16px]"
+                  // Two columns in a dialog, 116px apart (Figma 11311:253122);
+                  // one on a phone, where they don't fit (not in Figma).
+                  className={`pointer-events-auto items-start gap-y-[8px] py-[16px] ${inDialog ? 'grid w-fit max-w-full auto-cols-[minmax(0,max-content)] gap-x-[116px] sm:grid-flow-col sm:grid-rows-[repeat(2,auto)]' : 'flex w-fit flex-col'}`}
                 >
                   {starters.map((template) => (
                     // flex: a plain li's line box made each row 24px, not the chip's 20.
-                    <li key={template.id} className="flex">
+                    <li key={template.id} className="flex min-w-0">
                       <Chip
                         label={template.name}
                         // Figma: 12px icons in text/Tertiary, lighter than the name.
@@ -1222,14 +1229,14 @@ function ComposerWindow({
           ) : null}
           {signature || leftOut ? (
             // Figma 10670:735001: the signature ends the message. Not in Figma:
-            // a delete button on its top right corner on hover, whatever its
+            // a delete button centred on its top right corner on hover, whatever its
             // size, leaves it out of this email, and "Add signature" in its
             // place puts it back (the user's call, 30 Dec). Its room is kept
             // meanwhile, so nothing around it moves. The margin undoes the
             // padding, which keeps the button off the signature's words.
             <div
               ref={signatureArea}
-              className={`group/signature relative -mx-[8px] mt-[12px] -mb-[8px] w-fit max-w-[calc(100%+16px)] rounded-sm-7 p-[8px] transition-colors duration-100 ease-figma-out ${signature ? 'focus-within:bg-bg-transparent-light hover:bg-bg-transparent-light hover:ease-figma-in' : ''}`}
+              className={`group/signature relative -mx-[8px] mt-[12px] -mb-[8px] w-fit max-w-[calc(100%+8px)] rounded-sm-7 p-[8px] transition-colors duration-100 ease-figma-out ${signature ? 'focus-within:bg-bg-transparent-light hover:bg-bg-transparent-light hover:ease-figma-in' : ''}`}
             >
               <SignatureView
                 html={(signature ?? leftOut)!.html}
@@ -1243,7 +1250,7 @@ function ComposerWindow({
                   tooltip="Remove"
                   onClick={() => switchSignature(null)}
                   icon={<DashboardIcon name="trash-solid" size={14} />}
-                  className="absolute! top-0 right-[4px] -translate-y-1/2 pointer-fine:opacity-0 pointer-fine:group-hover/signature:opacity-100 pointer-fine:focus-visible:opacity-100"
+                  className="absolute! top-0 right-0 translate-x-1/2 -translate-y-1/2 pointer-fine:opacity-0 pointer-fine:group-hover/signature:opacity-100 pointer-fine:focus-visible:opacity-100"
                 />
               ) : (
                 <TextButton
