@@ -441,7 +441,28 @@ function EmailsPane({
   // 30 Dec). It keeps its place in the tree, so nothing typed is lost.
   const [minimised, setMinimised] = useState(false)
   const popRef = useRef<HTMLDivElement>(null)
-  const sinking = Boolean(draft !== null && draft.replyTo === undefined && poppedOut && minimised)
+  const sinking = Boolean(draft !== null && minimised)
+  // The emails row reaches the bottom of the panel, so the divider line does.
+  const rowRef = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const row = rowRef.current
+    let scroller = row?.parentElement ?? null
+    while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY))
+      scroller = scroller.parentElement
+    if (!row || !scroller) return
+    const view = scroller
+    const fit = () => {
+      const top =
+        row.getBoundingClientRect().top - view.getBoundingClientRect().top + view.scrollTop
+      const room = view.clientHeight - top - parseFloat(getComputedStyle(view).paddingBottom)
+      row.style.minHeight = `${Math.max(424, Math.floor(room))}px`
+    }
+    fit()
+    const sized = new ResizeObserver(fit)
+    sized.observe(view)
+    if (view.firstElementChild) sized.observe(view.firstElementChild)
+    return () => sized.disconnect()
+  })
   useLayoutEffect(() => {
     const box = popRef.current
     if (!box) return
@@ -469,7 +490,7 @@ function EmailsPane({
       window.removeEventListener('resize', place)
       sized.disconnect()
     }
-  }, [sinking])
+  }, [sinking, poppedOut])
   if (failed) return <Failed what="the emails" />
   if (!messages) return <p className="text-body-s text-text-secondary">Loading…</p>
 
@@ -526,7 +547,8 @@ function EmailsPane({
         poppedOut={replyTo === undefined ? poppedOut : undefined}
         // Figma's First time state has Pop out too, with no thread to cover.
         onPopOut={replyTo === undefined ? setPoppedOut : undefined}
-        onMinimise={replyTo === undefined ? setMinimised : undefined}
+        onMinimise={setMinimised}
+        roomy={surface === 'plain' && replyTo === undefined}
         onSent={(message) => {
           setPoppedOut(false)
           setMinimised(false)
@@ -546,7 +568,7 @@ function EmailsPane({
   return (
     // Figma 10670:731233: the 202px list, 2px, the 21px divider strip, 2px,
     // then the open email.
-    <div className="flex min-h-[424px] w-full items-stretch gap-[2px]">
+    <div ref={rowRef} className="flex min-h-[424px] w-full items-stretch gap-[2px]">
       <div className="flex w-[202px] shrink-0 flex-col gap-[16px]">
         <TextInput
           size="sm"
@@ -602,7 +624,13 @@ function EmailsPane({
       </div>
       <div className="relative min-w-0 flex-1">
         {docked ? (
-          composer(threads.length > 0 ? 'card' : 'plain')
+          // Minimised, it drops to the bottom of the panel's view, as the
+          // popped-out one does (the user's call, 30 Dec).
+          <div ref={popRef} className={sinking ? 'absolute right-0 left-0 z-10' : undefined}>
+            {/* Figma 10670:731162: a new email sits on the panel with no card,
+                whether or not there are emails already (the user's call, 30 Dec). */}
+            {composer('plain')}
+          </div>
         ) : selected ? (
           <div className="flex flex-col gap-[10px] pt-[6px]">
             <h3 className="px-[14px] py-[3px] text-body-s leading-19_5 font-semibold text-text-primary">
@@ -634,9 +662,12 @@ function EmailsPane({
                 </EmailRow>
               ))}
             </ul>
-            {draft?.replyTo !== undefined && draft.replyTo === selected.subject
-              ? composer('card', selected.subject)
-              : null}
+            {draft?.replyTo !== undefined && draft.replyTo === selected.subject ? (
+              // Minimised, a reply drops to the bottom too (Figma 10670:731161).
+              <div ref={popRef} className={sinking ? 'absolute right-0 left-0 z-10' : undefined}>
+                {composer('card', selected.subject)}
+              </div>
+            ) : null}
           </div>
         ) : null}
         {writingNew && poppedOut ? (

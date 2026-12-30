@@ -152,6 +152,7 @@ interface ComposerWindowProps {
   poppedOut?: boolean
   onPopOut?: (next: boolean) => void
   onMinimise?: (closed: boolean) => void
+  roomy?: boolean
   initial?: EmailText
   /** Given together when a form around it keeps the text (Disqualify). */
   value?: EmailText
@@ -199,6 +200,8 @@ interface EmailComposerProps {
   onPopOut?: (next: boolean) => void
   /** Told when it's minimised (Figma's Closed) or opened again, so a popped-out one can dock. */
   onMinimise?: (closed: boolean) => void
+  /** Figma's First time (10670:731162): 32px above the buttons, not 10. */
+  roomy?: boolean
   /** A subject and body to start from. */
   initial?: { subject: string; body: string }
   onSent: (message: string) => void
@@ -381,11 +384,14 @@ function AddressField({
   onChange: (next: string[]) => void
 }): ReactElement {
   const [draft, setDraft] = useState('')
-  const invalid = draft.trim() !== '' && !EMAIL.test(draft.trim().replace(/,$/, ''))
+  // Red only once they try to add it (Enter, comma or leaving the field) and
+  // it isn't an address; typing again clears it (the user's call, 30 Dec).
+  const [invalid, setInvalid] = useState(false)
 
   function commit(): void {
     const value = draft.trim().replace(/,$/, '')
-    if (!value || !EMAIL.test(value)) return
+    if (!value) return
+    if (!EMAIL.test(value)) return setInvalid(true)
     if (!addresses.includes(value)) onChange([...addresses, value])
     setDraft('')
   }
@@ -422,7 +428,10 @@ function AddressField({
           : undefined
       }
       value={draft}
-      onChange={(event) => setDraft(event.target.value)}
+      onChange={(event) => {
+        setDraft(event.target.value)
+        setInvalid(false)
+      }}
       onKeyDown={onKeyDown}
       onBlur={commit}
     />
@@ -582,6 +591,7 @@ function ComposerWindow({
   poppedOut = false,
   onPopOut,
   onMinimise,
+  roomy = false,
   initial,
   value,
   onValueChange,
@@ -842,12 +852,15 @@ function ComposerWindow({
   return (
     <section
       aria-label={title}
-      className={`flex w-full flex-col gap-[12px] rounded-lg-10 px-[6px] pt-[10px] ${closed ? '' : 'pb-[10px]'} ${box}`}
+      // Figma's Closed (both Reply? variants): only the top corners round, as it
+      // sits on the bottom edge.
+      className={`flex w-full flex-col gap-[12px] px-[6px] pt-[10px] ${closed ? 'rounded-t-lg-10' : 'rounded-lg-10 pb-[10px]'} ${box}`}
     >
       {onSend && !onBack ? (
         <div className="flex w-full items-center justify-between pr-[4px] pl-[10px]">
           <h3 className="min-w-0 flex-1 truncate text-body-s leading-19_5 font-medium text-text-primary">
-            {title}
+            {/* Figma's Closed reply names the thread ("Re: Follow up mail"). */}
+            {closed && replying ? `Re: ${replyTo || '(No subject)'}` : title}
           </h3>
           {closed ? (
             // Figma's Closed state: open it again, or close the draft.
@@ -1005,7 +1018,8 @@ function ComposerWindow({
                   className="pointer-events-auto flex w-fit flex-col items-start gap-[8px] py-[16px]"
                 >
                   {starters.map((template) => (
-                    <li key={template.id}>
+                    // flex: a plain li's line box made each row 24px, not the chip's 20.
+                    <li key={template.id} className="flex">
                       <Chip
                         label={template.name}
                         // Figma: 12px icons in text/Tertiary, lighter than the name.
@@ -1121,10 +1135,11 @@ function ComposerWindow({
           ) : null}
 
           {/* Figma's frames put 32, 20 or (replying) 10px above the buttons;
-            10 for all, to keep them close to the message (the user's call, 21 Dec).
+            10 for all, to keep them close to the message (the user's call, 21 Dec),
+            except a new email in the tab, which matches Figma's 32 (30 Dec).
             On a phone the two groups don't fit on a line, so they wrap. */}
           <div
-            className={`flex w-full flex-wrap items-center justify-between gap-[10px] px-[10px] pb-[2px] ${problem ? 'pt-0' : 'pt-[10px]'}`}
+            className={`flex w-full flex-wrap items-center justify-between gap-[10px] px-[10px] pb-[2px] ${problem ? 'pt-0' : roomy ? 'pt-[32px]' : 'pt-[10px]'}`}
           >
             {onSend ? (
               <div className="flex items-center gap-[10px]">
