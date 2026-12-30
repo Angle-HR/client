@@ -1598,3 +1598,91 @@ describe('the Team picker', () => {
     )
   })
 })
+
+// Every change to a candidate can be undone (the user's call, 30 Dec).
+describe('Undo of what is done to a candidate', () => {
+  const undo = () => fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+  const writes = (url: RegExp) =>
+    calls.filter((call) => call.method !== 'get' && url.test(call.url)).map((call) => call.method)
+
+  it('following and unfollowing', async () => {
+    renderPage()
+    await openCandidate('Anna Bell')
+    fireEvent.click(await screen.findByRole('button', { name: 'Follow' }))
+    await screen.findByText('Following Anna')
+    undo()
+    await screen.findByRole('button', { name: 'Follow' })
+    await waitFor(() => expect(writes(/a1\/follow$/)).toEqual(['put', 'delete']))
+  })
+
+  it('a star', async () => {
+    renderPage()
+    const panel = await openCandidate('Anna Bell')
+    fireEvent.click(await within(panel).findByRole('button', { name: 'Star' }))
+    await screen.findByText('Starred Anna')
+    undo()
+    expect(await within(panel).findByRole('button', { name: 'Star' })).toBeInTheDocument()
+  })
+
+  it('a tag', async () => {
+    renderPage()
+    await openCandidate('Anna Bell')
+    fireEvent.click(await screen.findByRole('button', { name: 'Add tag' }))
+    fireEvent.click(await screen.findByRole('option', { name: 'Strong' }))
+    await screen.findByText('Strong added to Anna')
+    undo()
+    await waitFor(() => expect(writes(/a1\/tags$/)).toHaveLength(2))
+    const last = calls.findLast((call) => call.method === 'put')!
+    expect(sentJson<{ tag_ids: string[] }>(last).tag_ids).toEqual([])
+  })
+
+  it('a group: only those who changed go back', async () => {
+    window.localStorage.setItem('openhr.starred.u1', JSON.stringify(['a1']))
+    renderPage()
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Select Anna Bell' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select Ben Cole' }))
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
+    fireEvent.click(await screen.findByRole('option', { name: /Star/ }))
+    await screen.findByText('Starred 2 candidates')
+    undo()
+    expect(JSON.parse(window.localStorage.getItem('openhr.starred.u1')!)).toEqual(['a1'])
+  })
+
+  it('a scheduled group email: it is stopped, and opens again as it was written', async () => {
+    renderPage()
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Select Anna Bell' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select Ben Cole' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Email' }))
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Subject' }), {
+      target: { value: 'Hello' },
+    })
+    typeMessage(screen.getByRole('textbox', { name: 'Message' }), 'See you soon')
+    fireEvent.click(screen.getByRole('button', { name: 'Schedule' }))
+    fireEvent.click(screen.getByRole('option', { name: /^Tomorrow morning/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Schedule 2 emails' }))
+    await screen.findByText(/^2 emails scheduled for/)
+    expect(screen.queryByRole('textbox', { name: 'Subject' })).toBeNull()
+    undo()
+    expect(await screen.findByRole('textbox', { name: 'Subject' })).toHaveValue('Hello')
+    expect(screen.getByRole('textbox', { name: 'Message' })).toHaveTextContent('See you soon')
+    expect(screen.getByRole('button', { name: 'Schedule 2 emails' })).toBeEnabled()
+    expect(writes(/\/emails\/m-new$/)).toEqual(['delete', 'delete'])
+  })
+
+  it('a scheduled email to one candidate, the same way', async () => {
+    renderPage()
+    const panel = await openCandidate('Anna Bell')
+    fireEvent.click(await within(panel).findByRole('button', { name: 'Mail' }))
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Subject' }), {
+      target: { value: 'Hello' },
+    })
+    typeMessage(screen.getByRole('textbox', { name: 'Message' }), 'See you soon')
+    fireEvent.click(screen.getByRole('button', { name: 'Schedule' }))
+    fireEvent.click(screen.getByRole('option', { name: /^Tomorrow morning/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Send later' }))
+    await screen.findByText(/^Email to Anna Bell scheduled for/)
+    undo()
+    expect(await screen.findByRole('textbox', { name: 'Subject' })).toHaveValue('Hello')
+    expect(writes(/\/emails\/m-new$/)).toEqual(['delete'])
+  })
+})

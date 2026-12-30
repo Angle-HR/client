@@ -56,7 +56,8 @@ function subscribe(onChange: () => void): () => void {
 interface Assignees {
   /** The assigned people's ids, oldest first. */
   ids: readonly string[]
-  setIds: (ids: readonly string[]) => void
+  /** Adds or removes one person, on top of whoever is assigned now. */
+  setAssigned: (userId: string, assigned: boolean) => void
 }
 
 function useAssignees(appId: string): Assignees {
@@ -66,10 +67,12 @@ function useAssignees(appId: string): Assignees {
     () => readAssignees(key),
     () => NONE,
   )
-  const setIds = useCallback(
-    (next: readonly string[]) => {
+  const setAssigned = useCallback(
+    (userId: string, assigned: boolean) => {
+      const others = readAssignees(key).filter((id) => id !== userId)
+      const next = assigned ? [...others, userId] : others
       try {
-        if (next.length) window.localStorage.setItem(key, JSON.stringify([...new Set(next)]))
+        if (next.length) window.localStorage.setItem(key, JSON.stringify(next))
         else window.localStorage.removeItem(key)
       } catch {
         return
@@ -78,7 +81,7 @@ function useAssignees(appId: string): Assignees {
     },
     [key],
   )
-  return { ids, setIds }
+  return { ids, setAssigned }
 }
 
 export { assigneesKey, useAssignees }

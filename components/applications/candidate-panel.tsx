@@ -35,7 +35,7 @@ import {
   type CandidateTarget,
 } from '@/lib/applications/stages'
 import { formatDateTime } from '@/lib/dates'
-import { useMailboxActions } from '@/lib/mutations'
+import { useCancelApplicationEmail, useMailboxActions, useUploadAttachment } from '@/lib/mutations'
 import { useApplication, useApplicationEmails, useMailbox } from '@/lib/queries'
 
 import type { EmailDraft, RestoredDraft } from '@/components/applications/candidate-communications'
@@ -268,6 +268,8 @@ function CandidatePanel({
   const emails = useApplicationEmails(jobId, appId)
   const mailbox = useMailbox()
   const mailboxActions = useMailboxActions()
+  const cancelEmail = useCancelApplicationEmail(jobId, appId)
+  const uploadFile = useUploadAttachment(jobId, appId)
   // Not in the API yet (lib/applications/mailbox.ts): where mailboxes exist,
   // writing to a candidate waits for one, and an interview for its calendar.
   const writing = dialog?.kind === 'compose' || dialog?.kind === 'schedule' ? dialog.kind : null
@@ -317,15 +319,42 @@ function CandidatePanel({
     toast({
       kind: 'done',
       message: 'Draft deleted',
-      onUndo: () => {
-        if (!here.current) return onRestoreDraft?.(draft)
-        selectTab('communications')
-        // Another email may have been started since: that one stays.
-        setDialog((current) =>
-          current?.kind === 'compose' ? current : { kind: 'compose', ...draft },
-        )
-      },
+      onUndo: () => bringBack(draft),
     })
+  }
+
+  function bringBack(draft: RestoredDraft): void {
+    if (!here.current) return onRestoreDraft?.(draft)
+    selectTab('communications')
+    // Another email may have been started since: that one stays.
+    setDialog((current) => (current?.kind === 'compose' ? current : { kind: 'compose', ...draft }))
+  }
+
+  /**
+   * Undo of a scheduled email (the user's call, 30 Dec; not in Figma): it is
+   * stopped, and opens again as it was written. Its files went with it on the
+   * server, so they are uploaded again.
+   */
+  async function unschedule(messageId: string, draft: RestoredDraft): Promise<void> {
+    try {
+      await cancelEmail.mutateAsync(messageId)
+    } catch (cause) {
+      return onError(cause)
+    }
+    const files = await Promise.allSettled(
+      draft.kept.files.map(async (item) => {
+        if (!item.file) throw new Error('The file is no longer here')
+        return { ...item, ...(await uploadFile.mutateAsync({ file: item.file })) }
+      }),
+    )
+    const back = files.flatMap((file) => (file.status === 'fulfilled' ? [file.value] : []))
+    bringBack({ ...draft, kept: { ...draft.kept, files: back } })
+    if (back.length < files.length)
+      toast({
+        kind: 'warning',
+        message: 'Attach the files again',
+        detail: 'Some didn’t come back with the email.',
+      })
   }
 
   /** Events are planned in the Communications tab. */
@@ -769,6 +798,8 @@ function CandidatePanel({
                       canEdit={canDecide}
                       canCreate={canCreateTags}
                       onError={onError}
+                      onToast={toast}
+                      candidateName={name}
                     />
                   ) : application.isPending ? (
                     // The height of Add tag.
@@ -834,9 +865,14 @@ function CandidatePanel({
                   withCcAndBcc={Boolean(mailbox.data?.canEmail)}
                   onCompose={compose}
                   onCloseDraft={draftDeleted}
-                  onSent={(message) => {
+                  onSent={(message, scheduled) => {
                     setDialog(null)
-                    onNotify(message)
+                    if (!scheduled) return onNotify(message)
+                    toast({
+                      kind: 'done',
+                      message,
+                      onUndo: () => void unschedule(scheduled.messageId, scheduled.draft),
+                    })
                   }}
                   onToast={toast}
                   task={dialog?.kind === 'schedule' && writerReady ? dialog.task : null}
@@ -893,9 +929,9 @@ function CandidatePanel({
           jobTitle={jobTitle}
           draft={dialog.draft}
           onClose={() => setDialog(null)}
-          onDone={(message) => {
+          onDone={(message, undo) => {
             selectTab('communications')
-            onNotify(message)
+            toast({ kind: 'done', message, onUndo: () => void undo().catch(onError) })
           }}
         />
       ) : null}

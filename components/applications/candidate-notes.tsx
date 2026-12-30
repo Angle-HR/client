@@ -197,8 +197,25 @@ function CandidateNotes({
       .catch(onError)
 
   function post(): void {
-    if (!drafts.fresh) return
-    add.mutate(noteBody(drafts.fresh, full), { onSuccess: () => setFresh(null) })
+    const written = drafts.fresh
+    if (!written) return
+    add.mutate(noteBody(written, full), {
+      onSuccess: (note) => {
+        setFresh(null)
+        // Not in Figma: every change to a candidate can be undone (the user's
+        // call, 30 Dec). The words go back in the field, unless another note
+        // has been started.
+        onToast({
+          kind: 'undoable',
+          message: 'Note added',
+          onUndo: () =>
+            void remove
+              .mutateAsync(note.id)
+              .then(() => onDrafts((all) => (all.fresh ? all : { ...all, fresh: written })))
+              .catch(onError),
+        })
+      },
+    })
   }
 
   function save(): void {

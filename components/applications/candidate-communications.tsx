@@ -35,7 +35,11 @@ import { keepPanelView, readPanelView, type CommsTab } from '@/lib/applications/
 import { browserZone, formatInterviewStart } from '@/lib/applications/time'
 import { formatDateTime } from '@/lib/dates'
 import { colourFor } from '@/lib/jobs/api'
-import { useCancelApplicationEmail, useOfferActions } from '@/lib/mutations'
+import {
+  useCancelApplicationEmail,
+  useOfferActions,
+  useSendApplicationEmail,
+} from '@/lib/mutations'
 import {
   useApplicationEmails,
   useApplicationInterviews,
@@ -87,7 +91,8 @@ interface CandidateCommunicationsProps {
   onCompose: (replyTo?: string) => void
   /** The bin. Told what was deleted, for Undo; null when nothing was written. */
   onCloseDraft: (deleted: RestoredDraft | null) => void
-  onSent: (message: string) => void
+  /** Sent, or scheduled: then with what Undo needs to stop it and open it again. */
+  onSent: (message: string, scheduled?: { messageId: string; draft: RestoredDraft }) => void
   /** What is being done in the Events tab, once the panel has checked the calendar. */
   task: EventTask | null
   onTask: (task: EventTask | null) => void
@@ -417,7 +422,6 @@ function EmailsPane({
   onCloseDraft,
   onSent,
   onTask,
-  onNotify,
   onToast,
   onError,
   openMessageId,
@@ -428,6 +432,32 @@ function EmailsPane({
   failed: boolean
 }): ReactElement {
   const cancel = useCancelApplicationEmail(jobId, appId)
+  const again = useSendApplicationEmail(jobId, appId)
+
+  /** Undo schedules it again, as the Overview's "Email deleted" does. Not in Figma. */
+  function stop(message: Message): void {
+    cancel.mutate(message.id, {
+      onSuccess: () =>
+        onToast({
+          kind: 'done',
+          message: 'Scheduled email cancelled',
+          // Its files went with it, so one that had any can't come back whole.
+          onUndo: message.attachments.length
+            ? undefined
+            : () =>
+                void again
+                  .mutateAsync({
+                    subject: message.subject,
+                    body: message.body,
+                    template_id: message.templateId || undefined,
+                    schedule_at: message.scheduledAt,
+                    signature_html: message.signatureHtml || undefined,
+                  })
+                  .catch(onError),
+        }),
+      onError,
+    })
+  }
   const [query, setQuery] = useState('')
   const [selectedKey, setSelectedKey] = useState<string | null>(null)
   const [poppedOut, setPoppedOut] = useState(draft?.poppedOut ?? false)
@@ -572,10 +602,16 @@ function EmailsPane({
         closed={minimised}
         onMinimise={(closed) => (closed || replyTo !== undefined ? setMinimised(closed) : reopen())}
         roomy={surface === 'plain' && replyTo === undefined}
-        onSent={(message) => {
+        onSent={(message, scheduled) => {
           setPoppedOut(false)
           setMinimised(false)
-          onSent(message)
+          onSent(
+            message,
+            scheduled && {
+              messageId: scheduled.messageId,
+              draft: { kept: scheduled.kept, replyTo, poppedOut },
+            },
+          )
         }}
         kept={draft?.kept}
         onDiscard={(kept) => {
@@ -682,12 +718,7 @@ function EmailsPane({
                     onReply={() => onCompose(selected.subject)}
                     onSchedule={() => onTask({ kind: 'form', mode: 'create' })}
                     cancelling={cancel.isPending}
-                    onCancel={() =>
-                      cancel.mutate(message.id, {
-                        onSuccess: () => onNotify('Scheduled email cancelled'),
-                        onError,
-                      })
-                    }
+                    onCancel={() => stop(message)}
                   />
                 </EmailRow>
               ))}
@@ -744,6 +775,7 @@ function OffersPane({
   canOffer,
   onOffer,
   onNotify,
+  onToast,
   onError,
   items,
   failed,
@@ -835,7 +867,16 @@ function OffersPane({
                     onClick={() =>
                       send.mutate(
                         { id: offer.id },
-                        { onSuccess: () => onNotify('Offer sent'), onError: onError },
+                        {
+                          onSuccess: () =>
+                            onToast({
+                              kind: 'done',
+                              message: 'Offer sent',
+                              // Taken back: the candidate's link stops working.
+                              onUndo: () => void withdraw.mutateAsync(offer.id).catch(onError),
+                            }),
+                          onError,
+                        },
                       )
                     }
                   >

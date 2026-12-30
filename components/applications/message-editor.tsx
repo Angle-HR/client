@@ -11,7 +11,7 @@ import {
   type ReactElement,
   type Ref,
 } from 'react'
-import { createPortal } from 'react-dom'
+import { createPortal, flushSync } from 'react-dom'
 
 import { Tooltip } from '@/components/ui/tooltip'
 import {
@@ -77,7 +77,11 @@ interface MessageEditorProps {
   onChange: (next: string) => void
   data: VariableData
   'aria-label': string
-  onTrigger: (trigger: EditorTrigger, at: AnchorRect) => void
+  /**
+   * A `{` or `/` was typed. The new text is already on screen, so `measure`
+   * gives where the caret is now, not where it was before the box resized.
+   */
+  onTrigger: (trigger: EditorTrigger, measure: () => AnchorRect) => void
   /** A variable was clicked: which one (in order), and where it is drawn. */
   onVariable: (index: number, at: AnchorRect) => void
   className?: string
@@ -353,9 +357,13 @@ function MessageEditor({
   }))
 
   function onInput(event: FormEvent<HTMLDivElement>): void {
-    emit()
-    saveCaret()
+    const root = event.currentTarget
     const typed = (event.nativeEvent as InputEvent).data
+    // Drawn at once for a character that opens a menu: the first one can
+    // resize the box, which moves the line the menu has to open beside.
+    if (typed === '{' || typed === '/') flushSync(emit)
+    else emit()
+    saveCaret()
     if (typed !== '{' && typed !== '/') return
     const selection = window.getSelection()
     if (!selection?.rangeCount) return
@@ -367,7 +375,7 @@ function MessageEditor({
       if (before !== undefined && !/\s/.test(before)) return
     }
     trigger.current = range
-    onTrigger(typed, caretRect(range, event.currentTarget))
+    onTrigger(typed, () => caretRect(range, root))
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>): void {

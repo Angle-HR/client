@@ -133,27 +133,49 @@ function useSendBulkEmail(jobId: string) {
       emails: ReadonlyArray<{ appId: string; body: MessageBody }>
       files: ReadonlyArray<File>
     }) => {
-      const failed = await inBatches(emails, async ({ appId, body }) => {
+      const results = await inBatches(emails, async ({ appId, body }) => {
         const uploaded: string[] = []
         try {
           for (const file of files)
             uploaded.push((await requests.uploadApplicationAttachment(jobId, appId, file)).id)
-          await requests.sendApplicationEmail(
+          const sent = await requests.sendApplicationEmail(
             jobId,
             appId,
             uploaded.length ? { ...body, attachment_ids: uploaded } : body,
           )
-          return null
+          return { appId, messageId: sent.id }
         } catch {
           await Promise.allSettled(
             uploaded.map((id) => requests.deleteApplicationAttachment(jobId, appId, id)),
           )
-          return appId
+          return { appId, messageId: null }
         }
       })
-      return failed.filter((appId) => appId !== null)
+      return {
+        failed: results.flatMap(({ appId, messageId }) => (messageId === null ? [appId] : [])),
+        sent: results.flatMap(({ appId, messageId }) =>
+          messageId === null ? [] : [{ appId, messageId }],
+        ),
+      }
     },
     onSuccess: () => void refresh(),
+  })
+}
+
+/** Undo of a scheduled group email: stops each one. Answers with those that had already gone. */
+function useCancelBulkEmail(jobId: string) {
+  const refresh = useApplicationRefresh(jobId)
+  return useMutation({
+    mutationFn: async (sent: ReadonlyArray<{ appId: string; messageId: string }>) => {
+      const gone = await inBatches(sent, ({ appId, messageId }) =>
+        requests.cancelApplicationEmail(jobId, appId, messageId).then(
+          () => null,
+          () => appId,
+        ),
+      )
+      return gone.filter((appId) => appId !== null)
+    },
+    onSettled: () => void refresh(),
   })
 }
 
@@ -543,6 +565,8 @@ interface MoveStageVariables {
   stage_id: string
   reason?: string
   note?: string
+  /** False: no email about it. Not in the API yet, as in useDisqualifyApplication. */
+  notify?: boolean
 }
 
 /**
@@ -1053,6 +1077,7 @@ export {
   useReorderStages,
   useSetApplicationTags,
   useSendApplicationEmail,
+  useCancelBulkEmail,
   useSendBulkEmail,
   usePreviewApplicationEmail,
   useCancelApplicationEmail,

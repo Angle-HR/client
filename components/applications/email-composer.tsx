@@ -3,12 +3,15 @@
 import { useRouter } from 'next/navigation'
 import {
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type KeyboardEvent,
+  type MouseEvent,
   type ReactElement,
   type ReactNode,
+  type RefObject,
 } from 'react'
 
 import {
@@ -157,7 +160,7 @@ interface ComposerWindowProps {
    * Left out inside a form that has its own button: the window then has no
    * title bar, Send, Schedule or bin.
    */
-  onSend?: (draft: EmailDraft, fail: (cause: unknown) => void) => void
+  onSend?: (draft: EmailDraft, fail: (cause: unknown) => void, kept: KeptDraft) => void
   sending?: boolean
   /**
    * In a dialog, as Figma's Event booking mail (12289:175184): the dialog has
@@ -176,6 +179,12 @@ interface ComposerWindowProps {
 /** A deleted email to one candidate: its files are still on the server. */
 interface KeptEmail extends KeptDraft {
   files: ComposerFile[]
+}
+
+/** A scheduled email, and what was written, so Undo can stop it and open it again. */
+interface ScheduledEmail {
+  messageId: string
+  kept: KeptEmail
 }
 
 interface EmailComposerProps {
@@ -201,7 +210,7 @@ interface EmailComposerProps {
   roomy?: boolean
   /** A subject and body to start from. */
   initial?: { subject: string; body: string }
-  onSent: (message: string) => void
+  onSent: (message: string, scheduled?: ScheduledEmail) => void
   /** The bin: the draft is thrown away, unless Undo brings it back as `kept`. No bin without it. */
   onDiscard?: (kept: KeptEmail | null) => void
   /** In a dialog: Back, and the words on the button beside it (ComposerWindow). */
@@ -575,6 +584,23 @@ function filledEmail(text: EmailText, data: VariableData): MessageBody {
   }
 }
 
+/** An element's width as it changes; null until measured, and kept while hidden. */
+function useWidth(ref: RefObject<HTMLElement | null>): number | null {
+  const [width, setWidth] = useState<number | null>(null)
+  useLayoutEffect(() => {
+    const element = ref.current
+    if (!element || typeof ResizeObserver === 'undefined') return
+    const measure = (): void => {
+      if (element.offsetWidth > 0) setWidth(element.offsetWidth)
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [ref])
+  return width
+}
+
 /**
  * Figma's Email compose window (10670:731162 in the tab, 10670:730968
  * replying, 10670:731627 popped out), for every email written in the app: to
@@ -628,6 +654,7 @@ function ComposerWindow({
   const templatesButton = useRef<HTMLButtonElement>(null)
   const variablesButton = useRef<HTMLButtonElement>(null)
   const scheduleButton = useRef<HTMLButtonElement>(null)
+  const footerWidth = useWidth(footer)
 
   const replying = replyTo !== undefined
   const group = recipients.length > 1
@@ -670,6 +697,17 @@ function ComposerWindow({
       name: stage.kind === 'custom' ? 'Others' : stage.name,
     })
   }
+
+  // Not in Figma (the user's call, 30 Dec): too narrow for the word. A picked
+  // time is longer than "Schedule", so it needs the room sooner.
+  const templatesAsIcon = footerWidth !== null && footerWidth < (sendAt ? 560 : 440)
+
+  const openTemplates = (event: MouseEvent<HTMLElement>): void =>
+    setMenu(
+      menu?.kind === 'templates'
+        ? null
+        : { kind: 'templates', at: toAnchor(event.currentTarget.getBoundingClientRect()) },
+    )
 
   const title = replying ? 'Reply' : 'New mail'
   const attached = files?.attached ?? []
@@ -844,6 +882,7 @@ function ComposerWindow({
         signatureHtml: signature?.html,
       },
       fail,
+      { text, cc, bcc, sendAt, signature: picked },
     )
   }
 
@@ -999,9 +1038,11 @@ function ComposerWindow({
             value={body}
             onChange={setBody}
             data={data}
-            onTrigger={(trigger, at) =>
-              setMenu({ kind: 'variables', at, below: true, slash: trigger === '/' })
-            }
+            onTrigger={(trigger, measure) => {
+              // Any scroll first, so the menu opens where the caret ends up.
+              keepCaretAbove(footer.current)
+              setMenu({ kind: 'variables', at: measure(), below: true, slash: trigger === '/' })
+            }}
             onVariable={(index, at) => setMenu({ kind: 'fallback', at, index })}
             // Not in Figma: with a signature under it, the text starts two lines
             // tall once it has begun, so the signature isn't far below a short one.
@@ -1134,9 +1175,10 @@ function ComposerWindow({
           {/* Figma's frames put 32, 20 or (replying) 10px above the buttons;
             10 for all, to keep them close to the message (the user's call, 21 Dec),
             except a new email in the tab, which matches Figma's 32 (30 Dec).
-            On a phone the two groups don't fit on a line, so they wrap. */}
+            When the two groups don't fit on a line, the tools go above Send,
+            from the left (not in Figma, the user's call, 30 Dec). */}
           <div
-            className={`flex w-full flex-wrap items-center justify-between gap-[10px] px-[10px] pb-[2px] ${problem ? 'pt-0' : roomy ? 'pt-[32px]' : 'pt-[10px]'}`}
+            className={`flex w-full flex-wrap-reverse items-center gap-[10px] px-[10px] pb-[2px] ${onSend ? 'justify-between' : 'justify-end'} ${problem ? 'pt-0' : roomy ? 'pt-[32px]' : 'pt-[10px]'}`}
           >
             {onSend ? (
               <div className="flex items-center gap-[10px]">
@@ -1188,29 +1230,34 @@ function ComposerWindow({
                 )}
               </div>
             ) : null}
-            <div className="ml-auto flex min-w-0 items-center justify-end">
-              <TextButton
-                ref={templatesButton}
-                size="md"
-                wrapped
-                underline="never"
-                aria-haspopup="listbox"
-                aria-expanded={menu?.kind === 'templates'}
-                iconLeft={<DashboardIcon name="rectangle-stack-solid" size={11} />}
-                iconLeftSize={11}
-                onClick={(event) =>
-                  setMenu(
-                    menu?.kind === 'templates'
-                      ? null
-                      : {
-                          kind: 'templates',
-                          at: toAnchor(event.currentTarget.getBoundingClientRect()),
-                        },
-                  )
-                }
-              >
-                Templates
-              </TextButton>
+            <div className="flex min-w-0 items-center">
+              {templatesAsIcon ? (
+                <IconButton
+                  ref={templatesButton}
+                  variant="tertiary"
+                  size="md"
+                  aria-label="Templates"
+                  tooltip="Templates"
+                  aria-haspopup="listbox"
+                  aria-expanded={menu?.kind === 'templates'}
+                  onClick={openTemplates}
+                  icon={<DashboardIcon name="rectangle-stack-solid" size={14} />}
+                />
+              ) : (
+                <TextButton
+                  ref={templatesButton}
+                  size="md"
+                  wrapped
+                  underline="never"
+                  aria-haspopup="listbox"
+                  aria-expanded={menu?.kind === 'templates'}
+                  iconLeft={<DashboardIcon name="rectangle-stack-solid" size={11} />}
+                  iconLeftSize={11}
+                  onClick={openTemplates}
+                >
+                  Templates
+                </TextButton>
+              )}
               <IconButton
                 ref={variablesButton}
                 variant="tertiary"
@@ -1489,7 +1536,7 @@ function EmailComposer({
       kept={kept}
       onDiscard={onDiscard && discard}
       sending={send.isPending}
-      onSend={(draft, fail) =>
+      onSend={(draft, fail, written) =>
         send.mutate(
           {
             ...filledEmail(draft, data),
@@ -1500,12 +1547,13 @@ function EmailComposer({
             bcc: withCcAndBcc && draft.bcc.length ? draft.bcc : undefined,
           },
           {
-            onSuccess: () =>
-              onSent(
-                draft.sendAt
-                  ? `Email to ${candidateName} scheduled for ${sendTimeLabel(draft.sendAt)}`
-                  : `Email to ${candidateName} is on its way`,
-              ),
+            onSuccess: (sent) =>
+              draft.sendAt
+                ? onSent(`Email to ${candidateName} scheduled for ${sendTimeLabel(draft.sendAt)}`, {
+                    messageId: sent.id,
+                    kept: { ...written, files: attached },
+                  })
+                : onSent(`Email to ${candidateName} is on its way`),
             onError: fail,
           },
         )
@@ -1525,4 +1573,12 @@ export {
   textProblems,
   useSharedVariables,
 }
-export type { ComposerSurface, EmailComposerProps, EmailDraft, EmailText, KeptDraft, KeptEmail }
+export type {
+  ComposerSurface,
+  EmailComposerProps,
+  EmailDraft,
+  EmailText,
+  KeptDraft,
+  KeptEmail,
+  ScheduledEmail,
+}

@@ -70,6 +70,12 @@ const TIME_BEFORE_UNMOUNT = 200
 const GAP = 14
 const VISIBLE_TOASTS = 3
 const SCALE_STEP = 0.05
+/**
+ * Room the pile's clip leaves round a toast. A clip at its very edge cut the
+ * shadow square, which showed as grey corners outside the rounded ones. It is
+ * wider than the shadow and the 14px between toasts, which keeps the hover.
+ */
+const CLIP_ROOM = 32
 
 const PLACE: Record<ToastPosition, string> = {
   'top-center': 'top-[9px] left-1/2 -translate-x-1/2',
@@ -298,7 +304,8 @@ function placeIn(
   let style: CSSProperties
   // Every state names its clip, so moving to the front eases the cut open
   // rather than jumping (none and inset() can't be interpolated).
-  const whole = 'inset(0 0 0 0)'
+  const room = `-${CLIP_ROOM}px`
+  const whole = `inset(${room} ${room} ${room} ${room})`
   if (index === 0) {
     style = { zIndex: 60 + pile.length, clipPath: whole }
   } else if (expanded) {
@@ -319,7 +326,10 @@ function placeIn(
       zIndex: 60 + pile.length - index,
       transform: `translateY(${lift * GAP * index - lift * extra}px) scale(${1 - SCALE_STEP * index})`,
       transformOrigin: lift < 0 ? 'top center' : 'bottom center',
-      clipPath: lift < 0 ? `inset(0 0 ${cut}px 0)` : `inset(${cut}px 0 0 0)`,
+      clipPath:
+        lift < 0
+          ? `inset(${room} ${room} ${cut}px ${room})`
+          : `inset(${cut}px ${room} ${room} ${room})`,
     }
   }
   return index >= VISIBLE_TOASTS ? { ...style, opacity: 0, pointerEvents: 'none' } : style
