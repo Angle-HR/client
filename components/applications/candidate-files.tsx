@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, type ReactElement, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
 
 import { ParsedResumeView } from '@/components/applications/parsed-resume'
 import { PdfPages, ResumePlaceholder } from '@/components/applications/pdf-pages'
@@ -92,6 +92,19 @@ const RESUME_VIEWS: ReadonlyArray<{ key: ResumeView; label: string }> = [
   { key: 'parsed', label: 'Parsed' },
 ]
 
+// Not in Figma (asked for on 30 Dec 2026): the two views crossfade. The one
+// leaving comes out of the flow at once, so the height is the new one's, and
+// goes in 100ms; the new one takes 200ms. Opacity alone, as it's being read, so
+// reduced motion keeps it. Transitions, so a quick switch back turns round.
+const RESUME_PANE = {
+  shown: 'relative opacity-100 duration-200',
+  hidden: 'invisible absolute inset-x-[4px] top-[4px] opacity-0 duration-100',
+}
+
+function paneClass(shown: boolean, animate: boolean): string {
+  return `${shown ? RESUME_PANE.shown : RESUME_PANE.hidden} ${animate ? 'transition-[opacity,visibility] ease-out-strong starting:opacity-0' : 'transition-none'}`
+}
+
 /**
  * Figma 10670:729591: the title, Original or Parsed, and Download in a 26px
  * row 6px apart; the resume as the candidate uploaded it, or as it was read
@@ -102,18 +115,41 @@ function Resume({ jobId, appId, file, onError, footer }: ResumeProps): ReactElem
   const link = useApplicationFileLink(jobId, appId, file.id)
   const bytes = useFileBytes(link.data?.url)
   const [view, setView] = useState<ResumeView>('original')
+  // How the view was last switched. Arrow keys are instant, as in the control.
+  const [switched, setSwitched] = useState<'pointer' | 'key' | null>(null)
+  const byKey = useRef(false)
+  const animate = switched === 'pointer'
   return (
-    <section className="flex flex-col gap-[28px] p-[12px]">
+    <section
+      // Not in Figma: the two views differ in height, and Parsed is one line
+      // while it loads. Once they switch, this stays at least as tall as the
+      // window, so the panel can't run out of room and scroll under the pointer.
+      className={`flex flex-col gap-[28px] p-[12px] ${switched ? 'min-h-dvh' : ''}`}
+    >
       <div className="flex h-[26px] items-center gap-[6px]">
         <SectionTitle icon="document-text-solid" className="min-w-0 flex-1">
           Applicant resume
         </SectionTitle>
-        <SegmentedControl
-          options={RESUME_VIEWS}
-          value={view}
-          onValueChange={setView}
-          aria-label="Resume view"
-        />
+        <div
+          role="presentation"
+          className="flex shrink-0"
+          onKeyDownCapture={() => {
+            byKey.current = true
+          }}
+          onPointerDownCapture={() => {
+            byKey.current = false
+          }}
+        >
+          <SegmentedControl
+            options={RESUME_VIEWS}
+            value={view}
+            onValueChange={(next) => {
+              setView(next)
+              setSwitched(byKey.current ? 'key' : 'pointer')
+            }}
+            aria-label="Resume view"
+          />
+        </div>
         <TextButton
           size="md"
           wrapped
@@ -129,17 +165,26 @@ function Resume({ jobId, appId, file, onError, footer }: ResumeProps): ReactElem
           Download
         </TextButton>
       </div>
-      {view === 'parsed' ? (
-        <ParsedResumeView jobId={jobId} appId={appId} />
-      ) : bytes ? (
-        <div className="max-w-[700px]">
-          <PdfPages data={bytes} title={file.filename} />
+      {/* Clips the taller view as it leaves; 4px of room, as the headings'
+          trimmed capitals draw a little over their boxes. */}
+      <div className="relative -m-[4px] overflow-clip p-[4px]">
+        {/* Both stay once they've been opened, so neither loads or draws again. */}
+        {switched ? (
+          <div data-resume-pane="parsed" className={paneClass(view === 'parsed', animate)}>
+            <ParsedResumeView jobId={jobId} appId={appId} />
+          </div>
+        ) : null}
+        <div
+          data-resume-pane="original"
+          className={`max-w-[700px] ${paneClass(view === 'original', animate)}`}
+        >
+          {bytes ? (
+            <PdfPages data={bytes} title={file.filename} />
+          ) : bytes === null && !link.isError ? (
+            <ResumePlaceholder />
+          ) : null}
         </div>
-      ) : bytes === null && !link.isError ? (
-        <div className="max-w-[700px]">
-          <ResumePlaceholder />
-        </div>
-      ) : null}
+      </div>
       {footer}
     </section>
   )

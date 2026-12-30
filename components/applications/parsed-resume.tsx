@@ -174,7 +174,12 @@ function ParsedResumeView({ jobId, appId }: ParsedResumeViewProps): ReactElement
   const [now] = useState(() => new Date())
 
   if (parsed.isPending) {
-    return <p className="text-body-s text-text-tertiary">Loading…</p>
+    // Held back 200ms, so a quick answer doesn't flash it.
+    return (
+      <p className="text-body-s text-text-tertiary transition-opacity delay-200 duration-100 ease-out-strong starting:opacity-0">
+        Loading…
+      </p>
+    )
   }
   const resume = parsed.data
   if (!resume) {
@@ -311,7 +316,8 @@ function ParsedResumeView({ jobId, appId }: ParsedResumeViewProps): ReactElement
 
   return (
     // Figma 10670:730255: the parts 20px apart, each divider among them.
-    <div className="flex max-w-[700px] flex-col gap-[20px]">
+    // Not in Figma: it fades in when it arrives.
+    <div className="flex max-w-[700px] flex-col gap-[20px] transition-opacity duration-200 ease-out-strong starting:opacity-0">
       {parts.flatMap((part, index) =>
         index === 0 ? [part] : [<PartDivider key={`divider-${index}`} />, part],
       )}

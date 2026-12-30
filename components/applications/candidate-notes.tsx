@@ -283,7 +283,7 @@ function CandidateNotes({
           <DashboardIcon name="chat-bubble-oval-left-solid" size={24} />
         </span>
         <div className="flex flex-col items-center gap-[10px] p-[10px] text-center text-text-secondary">
-          <p className="text-body-s leading-19_5 font-medium">Add a note</p>
+          <p className="text-body-s leading-19_5 font-medium">Add a note or comment</p>
           <p className="text-body-xs leading-19_2">
             Notes are for your team. The candidate never sees them.
           </p>
