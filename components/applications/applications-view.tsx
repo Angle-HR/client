@@ -1128,7 +1128,7 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
             setEmailing([...left])
             setChecked(new Set(left.map((row) => row.id)))
           }}
-          onSent={(scheduled) => {
+          onSent={(scheduledFor) => {
             const count = emailing.length
             const sent = new Set(emailing.map((row) => row.id))
             setEmailing(null)
@@ -1136,7 +1136,7 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
             // Anyone ticked while it was being written stays ticked.
             setChecked((current) => new Set([...current].filter((id) => !sent.has(id))))
             const emails = `${count} email${count === 1 ? '' : 's'}`
-            if (scheduled) done(`${emails} scheduled`)
+            if (scheduledFor) done(`${emails} scheduled for ${scheduledFor}`)
             else
               done(
                 `${emails} ${count === 1 ? 'is' : 'are'} on ${count === 1 ? 'its' : 'their'} way`,

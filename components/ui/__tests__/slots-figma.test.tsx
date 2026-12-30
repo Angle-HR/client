@@ -104,7 +104,8 @@ describe('Slots scroll hints match Figma (4983:74482)', () => {
     expect(classes(bottom)).toEqual(
       expect.arrayContaining([
         'absolute',
-        'inset-x-0',
+        // 0.5px in, so the panel's hairline shows round it (the user's report, 30 Dec).
+        'inset-x-[0.5px]',
         'h-[28px]',
         // Not Figma's inverted tokens (the user's call, 29 Dec): the fade
         // starts from the menu's own colour, so dark mode has no darker band.
@@ -112,9 +113,10 @@ describe('Slots scroll hints match Figma (4983:74482)', () => {
         'to-transparent',
         `text-${SLOTS_FADE.icon.colour}`,
         'opacity-100',
-        'bottom-0',
+        'bottom-[0.5px]',
+        'rounded-b-[inherit]',
         'bg-gradient-to-t',
-        'pb-[4px]',
+        'pb-[3.5px]',
       ]),
     )
     expect(bottom.innerHTML).toContain(SLOTS_FADE.icon.bottom)

@@ -857,7 +857,29 @@ function candidateRoutes() {
         return ok({})
       }),
     ],
-    ['GET', '/jobs/:id/applications/:appId/emails', withExtras((x) => ok(x.emails))],
+    [
+      'GET',
+      '/jobs/:id/applications/:appId/emails',
+      withExtras((x) => {
+        // A scheduled email goes once its time comes.
+        for (const mail of x.emails)
+          if (mail.status === 'scheduled' && mail.scheduled_at <= now())
+            Object.assign(mail, { status: 'sent', sent_at: mail.scheduled_at })
+        return ok(x.emails)
+      }),
+    ],
+    // Stops a scheduled email.
+    [
+      'DELETE',
+      '/jobs/:id/applications/:appId/emails/:messageId',
+      withExtras((x, _app, { messageId }) => {
+        const mail = x.emails.find((item) => item.id === messageId)
+        if (!mail) return fail(404, 'NOT_FOUND', 'message not found')
+        if (mail.status !== 'scheduled') return fail(409, 'CONFLICT', 'it has already gone')
+        mail.status = 'cancelled'
+        return ok(mail)
+      }),
+    ],
     // Files uploaded for an email that hasn't gone yet.
     [
       'GET',

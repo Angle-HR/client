@@ -79,12 +79,27 @@ describe('emailing several candidates', () => {
     expect(screen.getByRole('button', { name: 'Send 3 emails' })).toBeDisabled()
     await pickTemplate()
     send('Send 3 emails')
-    await waitFor(() => expect(onSent).toHaveBeenCalledWith(false))
+    await waitFor(() => expect(onSent).toHaveBeenCalledWith(undefined))
     expect(post.mock.calls.map(([, id, body]) => [id, body.subject, body.body])).toEqual([
       ['a1', 'Designer: next steps for Amara', 'Hi Amara,\n\nThank you.'],
       ['a2', 'Designer: next steps for Liam', 'Hi Liam,\n\nThank you.'],
       ['a3', 'Designer: next steps for Zoe', 'Hi Zoe,\n\nThank you.'],
     ])
+  })
+
+  it('schedules them all for one time, and says when', async () => {
+    const post = vi.spyOn(requests, 'sendApplicationEmail').mockResolvedValue({} as never)
+    const onSent = vi.fn()
+    wrap(<Page onSent={onSent} />)
+    await pickTemplate()
+    send('Schedule')
+    fireEvent.click(screen.getByRole('option', { name: /^Monday morning/ }))
+    send('Schedule 3 emails')
+    await waitFor(() =>
+      expect(onSent).toHaveBeenCalledWith(expect.stringMatching(/^Mon .* at 09:00$/)),
+    )
+    expect(new Set(post.mock.calls.map(([, , body]) => body.schedule_at)).size).toBe(1)
+    expect(post.mock.calls[0]?.[2].schedule_at).toBeTruthy()
   })
 
   it('attaches a file to every email, and takes it back where the email fails', async () => {

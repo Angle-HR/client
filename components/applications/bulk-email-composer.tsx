@@ -9,6 +9,7 @@ import {
   nameVariables,
   useSharedVariables,
 } from '@/components/applications/email-composer'
+import { sendTimeLabel } from '@/lib/applications/send-later'
 import { useSendBulkEmail } from '@/lib/mutations'
 
 import type { KeptDraft } from '@/components/applications/email-composer'
@@ -29,7 +30,8 @@ interface BulkEmailComposerProps {
   onDiscard: (kept: KeptBulkEmail | null) => void
   kept?: KeptBulkEmail
   /** Every email went, or will at the time picked. */
-  onSent: (scheduled: boolean) => void
+  /** Told when they go, if they were scheduled ("Thu 31 Dec at 09:00"). */
+  onSent: (scheduledFor?: string) => void
   /** Some didn't go: only these are left to send to. */
   onPartlySent: (left: ReadonlyArray<Applicant>) => void
   onToast: (toast: Omit<JobToastState, 'id'>) => void
@@ -113,7 +115,7 @@ function BulkEmailComposer({
                 appId: row.id,
                 body: {
                   ...filledEmail(draft, dataFor(row)),
-                  schedule_at: draft.scheduleAt,
+                  schedule_at: draft.sendAt?.at,
                   signature_html: draft.signatureHtml,
                 },
               })),
@@ -121,7 +123,7 @@ function BulkEmailComposer({
             },
             {
               onSuccess: (failed) => {
-                if (failed.length === 0) return onSent(draft.scheduleAt !== undefined)
+                if (failed.length === 0) return onSent(draft.sendAt && sendTimeLabel(draft.sendAt))
                 onPartlySent(recipients.filter((row) => failed.includes(row.id)))
                 fail(
                   failed.length === recipients.length

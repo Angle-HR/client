@@ -129,7 +129,9 @@ function Slots({
  * 4px from the outer edge. Not Figma's inverted gradient tokens: in dark mode
  * they end in near-black on a dark grey menu, a band of a different colour.
  * The fade goes from the menu's own colour (--fade-surface, bg/light unless
- * set) to clear instead (the user's call, 29 Dec).
+ * set) to clear instead (the user's call, 29 Dec). It stays 0.5px inside the
+ * panel, with the panel's own corners: the hairline is the panel's outline, and
+ * the fade is drawn over it (the border was missing round the end of a list).
  */
 function Fade({ edge, hidden }: { edge: 'top' | 'bottom'; hidden: boolean }) {
   const top = edge === 'top'
@@ -137,7 +139,7 @@ function Fade({ edge, hidden }: { edge: 'top' | 'bottom'; hidden: boolean }) {
     <div
       aria-hidden="true"
       data-slots-fade={edge}
-      className={`pointer-events-none absolute inset-x-0 flex h-[28px] justify-center from-(--fade-surface,var(--color-bg-light)) to-transparent text-text-light transition-opacity duration-120 ease-out ${top ? 'top-0 items-start bg-gradient-to-b pt-[4px]' : 'bottom-0 items-end bg-gradient-to-t pb-[4px]'} ${hidden ? 'opacity-0' : 'opacity-100'}`}
+      className={`pointer-events-none absolute inset-x-[0.5px] flex h-[28px] justify-center from-(--fade-surface,var(--color-bg-light)) to-transparent text-text-light transition-opacity duration-120 ease-out ${top ? 'top-[0.5px] items-start rounded-t-[inherit] bg-gradient-to-b pt-[3.5px]' : 'bottom-[0.5px] items-end rounded-b-[inherit] bg-gradient-to-t pb-[3.5px]'} ${hidden ? 'opacity-0' : 'opacity-100'}`}
     >
       <MaskIcon src={`/dashboard/icons/chevron-${top ? 'up' : 'down'}-outline.svg`} size={10} />
     </div>
