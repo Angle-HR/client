@@ -1171,8 +1171,10 @@ function ComposerWindow({
             />
             {inDialog ? (
               // Not in Figma here: its scrolling list's fade and chevron, so a
-              // long message doesn't look finished where the box ends.
-              <div className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-120 ease-out [--fade-surface:var(--color-bg-secondary)] group-data-more/message:opacity-100">
+              // long message doesn't look finished where the box ends. The fade
+              // stops 0.5px inside a list's border; with none here, 1px more covers
+              // the text to its edge.
+              <div className="pointer-events-none absolute -inset-px opacity-0 transition-opacity duration-120 ease-out [--fade-surface:var(--color-bg-secondary)] group-data-more/message:opacity-100">
                 <ScrollFade edge="bottom" hidden={false} />
               </div>
             ) : null}
