@@ -1,6 +1,13 @@
 'use client'
 
-import { useEffect, useState, type ReactElement, type ReactNode } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from 'react'
 
 import { EmailComposer, type KeptEmail } from '@/components/applications/email-composer'
 import { EventsPane, type EventTask } from '@/components/applications/events/events-pane'
@@ -8,10 +15,13 @@ import { SignatureView } from '@/components/applications/signatures/signature-vi
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 import { PersonAvatar } from '@/components/jobs/person-avatar'
 import { Button, Divider, IconButton, SidebarItem, TextButton, TextInput } from '@/components/ui'
+import { BannerSmall } from '@/components/ui/banner'
 import { FileUploadedItem } from '@/components/ui/file-upload'
 import { SegmentedControl } from '@/components/ui/segmented-control'
+import { Skeleton } from '@/components/ui/skeleton/skeleton'
 import { Status } from '@/components/ui/status'
 import {
+  bodyOf,
   attachmentFormat,
   emailThreads,
   formatFileSize,
@@ -23,9 +33,14 @@ import {
   type Offer,
 } from '@/lib/applications/communications'
 import { keepPanelView, readPanelView, type CommsTab } from '@/lib/applications/panel-view'
+import { browserZone, formatInterviewStart } from '@/lib/applications/time'
 import { formatDateTime } from '@/lib/dates'
 import { colourFor } from '@/lib/jobs/api'
-import { useCancelApplicationEmail, useOfferActions } from '@/lib/mutations'
+import {
+  useCancelApplicationEmail,
+  useOfferActions,
+  useSendApplicationEmail,
+} from '@/lib/mutations'
 import {
   useApplicationEmails,
   useApplicationInterviews,
@@ -77,7 +92,8 @@ interface CandidateCommunicationsProps {
   onCompose: (replyTo?: string) => void
   /** The bin. Told what was deleted, for Undo; null when nothing was written. */
   onCloseDraft: (deleted: RestoredDraft | null) => void
-  onSent: (message: string) => void
+  /** Sent, or scheduled: then with what Undo needs to stop it and open it again. */
+  onSent: (message: string, scheduled?: { messageId: string; draft: RestoredDraft }) => void
   /** What is being done in the Events tab, once the panel has checked the calendar. */
   task: EventTask | null
   onTask: (task: EventTask | null) => void
@@ -119,7 +135,9 @@ function CandidateCommunications(props: CandidateCommunicationsProps): ReactElem
   }
 
   return (
-    <div className="flex flex-col gap-[20px]">
+    // 12px in, so the control, headings and cards start on the avatar's line
+    // (the user's call, 29 Dec); rows with a hover sit out by their own padding.
+    <div className="flex flex-col gap-[20px] px-[12px]">
       {/* Figma 10670:730682: a Segmented Control, two options with Toggle On. */}
       <SegmentedControl
         aria-label="Communications"
@@ -298,6 +316,22 @@ function EmailItem({
       {open ? (
         <>
           <div className="flex w-full flex-col items-center gap-[18px]">
+            {message.status === 'scheduled' ? (
+              // Not in Figma: when it goes, and Cancel while it still can be
+              // stopped, over the message as Notion Mail has it.
+              <BannerSmall
+                state="info"
+                showCloseButton={false}
+                withButton={canAct}
+                buttonLabel="Cancel"
+                onUndo={() => {
+                  if (!cancelling) onCancel()
+                }}
+                className="w-full"
+              >
+                {`Sends ${formatInterviewStart(message.scheduledAt, browserZone())}`}
+              </BannerSmall>
+            ) : null}
             <p className="w-full px-[2px] text-body-s leading-19_5 whitespace-pre-wrap text-text-primary">
               {message.body}
             </p>
@@ -353,19 +387,6 @@ function EmailItem({
               >
                 Create an event
               </TextButton>
-              {message.status === 'scheduled' ? (
-                // Not in Figma: a scheduled email can still be stopped.
-                <TextButton
-                  size="md"
-                  bold
-                  wrapped
-                  underline="never"
-                  disabled={cancelling}
-                  onClick={onCancel}
-                >
-                  Cancel this email
-                </TextButton>
-              ) : null}
             </div>
           ) : null}
         </>
@@ -402,7 +423,6 @@ function EmailsPane({
   onCloseDraft,
   onSent,
   onTask,
-  onNotify,
   onToast,
   onError,
   openMessageId,
@@ -413,6 +433,23 @@ function EmailsPane({
   failed: boolean
 }): ReactElement {
   const cancel = useCancelApplicationEmail(jobId, appId)
+  const again = useSendApplicationEmail(jobId, appId)
+
+  /** Undo schedules it again, as the Overview's "Email deleted" does. Not in Figma. */
+  function stop(message: Message): void {
+    cancel.mutate(message.id, {
+      onSuccess: () =>
+        onToast({
+          kind: 'done',
+          message: 'Scheduled email cancelled',
+          // Its files went with it, so one that had any can't come back whole.
+          onUndo: message.attachments.length
+            ? undefined
+            : () => void again.mutateAsync(bodyOf(message)).catch(onError),
+        }),
+      onError,
+    })
+  }
   const [query, setQuery] = useState('')
   const [selectedKey, setSelectedKey] = useState<string | null>(null)
   const [poppedOut, setPoppedOut] = useState(draft?.poppedOut ?? false)
@@ -427,11 +464,75 @@ function EmailsPane({
   }
   const [isOpen, setOpen] = useOpenEmails(openMessageId)
 
+  const writingNew = draft !== null && draft.replyTo === undefined
+  // A thread read while a new email waits, minimised, at the bottom: an open
+  // one never covers a thread (the user's call, 30 Dec).
+  const [reading, setReading] = useState(false)
+  const [wasWritingNew, setWasWritingNew] = useState(writingNew)
+  if (writingNew !== wasWritingNew) {
+    setWasWritingNew(writingNew)
+    setReading(false)
+  }
+
+  // Popped out and minimised, the email drops to the bottom of the panel's
+  // view and stays there as it scrolls, as Gmail's does (the user's call,
+  // 30 Dec). It keeps its place in the tree, so nothing typed is lost.
+  const [minimised, setMinimised] = useState(false)
+  const popRef = useRef<HTMLDivElement>(null)
+  const sinking = Boolean(draft !== null && minimised)
+  // The emails row reaches the bottom of the panel, so the divider line does.
+  const rowRef = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const row = rowRef.current
+    let scroller = row?.parentElement ?? null
+    while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY))
+      scroller = scroller.parentElement
+    if (!row || !scroller) return
+    const view = scroller
+    const fit = () => {
+      const top =
+        row.getBoundingClientRect().top - view.getBoundingClientRect().top + view.scrollTop
+      const room = view.clientHeight - top - parseFloat(getComputedStyle(view).paddingBottom)
+      row.style.minHeight = `${Math.max(424, Math.floor(room))}px`
+    }
+    fit()
+    const sized = new ResizeObserver(fit)
+    sized.observe(view)
+    if (view.firstElementChild) sized.observe(view.firstElementChild)
+    return () => sized.disconnect()
+  })
+  useLayoutEffect(() => {
+    const box = popRef.current
+    if (!box) return
+    if (!sinking) {
+      box.style.top = ''
+      return
+    }
+    let scroller = box.parentElement
+    while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY))
+      scroller = scroller.parentElement
+    const pane = box.offsetParent
+    if (!scroller || !pane) return
+    const view = scroller
+    const place = () => {
+      const top = view.getBoundingClientRect().bottom - pane.getBoundingClientRect().top
+      box.style.top = `${top - box.offsetHeight}px`
+    }
+    place()
+    view.addEventListener('scroll', place, { passive: true })
+    window.addEventListener('resize', place)
+    const sized = new ResizeObserver(place)
+    sized.observe(box)
+    return () => {
+      view.removeEventListener('scroll', place)
+      window.removeEventListener('resize', place)
+      sized.disconnect()
+    }
+  }, [sinking, poppedOut])
   if (failed) return <Failed what="the emails" />
   if (!messages) return <p className="text-body-s text-text-secondary">Loading…</p>
 
   const threads = emailThreads(messages)
-  const writingNew = draft !== null && draft.replyTo === undefined
   if (threads.length === 0 && !writingNew) {
     return (
       <Empty
@@ -469,7 +570,14 @@ function EmailsPane({
     // Brought back in a panel opened again: the thread it answers.
     threads.find((thread) => draft?.kept && thread.subject === draft.replyTo) ??
     threads[0]
-  const docked = writingNew && !poppedOut
+  const onNewMail = writingNew && !reading
+
+  /** Back to the new email, in its own place in the tab (the user's call, 30 Dec). */
+  function reopen(): void {
+    setMinimised(false)
+    setPoppedOut(false)
+    setReading(false)
+  }
 
   function composer(surface: 'plain' | 'card', replyTo?: string): ReactNode {
     return (
@@ -483,13 +591,24 @@ function EmailsPane({
         poppedOut={replyTo === undefined ? poppedOut : undefined}
         // Figma's First time state has Pop out too, with no thread to cover.
         onPopOut={replyTo === undefined ? setPoppedOut : undefined}
-        onSent={(message) => {
+        closed={minimised}
+        onMinimise={(closed) => (closed || replyTo !== undefined ? setMinimised(closed) : reopen())}
+        roomy={surface === 'plain' && replyTo === undefined}
+        onSent={(message, scheduled) => {
           setPoppedOut(false)
-          onSent(message)
+          setMinimised(false)
+          onSent(
+            message,
+            scheduled && {
+              messageId: scheduled.messageId,
+              draft: { kept: scheduled.kept, replyTo, poppedOut },
+            },
+          )
         }}
         kept={draft?.kept}
         onDiscard={(kept) => {
           setPoppedOut(false)
+          setMinimised(false)
           onCloseDraft(kept && { kept, replyTo, poppedOut })
         }}
         onToast={onToast}
@@ -498,7 +617,9 @@ function EmailsPane({
   }
 
   return (
-    <div className="flex min-h-[424px] w-full items-stretch">
+    // Figma 10670:731233: the 202px list, 2px, the 21px divider strip, 2px,
+    // then the open email.
+    <div ref={rowRef} className="flex min-h-[424px] w-full items-stretch gap-[2px]">
       <div className="flex w-[202px] shrink-0 flex-col gap-[16px]">
         <TextInput
           size="sm"
@@ -513,19 +634,34 @@ function EmailsPane({
           <ul aria-label="Email threads" className="flex flex-col gap-[2px]">
             {/* Figma draws the email being written as a loading row. */}
             {writingNew ? (
-              <li aria-label="New mail">
-                <SidebarItem loading />
+              // The row is as big as an email's, so the gaps match; the bar is
+              // Figma's, 5px and 8px inside it, as an email's title is.
+              <li>
+                <button
+                  type="button"
+                  aria-label="New mail"
+                  aria-current={onNewMail ? 'page' : undefined}
+                  className="flex h-[27px] w-full cursor-pointer rounded-sm-7 px-[8px] py-[5px]"
+                  onClick={() => {
+                    if (reading) reopen()
+                  }}
+                >
+                  <Skeleton className="h-full w-full" />
+                </button>
               </li>
             ) : null}
             {shown.map((thread) => (
               <li key={thread.key}>
                 <SidebarItem
                   label={thread.subject || '(No subject)'}
-                  active={!docked && thread.key === selected?.key}
+                  active={!onNewMail && thread.key === selected?.key}
                   onClick={() => {
                     setSelectedKey(thread.key)
-                    // Not in Figma: the draft moves out of the way, so the thread shows.
-                    if (writingNew) setPoppedOut(true)
+                    // Not in Figma: the draft is minimised, so the thread shows.
+                    if (writingNew) {
+                      setReading(true)
+                      setMinimised(true)
+                    }
                   }}
                 />
               </li>
@@ -553,9 +689,7 @@ function EmailsPane({
         <Divider orientation="vertical" width="hairline" />
       </div>
       <div className="relative min-w-0 flex-1">
-        {docked ? (
-          composer(threads.length > 0 ? 'card' : 'plain')
-        ) : selected ? (
+        {!onNewMail && selected ? (
           <div className="flex flex-col gap-[10px] pt-[6px]">
             <h3 className="px-[14px] py-[3px] text-body-s leading-19_5 font-semibold text-text-primary">
               {selected.subject || '(No subject)'}
@@ -576,25 +710,37 @@ function EmailsPane({
                     onReply={() => onCompose(selected.subject)}
                     onSchedule={() => onTask({ kind: 'form', mode: 'create' })}
                     cancelling={cancel.isPending}
-                    onCancel={() =>
-                      cancel.mutate(message.id, {
-                        onSuccess: () => onNotify('Scheduled email cancelled'),
-                        onError,
-                      })
-                    }
+                    onCancel={() => stop(message)}
                   />
                 </EmailRow>
               ))}
             </ul>
-            {draft?.replyTo !== undefined && draft.replyTo === selected.subject
-              ? composer('card', selected.subject)
-              : null}
+            {draft?.replyTo !== undefined && draft.replyTo === selected.subject ? (
+              // Minimised, a reply drops to the bottom too (Figma 10670:731161).
+              <div ref={popRef} className={sinking ? 'absolute right-0 left-0 z-10' : undefined}>
+                {composer('card', selected.subject)}
+              </div>
+            ) : null}
           </div>
         ) : null}
-        {writingNew && poppedOut ? (
-          // Figma's Pop-out (10670:731627): 544px, over the thread, 21px down.
-          <div className="absolute top-[21px] right-0 z-10 w-[544px] max-w-full">
-            {composer('card')}
+        {writingNew ? (
+          // One place in the tree wherever it shows, so nothing typed is lost.
+          // Figma 10670:731162: a new email sits on the panel with no card,
+          // whether or not there are emails already. Popped out (10670:730956):
+          // 544px at the pane's right, 88px down, over the new mail and never
+          // over a thread. Minimised, it drops to the bottom of the panel's
+          // view (the user's calls, 30 Dec).
+          <div
+            ref={popRef}
+            className={
+              poppedOut
+                ? 'absolute top-[88px] right-0 z-10 w-[544px] max-w-full'
+                : sinking
+                  ? 'absolute right-0 left-0 z-10'
+                  : undefined
+            }
+          >
+            {composer(poppedOut ? 'card' : 'plain')}
           </div>
         ) : null}
       </div>
@@ -621,6 +767,7 @@ function OffersPane({
   canOffer,
   onOffer,
   onNotify,
+  onToast,
   onError,
   items,
   failed,
@@ -712,7 +859,16 @@ function OffersPane({
                     onClick={() =>
                       send.mutate(
                         { id: offer.id },
-                        { onSuccess: () => onNotify('Offer sent'), onError: onError },
+                        {
+                          onSuccess: () =>
+                            onToast({
+                              kind: 'done',
+                              message: 'Offer sent',
+                              // Taken back: the candidate's link stops working.
+                              onUndo: () => void withdraw.mutateAsync(offer.id).catch(onError),
+                            }),
+                          onError,
+                        },
                       )
                     }
                   >

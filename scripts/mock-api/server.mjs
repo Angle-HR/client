@@ -857,7 +857,29 @@ function candidateRoutes() {
         return ok({})
       }),
     ],
-    ['GET', '/jobs/:id/applications/:appId/emails', withExtras((x) => ok(x.emails))],
+    [
+      'GET',
+      '/jobs/:id/applications/:appId/emails',
+      withExtras((x) => {
+        // A scheduled email goes once its time comes.
+        for (const mail of x.emails)
+          if (mail.status === 'scheduled' && mail.scheduled_at <= now())
+            Object.assign(mail, { status: 'sent', sent_at: mail.scheduled_at })
+        return ok(x.emails)
+      }),
+    ],
+    // Stops a scheduled email.
+    [
+      'DELETE',
+      '/jobs/:id/applications/:appId/emails/:messageId',
+      withExtras((x, _app, { messageId }) => {
+        const mail = x.emails.find((item) => item.id === messageId)
+        if (!mail) return fail(404, 'NOT_FOUND', 'message not found')
+        if (mail.status !== 'scheduled') return fail(409, 'CONFLICT', 'it has already gone')
+        mail.status = 'cancelled'
+        return ok(mail)
+      }),
+    ],
     // Files uploaded for an email that hasn't gone yet.
     [
       'GET',
@@ -891,32 +913,7 @@ function candidateRoutes() {
     [
       'POST',
       '/jobs/:id/applications/:appId/emails',
-      withExtras((x, app, _p, body) => {
-        const message = {
-          id: `${app.id}-mail-${randomUUID().slice(0, 8)}`,
-          subject: String(body.subject ?? ''),
-          body: String(body.body ?? ''),
-          status: body.schedule_at ? 'scheduled' : 'sent',
-          error: '',
-          sender_id: db.hiringMe.user_id,
-          template_id: body.template_id ?? '',
-          scheduled_at: body.schedule_at ?? '',
-          sent_at: body.schedule_at ? '' : now(),
-          created_at: now(),
-          attachments: (body.attachment_ids ?? [])
-            .map((id) => x.mailFiles?.find((f) => f.id === id))
-            .filter(Boolean),
-          // Not in the API yet.
-          signature_html: String(body.signature_html ?? ''),
-        }
-        x.mailFiles = (x.mailFiles ?? []).filter((f) => !message.attachments.includes(f))
-        x.emails.unshift(message)
-        logEvent(x, 'message_queued', {
-          message_id: message.id,
-          scheduled: Boolean(body.schedule_at),
-        })
-        return ok(message)
-      }),
+      withExtras((x, app, _p, body) => ok(queueEmail(x, app, body))),
     ],
     ['GET', '/jobs/:id/applications/:appId/interviews', withExtras((x) => ok(x.interviews))],
     [
@@ -1415,7 +1412,34 @@ function sendOffer(extras, offer, body) {
 }
 
 /** Not in the API: it moves nobody out of Hired or Disqualified, which are final there. */
-function moveStage(jobId, appId, { stage_id: stageId, reason, note } = {}) {
+/** Saves an email to the candidate's thread, sent now or scheduled (POST …/emails). */
+function queueEmail(x, app, body) {
+  const message = {
+    id: `${app.id}-mail-${randomUUID().slice(0, 8)}`,
+    subject: String(body.subject ?? ''),
+    body: String(body.body ?? ''),
+    status: body.schedule_at ? 'scheduled' : 'sent',
+    error: '',
+    sender_id: db.hiringMe.user_id,
+    template_id: body.template_id ?? '',
+    scheduled_at: body.schedule_at ?? '',
+    sent_at: body.schedule_at ? '' : now(),
+    created_at: now(),
+    attachments: (body.attachment_ids ?? [])
+      .map((id) => x.mailFiles?.find((f) => f.id === id))
+      .filter(Boolean),
+    // Not in the API yet.
+    signature_html: String(body.signature_html ?? ''),
+    cc: body.cc ?? [],
+    bcc: body.bcc ?? [],
+  }
+  x.mailFiles = (x.mailFiles ?? []).filter((f) => !message.attachments.includes(f))
+  x.emails.unshift(message)
+  logEvent(x, 'message_queued', { message_id: message.id, scheduled: Boolean(body.schedule_at) })
+  return message
+}
+
+function moveStage(jobId, appId, { stage_id: stageId, reason, note, message, notify } = {}) {
   const app = appOf(jobId, appId)
   const target = db.stages.find((s) => s.id === stageId)
   if (!app || !target) return null
@@ -1440,6 +1464,15 @@ function moveStage(jobId, appId, { stage_id: stageId, reason, note } = {}) {
       to_stage: target.name,
       to_kind: target.key,
     })
+    // A decision emails the candidate: their own message, else the standard
+    // one when status emails are on. Not in the API yet: notify false skips it.
+    if (target.final && notify !== false) {
+      if (message) queueEmail(extras, app, message)
+      else if (db.applicantSettings?.send_status_emails) {
+        const standard = db.emailTemplates?.find((t) => t.stages.includes(target.key))
+        if (standard) queueEmail(extras, app, { subject: standard.subject, body: standard.body })
+      }
+    }
   }
   return app
 }

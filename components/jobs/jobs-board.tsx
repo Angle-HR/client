@@ -14,6 +14,7 @@ import { ManagersChip } from '@/components/jobs/managers-chip'
 import { ManagersPicker } from '@/components/jobs/managers-picker'
 import { Chip } from '@/components/ui'
 import { takesJobs } from '@/lib/jobs/actions'
+import { selectClick } from '@/lib/selection'
 
 import type { JobGroup, SelectJob } from '@/components/jobs/jobs-table'
 import type { Job, JobManager, JobStatus } from '@/lib/jobs/types'
@@ -107,7 +108,6 @@ type JobCardProps =
       /** Its slot while it is in hand: the placeholder. */
       dragging: boolean
       /** Whether any card is picked, so Shift-click can pick a run. */
-      anySelected: boolean
       onSelect: SelectJob
       onOpen: (jobId: string) => void
       drag: CardDrag
@@ -162,8 +162,7 @@ function JobCard(props: JobCardProps) {
               } else if (event.key === ' ') {
                 // Space picks, as a tick box would; Shift+Space picks a run.
                 event.preventDefault()
-                if (event.shiftKey) live.onSelect(job.id, { range: live.anySelected && !selected })
-                else live.onSelect(job.id, { range: false })
+                live.onSelect(job.id, { range: event.shiftKey })
               }
             }}
             // A button clicks on Space's keyup; the keydown above already picked.
@@ -218,9 +217,6 @@ function JobCard(props: JobCardProps) {
 
   if (props.lifted) return <div className={className}>{content}</div>
   const { onSelect, onOpen, drag, onOpenMenu } = props
-  // Shift picks: a run from the last picked card, or this card alone when
-  // nothing is picked yet; a picked card is unpicked.
-  const pick = () => onSelect(job.id, { range: props.anySelected && !selected })
 
   return (
     // The hairline is an inset outline so it takes no layout space, like the
@@ -238,7 +234,9 @@ function JobCard(props: JobCardProps) {
         if (!event.currentTarget.contains(target)) return
         const control = target.closest('button, a, input, label')
         if (control && !control.matches('h3 > button')) return
-        if (event.shiftKey) pick()
+        // Shift picks a run and ⌘ this card alone, as in the table.
+        const pick = selectClick(event)
+        if (pick) onSelect(job.id, pick)
         else onOpen(job.id)
       }}
       // A right-click, or a two-finger click on a trackpad, opens the job's
@@ -348,7 +346,6 @@ function BoardColumn({
             job={job}
             selected={selectedIds.has(job.id)}
             dragging={liftedId === job.id}
-            anySelected={selectedIds.size > 0}
             onSelect={onSelect}
             onOpen={onOpen}
             drag={cardDrag(job.id)}

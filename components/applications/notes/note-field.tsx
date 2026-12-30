@@ -10,7 +10,7 @@ import {
   type ReactElement,
 } from 'react'
 
-import { Floating, clampLeft, type AnchorRect } from '@/components/jobs/floating'
+import { Floating, underOrOver, type AnchorRect } from '@/components/jobs/floating'
 import { PersonAvatar } from '@/components/jobs/person-avatar'
 import { LabelWrapper, ListItemDefault } from '@/components/ui'
 import { FloatingInput, FloatingInputSection } from '@/components/ui/floating-input'
@@ -214,16 +214,7 @@ function NoteField({
       {open && menu ? (
         <Floating
           anchor={menu.at}
-          place={(size) => {
-            const below = menu.at.bottom + 4
-            return {
-              top:
-                below + size.height > window.innerHeight - 8
-                  ? Math.max(8, menu.at.top - 4 - size.height)
-                  : below,
-              left: clampLeft(menu.at.left, size.width),
-            }
-          }}
+          place={(size) => underOrOver(menu.at, size)}
           focusFirstItem={false}
           inside={[field]}
           onClose={() => setMenu(null)}

@@ -3,20 +3,27 @@
 import { useRef, useState, type ReactElement } from 'react'
 
 import { PeopleList, type ReviewerOption } from '@/components/applications/reviewers-picker'
+import { useMenuChanges, type MenuChange } from '@/components/applications/use-menu-changes'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
-import { Floating, toAnchor, type AnchorRect } from '@/components/jobs/floating'
+import { Floating, toAnchor, underOrOver, type AnchorRect } from '@/components/jobs/floating'
 import { PersonAvatar } from '@/components/jobs/person-avatar'
 import { Avatar, AvatarStack } from '@/components/ui'
 import { useCloseOnLeave } from '@/components/ui/shared/use-close-on-leave'
 import { HoverTooltip } from '@/components/ui/tooltip'
 import { useAssignees } from '@/lib/applications/assignees'
+import { firstName } from '@/lib/applications/stages'
+
+import type { JobToastState } from '@/components/jobs/job-toast'
 
 interface AssignedPeopleProps {
   appId: string
+  candidateName: string
   /** Everyone who can be assigned: the workspace's people. */
   people: ReviewerOption[]
   /** False for people who can't act on this job's applications: the faces show, the plus doesn't. */
   canAssign: boolean
+  /** Says who was assigned or taken off once the list closes, with Undo. */
+  onToast?: (toast: Omit<JobToastState, 'id'>) => void
 }
 
 /**
@@ -28,20 +35,43 @@ interface AssignedPeopleProps {
  * each face names its person on hover. Assignees are kept in this browser
  * (see lib/applications/assignees): the API has none yet.
  */
-function AssignedPeople({ appId, people, canAssign }: AssignedPeopleProps): ReactElement | null {
-  const { ids, setIds } = useAssignees(appId)
+function AssignedPeople({
+  appId,
+  candidateName,
+  people,
+  canAssign,
+  onToast,
+}: AssignedPeopleProps): ReactElement | null {
+  const { ids, setAssigned } = useAssignees(appId)
   const [anchor, setAnchor] = useState<AnchorRect | null>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const open = anchor !== null
   const close = () => setAnchor(null)
   const leave = useCloseOnLeave(open, close, 500)
 
+  // Not in Figma: every change to a candidate can be undone (the user's call, 30 Dec).
+  const noteChange = useMenuChanges(open, appId, (changes: MenuChange<ReviewerOption>[]) => {
+    const [first] = changes
+    const to = firstName(candidateName)
+    const who = changes.length === 1 ? first!.item.name : `${changes.length} people`
+    onToast?.({
+      kind: 'done',
+      message: changes.some(({ on }) => on !== first!.on)
+        ? `Assigned people updated for ${to}`
+        : `${who} ${first!.on ? 'assigned to' : 'unassigned from'} ${to}`,
+      onUndo: () => changes.forEach(({ item, on }) => setAssigned(item.id, !on)),
+    })
+  })
+
   // Someone no longer in the workspace drops out of the stack.
   const assigned = ids.flatMap((id) => people.filter((person) => person.id === id))
   if (!canAssign && assigned.length === 0) return null
 
   function toggle(id: string) {
-    setIds(ids.includes(id) ? ids.filter((current) => current !== id) : [...ids, id])
+    const next = !ids.includes(id)
+    const person = people.find((one) => one.id === id)
+    setAssigned(id, next)
+    if (person) noteChange(person, next)
   }
 
   const names = assigned.map((person) => person.name).join(', ')
@@ -91,7 +121,7 @@ function AssignedPeople({ appId, people, canAssign }: AssignedPeopleProps): Reac
       {anchor ? (
         <Floating
           anchor={anchor}
-          place={() => ({ top: anchor.bottom + 2, left: anchor.left })}
+          place={(size) => underOrOver(anchor, size, { gap: 2 })}
           inside={[trigger]}
           returnFocus={() => trigger.current}
           onClose={close}

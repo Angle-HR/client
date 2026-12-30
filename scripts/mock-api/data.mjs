@@ -451,14 +451,38 @@ export const stages = [
 export const tags = [
   { id: 'tag-strong', name: 'Strong portfolio', color: 'green' },
   { id: 'tag-referral', name: 'Referral', color: 'blue' },
-  { id: 'tag-visa', name: 'Needs visa', color: 'orange' },
+  {
+    id: 'tag-visa',
+    // MOCK_DATA=worst: a long tag name, as a team writes them.
+    name:
+      process.env.MOCK_DATA === 'worst'
+        ? 'Needs visa sponsorship — check with legal first'
+        : 'Needs visa',
+    color: 'orange',
+  },
 ]
 
+/**
+ * Figma's reasons (11311:254584), as lib/applications/disqualify-reasons.ts
+ * has them. Not in the API yet: the server has nine of its own.
+ */
 export const disqualificationReasons = [
-  { code: 'not_qualified', label: 'Not qualified' },
+  { code: 'not_qualified', label: 'Doesn’t meet required qualifications' },
+  { code: 'lacks_experience', label: 'Not enough relevant experience' },
+  { code: 'skills_mismatch', label: 'Skills don’t match the role' },
+  { code: 'failed_assessment', label: 'Didn’t pass assessment' },
+  { code: 'salary_expectations', label: 'Salary expectations don’t align' },
+  { code: 'location_mismatch', label: 'Location or work arrangement doesn’t fit' },
+  { code: 'not_eligible', label: 'Not eligible to work in this location' },
+  { code: 'stronger_candidate', label: 'Stronger candidate selected' },
+  { code: 'duplicate', label: 'Duplicate application' },
+  { code: 'accepted_other_offer', label: 'Accepted another offer' },
+  { code: 'not_interested', label: 'No longer interested' },
+  { code: 'unresponsive', label: 'Unresponsive' },
+  { code: 'timing', label: 'Timing doesn’t work' },
   { code: 'position_filled', label: 'Position filled' },
-  { code: 'withdrew', label: 'Candidate withdrew' },
-  { code: 'other', label: 'Other' },
+  { code: 'position_closed', label: 'Position closed or on hold' },
+  { code: 'other', label: 'Other (requires a note)' },
 ]
 
 export const applicantSettings = {

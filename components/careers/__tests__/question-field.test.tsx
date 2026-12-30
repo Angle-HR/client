@@ -181,17 +181,30 @@ describe('uploads', () => {
       )
       // The whole width, not Figma's 300px (the user's call, 29 Dec).
       expect(block.querySelector('.max-w-\\[300px\\]')).toBeNull()
-      pick(block, 'a.png')
+      const name = type === 'image_upload' ? 'a.png' : 'a.pdf'
+      pick(block, name)
       const files = onChange.mock.lastCall![0]
       rerender(
         <QuestionField question={ask(type)} inputId="q1" value={files} onChange={onChange} />,
       )
-      expect(screen.getByText('a.png')).toBeInTheDocument()
+      expect(screen.getByText(name)).toBeInTheDocument()
       expect(screen.queryByText('Attach')).toBeNull()
+      if (type === 'file_upload') {
+        // The file sits in the box, and Replace takes Attach's place (the user's call, 29 Dec).
+        expect(screen.getByText('Replace')).toBeInTheDocument()
+        expect(screen.getByText('or drag and drop here')).toBeInTheDocument()
+      }
       fireEvent.click(screen.getByRole('button', { name: /remove/i }))
       expect(onChange).toHaveBeenLastCalledWith([])
     },
   )
+
+  it('turns away a PNG when the file question lists DOCX, DOTX and PDF', () => {
+    const { block, onChange } = show(ask('file_upload'))
+    pick(block, 'cv.png')
+    expect(onChange).not.toHaveBeenCalled()
+    expect(block.querySelector('input[type="file"]')).toHaveAttribute('accept', '.docx,.dotx,.pdf')
+  })
 
   it('refuses a file the question does not take, in Figma’s words', () => {
     const { block, onChange } = show(ask('file_upload', { config: { accept: ['.pdf'] } }))

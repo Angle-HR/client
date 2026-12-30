@@ -176,3 +176,24 @@ export {
   takesJobs,
   toIsoDate,
 }
+
+const COPY_SUFFIX = / - copy(?:\((\d+)\))?$/
+
+/**
+ * The title a duplicate gets (the user's call, 29 Dec): "Designer - copy",
+ * then "Designer - copy(1)", "Designer - copy(2)"… whichever is free first.
+ * Duplicating a copy counts from its original, so it never reads
+ * "- copy - copy".
+ */
+function copyTitle(title: string, taken: Iterable<string>): string {
+  const base = title.trim().replace(COPY_SUFFIX, '') || title.trim()
+  const used = new Set([...taken].map((name) => name.trim()))
+  const first = `${base} - copy`
+  if (!used.has(first)) return first
+  for (let n = 1; ; n += 1) {
+    const next = `${base} - copy(${n})`
+    if (!used.has(next)) return next
+  }
+}
+
+export { copyTitle }

@@ -1034,7 +1034,14 @@ const requests = {
   moveApplicationStage: async (
     jobId: string,
     appId: string,
-    body: { stage_id: string; reason?: string; note?: string; message?: MessageBody },
+    body: {
+      stage_id: string
+      reason?: string
+      note?: string
+      message?: MessageBody
+      /** Not in the API yet: false sends no email at all. */
+      notify?: boolean
+    },
   ): Promise<ApiApplicationResult & { stage_id?: string }> => {
     const { data } = await apiClient.post<
       ApiResponse<ApiApplicationResult & { stage_id?: string }>
@@ -1051,6 +1058,7 @@ const requests = {
       reason?: string
       note?: string
       message?: MessageBody
+      notify?: boolean
     },
   ): Promise<Array<{ applicationId: string; ok: boolean; reason: string }>> => {
     const { data } = await apiClient.post<

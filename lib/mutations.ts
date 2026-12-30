@@ -133,27 +133,49 @@ function useSendBulkEmail(jobId: string) {
       emails: ReadonlyArray<{ appId: string; body: MessageBody }>
       files: ReadonlyArray<File>
     }) => {
-      const failed = await inBatches(emails, async ({ appId, body }) => {
+      const results = await inBatches(emails, async ({ appId, body }) => {
         const uploaded: string[] = []
         try {
           for (const file of files)
             uploaded.push((await requests.uploadApplicationAttachment(jobId, appId, file)).id)
-          await requests.sendApplicationEmail(
+          const sent = await requests.sendApplicationEmail(
             jobId,
             appId,
             uploaded.length ? { ...body, attachment_ids: uploaded } : body,
           )
-          return null
+          return { appId, messageId: sent.id }
         } catch {
           await Promise.allSettled(
             uploaded.map((id) => requests.deleteApplicationAttachment(jobId, appId, id)),
           )
-          return appId
+          return { appId, messageId: null }
         }
       })
-      return failed.filter((appId) => appId !== null)
+      return {
+        failed: results.flatMap(({ appId, messageId }) => (messageId === null ? [appId] : [])),
+        sent: results.flatMap(({ appId, messageId }) =>
+          messageId === null ? [] : [{ appId, messageId }],
+        ),
+      }
     },
     onSuccess: () => void refresh(),
+  })
+}
+
+/** Undo of a scheduled group email: stops each one. Answers with those that had already gone. */
+function useCancelBulkEmail(jobId: string) {
+  const refresh = useApplicationRefresh(jobId)
+  return useMutation({
+    mutationFn: async (sent: ReadonlyArray<{ appId: string; messageId: string }>) => {
+      const gone = await inBatches(sent, ({ appId, messageId }) =>
+        requests.cancelApplicationEmail(jobId, appId, messageId).then(
+          () => null,
+          () => appId,
+        ),
+      )
+      return gone.filter((appId) => appId !== null)
+    },
+    onSettled: () => void refresh(),
   })
 }
 
@@ -168,6 +190,37 @@ function useCancelApplicationEmail(jobId: string, appId: string) {
   return useMutation({
     mutationFn: (messageId: string) => requests.cancelApplicationEmail(jobId, appId, messageId),
     onSuccess: refresh,
+  })
+}
+
+/** What went wrong with changing a scheduled email, in words the composer shows. */
+const EMAIL_GONE = 'It may have gone already, so it wasn’t changed.'
+
+/**
+ * Changes a scheduled email. The API can't edit one, so a new one takes its
+ * place: written first, so a refusal leaves the old one as it was. When the
+ * old one can't be stopped (it has gone), the new one is stopped instead, or
+ * the candidate would get both.
+ */
+function useEditScheduledEmail(jobId: string, appId: string) {
+  const refresh = useApplicationRefresh(jobId)
+  return useMutation({
+    mutationFn: async ({ id, body }: { id: string; body: MessageBody }) => {
+      const saved = await requests.sendApplicationEmail(jobId, appId, body)
+      try {
+        await requests.cancelApplicationEmail(jobId, appId, id)
+      } catch {
+        await requests.cancelApplicationEmail(jobId, appId, saved.id).catch(() => {
+          throw new Error(
+            'The old email couldn’t be stopped, so both are scheduled. Delete one of them.',
+          )
+        })
+        throw new Error(EMAIL_GONE)
+      }
+      return saved
+    },
+    // Refused halfway, there may be one more or one fewer than there was.
+    onSettled: refresh,
   })
 }
 
@@ -543,6 +596,8 @@ interface MoveStageVariables {
   stage_id: string
   reason?: string
   note?: string
+  /** False: no email about it. Not in the API yet, as in useDisqualifyApplication. */
+  notify?: boolean
 }
 
 /**
@@ -586,6 +641,7 @@ function useDisqualifyApplication(jobId: string) {
       reason,
       note,
       message,
+      notify,
     }: {
       appId: string
       status: ApplicationStatus
@@ -596,6 +652,11 @@ function useDisqualifyApplication(jobId: string) {
       note?: string
       /** Written to the candidate instead of the standard email. */
       message?: MessageBody
+      /**
+       * False: no email at all. Not in the API yet: the server sends the
+       * standard email when status emails are on (the mock API honours it).
+       */
+      notify?: boolean
     }): Promise<void> => {
       const plan = disqualifyPlan(status, canDecide)
       if (!plan) throw new Error('This application cannot be disqualified.')
@@ -613,6 +674,7 @@ function useDisqualifyApplication(jobId: string) {
         reason,
         note,
         message,
+        ...(notify === false ? { notify: false } : {}),
       })
     },
     onSettled: refresh,
@@ -625,6 +687,7 @@ function useBulkMoveStage(jobId: string) {
   return useMutation({
     mutationFn: async ({
       messages,
+      notify,
       ...body
     }: {
       application_ids: string[]
@@ -633,8 +696,15 @@ function useBulkMoveStage(jobId: string) {
       note?: string
       /** Each candidate's own email, by application. The API takes one for all, so they go one by one. */
       messages?: ReadonlyMap<string, MessageBody>
+      /** False: no email at all. Not in the API yet, as for one candidate. */
+      notify?: boolean
     }) => {
-      if (!messages) return requests.bulkMoveStage(jobId, body)
+      if (!messages) {
+        return requests.bulkMoveStage(jobId, {
+          ...body,
+          ...(notify === false ? { notify: false } : {}),
+        })
+      }
       const results = await inBatches(body.application_ids, (id) =>
         requests
           .bulkMoveStage(jobId, { ...body, application_ids: [id], message: messages.get(id) })
@@ -1038,9 +1108,11 @@ export {
   useReorderStages,
   useSetApplicationTags,
   useSendApplicationEmail,
+  useCancelBulkEmail,
   useSendBulkEmail,
   usePreviewApplicationEmail,
   useCancelApplicationEmail,
+  useEditScheduledEmail,
   useUploadAttachment,
   useDeleteAttachment,
   useInterviewActions,

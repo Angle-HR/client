@@ -360,8 +360,10 @@ function CandidateActivity({
   const groups = groupLines(filterLines(lines, filter), now)
 
   return (
-    // Figma: 10px in from the left of the panel's body and 16px from its right.
-    <div className="flex flex-col gap-[28px] pr-[10px] pb-[40px] pl-[4px]">
+    // 16px from the right of the panel's body, as Figma has it. On the left the
+    // filter and the rows' circles start on the avatar's line (the user's call,
+    // 29 Dec), not Figma's 10px.
+    <div className="flex flex-col gap-[28px] pr-[10px] pb-[40px] pl-[12px]">
       <SegmentedControl
         aria-label="Show"
         className="w-fit max-w-full"

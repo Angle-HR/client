@@ -65,7 +65,7 @@ The list is the [Floating input](/docs/components/floating-input) panel, the sam
 - The list fills the field's width. Figma's is 1px narrower.
 - The list opens with the chosen time at the top, as Figma draws it. With no time set it opens at 09:00 AM.
 - Moving the mouse over the list hands the keyboard highlight back to it, as in the Floating input's other lists.
-- Without the button: the field opening the list on click and from the keyboard, its focus look (the text input's Focus), and the list leaving out the check mark when it's narrower than 108px. Figma draws only the filled field.
+- Without the button: the field opening the list on click and from the keyboard, its focus look (the text input's Focus), the even 8px on both sides, and the list being at least 108px wide. Figma draws only the filled field.
 - Figma's sample list repeats 02:00 PM; the code lists every step in order.
 - `"auto"` placement, error text under the field, and 16px text on small screens, as the date input.
 
@@ -73,7 +73,7 @@ The list is the [Floating input](/docs/components/floating-input) panel, the sam
 
 <Example name="time-input/without-button" />
 
-For a row of times, like a weekly availability, Figma drops the clock button and the label and uses the 25px field. The whole field is then one button: click it (or press Enter, Space, ↓ or ↑) to open the list, and pick a time. Nothing is typed, so the parts hug their text, as Figma draws them, and the text stays 13px on phones too (the 16px is only there to stop iOS zooming into a typed field). The same list opens, as wide as the field. At 88px there's no room for the check mark next to a time, so it's left out: the list opens with the chosen time at the top, and screen readers still hear it as selected.
+For a row of times, like a weekly availability, Figma drops the clock button and the label and uses the 25px field. The whole field is then one button: click it (or press Enter, Space, ↓ or ↑) to open the list, and pick a time. Nothing is typed, so the parts hug their text, as Figma draws them, and the text stays 13px on phones too (the 16px is only there to stop iOS zooming into a typed field). The same list opens, at least 108px wide, so a time and its check mark both fit.
 
 ```tsx
 <TimeInput
@@ -90,7 +90,7 @@ For a row of times, like a weekly availability, Figma drops the clock button and
 | ------ | ------------ | ------------ | ------- | ---------- |
 | 25px   | 13px, Body S | 8px          | 7px     | 3px wide   |
 
-Figma draws it 88px wide, two to a row 6px apart, with an 8px [divider](/docs/components/notification#divider) between them. `hideLabel` hides the label but keeps it as the field's name for screen readers, so give each one its own, like "Monday from".
+It has 8px on both sides. Set it 92px wide (`w-[5.75rem]`), which fits every time, so rows line up; Figma's 88px only fits narrow times like 11 ⋅ 30. Two sit in a row 6px apart, with an 8px [divider](/docs/components/notification#divider) between them. `hideLabel` hides the label but keeps it as the field's name for screen readers, so give each one its own, like "Monday from".
 
 ## Usage
 

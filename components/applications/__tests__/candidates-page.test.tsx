@@ -1196,7 +1196,7 @@ describe('the Emails tab (Figma 10670:730604)', () => {
     fireEvent.click(within(panel).getByRole('button', { name: 'Send email' }))
     const composer = await within(panel).findByRole('region', { name: 'New mail' })
     // The email being written is a loading row in the thread list, as Figma draws it.
-    expect(within(panel).getByRole('listitem', { name: 'New mail' })).toBeInTheDocument()
+    expect(within(panel).getByRole('button', { name: 'New mail' })).toBeInTheDocument()
     expect(within(composer).getByText('Anna Bell')).toBeInTheDocument()
   })
 
@@ -1257,6 +1257,47 @@ describe('the Emails tab (Figma 10670:730604)', () => {
     await waitFor(() =>
       expect(within(panel).queryByRole('region', { name: 'New mail' })).toBeNull(),
     )
+  })
+
+  it('stays minimised over another thread, and opens back in its own place', async () => {
+    emails = [email('m1', 'Follow up mail', '2026-12-01T09:00:00Z')]
+    renderPage()
+    const panel = await openEmails()
+    fireEvent.click(await within(panel).findByRole('button', { name: 'New email' }))
+    let composer = await within(panel).findByRole('region', { name: 'New mail' })
+    fireEvent.click(within(composer).getByRole('button', { name: 'Minimise' }))
+    fireEvent.click(within(panel).getByRole('button', { name: 'Follow up mail' }))
+    composer = within(panel).getByRole('region', { name: 'New mail' })
+    // Still minimised while the thread shows.
+    expect(within(composer).queryByRole('button', { name: 'Minimise' })).toBeNull()
+    expect(within(panel).getByRole('heading', { name: 'Follow up mail' })).toBeInTheDocument()
+    fireEvent.click(within(composer).getByRole('button', { name: 'Open new mail' }))
+    composer = within(panel).getByRole('region', { name: 'New mail' })
+    // Back in the tab, not popped out over the thread.
+    expect(within(composer).getByRole('button', { name: 'Pop out' })).toBeInTheDocument()
+    expect(within(panel).queryByRole('heading', { name: 'Follow up mail' })).toBeNull()
+  })
+
+  it('pops out over the new mail, not a thread, and a thread minimises it', async () => {
+    emails = [email('m1', 'Follow up mail', '2026-12-01T09:00:00Z')]
+    renderPage()
+    const panel = await openEmails()
+    fireEvent.click(await within(panel).findByRole('button', { name: 'New email' }))
+    const composer = () => within(panel).getByRole('region', { name: 'New mail' })
+    const subject = () => within(composer()).getByRole('textbox', { name: 'Subject' })
+    fireEvent.change(subject(), { target: { value: 'Hello' } })
+    fireEvent.click(within(composer()).getByRole('button', { name: 'Pop out' }))
+    expect(subject()).toHaveValue('Hello')
+    expect(within(panel).queryByRole('heading', { name: 'Follow up mail' })).toBeNull()
+    const row = within(panel).getByRole('button', { name: 'New mail' })
+    expect(row).toHaveAttribute('aria-current', 'page')
+    // Reading a thread puts it away; its row brings it back, as it was written.
+    fireEvent.click(within(panel).getByRole('button', { name: 'Follow up mail' }))
+    expect(within(panel).getByRole('heading', { name: 'Follow up mail' })).toBeInTheDocument()
+    expect(within(composer()).getByRole('button', { name: 'Open new mail' })).toBeInTheDocument()
+    fireEvent.click(row)
+    expect(within(panel).queryByRole('heading', { name: 'Follow up mail' })).toBeNull()
+    expect(subject()).toHaveValue('Hello')
   })
 
   it('starts from one of the first four templates, with an Undo', async () => {
@@ -1437,14 +1478,37 @@ describe('connecting a mailbox first (Figma 11311:249555, mocked: not in the API
     fireEvent.click(within(connect).getByRole('button', { name: 'Connect Google' }))
 
     const composer = await within(panel).findByRole('region', { name: 'New mail' })
-    // Their own mailbox can copy people in (Figma's "with CC and Bcc").
-    expect(within(composer).getByRole('textbox', { name: 'Cc recipients' })).toBeInTheDocument()
-    expect(within(composer).getByRole('textbox', { name: 'Bcc recipients' })).toBeInTheDocument()
+    // Their own mailbox can copy people in (Figma's "with CC and Bcc"),
+    // behind one button until they want to.
+    expect(within(composer).queryByRole('combobox', { name: 'Cc recipients' })).toBeNull()
+    fireEvent.click(within(composer).getByRole('button', { name: 'Add Cc or Bcc' }))
+    expect(within(composer).getByRole('combobox', { name: 'Cc recipients' })).toHaveFocus()
+    expect(within(composer).getByRole('combobox', { name: 'Bcc recipients' })).toBeInTheDocument()
+    expect(within(composer).queryByRole('button', { name: 'Add Cc or Bcc' })).toBeNull()
     expect(screen.queryByRole('dialog', { name: 'Connect email and calendar' })).toBeNull()
     expect(await screen.findByText('Google connected')).toBeInTheDocument()
     expect(screen.getByText('Connected as me@example.com')).toBeInTheDocument()
     const posted = calls.find((call) => call.method === 'post' && call.url === '/hiring/mailbox')
     expect(sentJson(posted!)).toEqual({ provider: 'google' })
+  })
+
+  it('turns a Cc address red only once they try to add it, not while typing', async () => {
+    mailbox = { ...notConnected }
+    renderPage()
+    const panel = await openCandidate('Anna Bell')
+    fireEvent.click(await within(panel).findByRole('button', { name: 'Mail' }))
+    const connect = await screen.findByRole('dialog', { name: 'Connect email and calendar' })
+    fireEvent.click(within(connect).getByRole('button', { name: 'Connect Google' }))
+    const composer = await within(panel).findByRole('region', { name: 'New mail' })
+    fireEvent.click(within(composer).getByRole('button', { name: 'Add Cc or Bcc' }))
+    const cc = within(composer).getByRole('combobox', { name: 'Cc recipients' })
+
+    fireEvent.change(cc, { target: { value: 'jo@examplecom' } })
+    expect(cc).not.toHaveAttribute('aria-invalid')
+    fireEvent.blur(cc)
+    expect(cc).toHaveAttribute('aria-invalid', 'true')
+    fireEvent.change(cc, { target: { value: 'jo@example.com' } })
+    expect(cc).not.toHaveAttribute('aria-invalid')
   })
 
   it('keeps the dialog open to try again when the connection fails', async () => {
@@ -1537,5 +1601,97 @@ describe('the Team picker', () => {
     await waitFor(() =>
       expect(client.getQueryState(['jobs', 'list', {}])?.isInvalidated).toBe(true),
     )
+  })
+})
+
+// Every change to a candidate can be undone (the user's call, 30 Dec).
+describe('Undo of what is done to a candidate', () => {
+  const undo = () => fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+  const writes = (url: RegExp) =>
+    calls.filter((call) => call.method !== 'get' && url.test(call.url)).map((call) => call.method)
+
+  it('following and unfollowing', async () => {
+    renderPage()
+    await openCandidate('Anna Bell')
+    fireEvent.click(await screen.findByRole('button', { name: 'Follow' }))
+    await screen.findByText('Following Anna')
+    undo()
+    await screen.findByRole('button', { name: 'Follow' })
+    await waitFor(() => expect(writes(/a1\/follow$/)).toEqual(['put', 'delete']))
+  })
+
+  it('a star', async () => {
+    renderPage()
+    const panel = await openCandidate('Anna Bell')
+    fireEvent.click(await within(panel).findByRole('button', { name: 'Star' }))
+    await screen.findByText('Starred Anna')
+    undo()
+    expect(await within(panel).findByRole('button', { name: 'Star' })).toBeInTheDocument()
+  })
+
+  it('a tag', async () => {
+    renderPage()
+    await openCandidate('Anna Bell')
+    fireEvent.click(await screen.findByRole('button', { name: 'Add tag' }))
+    fireEvent.click(await screen.findByRole('option', { name: 'Strong' }))
+    await waitFor(() => expect(writes(/a1\/tags$/)).toHaveLength(1))
+    expect(screen.queryByText('Strong added to Anna')).toBeNull()
+    // Once the list closes, so it never covers it.
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    await screen.findByText('Strong added to Anna')
+    undo()
+    await waitFor(() => expect(writes(/a1\/tags$/)).toHaveLength(2))
+    const last = calls.findLast((call) => call.method === 'put')!
+    expect(sentJson<{ tag_ids: string[] }>(last).tag_ids).toEqual([])
+  })
+
+  it('a group: only those who changed go back', async () => {
+    window.localStorage.setItem('openhr.starred.u1', JSON.stringify(['a1']))
+    renderPage()
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Select Anna Bell' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select Ben Cole' }))
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
+    fireEvent.click(await screen.findByRole('option', { name: /Star/ }))
+    await screen.findByText('Starred 2 candidates')
+    undo()
+    expect(JSON.parse(window.localStorage.getItem('openhr.starred.u1')!)).toEqual(['a1'])
+  })
+
+  it('a scheduled group email: it is stopped, and opens again as it was written', async () => {
+    renderPage()
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Select Anna Bell' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select Ben Cole' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Email' }))
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Subject' }), {
+      target: { value: 'Hello' },
+    })
+    typeMessage(screen.getByRole('textbox', { name: 'Message' }), 'See you soon')
+    fireEvent.click(screen.getByRole('button', { name: 'Schedule' }))
+    fireEvent.click(screen.getByRole('option', { name: /^Tomorrow morning/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Schedule 2 emails' }))
+    await screen.findByText(/^2 emails scheduled for/)
+    expect(screen.queryByRole('textbox', { name: 'Subject' })).toBeNull()
+    undo()
+    expect(await screen.findByRole('textbox', { name: 'Subject' })).toHaveValue('Hello')
+    expect(screen.getByRole('textbox', { name: 'Message' })).toHaveTextContent('See you soon')
+    expect(screen.getByRole('button', { name: 'Schedule 2 emails' })).toBeEnabled()
+    expect(writes(/\/emails\/m-new$/)).toEqual(['delete', 'delete'])
+  })
+
+  it('a scheduled email to one candidate, the same way', async () => {
+    renderPage()
+    const panel = await openCandidate('Anna Bell')
+    fireEvent.click(await within(panel).findByRole('button', { name: 'Mail' }))
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Subject' }), {
+      target: { value: 'Hello' },
+    })
+    typeMessage(screen.getByRole('textbox', { name: 'Message' }), 'See you soon')
+    fireEvent.click(screen.getByRole('button', { name: 'Schedule' }))
+    fireEvent.click(screen.getByRole('option', { name: /^Tomorrow morning/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Send later' }))
+    await screen.findByText(/^Email to Anna Bell scheduled for/)
+    undo()
+    expect(await screen.findByRole('textbox', { name: 'Subject' })).toHaveValue('Hello')
+    expect(writes(/\/emails\/m-new$/)).toEqual(['delete'])
   })
 })

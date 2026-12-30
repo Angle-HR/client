@@ -1,7 +1,7 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { Floating, type AnchorRect } from '@/components/jobs/floating'
+import { Floating, underOrOver, type AnchorRect } from '@/components/jobs/floating'
 
 const BUTTON: AnchorRect = { top: 100, left: 300, right: 324, bottom: 124 }
 const POINT: AnchorRect = { top: 100, left: 300, right: 300, bottom: 100 }
@@ -63,5 +63,46 @@ describe('how a floating menu comes in', () => {
     cleanup()
     focusShows(false)
     expect(open(POINT).className).not.toMatch(/transition|starting/)
+  })
+})
+
+describe('where a floating menu goes', () => {
+  const size = { width: 168, height: 300 }
+  const at = (top: number): AnchorRect => ({ top, left: 300, right: 324, bottom: top + 24 })
+  const place = (top: number) => underOrOver(at(top), size, { gap: 2 })
+
+  it('under its trigger while there is room, above it when there is not', () => {
+    vi.stubGlobal('innerHeight', 800)
+    // 100 + 24 + 2; the last row that fits ends 8px off the window's edge.
+    expect(place(100)).toEqual({ top: 126, left: 300 })
+    expect(place(466)).toEqual({ top: 492, left: 300 })
+    expect(place(467)).toEqual({ top: 165, left: 300, above: true })
+    vi.unstubAllGlobals()
+  })
+
+  it('inside a window too short for either', () => {
+    vi.stubGlobal('innerHeight', 400)
+    expect(place(200)).toEqual({ top: 92, left: 300 })
+    vi.stubGlobal('innerHeight', 200)
+    expect(place(100)).toEqual({ top: 8, left: 300 })
+    vi.unstubAllGlobals()
+  })
+
+  it('above, it holds its bottom edge, so a shorter list stays by its trigger', () => {
+    vi.stubGlobal('innerHeight', 800)
+    render(
+      <Floating
+        anchor={at(700)}
+        place={() => ({ top: 398, left: 200, above: true })}
+        onClose={() => {}}
+      >
+        <p>menu</p>
+      </Floating>,
+    )
+    const panel = screen.getByText('menu').parentElement!
+    // jsdom measures it 0 tall, so its bottom edge is its top.
+    expect(panel.style.bottom).toBe('402px')
+    expect(panel.style.top).toBe('')
+    vi.unstubAllGlobals()
   })
 })

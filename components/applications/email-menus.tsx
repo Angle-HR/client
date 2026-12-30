@@ -1,11 +1,24 @@
 'use client'
 
-import { useState, type KeyboardEvent, type ReactElement } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type PointerEvent,
+  type ReactElement,
+} from 'react'
 
 import { DashboardIcon } from '@/components/dashboard/nav-config'
+import {
+  FLYOUT_AIM_MS,
+  headingInto,
+  sideListSide,
+  usePointerTrail,
+} from '@/components/jobs/floating'
 import { Button, IconButton, ListItemDefault, ListItemWithIcon } from '@/components/ui'
 import {
-  FloatingHeader,
   FloatingInput,
   FloatingInputSearch,
   FloatingInputSection,
@@ -52,124 +65,190 @@ interface VariablesMenuProps {
  * (Candidate Name, 10670:731811). With `templates` (typed `/`, not drawn in
  * Figma) the templates sit above them.
  */
+/** The id of a group's row, so a pointer over it can tell which group it is. */
+const GROUP_ROW = 'variable-group-'
+
 function VariablesMenu({ onPick, templates, onTemplate }: VariablesMenuProps): ReactElement {
   const [query, setQuery] = useState('')
-  const [open, setOpen] = useState<VariableGroupKey | null>(null)
+  // The group whose list is open beside the menu, and the middle of its row
+  // from the menu's top. Not in Figma, where the group's list replaces the
+  // menu (10670:731811): it opens beside it as the pointer reaches the row,
+  // as the Filter's lists do (the user's call, 29 Dec).
+  const [open, setOpen] = useState<{ key: VariableGroupKey; rowMiddle: number } | null>(null)
+  // Bumped by a click or Enter on a row, to move focus into its list.
+  const [focusSide, setFocusSide] = useState(0)
+  const sideRef = useRef<HTMLDivElement>(null)
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const trail = usePointerTrail()
   const searching = query.trim() !== ''
+  const cancelTimer = () => clearTimeout(timer.current)
+  useEffect(() => cancelTimer, [])
 
-  function onKeys(event: KeyboardEvent<HTMLDivElement>): void {
-    if (event.key === 'ArrowLeft' && open) {
-      event.preventDefault()
-      setOpen(null)
-    }
+  function openGroup(key: VariableGroupKey, row: HTMLElement) {
+    cancelTimer()
+    if (open?.key === key) return
+    const panelTop = row.closest('[data-floating-panel]')?.getBoundingClientRect().top ?? 0
+    const rect = row.getBoundingClientRect()
+    setOpen({ key, rowMiddle: rect.top - panelTop + rect.height / 2 })
   }
 
-  if (open) {
-    const group = groupOf(open)
-    return (
-      <FloatingInput
-        key={open}
-        width={WIDTH}
-        header={
-          <FloatingHeader
-            size="small"
-            navigation="back"
-            title={group.label}
-            onNavigate={() => setOpen(null)}
-          />
-        }
-        listProps={{ 'aria-label': group.label }}
-        onKeyDown={onKeys}
-      >
-        <FloatingInputSection>
-          {variablesIn(open).map((def) => (
-            <ListItemDefault
-              key={def.key}
-              size={32}
-              mainText={def.label}
-              onClick={() => onPick(def.key)}
-            />
-          ))}
-        </FloatingInputSection>
-      </FloatingInput>
-    )
+  // Reaching a group's row opens its list; another row closes it. A pointer
+  // on its way into the open list holds it for FLYOUT_AIM_MS.
+  function followPointer(event: PointerEvent<HTMLDivElement>) {
+    if (event.pointerType === 'touch') return
+    const { from, to } = trail(event)
+    const row = (event.target as HTMLElement).closest<HTMLElement>('[role="option"]')
+    if (!row) return
+    const key = row.id.startsWith(GROUP_ROW)
+      ? (row.id.slice(GROUP_ROW.length) as VariableGroupKey)
+      : null
+    cancelTimer()
+    if (key && open?.key === key) return
+    const change = () => (key ? openGroup(key, row) : setOpen(null))
+    const box = sideRef.current?.getBoundingClientRect()
+    if (open && box && headingInto(from, to, box)) timer.current = setTimeout(change, FLYOUT_AIM_MS)
+    else change()
+  }
+
+  // Before it paints: its first row level with the row that opened it, on
+  // the side of the menu with room for it.
+  useLayoutEffect(() => {
+    const box = sideRef.current
+    if (!box || !open) return
+    const first = box.querySelector('[role="option"]')?.getBoundingClientRect()
+    const firstMiddle = first ? first.top - box.getBoundingClientRect().top + first.height / 2 : 0
+    box.style.top = `${open.rowMiddle - firstMiddle}px`
+    const panel = box.parentElement?.querySelector('[data-floating-panel]')?.getBoundingClientRect()
+    const side = panel ? sideListSide(panel, box.offsetWidth) : 'right'
+    box.style.left = side === 'right' ? '100%' : ''
+    box.style.right = side === 'left' ? '100%' : ''
+    const rect = box.getBoundingClientRect()
+    const over = rect.bottom - (window.innerHeight - 8)
+    if (over > 0) box.style.top = `${open.rowMiddle - firstMiddle - Math.min(over, rect.top - 8)}px`
+  }, [open])
+
+  useEffect(() => {
+    if (!focusSide) return
+    sideRef.current?.querySelector<HTMLElement>('[role="listbox"]')?.focus()
+  }, [focusSide])
+
+  function onSideKeys(event: KeyboardEvent<HTMLDivElement>): void {
+    if (event.key !== 'ArrowLeft' && event.key !== 'Escape') return
+    event.preventDefault()
+    event.stopPropagation()
+    const key = open?.key
+    setOpen(null)
+    if (key) document.getElementById(`${GROUP_ROW}${key}`)?.focus()
   }
 
   const shownTemplates = (templates ?? []).filter((template) => matches(template.name, query))
   const found = VARIABLES.filter((def) => matches(longLabel(def), query))
 
   return (
-    <FloatingInput
-      key="groups"
-      width={WIDTH}
-      search={
-        <FloatingInputSearch
-          placeholder="Search…"
-          aria-label="Search variables"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-        />
-      }
-      listProps={{ 'aria-label': 'Add variable' }}
-      onKeyDown={onKeys}
-    >
-      {templates && shownTemplates.length > 0 ? (
-        <FloatingInputSection title="Templates" border>
-          {shownTemplates.slice(0, searching ? undefined : 3).map((template) => (
-            <ListItemDefault
-              key={template.id}
-              size={32}
-              icon={<DashboardIcon name="envelope-solid" size={14} />}
-              iconSize={14}
-              mainText={template.name}
-              onClick={() => onTemplate?.(template)}
-            />
-          ))}
-        </FloatingInputSection>
-      ) : null}
-      <FloatingInputSection title="Add variable">
-        {searching ? (
-          found.length ? (
-            found.map((def) => (
+    <div className="relative" onPointerLeave={cancelTimer}>
+      <FloatingInput
+        key="groups"
+        width={WIDTH}
+        search={
+          <FloatingInputSearch
+            placeholder="Search…"
+            aria-label="Search variables"
+            value={query}
+            onChange={(event) => {
+              setQuery(event.target.value)
+              setOpen(null)
+            }}
+          />
+        }
+        listProps={{ 'aria-label': 'Add variable' }}
+        onPointerMove={followPointer}
+      >
+        {templates && shownTemplates.length > 0 ? (
+          <FloatingInputSection title="Templates" border>
+            {shownTemplates.slice(0, searching ? undefined : 3).map((template) => (
               <ListItemDefault
-                key={def.key}
+                key={template.id}
                 size={32}
-                icon={<DashboardIcon name={groupOf(def.group).icon} size={14} />}
+                icon={<DashboardIcon name="envelope-solid" size={14} />}
                 iconSize={14}
-                mainText={longLabel(def)}
-                onClick={() => onPick(def.key)}
+                mainText={template.name}
+                onClick={() => onTemplate?.(template)}
               />
-            ))
-          ) : (
-            <ListItemDefault size={32} mainText="No matches" disabled />
-          )
-        ) : (
-          VARIABLE_GROUPS.map((group) => {
-            const defs = variablesIn(group.key)
-            const only = defs.length === 1 ? defs[0] : undefined
-            return only ? (
-              <ListItemDefault
-                key={group.key}
-                size={32}
-                icon={<DashboardIcon name={group.icon} size={14} />}
-                iconSize={14}
-                mainText={group.label}
-                onClick={() => onPick(only.key)}
-              />
+            ))}
+          </FloatingInputSection>
+        ) : null}
+        <FloatingInputSection title="Add variable">
+          {searching ? (
+            found.length ? (
+              found.map((def) => (
+                <ListItemDefault
+                  key={def.key}
+                  size={32}
+                  icon={<DashboardIcon name={groupOf(def.group).icon} size={14} />}
+                  iconSize={14}
+                  mainText={longLabel(def)}
+                  onClick={() => onPick(def.key)}
+                />
+              ))
             ) : (
-              <ListItemWithIcon
-                key={group.key}
-                size={32}
-                icon={<DashboardIcon name={group.icon} size={14} />}
-                mainText={group.label}
-                trailingIcon={<DashboardIcon name="chevron-right-solid" size={14} />}
-                onClick={() => setOpen(group.key)}
-              />
+              <ListItemDefault size={32} mainText="No matches" disabled />
             )
-          })
-        )}
-      </FloatingInputSection>
-    </FloatingInput>
+          ) : (
+            VARIABLE_GROUPS.map((group) => {
+              const defs = variablesIn(group.key)
+              const only = defs.length === 1 ? defs[0] : undefined
+              return only ? (
+                <ListItemDefault
+                  key={group.key}
+                  size={32}
+                  icon={<DashboardIcon name={group.icon} size={14} />}
+                  iconSize={14}
+                  mainText={group.label}
+                  onClick={() => onPick(only.key)}
+                />
+              ) : (
+                <ListItemWithIcon
+                  key={group.key}
+                  id={`${GROUP_ROW}${group.key}`}
+                  size={32}
+                  icon={<DashboardIcon name={group.icon} size={14} />}
+                  mainText={group.label}
+                  trailingIcon={<DashboardIcon name="chevron-right-solid" size={14} />}
+                  state={open?.key === group.key ? 'hover' : undefined}
+                  onClick={(event) => {
+                    openGroup(group.key, event.currentTarget)
+                    setFocusSide((count) => count + 1)
+                  }}
+                />
+              )
+            })
+          )}
+        </FloatingInputSection>
+      </FloatingInput>
+      {open ? (
+        // Boxless: it stops a pending switch once the pointer is in the list.
+        // Placed before it paints (see the layout effect above).
+        <div ref={sideRef} className="absolute top-0" onPointerEnter={cancelTimer}>
+          <FloatingInput
+            key={open.key}
+            width={WIDTH}
+            listProps={{ 'aria-label': groupOf(open.key).label }}
+            onKeyDown={onSideKeys}
+          >
+            <FloatingInputSection>
+              {variablesIn(open.key).map((def) => (
+                <ListItemDefault
+                  key={def.key}
+                  size={32}
+                  mainText={def.label}
+                  onClick={() => onPick(def.key)}
+                />
+              ))}
+            </FloatingInputSection>
+          </FloatingInput>
+        </div>
+      ) : null}
+    </div>
   )
 }
 

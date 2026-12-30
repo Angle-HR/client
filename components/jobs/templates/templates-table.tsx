@@ -23,6 +23,7 @@ import {
   TableTitle,
 } from '@/components/ui'
 import { VISIBILITY_ICON } from '@/lib/jobs/templates'
+import { selectClick } from '@/lib/selection'
 
 import type { GroupMeta } from '@/components/jobs/job-status'
 import type { JobTemplate, TemplateGroup, TemplateGroupKey } from '@/lib/jobs/templates'
@@ -146,7 +147,8 @@ function TemplateRow({
       onClick={(event) => {
         // Checkboxes and menus on the row keep their own clicks.
         if ((event.target as HTMLElement).closest('button, input, label, a')) return
-        if (event.shiftKey) onSelect(template.id, { range: true })
+        const pick = selectClick(event)
+        if (pick) onSelect(template.id, pick)
         else onOpen(template.id)
       }}
       onContextMenu={(event) => {
@@ -179,9 +181,11 @@ function TemplateRow({
         }
       >
         <TableTitle
-          onClick={(event) =>
-            event.shiftKey ? onSelect(template.id, { range: true }) : onOpen(template.id)
-          }
+          onClick={(event) => {
+            const pick = selectClick(event)
+            if (pick) onSelect(template.id, pick)
+            else onOpen(template.id)
+          }}
         >
           {template.title}
         </TableTitle>

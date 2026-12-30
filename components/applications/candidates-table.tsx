@@ -24,6 +24,7 @@ import { HoverTooltip } from '@/components/ui/tooltip'
 import { findStage } from '@/lib/applications/stages'
 import { formatDate } from '@/lib/dates'
 import { marketName } from '@/lib/markets'
+import { selectClick } from '@/lib/selection'
 
 import type { Applicant } from '@/lib/applications/api'
 import type { PipelineStage } from '@/lib/applications/pipeline'
@@ -267,7 +268,8 @@ function CandidatesTable({
                     // Controls inside the row keep their own clicks.
                     if ((event.target as HTMLElement).closest('button, a, input, label')) return
                     // Shift-click ticks the run from the last ticked row to this one.
-                    if (event.shiftKey) onCheck(row.id, { range: true })
+                    const pick = selectClick(event)
+                    if (pick) onCheck(row.id, pick)
                     else onOpen(row.id)
                   }}
                   // A right-click, or a two-finger click on a trackpad, opens the
@@ -296,9 +298,11 @@ function CandidatesTable({
                   >
                     <TableTitle
                       width="hug"
-                      onClick={(event) =>
-                        event.shiftKey ? onCheck(row.id, { range: true }) : onOpen(row.id)
-                      }
+                      onClick={(event) => {
+                        const pick = selectClick(event)
+                        if (pick) onCheck(row.id, pick)
+                        else onOpen(row.id)
+                      }}
                     >
                       {name}
                     </TableTitle>

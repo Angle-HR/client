@@ -42,8 +42,8 @@ interface ModalProps {
 }
 
 type ModalWidth = 400 | 500 | 584 | 661 | 700 | 820
-type ModalGap = 10 | 14 | 24 | 28 | 32
-type ModalPadding = 10 | 18 | 20
+type ModalGap = 10 | 12 | 14 | 24 | 28 | 32
+type ModalPadding = 8 | 10 | 18 | 20
 
 /**
  * A centred dialog: a tinted shell (400px by default) with a 42px title bar, and the content
@@ -65,12 +65,18 @@ const WIDTHS: Record<ModalWidth, string> = {
 }
 const GAPS: Record<ModalGap, string> = {
   10: 'gap-[10px]',
+  12: 'gap-[12px]',
   14: 'gap-[14px]',
   24: 'gap-[24px]',
   28: 'gap-[28px]',
   32: 'gap-[32px]',
 }
-const PADDINGS: Record<ModalPadding, string> = { 10: 'p-[10px]', 18: 'p-[18px]', 20: 'p-[20px]' }
+const PADDINGS: Record<ModalPadding, string> = {
+  8: 'p-[8px]',
+  10: 'p-[10px]',
+  18: 'p-[18px]',
+  20: 'p-[20px]',
+}
 // Figma oddity, kept: the blue title has 12px each side, the others 20px.
 const TITLE_ACCENTS: Record<NonNullable<ModalProps['titleAccent']>, string> = {
   default: 'px-[20px] text-text-primary',

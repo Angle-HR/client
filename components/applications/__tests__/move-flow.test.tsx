@@ -348,9 +348,11 @@ describe('a disqualified candidate', () => {
     press('Move')
     await screen.findByText('Nia moved to Shortlisted')
     expect(writes()).toEqual(['a3/stage'])
-    // Going back there needs a reason again.
+    // Straight back there, with nothing asked again.
     press('Undo')
-    expect(await dialog('Disqualify Nia Smith')).toBeInTheDocument()
+    await screen.findByText('Nia moved back to Disqualified')
+    expect(stageOf.a3).toBe('disqualified')
+    expect(screen.queryByRole('dialog', { name: /Disqualification Reason/ })).toBeNull()
   })
 
   it('is written to only once they are back', async () => {
@@ -412,6 +414,39 @@ describe('moving a group', () => {
     press('Undo')
     await screen.findByText('2 candidates moved back')
     expect(stageOf).toEqual({ a1: 'applied', a2: 'shortlisted', a3: 'interview' })
+  })
+
+  it('disqualifies everyone ticked without an email when told not to notify', async () => {
+    await menuWithTicked(['Liam Chen', 'Sofia Martinez'], 'Liam Chen')
+    press('Disqualify')
+    const box = await dialog('Disqualification Reason 2 candidates')
+    fireEvent.click(within(box).getByRole('combobox', { name: 'Disqualify candidate' }))
+    fireEvent.click(await within(box).findByRole('option', { name: 'Position filled' }))
+    fireEvent.click(within(box).getByRole('radio', { name: 'Don’t notify' }))
+    fireEvent.click(within(box).getByRole('button', { name: 'Disqualify' }))
+    await screen.findByText('2 candidates moved to Disqualified')
+    const sent = calls.findLast((call) => call.url === `${APPS}/bulk/stage`)!
+    expect(sentJson(sent)).toMatchObject({ reason: 'position_filled', notify: false })
+  })
+
+  it('leaves out anyone disqualified already', async () => {
+    stageOf.a3 = 'disqualified'
+    renderPage()
+    await screen.findByRole('button', { name: 'Nia Smith' })
+    const tick = (name: RegExp) => fireEvent.click(screen.getByRole('checkbox', { name }))
+    tick(/Nia Smith/)
+    const bar = screen.getByRole('region', { name: 'Selected candidates' })
+    expect(within(bar).queryByRole('button', { name: 'Disqualify' })).toBeNull()
+    tick(/Liam Chen/)
+    fireEvent.click(within(bar).getByRole('button', { name: 'Disqualify' }))
+    const box = await dialog('Disqualification Reason 1 candidate')
+    fireEvent.click(within(box).getByRole('combobox', { name: 'Disqualify candidate' }))
+    fireEvent.click(await within(box).findByRole('option', { name: 'Position filled' }))
+    fireEvent.click(within(box).getByRole('radio', { name: 'Don’t notify' }))
+    fireEvent.click(within(box).getByRole('button', { name: 'Disqualify' }))
+    await screen.findByText('1 candidate moved to Disqualified')
+    const sent = calls.findLast((call) => call.url === `${APPS}/bulk/stage`)!
+    expect(sentJson<{ application_ids: string[] }>(sent).application_ids).toHaveLength(1)
   })
 
   it('the menu of a row that isn’t ticked is still for that one', async () => {

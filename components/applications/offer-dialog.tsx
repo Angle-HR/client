@@ -20,7 +20,7 @@ interface OfferDialogProps {
   /** A draft to finish. */
   draft?: Offer
   onClose: () => void
-  onDone: (message: string) => void
+  onDone: (message: string, undo: () => Promise<unknown>) => void
 }
 
 /**
@@ -37,7 +37,7 @@ function OfferDialog({
   onDone,
 }: OfferDialogProps): ReactElement {
   const templates = useOfferTemplates()
-  const { create, update, send } = useOfferActions(jobId, appId)
+  const { create, update, send, withdraw } = useOfferActions(jobId, appId)
   const [templateId, setTemplateId] = useState<string | undefined>()
   const [title, setTitle] = useState(draft?.title ?? (jobTitle ? `Offer: ${jobTitle}` : 'Offer'))
   const [body, setBody] = useState(draft?.body ?? '')
@@ -59,8 +59,12 @@ function OfferDialog({
     if (template) setBody(template.body)
   }
 
-  function finish(message: string): void {
-    onDone(message)
+  /**
+   * Undo of a new or sent offer withdraws it (the candidate's link stops
+   * working); of an edited draft, puts its words back. Not in Figma.
+   */
+  function finish(message: string, undo: () => Promise<unknown>): void {
+    onDone(message, undo)
     onClose()
   }
 
@@ -77,10 +81,25 @@ function OfferDialog({
         { id: draft.id, body: fields },
         {
           onSuccess: () => {
-            if (!sendNow) return finish('Offer draft saved')
+            if (!sendNow)
+              return finish('Offer draft saved', () =>
+                update.mutateAsync({
+                  id: draft.id,
+                  body: {
+                    title: draft.title,
+                    body: draft.body,
+                    compensation: draft.compensation,
+                    start_date: draft.startDate,
+                  },
+                }),
+              )
             send.mutate(
               { id: draft.id, expiresInDays: days },
-              { onSuccess: () => finish(`Offer sent to ${candidateName}`), onError: fail },
+              {
+                onSuccess: () =>
+                  finish(`Offer sent to ${candidateName}`, () => withdraw.mutateAsync(draft.id)),
+                onError: fail,
+              },
             )
           },
           onError: fail,
@@ -91,7 +110,10 @@ function OfferDialog({
     create.mutate(
       { ...fields, template_id: templateId, expires_in_days: days, send: sendNow },
       {
-        onSuccess: () => finish(sendNow ? `Offer sent to ${candidateName}` : 'Offer draft saved'),
+        onSuccess: (offer) =>
+          finish(sendNow ? `Offer sent to ${candidateName}` : 'Offer draft saved', () =>
+            withdraw.mutateAsync(offer.id),
+          ),
         onError: fail,
       },
     )

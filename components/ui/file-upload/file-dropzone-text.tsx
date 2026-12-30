@@ -24,6 +24,9 @@ interface FileDropzoneTextProps {
   onAttach?: () => void
   /** Names the Attach button for screen readers, e.g. "Attach your CV". */
   attachLabel?: string
+  /** Not in Figma: the button's own words and icon, e.g. Replace once a file is in. */
+  buttonLabel?: string
+  buttonIcon?: string
   disabled?: boolean
   className?: string
 }
@@ -41,6 +44,8 @@ function FileDropzoneText({
   errorText = DROPZONE_TEXT.error.text,
   onAttach,
   attachLabel,
+  buttonLabel = DROPZONE_TEXT.attach.label,
+  buttonIcon = 'paper-clip-solid',
   disabled,
   className = '',
 }: FileDropzoneTextProps) {
@@ -57,12 +62,12 @@ function FileDropzoneText({
           size="sm"
           accent="blue"
           variant={live ? 'secondary' : 'tertiary'}
-          iconPrefix={<MaskIcon src="/dashboard/icons/paper-clip-solid.svg" size={14} />}
+          iconPrefix={<MaskIcon src={`/dashboard/icons/${buttonIcon}.svg`} size={14} />}
           onClick={onAttach}
           disabled={disabled}
           aria-label={attachLabel}
         >
-          {DROPZONE_TEXT.attach.label}
+          {buttonLabel}
         </Button>
         <p
           role={state === 'error' ? 'alert' : undefined}

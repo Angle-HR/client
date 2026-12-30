@@ -14,6 +14,7 @@ import { ConnectMailboxDialog } from '@/components/applications/connect-mailbox-
 import { DisqualifyPopover } from '@/components/applications/disqualify-popover'
 import { MoveToMenu } from '@/components/applications/move-to-menu'
 import { OfferDialog } from '@/components/applications/offer-dialog'
+import { ReengageMenu, waitingRejection } from '@/components/applications/reengage-menu'
 import { ShortcutsDialog } from '@/components/applications/shortcuts-dialog'
 import { StageChip } from '@/components/applications/stage-chip'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
@@ -28,16 +29,18 @@ import { keepPanelView, readPanelView, type PanelTab } from '@/lib/applications/
 import {
   disqualifyPlan,
   findStage,
+  firstName,
   moveOptionsFor,
   stageAfter,
   type CandidateTarget,
 } from '@/lib/applications/stages'
 import { formatDateTime } from '@/lib/dates'
-import { useMailboxActions } from '@/lib/mutations'
-import { useApplication, useMailbox } from '@/lib/queries'
+import { useCancelApplicationEmail, useMailboxActions, useUploadAttachment } from '@/lib/mutations'
+import { useApplication, useApplicationEmails, useMailbox } from '@/lib/queries'
 
 import type { EmailDraft, RestoredDraft } from '@/components/applications/candidate-communications'
 import type { EventTask } from '@/components/applications/events/events-pane'
+import type { ReengageChoice } from '@/components/applications/reengage-menu'
 import type { JobToastState } from '@/components/jobs/job-toast'
 import type { LogTarget } from '@/lib/applications/activity-log'
 import type { Applicant } from '@/lib/applications/api'
@@ -99,8 +102,6 @@ interface CandidatePanelProps {
   onOpen: (appId: string) => void
   onClose: () => void
   onError: (cause: unknown) => void
-  /** Whether the company emails rejected candidates (send_status_emails), or unknown. */
-  sendEmails: boolean | undefined
   /** A stage or disqualification is being saved. */
   pending: boolean
   /** Whether the signed-in person may move or disqualify this job's applications. */
@@ -111,6 +112,12 @@ interface CandidatePanelProps {
   canCreateTags: boolean
   onPick: (target: CandidateTarget, stage: PipelineStage) => void
   onDisqualify: (target: CandidateTarget, decision: { reason: string; note: string }) => void
+  /** Moves a disqualified candidate back. `reason` is why they were disqualified, in words. */
+  onReengage: (
+    target: CandidateTarget,
+    stage: PipelineStage,
+    choice: ReengageChoice & { reason: string },
+  ) => void
   onToggleFollow: (appId: string, follow: boolean) => void
   /** Whether the signed-in person starred this candidate (a star is not a follow). */
   starred: boolean
@@ -160,13 +167,13 @@ function CandidatePanel({
   onOpen,
   onClose,
   onError,
-  sendEmails,
   pending,
   canDecide,
   isAdmin = false,
   canCreateTags,
   onPick,
   onDisqualify,
+  onReengage,
   onToggleFollow,
   starred,
   onToggleStar,
@@ -258,8 +265,13 @@ function CandidatePanel({
     observer.observe(target)
     return () => observer.disconnect()
   }, [])
+  const emails = useApplicationEmails(jobId, appId)
+  const whyDisqualified =
+    reasons.find((item) => item.code === detail?.disqualifyReason)?.label ?? ''
   const mailbox = useMailbox()
   const mailboxActions = useMailboxActions()
+  const cancelEmail = useCancelApplicationEmail(jobId, appId)
+  const uploadFile = useUploadAttachment(jobId, appId)
   // Not in the API yet (lib/applications/mailbox.ts): where mailboxes exist,
   // writing to a candidate waits for one, and an interview for its calendar.
   const writing = dialog?.kind === 'compose' || dialog?.kind === 'schedule' ? dialog.kind : null
@@ -309,15 +321,42 @@ function CandidatePanel({
     toast({
       kind: 'done',
       message: 'Draft deleted',
-      onUndo: () => {
-        if (!here.current) return onRestoreDraft?.(draft)
-        selectTab('communications')
-        // Another email may have been started since: that one stays.
-        setDialog((current) =>
-          current?.kind === 'compose' ? current : { kind: 'compose', ...draft },
-        )
-      },
+      onUndo: () => bringBack(draft),
     })
+  }
+
+  function bringBack(draft: RestoredDraft): void {
+    if (!here.current) return onRestoreDraft?.(draft)
+    selectTab('communications')
+    // Another email may have been started since: that one stays.
+    setDialog((current) => (current?.kind === 'compose' ? current : { kind: 'compose', ...draft }))
+  }
+
+  /**
+   * Undo of a scheduled email (the user's call, 30 Dec; not in Figma): it is
+   * stopped, and opens again as it was written. Its files went with it on the
+   * server, so they are uploaded again.
+   */
+  async function unschedule(messageId: string, draft: RestoredDraft): Promise<void> {
+    try {
+      await cancelEmail.mutateAsync(messageId)
+    } catch (cause) {
+      return onError(cause)
+    }
+    const files = await Promise.allSettled(
+      draft.kept.files.map(async (item) => {
+        if (!item.file) throw new Error('The file is no longer here')
+        return { ...item, ...(await uploadFile.mutateAsync({ file: item.file })) }
+      }),
+    )
+    const back = files.flatMap((file) => (file.status === 'fulfilled' ? [file.value] : []))
+    bringBack({ ...draft, kept: { ...draft.kept, files: back } })
+    if (back.length < files.length)
+      toast({
+        kind: 'warning',
+        message: 'Attach the files again',
+        detail: 'Some didn’t come back with the email.',
+      })
   }
 
   /** Events are planned in the Communications tab. */
@@ -533,8 +572,10 @@ function CandidatePanel({
         {/* Figma 10670:729537: 44px with no line under it. The arrows 2px apart
             in 10px of padding, the stage chip 2px on; the actions 20px from the
             right, 18px before Disqualify and Move to, which are 8px apart. */}
-        <div className="flex h-[44px] shrink-0 items-center justify-between">
-          <div className="flex min-w-0 items-center">
+        {/* On a phone the actions don't fit beside the arrows: the bar scrolls
+            sideways rather than drawing them over the arrows (break-ui, 29 Dec). */}
+        <div className="flex h-[44px] shrink-0 items-center justify-between max-[560px]:overflow-x-auto max-[560px]:overscroll-x-contain max-[560px]:[scrollbar-width:none]">
+          <div className="flex min-w-0 items-center max-[560px]:shrink-0">
             <div className="flex items-center gap-[2px] p-[10px]">
               <IconButton
                 variant="secondary"
@@ -642,25 +683,29 @@ function CandidatePanel({
               />
             </div>
             <div className="flex items-center gap-[8px]">
-              {/* A rejected candidate cannot be re-engaged: the server's status is final (18, 19). */}
+              {/* Not in the API yet: a rejected status is final there, so it answers
+                with an error, which is shown (canReopen in lib/applications/stages). */}
               {status === 'rejected' ? (
-                <Button
-                  variant="secondary"
-                  accent="default"
-                  size="sm"
-                  disabled
-                  iconSuffix={<DashboardIcon name="chev-down-solid" size={14} />}
-                >
-                  Re-engage
-                </Button>
+                <ReengageMenu
+                  name={firstName(name)}
+                  stages={stages}
+                  waiting={waitingRejection(emails.data ?? [], detail?.decidedAt)}
+                  decidedAt={detail?.decidedAt}
+                  // Until their emails are read, it isn't known which of the two menus it is.
+                  disabled={!target || pending || !canDecide || !detail || emails.isPending}
+                  onPick={(picked, choice) => {
+                    if (target) onReengage(target, picked, { ...choice, reason: whyDisqualified })
+                  }}
+                />
               ) : (
                 <>
                   <DisqualifyPopover
                     open={disqualifyOpen}
                     onOpenChange={setDisqualifyOpen}
                     disabled={!target || !canDisqualify || !canDecide}
+                    jobId={jobId}
+                    candidateName={name}
                     reasons={reasons}
-                    sendEmails={sendEmails}
                     pending={pending}
                     onConfirm={(decision) => {
                       setDisqualifyOpen(false)
@@ -689,7 +734,7 @@ function CandidatePanel({
             focus scrolls to stops clear of the 44px tabs. */}
         <div
           ref={scrollerRef}
-          className="min-h-0 flex-1 scroll-pt-[44px] overflow-x-hidden overflow-y-auto px-[6px]"
+          className="min-h-0 flex-1 scroll-pt-[44px] overflow-x-hidden overflow-y-auto overscroll-y-contain px-[6px]"
         >
           {/* The panel's own width, 910px less the 6px each side, so in full
               view it's a column in the middle. */}
@@ -700,10 +745,12 @@ function CandidatePanel({
               <div className="flex flex-col gap-[14px] px-[6px]">
                 <Avatar size={32} type="initials" colour="green" text={getInitials(name || '?')} />
                 <div className="flex flex-col items-start gap-[8px]">
-                  <div className="flex max-w-full items-center gap-[6px]">
+                  {/* A long name wraps rather than losing its end, with Follow
+                      beside its first line (break-ui, 29 Dec). */}
+                  <div className="flex max-w-full items-baseline gap-[6px]">
                     <h2
                       ref={nameRef}
-                      className="text-trim-cap truncate-cap text-body-xl font-semibold text-text-primary"
+                      className="min-w-0 text-body-xl leading-[1.3] font-semibold text-trim-cap-lines wrap-anywhere text-text-primary"
                     >
                       {name}
                     </h2>
@@ -751,6 +798,8 @@ function CandidatePanel({
                       canEdit={canDecide}
                       canCreate={canCreateTags}
                       onError={onError}
+                      onToast={toast}
+                      candidateName={name}
                     />
                   ) : application.isPending ? (
                     // The height of Add tag.
@@ -780,7 +829,7 @@ function CandidatePanel({
 
             {/* Figma 10670:729571: 18px under the tabs and 6px in. The Overview's
               sections pad themselves; the other tabs keep their own 24px edge. */}
-            <div className="px-[6px] pt-[18px]">
+            <div className="@container px-[6px] pt-[18px]">
               {application.isError ? (
                 <p role="alert" className="px-[12px] text-body-s text-text-secondary">
                   We couldn&apos;t open this application.
@@ -795,7 +844,10 @@ function CandidatePanel({
                     keepPanelView({ comms: 'events' })
                     selectTab('communications')
                   }}
+                  onOpenEmail={(messageId) => openLogTarget({ to: 'emails', messageId })}
+                  disqualifyReason={whyDisqualified}
                   onCompose={canDecide ? () => compose() : undefined}
+                  onToast={toast}
                   canAssign={canDecide}
                   onNotify={onNotify}
                 />
@@ -814,9 +866,14 @@ function CandidatePanel({
                   withCcAndBcc={Boolean(mailbox.data?.canEmail)}
                   onCompose={compose}
                   onCloseDraft={draftDeleted}
-                  onSent={(message) => {
+                  onSent={(message, scheduled) => {
                     setDialog(null)
-                    onNotify(message)
+                    if (!scheduled) return onNotify(message)
+                    toast({
+                      kind: 'done',
+                      message,
+                      onUndo: () => void unschedule(scheduled.messageId, scheduled.draft),
+                    })
                   }}
                   onToast={toast}
                   task={dialog?.kind === 'schedule' && writerReady ? dialog.task : null}
@@ -873,9 +930,9 @@ function CandidatePanel({
           jobTitle={jobTitle}
           draft={dialog.draft}
           onClose={() => setDialog(null)}
-          onDone={(message) => {
+          onDone={(message, undo) => {
             selectTab('communications')
-            onNotify(message)
+            toast({ kind: 'done', message, onUndo: () => void undo().catch(onError) })
           }}
         />
       ) : null}

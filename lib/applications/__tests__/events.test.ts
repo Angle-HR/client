@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   availabilitySummary,
   cleanSlug,
+  freeSlug,
   defaultAvailability,
   eventStatus,
   groupEvents,
@@ -78,4 +79,10 @@ describe('booking hours and links', () => {
     expect(isBookingSlug('ol//23')).toBe(false)
     expect(isBookingSlug('a b')).toBe(false)
   })
+})
+
+it('gives a new booking link the first ending that is free', () => {
+  expect(freeSlug('design', [])).toBe('design')
+  expect(freeSlug('design', ['Design'])).toBe('design-2')
+  expect(freeSlug('design', ['design', 'design-2', 'design-4'])).toBe('design-3')
 })

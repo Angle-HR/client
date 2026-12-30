@@ -128,3 +128,56 @@ describe('Toaster: swipe to dismiss', () => {
     expect(onDismiss).not.toHaveBeenCalled()
   })
 })
+
+describe('Toaster: a pile of toasts (Sonner’s stack)', () => {
+  const outer = (text: string) => box(text).parentElement!
+
+  it('keeps every toast, the newest in front and the rest smaller behind it', () => {
+    render(
+      <Toaster
+        toasts={[entry(1, 'One'), entry(2, 'Two'), entry(3, 'Three'), entry(4, 'Four')]}
+        onDismiss={() => {}}
+      />,
+    )
+    for (const text of ['One', 'Two', 'Three', 'Four']) expect(screen.getByText(text)).toBeTruthy()
+    expect(outer('Four').style.transform).toBe('')
+    expect(outer('Three').style.transform).toContain('scale(0.95)')
+    expect(outer('Two').style.transform).toContain('scale(0.9)')
+    expect(Number(outer('Four').style.zIndex)).toBeGreaterThan(Number(outer('Three').style.zIndex))
+    // Three are shown; the oldest waits out of sight.
+    expect(outer('One').style.opacity).toBe('0')
+  })
+
+  // Clipped at its very edge, its shadow showed as square grey corners.
+  it('the clip leaves room round each toast for its shadow', () => {
+    render(<Toaster toasts={[entry(1, 'One'), entry(2, 'Two')]} onDismiss={() => {}} />)
+    expect(outer('Two').style.clipPath).toBe('inset(-32px -32px -32px -32px)')
+    expect(outer('One').style.clipPath).toBe('inset(-32px -32px 0px -32px)')
+  })
+
+  it('fans out under the pointer and tells its owner', () => {
+    const onExpandedChange = vi.fn()
+    render(
+      <Toaster
+        toasts={[entry(1, 'One'), entry(2, 'Two')]}
+        onDismiss={() => {}}
+        onExpandedChange={onExpandedChange}
+      />,
+    )
+    fireEvent.pointerEnter(outer('Two'))
+    expect(outer('One').style.transform).not.toContain('scale')
+    expect(onExpandedChange).toHaveBeenLastCalledWith(true)
+    fireEvent.pointerLeave(outer('Two'))
+    expect(outer('One').style.transform).toContain('scale(0.95)')
+    expect(onExpandedChange).toHaveBeenLastCalledWith(false)
+  })
+
+  it('a toast taken out of the pile leaves by its edge', () => {
+    const { rerender } = render(
+      <Toaster toasts={[entry(1, 'One'), entry(2, 'Two')]} onDismiss={() => {}} />,
+    )
+    rerender(<Toaster toasts={[entry(2, 'Two')]} onDismiss={() => {}} />)
+    expect(box('One')).toHaveAttribute('data-toast', 'leaving')
+    expect(box('Two')).toHaveAttribute('data-toast', 'shown')
+  })
+})

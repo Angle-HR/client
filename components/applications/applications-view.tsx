@@ -8,6 +8,7 @@ import { BulkBar } from '@/components/applications/bulk-bar'
 import {
   BulkEmailComposer,
   type KeptBulkEmail,
+  type ScheduledBulkEmail,
 } from '@/components/applications/bulk-email-composer'
 import { findResume, openApplicationFile } from '@/components/applications/candidate-files'
 import { CandidatePanel } from '@/components/applications/candidate-panel'
@@ -28,11 +29,14 @@ import { InterviewInviteDialog, MoveBackDialog } from '@/components/applications
 import { DiscardNoteDialog } from '@/components/applications/notes/note-dialogs'
 import { OfferPromptDialog } from '@/components/applications/offer-dialog'
 import { PANEL_LEAVE_MS, PanelFrame } from '@/components/applications/panel-frame'
+import { FollowUpDialog } from '@/components/applications/reengage-menu'
 import { NoMatches } from '@/components/dashboard/no-matches'
 import { JobToast, type JobToastState } from '@/components/jobs/job-toast'
 import { Button } from '@/components/ui'
 import { usePresence } from '@/components/ui/shared/use-presence'
 import { canDecideApplications } from '@/lib/applications/access'
+import { bodyOf } from '@/lib/applications/communications'
+import { withCatalog } from '@/lib/applications/disqualify-reasons'
 import {
   NO_FILTERS,
   activeFilters,
@@ -67,25 +71,26 @@ import { apiMessage, colourFor } from '@/lib/jobs/api'
 import { previewJobFrom } from '@/lib/jobs/application-preview'
 import {
   useBulkMoveStage,
+  useCancelBulkEmail,
   useCreateStage,
   useDisqualifyApplication,
   useFollowApplication,
   useMoveApplicationStage,
 } from '@/lib/mutations'
 import {
-  useApplicantSettings,
   useApplications,
   useDisqualificationReasons,
   useHiringMe,
   useJob,
   useJobMembers,
+  useMailbox,
   usePeople,
   useStages,
   useTags,
 } from '@/lib/queries'
 import { queryKeys } from '@/lib/query-keys'
 import { requests } from '@/lib/requests'
-import { nextSelection } from '@/lib/selection'
+import { nextSelection, type SelectionAnchor } from '@/lib/selection'
 import { useSettledValue } from '@/lib/use-settled-value'
 
 import type { SelectGroup } from '@/components/applications/bulk-bar'
@@ -93,8 +98,9 @@ import type { RestoredDraft } from '@/components/applications/candidate-communic
 import type { PanelTab } from '@/components/applications/candidate-panel'
 import type { DisqualifyDecision } from '@/components/applications/disqualify-dialog'
 import type { MoveBackDecision } from '@/components/applications/move-dialogs'
+import type { ReengageChoice } from '@/components/applications/reengage-menu'
 import type { Applicant } from '@/lib/applications/api'
-import type { MessageBody } from '@/lib/applications/communications'
+import type { Message, MessageBody } from '@/lib/applications/communications'
 import type { CandidateFilters } from '@/lib/applications/filters'
 import type { PipelineStage } from '@/lib/applications/pipeline'
 import type { CandidateSort } from '@/lib/applications/sort'
@@ -105,6 +111,14 @@ interface ApplicationsViewProps {
   jobId: string
   /** The jobs page this was opened from, for the top bar's "Jobs" link. */
   backHref?: string | null
+}
+
+/** What Undo needs to disqualify someone again as they were. */
+interface Disqualification {
+  reason?: string
+  note?: string
+  /** Their rejection email, if moving them back stopped it. */
+  email?: Message
 }
 
 /**
@@ -150,7 +164,7 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
   const [openTab, setOpenTab] = useState<PanelTab | undefined>()
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set())
   // The last row ticked or unticked, where a Shift-click's run starts.
-  const lastChecked = useRef<string | null>(null)
+  const lastChecked = useRef<SelectionAnchor | null>(null)
   // The group ticked from the bar's ▾, and who was in it, for the bar's count.
   const [ticked, setTicked] = useState<{ group: SelectGroup; ids: ReadonlySet<string> } | null>(
     null,
@@ -183,6 +197,15 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
       }
     | null
   >(null)
+  // A re-engaged candidate being written to.
+  const [followUp, setFollowUp] = useState<{
+    target: CandidateTarget
+    stage: PipelineStage
+    /** Why they were disqualified: moving them back clears it. */
+    reason: string
+    onUndo: (() => void) | undefined
+  } | null>(null)
+  const mailbox = useMailbox()
   const [toast, setToast] = useState<JobToastState | null>(null)
 
   const job = useJob(jobId)
@@ -194,6 +217,8 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
   const stages = useMemo<PipelineStage[]>(() => stageList.data ?? [], [stageList.data])
   const tags = useTags()
   const reasons = useDisqualificationReasons()
+  // Figma's reasons, and any the server sends that they don't cover.
+  const reasonList = useMemo(() => withCatalog(reasons.data), [reasons.data])
 
   // The job-wide counts come from the unfiltered list, so the tabs keep their
   // numbers while one stage is open. A tab whose stage was removed shows All.
@@ -341,12 +366,11 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
     next()
   }
 
-  const settings = useApplicantSettings()
-  const sendEmails = settings.data?.send_status_emails
   const move = useMoveApplicationStage(jobId)
   const disqualify = useDisqualifyApplication(jobId)
   const bulk = useBulkMoveStage(jobId)
   const follow = useFollowApplication(jobId)
+  const cancelBulk = useCancelBulkEmail(jobId)
   const createStage = useCreateStage(jobId)
   // Disqualify asks for a reason: for one candidate, or for every ticked one.
   const [disqualifyTarget, setDisqualifyTarget] = useState<CandidateTarget | Applicant[] | null>(
@@ -357,8 +381,8 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
   const saving = disqualify.isPending || bulk.isPending
   const disqualifiedStage = stageOfKind(stages, 'disqualified')
 
-  function done(message: string): void {
-    setToast({ id: Date.now(), kind: 'done', message })
+  function done(message: string, onUndo?: () => void): void {
+    setToast({ id: Date.now(), kind: 'done', message, onUndo })
   }
 
   /**
@@ -447,10 +471,11 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
     target: CandidateTarget,
     stage: PipelineStage,
     { then, decision }: { then?: 'offer' | 'schedule'; decision?: MoveBackDecision } = {},
-  ): Promise<void> {
+  ): Promise<{ onUndo: (() => void) | undefined } | null> {
     setOfferTarget(null)
     setAsking(null)
     const appId = target.id
+    const was = await disqualificationOf(target)
     const name = firstName(target.name)
     // What can't be taken back, and what went wrong beside the move itself.
     const went: string[] = []
@@ -486,6 +511,17 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
       await move.mutateAsync({ appId, stage_id: stage.id })
       // Only once they are back: the server doesn't write to someone disqualified.
       if (decision?.email) await write(decision.email)
+      // After the move, so one that is refused doesn't lose the email.
+      const cancelled = decision?.cancelEmail
+      if (cancelled)
+        await requests.cancelApplicationEmail(jobId, appId, cancelled.id).then(
+          () => {
+            was.email = cancelled
+          },
+          () => {
+            missed.push('the scheduled email wasn’t cancelled')
+          },
+        )
     } catch (cause) {
       if (went.length === 0) reportError(cause)
       else
@@ -495,35 +531,130 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
           message: `${name} wasn’t moved to ${stage.name}`,
           detail: [...new Set(went), apiMessage(cause, 'Try the move again.')].join(' '),
         })
-      return
+      return null
     } finally {
       if (decision) void queryClient.invalidateQueries({ queryKey: queryKeys.applications(jobId) })
     }
     const moved = `${name} moved to ${stage.name}`
+    const onUndo = undoOf(target, stage, was)
     setToast({
       id: Date.now(),
       kind: missed.length > 0 ? 'error' : 'done',
       message: missed.length > 0 ? `${moved}, but ${missed.join(' and ')}` : moved,
-      onUndo: undoOf(target, stage),
+      onUndo,
     })
     if (then) openCandidate(appId, 'communications', then)
+    return { onUndo }
+  }
+
+  /**
+   * Re-engage (Figma 11311:249972 and 11311:249973): moves them back at once,
+   * then opens the follow-up email if it was asked for.
+   */
+  async function reengage(
+    target: CandidateTarget,
+    stage: PipelineStage,
+    { cancelEmail, followUp, reason }: ReengageChoice & { reason: string },
+  ): Promise<void> {
+    const back = await moveTo(target, stage, { decision: { cancelInterviews: [], cancelEmail } })
+    if (back && followUp) setFollowUp({ target, stage, reason, onUndo: back.onUndo })
+  }
+
+  /** The move's toast again, once the follow-up email is sent or left. */
+  function endFollowUp(sent: boolean): void {
+    if (!followUp) return
+    const { target, stage, onUndo } = followUp
+    setFollowUp(null)
+    const moved = `${firstName(target.name)} moved to ${stage.name}`
+    setToast({
+      id: Date.now(),
+      kind: 'done',
+      message: sent ? `${moved} and follow-up email sent` : moved,
+      onUndo,
+    })
   }
 
   /**
    * Takes one candidate back to the stage they were in. What went out with the
    * move (an email, a withdrawn offer) stays as it is. Someone who was
-   * disqualified goes back through the Disqualify dialog, which needs a reason.
+   * disqualified is again at once, for the same reason and with no new email
+   * (the user's call, 30 Dec); a scheduled one that was stopped is put back.
    */
-  function undoOf(target: CandidateTarget, stage: PipelineStage): (() => void) | undefined {
+  function undoOf(
+    target: CandidateTarget,
+    stage: PipelineStage,
+    was: Disqualification = {},
+  ): (() => void) | undefined {
     const from = findStage(stages, target.stageId)
     if (!from) return undefined
-    if (from.kind === 'disqualified')
-      return () => setDisqualifyTarget({ ...target, status: 'in_review', stageId: stage.id })
+    if (from.kind === 'disqualified') return () => void disqualifyAgain(target, from, was)
     return () => {
       move
-        .mutateAsync({ appId: target.id, stage_id: from.id })
+        .mutateAsync({
+          appId: target.id,
+          stage_id: from.id,
+          // Back in Hired as if nothing happened: no second email about it.
+          ...(from.kind === 'hired' ? { notify: false } : {}),
+        })
         .then(() => done(`${firstName(target.name)} moved back to ${from.name}`))
         .catch(reportError)
+    }
+  }
+
+  /** Why someone was disqualified, read before a move clears it. Empty for anyone else. */
+  async function disqualificationOf(target: CandidateTarget): Promise<Disqualification> {
+    if (findStage(stages, target.stageId)?.kind !== 'disqualified') return {}
+    try {
+      const record = await queryClient.fetchQuery({
+        queryKey: queryKeys.application(jobId, target.id),
+        queryFn: () => requests.getApplication(jobId, target.id),
+        // As the panel has it: reading it again is logged as opening it.
+        staleTime: Infinity,
+      })
+      return {
+        reason: record.disqualifyReason || undefined,
+        note: record.statusNote || undefined,
+      }
+    } catch {
+      // They can still be moved; Undo then says what the server makes of it.
+      return {}
+    }
+  }
+
+  /** Undo of moving a disqualified candidate back. */
+  async function disqualifyAgain(
+    target: CandidateTarget,
+    stage: PipelineStage,
+    { reason, note, email }: Disqualification,
+  ): Promise<void> {
+    // A follow-up being written is about the move this takes back.
+    setFollowUp(null)
+    const appId = target.id
+    try {
+      await move.mutateAsync({ appId, stage_id: stage.id, reason, note, notify: false })
+    } catch (cause) {
+      reportError(cause)
+      return
+    }
+    const back = `${firstName(target.name)} moved back to ${stage.name}`
+    if (!email) {
+      done(back)
+      return
+    }
+    try {
+      // Its files went with it, so one that had any can't come back whole.
+      if (email.attachments.length > 0) throw new Error('attachments')
+      await requests.sendApplicationEmail(jobId, appId, bodyOf(email))
+      done(back)
+    } catch {
+      setToast({
+        id: Date.now(),
+        kind: 'error',
+        message: back,
+        detail: 'Their scheduled email couldn’t be put back. Write it again from Communications.',
+      })
+    } finally {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.emails(jobId, appId) })
     }
   }
 
@@ -542,14 +673,16 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
         stageId: disqualifiedStage.id,
         reason: decision.reason,
         note: decision.note || undefined,
-        message: decision.messages?.get(target.id),
+        message: decision.message ?? decision.messages?.get(target.id),
+        notify: decision.sendEmail,
       },
       {
         onSuccess: () =>
           setToast({
             id: Date.now(),
             kind: 'done',
-            message: `${firstName(target.name)} disqualified`,
+            // Figma 11311:251231: "Sofia Disqualified".
+            message: `${firstName(target.name)} Disqualified`,
             onUndo: undoOf(target, disqualifiedStage),
           }),
         onError: reportError,
@@ -558,8 +691,11 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
   }
 
   /** Moves every ticked candidate. The server answers for each, so some may be refused. */
-  function moveChecked(stage: PipelineStage, decision?: DisqualifyDecision): void {
-    const ids = [...checked]
+  function moveChecked(
+    stage: PipelineStage,
+    decision?: DisqualifyDecision,
+    ids: string[] = [...checked],
+  ): void {
     // Where each was, for Undo.
     const before = new Map(checkedRows().map((row) => [row.id, row.stageId]))
     setDisqualifyTarget(null)
@@ -570,6 +706,7 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
         reason: decision?.reason,
         note: decision?.note || undefined,
         messages: decision?.messages,
+        notify: decision?.sendEmail,
       },
       {
         onSuccess: (results) => {
@@ -613,7 +750,13 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
     let cause: unknown
     for (const [stageId, ids] of groups) {
       try {
-        const results = await bulk.mutateAsync({ application_ids: ids, stage_id: stageId })
+        const kind = findStage(stages, stageId)?.kind
+        const results = await bulk.mutateAsync({
+          application_ids: ids,
+          stage_id: stageId,
+          // They were told the first time: Undo doesn't email a decision again.
+          notify: kind === 'hired' || kind === 'disqualified' ? false : undefined,
+        })
         back += results.filter((item) => item.ok).length
       } catch (error) {
         cause = error
@@ -643,16 +786,23 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
     return [...checked].flatMap((id) => known.current.get(id) ?? [])
   }
 
+  /** Asks for a reason for everyone ticked who isn't disqualified already. */
+  function disqualifyChecked(): void {
+    const rows = checkedRows().filter((row) => row.stageId !== disqualifiedStage?.id)
+    if (rows.length > 0) setDisqualifyTarget(rows)
+    else setToast({ id: Date.now(), kind: 'info', message: 'They’re already disqualified' })
+  }
+
   function pickBulkStage(stage: PipelineStage): void {
-    if (stage.kind === 'disqualified') setDisqualifyTarget(checkedRows())
+    if (stage.kind === 'disqualified') disqualifyChecked()
     else moveChecked(stage)
   }
 
   /** Ticks or picks a candidate; `range` runs from the last one, in `order` (on-screen order). */
   function check(order: ReadonlyArray<string>, id: string, range: boolean): void {
-    const anchor = lastChecked.current
-    setChecked((current) => nextSelection(order, current, anchor, id, range))
-    lastChecked.current = id
+    const next = nextSelection(order, checked, lastChecked.current, id, range)
+    setChecked(next.selected)
+    lastChecked.current = next.anchor
   }
 
   /** Ticks a group of the list, in place of what was ticked. Loads every page first. */
@@ -685,34 +835,106 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
 
   const howMany = (count: number): string => `${count} candidate${count === 1 ? '' : 's'}`
 
-  /** Follows or unfollows everyone ticked; they stay ticked. */
-  async function followChecked(next: boolean): Promise<void> {
-    const ids = [...checked].filter((id) => known.current.get(id)?.followed !== next)
+  // Following, starring and Undo for both: Figma only has "Following Sofia"
+  // (11311:249929). The rest is not in Figma: every change to a candidate can
+  // be undone (the user's call, 30 Dec).
+
+  /** Follows or unfollows each one, and answers with who changed and what went wrong. */
+  async function setFollowed(
+    ids: ReadonlyArray<string>,
+    next: boolean,
+  ): Promise<{ changed: string[]; cause?: unknown }> {
     const results = await Promise.allSettled(
       ids.map((appId) => follow.mutateAsync({ appId, follow: next })),
     )
-    const refused = results.find((result) => result.status === 'rejected')
-    if (refused) reportError(refused.reason)
-    else done(`${next ? 'Following' : 'Unfollowed'} ${howMany(checked.size)}`)
+    return {
+      changed: ids.filter((_, index) => results[index]?.status === 'fulfilled'),
+      cause: results.find((result) => result.status === 'rejected')?.reason,
+    }
+  }
+
+  /** The Undo for those who changed, or none when nobody did. */
+  function undoFollow(changed: ReadonlyArray<string>, next: boolean): (() => void) | undefined {
+    if (changed.length === 0) return undefined
+    return () =>
+      void setFollowed(changed, !next).then(({ cause }) => {
+        if (cause) reportError(cause)
+      })
+  }
+
+  /** Follows or unfollows everyone ticked; they stay ticked. */
+  async function followChecked(next: boolean): Promise<void> {
+    const count = checked.size
+    const ids = [...checked].filter((id) => known.current.get(id)?.followed !== next)
+    const { changed, cause } = await setFollowed(ids, next)
+    const onUndo = undoFollow(changed, next)
+    if (cause)
+      setToast({
+        id: Date.now(),
+        kind: 'error',
+        message: apiMessage(cause, 'That did not go through. Try again.'),
+        onUndo,
+      })
+    else done(`${next ? 'Following' : 'Unfollowed'} ${howMany(count)}`, onUndo)
   }
 
   function starChecked(next: boolean): void {
-    for (const id of checked) stars.setStarred(id, next)
-    done(next ? `Starred ${howMany(checked.size)}` : `Star removed from ${howMany(checked.size)}`)
+    const changed = [...checked].filter((id) => stars.ids.has(id) !== next)
+    for (const id of changed) stars.setStarred(id, next)
+    done(
+      next ? `Starred ${howMany(checked.size)}` : `Star removed from ${howMany(checked.size)}`,
+      () => changed.forEach((id) => stars.setStarred(id, !next)),
+    )
   }
 
-  /** Figma's toast for following is "Following Sofia" (11311:249929); unfollowing has none. */
-  function toggleFollow(appId: string, next: boolean): void {
-    follow.mutate(
-      { appId, follow: next },
-      {
-        onSuccess: () => {
-          const name = rows.find((row) => row.id === appId)?.name
-          if (next && name) done(`Following ${firstName(name)}`)
-        },
-        onError: reportError,
-      },
+  function toggleStar(appId: string, next: boolean): void {
+    stars.setStarred(appId, next)
+    const name = shortName(appId)
+    done(next ? `Starred ${name}` : `Star removed from ${name}`, () =>
+      stars.setStarred(appId, !next),
     )
+  }
+
+  function shortName(appId: string): string {
+    return firstName(known.current.get(appId)?.name ?? '') || 'this candidate'
+  }
+
+  async function toggleFollow(appId: string, next: boolean): Promise<void> {
+    const { changed, cause } = await setFollowed([appId], next)
+    if (cause) reportError(cause)
+    else done(`${next ? 'Following' : 'Unfollowed'} ${shortName(appId)}`, undoFollow(changed, next))
+  }
+
+  // Undo of a scheduled group email needs to know if another is being written.
+  const emailingNow = useRef(emailing)
+  useEffect(() => {
+    emailingNow.current = emailing
+  }, [emailing])
+
+  /**
+   * Undo of a scheduled group email: stops them all, and opens it again as it
+   * was written, unless another has been started. Not in Figma.
+   */
+  function unscheduleGroup(rows: ReadonlyArray<Applicant>, scheduled: ScheduledBulkEmail): void {
+    cancelBulk.mutate(scheduled.emails, {
+      onSuccess: (gone) => {
+        const back = rows.filter((row) => !gone.includes(row.id))
+        if (back.length > 0 && !emailingNow.current) {
+          setKeptEmail(scheduled.kept)
+          setEmailing(back)
+        }
+        if (gone.length > 0)
+          setToast({
+            id: Date.now(),
+            kind: 'error',
+            message: `${gone.length} of ${rows.length} emails couldn’t be stopped`,
+            detail: 'They may have gone already.',
+          })
+        else if (emailingNow.current)
+          done(`${rows.length} scheduled email${rows.length === 1 ? '' : 's'} cancelled`)
+      },
+      onError: reportError,
+    })
   }
 
   /** Downloads the candidate's resume, the first PDF they uploaded (candidate-files). */
@@ -794,6 +1016,8 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
   const bulkOptions = stages
     .filter((stage) => !allShown || checkedShown.some((row) => row.stageId !== stage.id))
     .map((stage) => ({ stage, enabled: canDecide && !bulk.isPending }))
+  const allDisqualified =
+    allShown && checkedShown.every((row) => row.stageId === disqualifiedStage?.id)
   const allFollowed = allShown && checkedShown.every((row) => row.followed)
   // The selection's count and actions: over the table's header row, or in
   // the grid's search row (the grid has no header row; see BulkBar).
@@ -809,7 +1033,7 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
         onClear={clearChecked}
         onSelect={(group) => void selectGroup(group)}
         onEmail={() => setEmailing(checkedRows())}
-        onDisqualify={() => setDisqualifyTarget(checkedRows())}
+        onDisqualify={allDisqualified ? undefined : disqualifyChecked}
         allFollowed={allFollowed}
         onFollow={(next) => void followChecked(next)}
         allStarred={[...checked].every((id) => stars.ids.has(id))}
@@ -829,6 +1053,7 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
         {/* Figma 10670:729414: 40px top, 32px sides and bottom, 20px between rows. */}
         <section className="flex flex-col gap-[20px] px-[32px] pt-[40px] pb-[32px]">
           <JobHeader
+            loading={job.isPending}
             title={view?.title ?? ''}
             details={details}
             creator={creator}
@@ -943,7 +1168,7 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
                   onOpen={openCandidate}
                   onPick={(row, stage) => pickStage(targetOfRow(row), stage)}
                   onAddStage={canDecide ? () => setAddingStage(true) : undefined}
-                  onToggleFollow={(row) => toggleFollow(row.id, !row.followed)}
+                  onToggleFollow={(row) => void toggleFollow(row.id, !row.followed)}
                   onDownloadCv={(row) => downloadCv(row.id)}
                   canDecide={canDecide}
                   isAdmin={isAdmin}
@@ -1012,7 +1237,7 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
             appId={openId}
             rows={rows}
             stages={stages}
-            reasons={reasons.data ?? []}
+            reasons={reasonList}
             initialTab={openTab}
             initialAction={openAction}
             jobTitle={view?.title ?? ''}
@@ -1021,16 +1246,16 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
             onOpen={(id) => leaveNotes(() => openCandidate(id))}
             onClose={() => leaveNotes(closeCandidate)}
             onError={reportError}
-            sendEmails={sendEmails}
             pending={saving}
             canDecide={canDecide}
             isAdmin={isAdmin}
             canCreateTags={isAdmin}
             onPick={pickStage}
             onDisqualify={disqualifyCandidate}
-            onToggleFollow={toggleFollow}
+            onReengage={(target, stage, choice) => void reengage(target, stage, choice)}
+            onToggleFollow={(id, next) => void toggleFollow(id, next)}
             starred={stars.ids.has(openId)}
-            onToggleStar={stars.ready ? stars.setStarred : undefined}
+            onToggleStar={stars.ready ? toggleStar : undefined}
             onDownloadCv={downloadCv}
           />
         </PanelFrame>
@@ -1080,13 +1305,17 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
                 }
               : undefined
           }
-          reasons={reasons.data ?? []}
-          sendEmails={sendEmails}
           pending={saving}
           onCancel={() => setDisqualifyTarget(null)}
+          onToast={(next) => setToast({ ...next, id: Date.now() })}
           onConfirm={(decision) => {
             if (Array.isArray(disqualifyTarget)) {
-              if (disqualifiedStage) moveChecked(disqualifiedStage, decision)
+              if (disqualifiedStage)
+                moveChecked(
+                  disqualifiedStage,
+                  decision,
+                  disqualifyTarget.map((row) => row.id),
+                )
             } else {
               disqualifyCandidate(disqualifyTarget, decision)
             }
@@ -1124,6 +1353,7 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
             setChecked(new Set(left.map((row) => row.id)))
           }}
           onSent={(scheduled) => {
+            const to = emailing
             const count = emailing.length
             const sent = new Set(emailing.map((row) => row.id))
             setEmailing(null)
@@ -1131,7 +1361,10 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
             // Anyone ticked while it was being written stays ticked.
             setChecked((current) => new Set([...current].filter((id) => !sent.has(id))))
             const emails = `${count} email${count === 1 ? '' : 's'}`
-            if (scheduled) done(`${emails} scheduled`)
+            if (scheduled)
+              done(`${emails} scheduled for ${scheduled.time}`, () =>
+                unscheduleGroup(to, scheduled),
+              )
             else
               done(
                 `${emails} ${count === 1 ? 'is' : 'are'} on ${count === 1 ? 'its' : 'their'} way`,
@@ -1170,6 +1403,18 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
           onConfirm={(decision) => void moveTo(asking.target, asking.stage, { decision })}
           onToast={(next) => setToast({ ...next, id: Date.now() })}
           onClose={() => setAsking(null)}
+        />
+      ) : null}
+      {followUp ? (
+        <FollowUpDialog
+          jobId={jobId}
+          appId={followUp.target.id}
+          candidateName={followUp.target.name}
+          reason={followUp.reason}
+          withCcAndBcc={Boolean(mailbox.data?.canEmail)}
+          onSent={() => endFollowUp(true)}
+          onClose={() => endFollowUp(false)}
+          onToast={(next) => setToast({ ...next, id: Date.now() })}
         />
       ) : null}
       {addingStage ? (

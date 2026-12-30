@@ -89,6 +89,32 @@ describe('HoverTooltip', () => {
     expect(tip.querySelector('[data-direction]')).toHaveAttribute('data-direction', 'top')
   })
 
+  it('goes to the left where the window’s right edge would cut it off', () => {
+    const width = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(120)
+    render(
+      <HoverTooltip label="Add new time slot">
+        <span role="img" aria-label="Add">
+          x
+        </span>
+      </HoverTooltip>,
+    )
+    const mark = screen.getByRole('img', { name: 'Add' })
+    const left = window.innerWidth - 40
+    vi.spyOn(mark.parentElement!, 'getBoundingClientRect').mockReturnValue({
+      top: 200,
+      bottom: 224,
+      left,
+      width: 24,
+      height: 24,
+    } as DOMRect)
+    fireEvent.pointerOver(mark)
+    const tip = document.querySelector('[data-hover-tooltip]') as HTMLElement
+    expect(tip.style.left).toBe(`${left - 7}px`)
+    expect(tip.style.top).toBe('212px')
+    expect(tip.querySelector('[data-direction]')).toHaveAttribute('data-direction', 'right')
+    width.mockRestore()
+  })
+
   it('goes under when the scrolling page would leave no room above', () => {
     render(
       <div data-testid="page" style={{ overflowY: 'auto' }}>
@@ -310,10 +336,18 @@ describe('Assigned people in the candidate panel', () => {
   ]
   afterEach(() => window.localStorage.clear())
 
+  const onToast = vi.fn()
   function renderAssigned(canAssign = true) {
+    onToast.mockClear()
     return render(
       <QueryClientProvider client={new QueryClient()}>
-        <AssignedPeople appId="app-9" people={PEOPLE} canAssign={canAssign} />
+        <AssignedPeople
+          appId="app-9"
+          candidateName="Sofia Rossi"
+          people={PEOPLE}
+          canAssign={canAssign}
+          onToast={onToast}
+        />
       </QueryClientProvider>,
     )
   }
@@ -334,6 +368,62 @@ describe('Assigned people in the candidate panel', () => {
     expect(
       screen.getByRole('button', { name: 'Assigned: Bob Okafor, Alice Morgan. Change assignees' }),
     ).toBeInTheDocument()
+  })
+
+  const pick = (name: RegExp) =>
+    fireEvent.click(
+      within(screen.getByRole('listbox', { name: 'Assignees' })).getByRole('option', { name }),
+    )
+  const escape = () => fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
+
+  it('says who was assigned once the list closes, in one go, and Undo takes them off', () => {
+    window.localStorage.setItem(assigneesKey('app-9'), JSON.stringify(['u3']))
+    renderAssigned()
+    fireEvent.click(screen.getByRole('button', { name: /assignee/ }))
+    pick(/Bob Okafor/)
+    pick(/Alice Morgan/)
+    expect(onToast).not.toHaveBeenCalled()
+    escape()
+    expect(onToast).toHaveBeenCalledTimes(1)
+    const toast = onToast.mock.calls[0]![0]
+    expect(toast.message).toBe('2 people assigned to Sofia')
+    act(() => toast.onUndo())
+    expect(JSON.parse(window.localStorage.getItem(assigneesKey('app-9'))!)).toEqual(['u3'])
+  })
+
+  it('says nothing when a tick was taken back, or nothing changed', () => {
+    renderAssigned()
+    fireEvent.click(screen.getByRole('button', { name: 'Add assignee' }))
+    pick(/Bob Okafor/)
+    pick(/Bob Okafor/)
+    escape()
+    expect(onToast).not.toHaveBeenCalled()
+  })
+
+  it('says so when some were assigned and others taken off, and Undo puts both back', () => {
+    window.localStorage.setItem(assigneesKey('app-9'), JSON.stringify(['u1']))
+    renderAssigned()
+    fireEvent.click(screen.getByRole('button', { name: /Change assignees/ }))
+    pick(/Alice Morgan/)
+    pick(/Bob Okafor/)
+    escape()
+    const toast = onToast.mock.calls[0]![0]
+    expect(toast.message).toBe('Assigned people updated for Sofia')
+    act(() => toast.onUndo())
+    expect(JSON.parse(window.localStorage.getItem(assigneesKey('app-9'))!)).toEqual(['u1'])
+  })
+
+  it('names the one person assigned, and Undo leaves later changes alone', () => {
+    renderAssigned()
+    fireEvent.click(screen.getByRole('button', { name: 'Add assignee' }))
+    pick(/Bob Okafor/)
+    escape()
+    const toast = onToast.mock.calls[0]![0]
+    expect(toast.message).toBe('Bob Okafor assigned to Sofia')
+    fireEvent.click(screen.getByRole('button', { name: /Change assignees/ }))
+    pick(/Alice Morgan/)
+    act(() => toast.onUndo())
+    expect(JSON.parse(window.localStorage.getItem(assigneesKey('app-9'))!)).toEqual(['u1'])
   })
 
   it('unticking removes someone, and the last one clears the store', () => {

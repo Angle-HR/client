@@ -1,11 +1,11 @@
 'use client'
 
-import { useState, type ReactElement } from 'react'
+import { useEffect, useEffectEvent, useState, type ReactElement } from 'react'
 
-import { underOrOver, useAnchor } from '@/components/applications/events/pickers'
+import { useAnchor } from '@/components/applications/events/pickers'
 import { TAG_UI_COLOR, TagPill } from '@/components/applications/tag-pill'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
-import { Floating } from '@/components/jobs/floating'
+import { Floating, underOrOver } from '@/components/jobs/floating'
 import { ListItemDefault, ListItemMultiSelect, TextButton } from '@/components/ui'
 import {
   FloatingInput,
@@ -30,13 +30,15 @@ interface TagPickerProps {
    * Left out, the menu has no Create row.
    */
   onCreate?: (name: string, created: () => void) => void
+  /** The menu opened or closed. */
+  onOpenChange?: (open: boolean) => void
   /** A new tag is being made: the Create row waits. */
   creating?: boolean
   /** The tags are still loading. */
   loading?: boolean
 }
 
-interface TagMenuProps extends Omit<TagPickerProps, 'applied' | 'onToggle'> {
+interface TagMenuProps extends Omit<TagPickerProps, 'applied' | 'onToggle' | 'onOpenChange'> {
   appliedIds: ReadonlyArray<string>
   onToggle: (tag: Tag, on: boolean) => void
 }
@@ -107,8 +109,11 @@ function TagMenu({
  * parts. The menu is pinned to the window (`Floating`), so nothing on the page
  * covers or clips it.
  */
-function TagPicker({ applied, onToggle, ...menu }: TagPickerProps): ReactElement {
+function TagPicker({ applied, onToggle, onOpenChange, ...menu }: TagPickerProps): ReactElement {
   const { button, anchor, toggle, close } = useAnchor<HTMLButtonElement>()
+  const open = anchor !== null
+  const openChanged = useEffectEvent((now: boolean) => onOpenChange?.(now))
+  useEffect(() => openChanged(open), [open])
   return (
     <div className="flex flex-wrap items-center gap-[6px]">
       {applied.map((tag) => (
@@ -126,7 +131,7 @@ function TagPicker({ applied, onToggle, ...menu }: TagPickerProps): ReactElement
           underline="never"
           wrapped
           aria-haspopup="listbox"
-          aria-expanded={anchor !== null}
+          aria-expanded={open}
           iconLeft={<DashboardIcon name="tag-solid" size={10} />}
           onClick={toggle}
         >

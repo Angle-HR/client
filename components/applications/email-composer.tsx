@@ -2,15 +2,20 @@
 
 import { useRouter } from 'next/navigation'
 import {
+  useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
-  type KeyboardEvent,
+  type MouseEvent,
   type ReactElement,
   type ReactNode,
+  type RefObject,
 } from 'react'
 
+import { AddressField } from '@/components/applications/address-field'
+import { EmailSubjectContext } from '@/components/applications/email-dialog'
 import {
   FallbackPopover,
   TemplatesMenu,
@@ -23,31 +28,28 @@ import {
   type TemplateStage,
 } from '@/components/applications/email-template-dialogs'
 import { MessageEditor, type MessageEditorHandle } from '@/components/applications/message-editor'
+import { ScheduleMenu } from '@/components/applications/schedule-menu'
 import { SignatureView } from '@/components/applications/signatures/signature-view'
 import { SignaturesDialog } from '@/components/applications/signatures/signatures-dialog'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 import { Floating, clampLeft, toAnchor } from '@/components/jobs/floating'
 import { PersonAvatar } from '@/components/jobs/person-avatar'
-import {
-  BannerSmall,
-  Button,
-  Chip,
-  Divider,
-  IconButton,
-  TextButton,
-  TextInput,
-} from '@/components/ui'
+import { BannerSmall, Button, Chip, Divider, IconButton, TextButton } from '@/components/ui'
 import { FileUploadedItem } from '@/components/ui/file-upload'
 import { FloatingInputSearch } from '@/components/ui/floating-input'
+import { ScrollFade } from '@/components/ui/slots/slots'
+import { isApiError } from '@/config/api-client'
 import {
   ATTACHMENT_ACCEPT,
   ATTACHMENT_MAX_BYTES,
   MAX_ATTACHMENTS_PER_MESSAGE,
   attachmentFormat,
+  bodyOf,
   formatFileSize,
   replySubject,
   type EmailTemplate,
   type Interview,
+  type Message,
   type MessageBody,
 } from '@/lib/applications/communications'
 import {
@@ -58,11 +60,13 @@ import {
   type VariableData,
   type VariableProblem,
 } from '@/lib/applications/email-variables'
+import { sendTimeLabel, sendTimeProblem, type SendTime } from '@/lib/applications/send-later'
 import { signatureOf, type Signature } from '@/lib/applications/signatures'
-import { localInput } from '@/lib/applications/time'
+import { browserZone } from '@/lib/applications/time'
 import { apiMessage, colourFor } from '@/lib/jobs/api'
 import {
   useDeleteAttachment,
+  useEditScheduledEmail,
   useEmailTemplateActions,
   useSendApplicationEmail,
   useSignatureActions,
@@ -78,7 +82,7 @@ import {
   useStages,
 } from '@/lib/queries'
 
-import type { AnchorRect } from '@/components/jobs/floating'
+import type { AnchorRect, Placement } from '@/components/jobs/floating'
 import type { JobToastState } from '@/components/jobs/job-toast'
 import type { StageKind } from '@/lib/applications/pipeline'
 
@@ -98,8 +102,8 @@ interface EmailText {
 
 /** What Send hands over: the text, and the choices around it. */
 interface EmailDraft extends EmailText {
-  /** An ISO time; left out to send now. */
-  scheduleAt?: string
+  /** When it goes; left out to send now. */
+  sendAt?: SendTime
   cc: string[]
   bcc: string[]
   /** The signature it ends with, cleaned. */
@@ -111,8 +115,8 @@ interface KeptDraft {
   text: EmailText
   cc: string[]
   bcc: string[]
-  scheduling: boolean
-  when: string
+  /** When it was to go, or null for now. */
+  sendAt: SendTime | null
   /** The signature picked: none (null), or whichever is the default (undefined). */
   signature: string | null | undefined
 }
@@ -151,6 +155,10 @@ interface ComposerWindowProps {
   replyTo?: string
   poppedOut?: boolean
   onPopOut?: (next: boolean) => void
+  onMinimise?: (closed: boolean) => void
+  /** Minimised, when the page around it decides. Otherwise it keeps this itself. */
+  closed?: boolean
+  roomy?: boolean
   initial?: EmailText
   /** Given together when a form around it keeps the text (Disqualify). */
   value?: EmailText
@@ -160,7 +168,7 @@ interface ComposerWindowProps {
    * Left out inside a form that has its own button: the window then has no
    * title bar, Send, Schedule or bin.
    */
-  onSend?: (draft: EmailDraft, fail: (cause: unknown) => void) => void
+  onSend?: (draft: EmailDraft, fail: (cause: unknown) => void, kept: KeptDraft) => void
   sending?: boolean
   /**
    * In a dialog, as Figma's Event booking mail (12289:175184): the dialog has
@@ -173,12 +181,20 @@ interface ComposerWindowProps {
   onDiscard?: (kept: KeptDraft | null) => void
   /** A deleted draft to go on with. */
   kept?: KeptDraft
+  /** The signature an email being changed already ends with ('' for none), until another is picked. */
+  signatureHtml?: string
   onToast?: (toast: Omit<JobToastState, 'id'>) => void
 }
 
 /** A deleted email to one candidate: its files are still on the server. */
 interface KeptEmail extends KeptDraft {
   files: ComposerFile[]
+}
+
+/** A scheduled email, and what was written, so Undo can stop it and open it again. */
+interface ScheduledEmail {
+  messageId: string
+  kept: KeptEmail
 }
 
 interface EmailComposerProps {
@@ -196,11 +212,24 @@ interface EmailComposerProps {
   /** Figma's Pop-out state, which the Emails tab places over the thread. */
   poppedOut?: boolean
   onPopOut?: (next: boolean) => void
+  /** Told when it's minimised (Figma's Closed) or opened again, so a popped-out one can dock. */
+  onMinimise?: (closed: boolean) => void
+  /** Minimised (Figma's Closed), which the Emails tab keeps. */
+  closed?: boolean
+  /** Figma's First time (10670:731162): 32px above the buttons, not 10. */
+  roomy?: boolean
   /** A subject and body to start from. */
   initial?: { subject: string; body: string }
-  onSent: (message: string) => void
-  /** The bin: the draft is thrown away, unless Undo brings it back as `kept`. */
-  onDiscard: (kept: KeptEmail | null) => void
+  onSent?: (message: string, scheduled?: ScheduledEmail) => void
+  /** A scheduled email to change, rather than a new one; it goes when it was going to. */
+  editing?: Message
+  /** Told the email that took its place. */
+  onEdited?: (saved: Message) => void
+  /** The bin: the draft is thrown away, unless Undo brings it back as `kept`. No bin without it. */
+  onDiscard?: (kept: KeptEmail | null) => void
+  /** In a dialog: Back, and the words on the button beside it (ComposerWindow). */
+  onBack?: () => void
+  sendLabel?: string
   kept?: KeptEmail
   /** Figma's "Template applied · Undo" and "Template saved" (10670:731537, 10670:733050). */
   onToast?: (toast: Omit<JobToastState, 'id'>) => void
@@ -212,6 +241,7 @@ type ComposerMenu =
   /** `below` opens under a typed `{` or `/`; the toolbar's opens above its button. */
   | { kind: 'variables'; at: AnchorRect; below: boolean; slash?: boolean; replace?: number }
   | { kind: 'fallback'; at: AnchorRect; index: number }
+  | { kind: 'schedule'; at: AnchorRect; custom?: boolean }
 
 /** Templates used last, newest first, kept in this browser (not in the API). */
 const RECENT_KEY = 'openhr.emailTemplates.recent'
@@ -243,13 +273,20 @@ function placeBy(
   size: { width: number; height: number },
   side: 'above' | 'below',
   gap: number,
-): { top: number; left: number } {
+): Placement {
   const below = at.bottom + gap
   const above = at.top - size.height - gap
   const fitsBelow = below + size.height <= window.innerHeight - 8
   const top =
     side === 'below' ? (fitsBelow || above < 8 ? below : above) : above >= 8 ? above : below
-  return { top, left: clampLeft(at.left, size.width) }
+  // Too tall for either side (the calendar in a short window): over the button, inside the window.
+  const lowest = window.innerHeight - size.height - 8
+  return {
+    top: Math.max(8, Math.min(top, lowest)),
+    left: clampLeft(at.left, size.width),
+    // Held by its bottom edge, so searching the templates doesn't lift it off its button.
+    above: top === above && above >= 8 && above <= lowest,
+  }
 }
 
 const WHEN = new Intl.DateTimeFormat('en-GB', {
@@ -294,8 +331,6 @@ function download(file: File): void {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-
 /** The nearest box that scrolls `element` up and down: the candidate panel. */
 function scrollParent(element: HTMLElement): HTMLElement | null {
   for (let node = element.parentElement; node; node = node.parentElement) {
@@ -311,22 +346,37 @@ function scrollParent(element: HTMLElement): HTMLElement | null {
  * caret stays 8px above the buttons stuck at its foot, rather than under them.
  */
 function keepCaretAbove(bar: HTMLElement | null): void {
+  const rect = caretBox()
+  if (!bar || !rect) return
+  const limit = bar.getBoundingClientRect().top - 8
+  if (rect.bottom > limit) scrollParent(bar)?.scrollBy({ top: rect.bottom - limit })
+}
+
+/** Scrolls a message that scrolls in its own box, so the caret stays in it. */
+function keepCaretIn(box: HTMLElement | null): void {
+  const rect = caretBox()
+  if (!box || !rect) return
+  const view = box.getBoundingClientRect()
+  if (rect.bottom > view.bottom) box.scrollBy({ top: rect.bottom - view.bottom })
+  else if (rect.top < view.top) box.scrollBy({ top: rect.top - view.top })
+}
+
+/** Where the caret is on screen, or null when there is none. */
+function caretBox(): DOMRect | null {
   const selection = window.getSelection()
-  if (!bar || !selection || selection.rangeCount === 0) return
+  if (!selection || selection.rangeCount === 0) return null
   const range = selection.getRangeAt(0)
   // jsdom has no layout for ranges.
-  if (typeof range.getBoundingClientRect !== 'function') return
+  if (typeof range.getBoundingClientRect !== 'function') return null
   // A caret at the start of an empty line has no box; its line's element does.
   let rect = range.getBoundingClientRect()
   if (rect.height === 0) {
     const node = range.startContainer
     const element = node instanceof Element ? node : node.parentElement
-    if (!element) return
+    if (!element) return null
     rect = element.getBoundingClientRect()
   }
-  const limit = bar.getBoundingClientRect().top - 8
-  if (rect.height === 0 || rect.bottom <= limit) return
-  scrollParent(bar)?.scrollBy({ top: rect.bottom - limit })
+  return rect.height === 0 ? null : rect
 }
 
 /**
@@ -364,65 +414,6 @@ function FixedRecipient({ children }: { children: ReactNode }): ReactElement {
     <div className="flex h-[24px] min-w-0 flex-1 items-center gap-[2px] overflow-clip border-b border-transparent px-[4px]">
       {children}
     </div>
-  )
-}
-
-/** Cc and Bcc: typed addresses become chips on Enter, comma or leaving the field. */
-function AddressField({
-  label,
-  addresses,
-  onChange,
-}: {
-  label: string
-  addresses: string[]
-  onChange: (next: string[]) => void
-}): ReactElement {
-  const [draft, setDraft] = useState('')
-  const invalid = draft.trim() !== '' && !EMAIL.test(draft.trim().replace(/,$/, ''))
-
-  function commit(): void {
-    const value = draft.trim().replace(/,$/, '')
-    if (!value || !EMAIL.test(value)) return
-    if (!addresses.includes(value)) onChange([...addresses, value])
-    setDraft('')
-  }
-
-  function onKeyDown(event: KeyboardEvent<HTMLInputElement>): void {
-    if (event.key === 'Enter' || event.key === ',') {
-      event.preventDefault()
-      commit()
-    } else if (event.key === 'Backspace' && draft === '' && addresses.length > 0) {
-      onChange(addresses.slice(0, -1))
-    }
-  }
-
-  return (
-    <FloatingInputSearch
-      size="small"
-      hoverBorder
-      prefixIcon={false}
-      className="min-w-0 flex-1"
-      placeholder={addresses.length ? '' : 'Add recipient'}
-      aria-label={`${label} recipients`}
-      invalid={invalid}
-      chips={
-        addresses.length
-          ? addresses.map((address) => (
-              <Chip
-                key={address}
-                label={address}
-                withIcon={false}
-                removable
-                onRemove={() => onChange(addresses.filter((item) => item !== address))}
-              />
-            ))
-          : undefined
-      }
-      value={draft}
-      onChange={(event) => setDraft(event.target.value)}
-      onKeyDown={onKeyDown}
-      onBlur={commit}
-    />
   )
 }
 
@@ -560,6 +551,23 @@ function filledEmail(text: EmailText, data: VariableData): MessageBody {
   }
 }
 
+/** An element's width as it changes; null until measured, and kept while hidden. */
+function useWidth(ref: RefObject<HTMLElement | null>): number | null {
+  const [width, setWidth] = useState<number | null>(null)
+  useLayoutEffect(() => {
+    const element = ref.current
+    if (!element || typeof ResizeObserver === 'undefined') return
+    const measure = (): void => {
+      if (element.offsetWidth > 0) setWidth(element.offsetWidth)
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [ref])
+  return width
+}
+
 /**
  * Figma's Email compose window (10670:731162 in the tab, 10670:730968
  * replying, 10670:731627 popped out), for every email written in the app: to
@@ -578,6 +586,9 @@ function ComposerWindow({
   replyTo,
   poppedOut = false,
   onPopOut,
+  onMinimise,
+  closed: closedByPage,
+  roomy = false,
   initial,
   value,
   onValueChange,
@@ -588,6 +599,7 @@ function ComposerWindow({
   sendLabel = 'Send mail',
   onDiscard,
   kept,
+  signatureHtml,
   onToast,
 }: ComposerWindowProps): ReactElement {
   const router = useRouter()
@@ -604,11 +616,21 @@ function ComposerWindow({
     colour: mine?.colour ?? colourFor(myId || 'you'),
     avatarUrl: mine?.avatarUrl,
   }
+  const subjectField = useContext(EmailSubjectContext)
+  /** In an EmailDialog, whose card has the padding (Figma 11311:250457). */
+  const inDialog = subjectField !== undefined
   const fileInput = useRef<HTMLInputElement>(null)
   const editor = useRef<MessageEditorHandle>(null)
   const footer = useRef<HTMLDivElement>(null)
+  const messageArea = useRef<HTMLDivElement>(null)
+  /** In a dialog, the box the message and its signature scroll in. */
+  const scroller = useRef<HTMLDivElement>(null)
+  const banner = useRef<HTMLDivElement>(null)
+  const tools = useRef<HTMLDivElement>(null)
   const templatesButton = useRef<HTMLButtonElement>(null)
   const variablesButton = useRef<HTMLButtonElement>(null)
+  const scheduleButton = useRef<HTMLButtonElement>(null)
+  const footerWidth = useWidth(footer)
 
   const replying = replyTo !== undefined
   const group = recipients.length > 1
@@ -621,11 +643,20 @@ function ComposerWindow({
   const setBody = (next: string): void => setText({ ...text, body: next })
   const [cc, setCc] = useState<string[]>(kept?.cc ?? [])
   const [bcc, setBcc] = useState<string[]>(kept?.bcc ?? [])
-  const [scheduling, setScheduling] = useState(kept?.scheduling ?? false)
-  const [when, setWhen] = useState(
-    () => kept?.when ?? localInput(new Date(Date.now() + 60 * 60 * 1000)),
+  // Cc and Bcc wait behind one button until they're wanted (not in Figma, as
+  // Notion Mail does: the user's call, 30 Dec). Open from the start when someone
+  // is copied in already.
+  const [copying, setCopying] = useState<'no' | 'kept' | 'opened'>(
+    cc.length > 0 || bcc.length > 0 ? 'kept' : 'no',
   )
-  const [closed, setClosed] = useState(false)
+  const teammates = (people.data ?? []).filter((person) => person.id !== myId)
+  const [sendAt, setSendAt] = useState<SendTime | null>(kept?.sendAt ?? null)
+  const [ownClosed, setOwnClosed] = useState(false)
+  const closed = closedByPage ?? ownClosed
+  const setClosed = (next: boolean) => {
+    setOwnClosed(next)
+    onMinimise?.(next)
+  }
   const [error, setError] = useState('')
   const [menu, setMenu] = useState<ComposerMenu | null>(null)
   const [dialog, setDialog] = useState<'save' | 'all' | 'signatures' | null>(null)
@@ -634,7 +665,34 @@ function ComposerWindow({
   const signatures = useSignatures()
   const signatureActions = useSignatureActions()
   const [picked, setPicked] = useState(kept?.signature)
-  const signature = onSend ? signatureOf(signatures.data, picked) : null
+  /** The one a choice stands for. An email being changed keeps the one it has until another is picked. */
+  function chosen(choice: string | null | undefined): { id: string; html: string } | null {
+    if (choice !== undefined || signatureHtml === undefined) {
+      return signatureOf(signatures.data, choice)
+    }
+    return signatureHtml ? { id: '', html: signatureHtml } : null
+  }
+  const signature = onSend ? chosen(picked) : null
+  // What "Add signature" puts back: the one just removed, or their default.
+  const [removed, setRemoved] = useState<string>()
+  const leftOut =
+    onSend && !signature ? (chosen(removed) ?? signatureOf(signatures.data, undefined)) : null
+  const signatureArea = useRef<HTMLDivElement>(null)
+
+  // ✕ and "Add signature" take each other's place, so focus goes to the new one.
+  const signatureSwitched = useRef(false)
+  const hasSignature = signature !== null
+  useLayoutEffect(() => {
+    if (!signatureSwitched.current) return
+    signatureSwitched.current = false
+    signatureArea.current?.querySelector('button')?.focus({ preventScroll: true })
+  }, [hasSignature])
+
+  function switchSignature(next: string | null | undefined): void {
+    if (next === null) setRemoved(picked ?? undefined)
+    setPicked(next)
+    signatureSwitched.current = true
+  }
   const [saveError, setSaveError] = useState('')
   const [recent, setRecent] = useState<string[]>(() =>
     typeof window === 'undefined' ? [] : readRecent(),
@@ -650,9 +708,35 @@ function ComposerWindow({
     })
   }
 
+  // Not in Figma (the user's call, 30 Dec): too narrow for the word. A picked
+  // time is longer than "Schedule", so it needs the room sooner.
+  const templatesAsIcon = footerWidth !== null && footerWidth < (sendAt ? 560 : 440)
+
+  const openTemplates = (event: MouseEvent<HTMLElement>): void =>
+    setMenu(
+      menu?.kind === 'templates'
+        ? null
+        : { kind: 'templates', at: toAnchor(event.currentTarget.getBoundingClientRect()) },
+    )
+
   const title = replying ? 'Reply' : 'New mail'
   const attached = files?.attached ?? []
   const problem = textProblems(replying ? { ...text, subject: '' } : text, checks)[0]
+  const problemBanner = problem ? (
+    <div ref={banner} className="w-full">
+      <BannerSmall
+        state={problem.blocks ? 'error' : 'rest'}
+        outline={false}
+        showCloseButton={false}
+        withButton={Boolean(problem.action)}
+        buttonLabel={problem.action?.label}
+        onUndo={() => problem.action && router.push(problem.action.href)}
+        className="w-full"
+      >
+        {problem.message}
+      </BannerSmall>
+    </div>
+  ) : null
   const blocked = !subject.trim() || !body.trim() || Boolean(problem?.blocks)
   const starters = (templates.data ?? []).slice(0, 4)
 
@@ -718,7 +802,7 @@ function ComposerWindow({
       cc.length > 0 ||
       bcc.length > 0 ||
       attached.length > 0
-    onDiscard?.(written ? { text, cc, bcc, scheduling, when, signature: picked } : null)
+    onDiscard?.(written ? { text, cc, bcc, sendAt, signature: picked } : null)
   }
 
   function applyTemplate(template: EmailTemplate): void {
@@ -807,16 +891,24 @@ function ComposerWindow({
       setError('Retry or remove the file that didn’t upload.')
       return
     }
+    // It may have sat here past the time picked for it.
+    const late = sendAt && sendTimeProblem(sendAt.at)
+    if (late) {
+      // In a dialog the time can't be changed.
+      setError(onBack ? 'It’s about to go, so it can’t be changed now.' : late)
+      return
+    }
     setError('')
     onSend?.(
       {
         ...text,
         cc,
         bcc,
-        scheduleAt: scheduling ? new Date(when).toISOString() : undefined,
+        sendAt: sendAt ?? undefined,
         signatureHtml: signature?.html,
       },
       fail,
+      { text, cc, bcc, sendAt, signature: picked },
     )
   }
 
@@ -831,15 +923,47 @@ function ComposerWindow({
         ? 'bg-bg-light shadow-slots-xsmall outline-[0.5px] -outline-offset-[0.5px] outline-border-transparent-medium'
         : ''
 
+  // In a dialog the banner takes any room it needs from the message, so the
+  // dialog stays the same height when it comes and goes: none beside the tools,
+  // unless it wraps over them on a phone, and its height and 6px gap over Send.
+  useLayoutEffect(() => {
+    if (!inDialog) return
+    const taken = !banner.current
+      ? 0
+      : onSend
+        ? banner.current.offsetHeight + 6
+        : (tools.current?.parentElement?.offsetHeight ?? 0) - (tools.current?.offsetHeight ?? 0)
+    messageArea.current?.style.setProperty('--banner', `${taken}px`)
+    showMore()
+  })
+
+  /** Shows the fade while there is more of the message below. */
+  function showMore(): void {
+    const area = messageArea.current
+    const box = scroller.current
+    if (!area || !box) return
+    const more = box.scrollTop + box.clientHeight < box.scrollHeight - 1
+    area.toggleAttribute('data-more', more)
+  }
+
+  function keepCaretInView(): void {
+    if (inDialog) keepCaretIn(scroller.current)
+    else keepCaretAbove(footer.current)
+  }
+
   return (
     <section
       aria-label={title}
-      className={`flex w-full flex-col gap-[12px] rounded-lg-10 px-[6px] pt-[10px] ${closed ? '' : 'pb-[10px]'} ${box}`}
+      // Figma's Closed (both Reply? variants): only the top corners round, as it
+      // sits on the bottom edge.
+      // In a dialog the card's own padding is enough (Figma 11311:250516).
+      className={`flex w-full flex-col gap-[12px] ${inDialog ? '' : 'pt-[10px]'} ${onBack || (surface === 'plain' && !onSend) ? '' : 'px-[6px]'} ${closed ? 'rounded-t-lg-10' : `rounded-lg-10 ${inDialog ? '' : 'pb-[10px]'}`} ${box}`}
     >
       {onSend && !onBack ? (
         <div className="flex w-full items-center justify-between pr-[4px] pl-[10px]">
           <h3 className="min-w-0 flex-1 truncate text-body-s leading-19_5 font-medium text-text-primary">
-            {title}
+            {/* Figma's Closed reply names the thread ("Re: Follow up mail"). */}
+            {closed && replying ? `Re: ${replyTo || '(No subject)'}` : title}
           </h3>
           {closed ? (
             // Figma's Closed state: open it again, or close the draft.
@@ -915,6 +1039,18 @@ function ComposerWindow({
                   <Chip label={recipients[0] ?? ''} withIcon={false} />
                 </FixedRecipient>
               )}
+              {withCcAndBcc && copying === 'no' ? (
+                <TextButton
+                  size="md"
+                  wrapped
+                  underline="never"
+                  className="shrink-0"
+                  aria-label="Add Cc or Bcc"
+                  onClick={() => setCopying('opened')}
+                >
+                  Cc/Bcc
+                </TextButton>
+              ) : null}
             </RecipientRow>
             {group ? (
               // Not in Figma, which has no group email (the user's call, 22 Dec).
@@ -922,19 +1058,33 @@ function ComposerWindow({
                 Each candidate gets their own email and won’t see the others.
               </p>
             ) : null}
-            {withCcAndBcc ? (
+            {withCcAndBcc && copying !== 'no' ? (
               <>
                 <RecipientRow label="Cc">
-                  <AddressField label="Cc" addresses={cc} onChange={setCc} />
+                  <AddressField
+                    label="Cc"
+                    addresses={cc}
+                    people={teammates}
+                    taken={[...cc, ...bcc]}
+                    autoFocus={copying === 'opened'}
+                    onChange={setCc}
+                  />
                 </RecipientRow>
                 <RecipientRow label="Bcc">
-                  <AddressField label="Bcc" addresses={bcc} onChange={setBcc} />
+                  <AddressField
+                    label="Bcc"
+                    addresses={bcc}
+                    people={teammates}
+                    taken={[...cc, ...bcc]}
+                    onChange={setBcc}
+                  />
                 </RecipientRow>
               </>
             ) : null}
           </div>
           {replying ? null : (
             <FloatingInputSearch
+              ref={subjectField}
               prefixIcon={false}
               aria-label="Subject"
               // Figma: "Subject…" in the empty field, and the label written in
@@ -954,82 +1104,146 @@ function ComposerWindow({
         </div>
 
         <div
-          className="relative w-full px-[10px] py-[12px]"
-          onInput={() => requestAnimationFrame(() => keepCaretAbove(footer.current))}
-          onKeyUp={() => keepCaretAbove(footer.current)}
+          ref={messageArea}
+          // In a dialog the text starts 16px under the subject's line, not
+          // Figma's 32, and scrolls right up to it (the user's call, 30 Dec).
+          className={`group/message relative w-full px-[10px] pb-[12px] ${inDialog ? '-mt-[20px]' : 'pt-[12px]'}`}
+          // Scrolling doesn't bubble, so it is caught on the way down.
+          onScrollCapture={inDialog ? showMore : undefined}
+          onInput={() => requestAnimationFrame(keepCaretInView)}
+          onKeyUp={keepCaretInView}
         >
           {/* 200px tall at first (Figma), counting the 12px above and below.
               Not in Figma, which stops it at 270 and scrolls inside: it grows
               with the text and the panel scrolls, as Notion and Gmail do, so
-              there's no scroll box inside the scrolling panel. */}
-          <MessageEditor
-            ref={editor}
-            aria-label="Message"
-            value={body}
-            onChange={setBody}
-            data={data}
-            onTrigger={(trigger, at) =>
-              setMenu({ kind: 'variables', at, below: true, slash: trigger === '/' })
-            }
-            onVariable={(index, at) => setMenu({ kind: 'fallback', at, index })}
-            // Not in Figma: with a signature under it, the text starts two lines
-            // tall once it has begun, so the signature isn't far below a short one.
-            className={`block w-full text-body-s leading-19_5 text-text-primary ${signature && body ? 'min-h-[39px]' : 'min-h-[176px]'}`}
-          />
-          {body === '' ? (
-            // Figma's empty message: a hint, and the first templates to start from.
-            <div className="pointer-events-none absolute inset-x-[10px] top-[12px] flex flex-col gap-[14px]">
-              <p
-                aria-hidden="true"
-                className="flex flex-wrap items-center gap-[3px] text-body-s leading-19_5 font-medium whitespace-nowrap text-text-light"
-              >
-                Write a message, or type
-                <span className="inline-flex h-[20px] items-center rounded-sm-7 bg-bg-transparent-light px-[3px]">
-                  <span className="inline-flex size-[14px] items-center justify-center">
-                    <DashboardIcon name="slash-solid" size={12} />
-                  </span>
-                </span>
-                for templates and variables
-              </p>
-              {starters.length > 0 ? (
-                <ul
-                  aria-label="Start from a template"
-                  className="pointer-events-auto flex w-fit flex-col items-start gap-[8px] py-[16px]"
+              there's no scroll box inside the scrolling panel. In a dialog it
+              keeps the room Figma gives it and scrolls, its signature with it
+              as part of the email (the user's calls, 30 Dec). That box is as
+              wide as the composer, so nothing of the signature is cut off. */}
+          <div className={inDialog ? 'relative -mx-[10px]' : 'contents'}>
+            <div
+              ref={scroller}
+              className={
+                inDialog
+                  ? 'relative flex h-[calc(208px-var(--banner,0px))] flex-col overflow-y-auto px-[10px]'
+                  : 'contents'
+              }
+            >
+              <MessageEditor
+                ref={editor}
+                aria-label="Message"
+                value={body}
+                onChange={setBody}
+                data={data}
+                onTrigger={(trigger, measure) => {
+                  // Any scroll first, so the menu opens where the caret ends up.
+                  keepCaretInView()
+                  setMenu({ kind: 'variables', at: measure(), below: true, slash: trigger === '/' })
+                }}
+                onVariable={(index, at) => setMenu({ kind: 'fallback', at, index })}
+                // The same height empty and written in, so nothing under it moves
+                // as the first letter is typed (the user's call, 30 Dec): in a
+                // dialog, room for the starting templates (one column on a phone).
+                className={`block w-full text-body-s leading-19_5 text-text-primary ${
+                  !inDialog
+                    ? 'min-h-[176px]'
+                    : `min-h-[114px] flex-[1_0_auto] pt-[16px] ${body === '' && starters.length > 0 ? 'max-sm:min-h-[194px]' : ''}`
+                }`}
+              />
+              {body === '' ? (
+                // Figma's empty message: a hint, and the first templates to start from.
+                <div
+                  className={`pointer-events-none absolute inset-x-[10px] flex flex-col gap-[14px] ${inDialog ? 'top-[16px]' : 'top-[12px]'}`}
                 >
-                  {starters.map((template) => (
-                    <li key={template.id}>
-                      <Chip
-                        label={template.name}
-                        // Figma: 12px icons in text/Tertiary, lighter than the name.
-                        icon={
-                          <span className="inline-flex text-text-tertiary">
-                            <DashboardIcon name={templateIcon(template)} size={12} />
-                          </span>
-                        }
-                        onClick={() => applyTemplate(template)}
-                      />
-                    </li>
-                  ))}
-                </ul>
+                  <p
+                    aria-hidden="true"
+                    className="flex flex-wrap items-center gap-[3px] text-body-s leading-19_5 font-medium whitespace-nowrap text-text-light"
+                  >
+                    Write a message, or type
+                    <span className="inline-flex h-[20px] items-center rounded-sm-7 bg-bg-transparent-light px-[3px]">
+                      <span className="inline-flex size-[14px] items-center justify-center">
+                        <DashboardIcon name="slash-solid" size={12} />
+                      </span>
+                    </span>
+                    for templates and variables
+                  </p>
+                  {starters.length > 0 ? (
+                    <ul
+                      aria-label="Start from a template"
+                      // Two columns in a dialog, 116px apart (Figma 11311:253122);
+                      // one on a phone, where they don't fit (not in Figma).
+                      className={`pointer-events-auto items-start gap-y-[8px] py-[16px] ${inDialog ? 'grid w-fit max-w-full auto-cols-[minmax(0,max-content)] gap-x-[116px] sm:grid-flow-col sm:grid-rows-[repeat(2,auto)]' : 'flex w-fit flex-col'}`}
+                    >
+                      {starters.map((template) => (
+                        // flex: a plain li's line box made each row 24px, not the chip's 20.
+                        <li key={template.id} className="flex min-w-0">
+                          <Chip
+                            label={template.name}
+                            // Figma: 12px icons in text/Tertiary, lighter than the name.
+                            icon={
+                              <span className="inline-flex text-text-tertiary">
+                                <DashboardIcon name={templateIcon(template)} size={12} />
+                              </span>
+                            }
+                            onClick={() => applyTemplate(template)}
+                          />
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </div>
+              ) : null}
+              {signature || leftOut ? (
+                // Figma 10670:735001: the signature ends the message. Not in Figma:
+                // a delete button centred on its top right corner on hover, whatever its
+                // size, leaves it out of this email, and "Add signature" in its
+                // place puts it back (the user's call, 30 Dec). Its room is kept
+                // meanwhile, so nothing around it moves. The margin undoes the
+                // padding, which keeps the button off the signature's words.
+                <div
+                  ref={signatureArea}
+                  className={`group/signature relative -mx-[8px] mt-[12px] w-fit shrink-0 ${inDialog ? 'max-w-[calc(100%+6px)]' : '-mb-[8px] max-w-[calc(100%+8px)]'} rounded-sm-7 p-[8px] transition-colors duration-100 ease-figma-out ${signature ? 'focus-within:bg-bg-transparent-light hover:bg-bg-transparent-light hover:ease-figma-in' : ''}`}
+                >
+                  <SignatureView
+                    html={(signature ?? leftOut)!.html}
+                    className={signature ? '' : 'invisible'}
+                  />
+                  {signature ? (
+                    <IconButton
+                      variant="secondary"
+                      size="sm"
+                      aria-label="Remove signature"
+                      tooltip="Remove"
+                      onClick={() => switchSignature(null)}
+                      icon={<DashboardIcon name="trash-solid" size={14} />}
+                      className="absolute! top-0 right-0 translate-x-1/2 -translate-y-1/2 pointer-fine:opacity-0 pointer-fine:group-hover/signature:opacity-100 pointer-fine:focus-visible:opacity-100"
+                    />
+                  ) : (
+                    <TextButton
+                      size="md"
+                      wrapped
+                      underline="never"
+                      iconLeft={<DashboardIcon name="plus-outline" size={11} />}
+                      // Whole even over a narrow signature.
+                      className="absolute top-[8px] left-[2px] w-max max-w-none! whitespace-nowrap"
+                      onClick={() => switchSignature(leftOut?.id || undefined)}
+                    >
+                      Add signature
+                    </TextButton>
+                  )}
+                </div>
               ) : null}
             </div>
-          ) : null}
-          {signature ? (
-            // Figma 10670:735001: the signature ends the message. Not in Figma:
-            // it can be opened by clicking it, and left out of this email.
-            <div className="group/signature relative mt-[20px] flex items-start gap-[8px]">
-              <SignatureView html={signature.html} className="min-w-0 flex-1" />
-              <IconButton
-                variant="light-w-hover"
-                size="sm"
-                aria-label="Leave out signature"
-                tooltip="Leave out"
-                onClick={() => setPicked(null)}
-                icon={<DashboardIcon name="x-mark-solid" size={14} />}
-                className="shrink-0 pointer-fine:opacity-0 pointer-fine:group-hover/signature:opacity-100 pointer-fine:focus-visible:opacity-100"
-              />
-            </div>
-          ) : null}
+            {inDialog ? (
+              // Not in Figma here: its scrolling list's fade and chevron, so a
+              // long message doesn't look finished where the box ends. The fade
+              // stops 0.5px inside a list's border; with none here, 1px more covers
+              // the text to its edge.
+              <div className="pointer-events-none absolute -inset-px opacity-0 transition-opacity duration-120 ease-out [--fade-surface:var(--color-bg-secondary)] group-data-more/message:opacity-100">
+                <ScrollFade edge="bottom" hidden={false} />
+              </div>
+            ) : null}
+          </div>
           {attached.length > 0 ? (
             // Figma 10670:733203 (on its way, 152px) and 10670:733330 (there),
             // 14px under the text. Not in Figma: ✕ beside Download, so a wrong
@@ -1068,19 +1282,6 @@ function ComposerWindow({
           ) : null}
         </div>
 
-        {scheduling ? (
-          // Not in Figma: when a scheduled email goes.
-          <div className="px-[10px]">
-            <TextInput
-              label="Send at"
-              type="datetime-local"
-              value={when}
-              helperText="A minute to 90 days from now, in your time zone."
-              onChange={(event) => setWhen(event.target.value)}
-            />
-          </div>
-        ) : null}
-
         {error ? (
           <p role="alert" className="px-[10px] text-body-s text-text-error">
             {error}
@@ -1096,27 +1297,16 @@ function ComposerWindow({
         >
           {/* Figma's Banner/small over the buttons (10670:731847): the first
             variable that needs fixing, red when it stops the email. */}
-          {problem ? (
-            <div className="px-[10px]">
-              <BannerSmall
-                state={problem.blocks ? 'error' : 'rest'}
-                outline={false}
-                showCloseButton={false}
-                withButton={Boolean(problem.action)}
-                buttonLabel={problem.action?.label}
-                onUndo={() => problem.action && router.push(problem.action.href)}
-                className="w-full"
-              >
-                {problem.message}
-              </BannerSmall>
-            </div>
-          ) : null}
+          {onSend && problemBanner ? <div className="px-[10px]">{problemBanner}</div> : null}
 
           {/* Figma's frames put 32, 20 or (replying) 10px above the buttons;
-            10 for all, to keep them close to the message (the user's call, 21 Dec).
-            On a phone the two groups don't fit on a line, so they wrap. */}
+            10 for all, to keep them close to the message (the user's call, 21 Dec),
+            except a new email in the tab, which matches Figma's 32, and a
+            dialog's, which has only the 20px gap (30 Dec).
+            When the two groups don't fit on a line, the tools go above Send,
+            from the left (not in Figma, the user's call, 30 Dec). */}
           <div
-            className={`flex w-full flex-wrap items-center justify-between gap-[10px] px-[10px] pb-[2px] ${problem ? 'pt-0' : 'pt-[10px]'}`}
+            className={`flex w-full items-center gap-[10px] px-[10px] ${onSend ? 'flex-wrap-reverse justify-between' : 'flex-wrap justify-end'} ${inDialog ? '' : 'pb-[2px]'} ${problem || inDialog ? 'pt-0' : roomy ? 'pt-[32px]' : 'pt-[10px]'}`}
           >
             {onSend ? (
               <div className="flex items-center gap-[10px]">
@@ -1128,12 +1318,12 @@ function ComposerWindow({
                   loading={sending}
                   onClick={submit}
                 >
-                  {group
-                    ? `${scheduling ? 'Schedule' : 'Send'} ${recipients.length} emails`
-                    : scheduling
-                      ? 'Schedule email'
-                      : onBack
-                        ? sendLabel
+                  {onBack
+                    ? sendLabel
+                    : group
+                      ? `${sendAt ? 'Schedule' : 'Send'} ${recipients.length} emails`
+                      : sendAt
+                        ? 'Send later'
                         : 'Send'}
                 </Button>
                 {onBack ? (
@@ -1141,40 +1331,67 @@ function ComposerWindow({
                     Back
                   </Button>
                 ) : (
+                  // Figma's Schedule button. Not in Figma: the menu it opens, and
+                  // the time picked, which takes the button's words.
                   <Button
+                    ref={scheduleButton}
                     variant="secondary"
                     size="sm"
-                    aria-pressed={scheduling}
-                    onClick={() => setScheduling((value) => !value)}
+                    disabled={sending}
+                    aria-haspopup="listbox"
+                    aria-expanded={menu?.kind === 'schedule'}
+                    aria-label={sendAt ? `Change send time: ${sendTimeLabel(sendAt)}` : undefined}
+                    iconSuffix={<DashboardIcon name="chev-down-solid" size={14} />}
+                    onClick={(event) =>
+                      setMenu(
+                        menu?.kind === 'schedule'
+                          ? null
+                          : {
+                              kind: 'schedule',
+                              at: toAnchor(event.currentTarget.getBoundingClientRect()),
+                            },
+                      )
+                    }
                   >
-                    {scheduling ? 'Send now instead' : 'Schedule'}
+                    {sendAt ? sendTimeLabel(sendAt) : 'Schedule'}
                   </Button>
                 )}
               </div>
             ) : null}
-            <div className="flex min-w-0 items-center justify-end">
-              <TextButton
-                ref={templatesButton}
-                size="md"
-                wrapped
-                underline="never"
-                aria-haspopup="listbox"
-                aria-expanded={menu?.kind === 'templates'}
-                iconLeft={<DashboardIcon name="rectangle-stack-solid" size={11} />}
-                iconLeftSize={11}
-                onClick={(event) =>
-                  setMenu(
-                    menu?.kind === 'templates'
-                      ? null
-                      : {
-                          kind: 'templates',
-                          at: toAnchor(event.currentTarget.getBoundingClientRect()),
-                        },
-                  )
-                }
-              >
-                Templates
-              </TextButton>
+            {/* Not in Figma (the user's call, 30 Dec): with no Send button the
+                banner takes that place, which leaves the message its room. Too
+                narrow for both, it goes over the tools. */}
+            {!onSend && problemBanner ? (
+              <div className="min-w-0 flex-[1_1_240px]">{problemBanner}</div>
+            ) : null}
+            <div ref={tools} className="flex min-w-0 items-center">
+              {templatesAsIcon ? (
+                <IconButton
+                  ref={templatesButton}
+                  variant="tertiary"
+                  size="md"
+                  aria-label="Templates"
+                  tooltip="Templates"
+                  aria-haspopup="listbox"
+                  aria-expanded={menu?.kind === 'templates'}
+                  onClick={openTemplates}
+                  icon={<DashboardIcon name="rectangle-stack-solid" size={14} />}
+                />
+              ) : (
+                <TextButton
+                  ref={templatesButton}
+                  size="md"
+                  wrapped
+                  underline="never"
+                  aria-haspopup="listbox"
+                  aria-expanded={menu?.kind === 'templates'}
+                  iconLeft={<DashboardIcon name="rectangle-stack-solid" size={11} />}
+                  iconLeftSize={11}
+                  onClick={openTemplates}
+                >
+                  Templates
+                </TextButton>
+              )}
               <IconButton
                 ref={variablesButton}
                 variant="tertiary"
@@ -1238,14 +1455,17 @@ function ComposerWindow({
       {menu ? (
         <Floating
           anchor={menu.at}
-          focusFirstItem={false}
-          inside={[templatesButton, variablesButton]}
+          focusFirstItem={menu.kind === 'schedule'}
+          inside={[templatesButton, variablesButton, scheduleButton]}
+          returnFocus={menu.kind === 'schedule' ? () => scheduleButton.current : undefined}
           onClose={closeMenu}
           place={(size) =>
             placeBy(
               menu.at,
               size,
-              menu.kind === 'templates' || (menu.kind === 'variables' && !menu.below)
+              menu.kind === 'templates' ||
+                menu.kind === 'schedule' ||
+                (menu.kind === 'variables' && !menu.below)
                 ? 'above'
                 : 'below',
               menu.kind === 'fallback' ? 6 : 4,
@@ -1270,6 +1490,17 @@ function ComposerWindow({
                     }
                   : undefined
               }
+            />
+          ) : menu.kind === 'schedule' ? (
+            <ScheduleMenu
+              value={sendAt}
+              custom={menu.custom ?? false}
+              onCustom={(custom) => setMenu({ ...menu, custom })}
+              onPick={(next) => {
+                setMenu(null)
+                setError('')
+                setSendAt(next)
+              }}
             />
           ) : menu.kind === 'variables' ? (
             <VariablesMenu
@@ -1344,14 +1575,31 @@ function EmailComposer({
   candidateName,
   withCcAndBcc,
   onSent,
+  editing,
+  onEdited,
   onDiscard,
-  kept,
+  kept: deleted,
   ...window
 }: EmailComposerProps): ReactElement {
   const shared = useSharedVariables(jobId)
   const people = usePeople()
   const interviews = useApplicationInterviews(jobId, appId)
   const send = useSendApplicationEmail(jobId, appId)
+  const edit = useEditScheduledEmail(jobId, appId)
+  const kept: KeptEmail | undefined = editing
+    ? {
+        text: {
+          subject: editing.subject,
+          body: editing.body,
+          templateId: editing.templateId || undefined,
+        },
+        cc: editing.cc,
+        bcc: editing.bcc,
+        sendAt: { at: editing.scheduledAt, zone: browserZone() },
+        signature: undefined,
+        files: [],
+      }
+    : deleted
   const upload = useUploadAttachment(jobId, appId)
   const removeFile = useDeleteAttachment(jobId, appId)
   const [attached, setAttached] = useState<ComposerFile[]>(kept?.files ?? [])
@@ -1392,7 +1640,7 @@ function EmailComposer({
 
   function discard(draft: KeptDraft | null): void {
     for (const stop of stops.current.values()) stop.abort()
-    onDiscard(draft && { ...draft, files: attached.filter((file) => !file.upload) })
+    onDiscard?.(draft && { ...draft, files: attached.filter((file) => !file.upload) })
   }
 
   // What the variables are filled with (lib/applications/email-variables.ts).
@@ -1437,29 +1685,42 @@ function EmailComposer({
         },
       }}
       kept={kept}
-      onDiscard={discard}
-      sending={send.isPending}
-      onSend={(draft, fail) =>
-        send.mutate(
-          {
-            ...filledEmail(draft, data),
-            attachment_ids: attached.length ? attached.map((file) => file.id) : undefined,
-            schedule_at: draft.scheduleAt,
-            signature_html: draft.signatureHtml,
-            cc: withCcAndBcc && draft.cc.length ? draft.cc : undefined,
-            bcc: withCcAndBcc && draft.bcc.length ? draft.bcc : undefined,
-          },
-          {
-            onSuccess: () =>
-              onSent(
-                draft.scheduleAt
-                  ? `Email to ${candidateName} scheduled`
-                  : `Email to ${candidateName} is on its way`,
-              ),
-            onError: fail,
-          },
-        )
-      }
+      onDiscard={onDiscard && discard}
+      signatureHtml={editing?.signatureHtml}
+      sending={send.isPending || edit.isPending}
+      onSend={(draft, fail, written) => {
+        const body: MessageBody = {
+          ...filledEmail(draft, data),
+          schedule_at: draft.sendAt?.at,
+          signature_html: draft.signatureHtml,
+          cc: withCcAndBcc && draft.cc.length ? draft.cc : undefined,
+          bcc: withCcAndBcc && draft.bcc.length ? draft.bcc : undefined,
+          attachment_ids: attached.length ? attached.map((file) => file.id) : undefined,
+        }
+        if (editing) {
+          // Nothing changed: the email stays, with its files.
+          if (JSON.stringify(body) === JSON.stringify(bodyOf(editing))) return window.onBack?.()
+          edit.mutate(
+            { id: editing.id, body },
+            {
+              onSuccess: (saved) => onEdited?.(saved),
+              // The API's refusals are put into words; ours already are.
+              onError: (cause) => fail(isApiError(cause) ? cause : cause.message),
+            },
+          )
+          return
+        }
+        send.mutate(body, {
+          onSuccess: (sent) =>
+            draft.sendAt
+              ? onSent?.(`Email to ${candidateName} scheduled for ${sendTimeLabel(draft.sendAt)}`, {
+                  messageId: sent.id,
+                  kept: { ...written, files: attached },
+                })
+              : onSent?.(`Email to ${candidateName} is on its way`),
+          onError: fail,
+        })
+      }}
     />
   )
 }
@@ -1472,6 +1733,15 @@ export {
   nameVariables,
   templateIcon,
   textBlocked,
+  textProblems,
   useSharedVariables,
 }
-export type { ComposerSurface, EmailComposerProps, EmailDraft, EmailText, KeptDraft, KeptEmail }
+export type {
+  ComposerSurface,
+  EmailComposerProps,
+  EmailDraft,
+  EmailText,
+  KeptDraft,
+  KeptEmail,
+  ScheduledEmail,
+}

@@ -11,17 +11,31 @@ import {
   openApplicationFile,
 } from '@/components/applications/candidate-files'
 import { LINK_META } from '@/components/applications/candidate-links'
+import { waitingRejection } from '@/components/applications/reengage-menu'
+import { ScheduledEmailDialog } from '@/components/applications/scheduled-email-dialog'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 import { Divider, IconButton, ListItemButton, ListItemDefault, TextButton } from '@/components/ui'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Status } from '@/components/ui/status'
+import { bodyOf } from '@/lib/applications/communications'
 import { contactFromAnswers, type CandidateLink } from '@/lib/applications/contact'
 import { formatDate, formatDateTime, formatTime } from '@/lib/dates'
 import { marketName } from '@/lib/markets'
-import { useApplicationInterviews, usePeople } from '@/lib/queries'
+import {
+  useCancelApplicationEmail,
+  useEditScheduledEmail,
+  useSendApplicationEmail,
+} from '@/lib/mutations'
+import {
+  useApplicationEmails,
+  useApplicationInterviews,
+  useMailbox,
+  usePeople,
+} from '@/lib/queries'
 
+import type { JobToastState } from '@/components/jobs/job-toast'
 import type { ApplicantDetail, ApplicantLink } from '@/lib/applications/api'
-import type { Interview } from '@/lib/applications/communications'
+import type { Interview, Message } from '@/lib/applications/communications'
 
 const NEXT_UP_KIND: Record<Interview['kind'], string> = {
   phone: 'Call',
@@ -51,6 +65,27 @@ function nextInterview(items: ReadonlyArray<Interview>, now: number): Interview 
   return items
     .filter((item) => item.status === 'scheduled' && Date.parse(item.endsAt || item.startsAt) > now)
     .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt))[0]
+}
+
+/**
+ * Figma's "Email sends tomorrow 9am" (11311:252027), in the app's 24-hour
+ * clock: "Email sends tomorrow 09:00". A later day has no year, as an email goes
+ * within 90 days and the row has to show the time.
+ */
+function emailSendsText(scheduledAt: string, now: number): string {
+  const at = new Date(scheduledAt)
+  const day = (offset: number): string => {
+    const date = new Date(now)
+    date.setDate(date.getDate() + offset)
+    return date.toDateString()
+  }
+  const when =
+    at.toDateString() === day(0)
+      ? 'today'
+      : at.toDateString() === day(1)
+        ? 'tomorrow'
+        : formatDate(at).slice(0, 6)
+  return `Email sends ${when} ${formatTime(at)}`
 }
 
 /** The API's links and any the candidate typed into an answer, each once. */
@@ -188,7 +223,7 @@ function CandidateOverviewLoading(): ReactElement {
       aria-busy="true"
       aria-label="Loading application"
       role="status"
-      className="flex gap-[44px]"
+      className="flex gap-[44px] @max-[640px]:flex-col @max-[640px]:gap-[24px]"
     >
       <div className="flex min-w-0 flex-1 flex-col gap-[28px] p-[12px]">
         <Skeleton className="h-[14px] w-[150px]" />
@@ -201,7 +236,7 @@ function CandidateOverviewLoading(): ReactElement {
           ))}
         </div>
       </div>
-      <div className="flex w-[301px] shrink-0 flex-col gap-[20px] px-[18px] py-[10px]">
+      <div className="flex w-[301px] shrink-0 flex-col gap-[20px] px-[18px] py-[10px] @max-[640px]:w-full">
         <Skeleton className="h-[10px] w-[80px]" />
         <Skeleton className="h-[14px] w-[130px]" />
         <Skeleton className="h-[14px] w-[180px]" />
@@ -217,6 +252,12 @@ interface CandidateOverviewProps {
   onError: (cause: unknown) => void
   /** Opens the Communications tab, where the interviews are. */
   onOpenEvents?: () => void
+  /** Opens a scheduled email in the Communications tab. */
+  onOpenEmail?: (messageId: string) => void
+  /** Why they were disqualified, in words, over the email that tells them. */
+  disqualifyReason?: string
+  /** A toast with an Undo, e.g. "Email deleted". */
+  onToast?: (toast: Omit<JobToastState, 'id'>) => void
   /** Opens the email composer. Without it the email row only shows the address. */
   onCompose?: () => void
   /** Whether the plus under Assigned shows, to add or remove people. */
@@ -236,6 +277,9 @@ function CandidateOverview({
   detail,
   onError,
   onOpenEvents,
+  onOpenEmail,
+  disqualifyReason = '',
+  onToast,
   onCompose,
   canAssign = false,
   onNotify,
@@ -245,6 +289,44 @@ function CandidateOverview({
   // When the panel opened: what counts as still to come.
   const [openedAt] = useState(() => Date.now())
   const next = nextInterview(interviews.data ?? [], openedAt)
+  const emails = useApplicationEmails(jobId, detail.id)
+  const waiting = (emails.data ?? [])
+    .filter((message) => message.status === 'scheduled')
+    .sort((a, b) => Date.parse(a.scheduledAt) - Date.parse(b.scheduledAt))[0]
+  const cancelEmail = useCancelApplicationEmail(jobId, detail.id)
+  const sendEmail = useSendApplicationEmail(jobId, detail.id)
+  const editEmail = useEditScheduledEmail(jobId, detail.id)
+  const mailbox = useMailbox()
+  const [editing, setEditing] = useState<Message | null>(null)
+
+  /** Figma's "Email deleted · Undo" (11311:251765): Undo schedules it again. */
+  function deleteEmail(message: Message): void {
+    cancelEmail.mutate(message.id, {
+      onSuccess: () =>
+        onToast?.({
+          kind: 'done',
+          message: 'Email deleted',
+          // Its files went with it, so one that had any can't come back whole.
+          onUndo: message.attachments.length
+            ? undefined
+            : () => sendEmail.mutate(bodyOf(message), { onError }),
+        }),
+      onError,
+    })
+  }
+
+  /** Not in Figma, which draws no toast once the edit is saved. */
+  function emailEdited(before: Message, saved: Message): void {
+    setEditing(null)
+    onToast?.({
+      kind: 'done',
+      message: 'Email updated',
+      onUndo: before.attachments.length
+        ? undefined
+        : () => editEmail.mutate({ id: saved.id, body: bodyOf(before) }, { onError }),
+    })
+  }
+
   const screening = detail.answers.filter((answer) => answer.section === 'screening')
   const resume = findResume(detail.files)
   const attachments = detail.files.filter((file) => file !== resume)
@@ -256,8 +338,9 @@ function CandidateOverview({
 
   return (
     // Figma 10670:729571: the answers and resume fill the width left of a
-    // 301px column, 44px apart.
-    <div className="flex gap-[44px]">
+    // 301px column, 44px apart. A panel narrower than 640px (a phone) has no
+    // room for both: the column goes under them (break-ui, 29 Dec).
+    <div className="flex gap-[44px] @max-[640px]:flex-col @max-[640px]:gap-[24px]">
       <div className="flex min-w-0 flex-1 flex-col gap-[44px] pb-[40px]">
         {screening.length > 0 ? (
           // Figma 10670:729573: 12px in; title, answers and Submitted 28px
@@ -309,17 +392,58 @@ function CandidateOverview({
         <Attachments jobId={jobId} appId={detail.id} files={attachments} onError={onError} />
       </div>
 
-      <aside className="flex w-[301px] shrink-0 flex-col py-[5px]">
+      <aside className="flex w-[301px] shrink-0 flex-col py-[5px] @max-[640px]:w-full">
         {/* With nothing coming up, there's no Next up (the user's call, 21 Dec). */}
-        {next ? (
+        {next || waiting ? (
           <>
             <Block title="Next up">
-              <ListItemDefault
-                as="button"
-                onClick={onOpenEvents}
-                mainText={nextUpText(next)}
-                icon={<DashboardIcon name="calendar-solid" size={14} />}
-              />
+              <div className="flex flex-col gap-[2px]">
+                {next ? (
+                  <ListItemDefault
+                    as="button"
+                    onClick={onOpenEvents}
+                    mainText={nextUpText(next)}
+                    icon={<DashboardIcon name="calendar-solid" size={14} />}
+                  />
+                ) : null}
+                {/* Figma 11311:252027: the pencil edits the email, ✕ deletes it, 2px apart. */}
+                {waiting ? (
+                  <ListItemButton
+                    as={onOpenEmail ? 'row' : 'static'}
+                    onClick={() => onOpenEmail?.(waiting.id)}
+                    mainText={emailSendsText(waiting.scheduledAt, openedAt)}
+                    icon={<DashboardIcon name="envelope-solid" size={14} />}
+                    alwaysShowButton
+                    button="two"
+                    trailingButton={
+                      canAssign ? (
+                        <IconButton
+                          variant="tertiary"
+                          size="sm"
+                          aria-label="Edit scheduled email"
+                          tooltip="Edit"
+                          disabled={cancelEmail.isPending}
+                          onClick={() => setEditing(waiting)}
+                          icon={<DashboardIcon name="pencil-solid" size={14} />}
+                        />
+                      ) : undefined
+                    }
+                    trailingButton2={
+                      canAssign ? (
+                        <IconButton
+                          variant="tertiary"
+                          size="sm"
+                          aria-label="Delete scheduled email"
+                          tooltip="Delete"
+                          disabled={cancelEmail.isPending}
+                          onClick={() => deleteEmail(waiting)}
+                          icon={<DashboardIcon name="x-mark-solid" size={14} />}
+                        />
+                      ) : undefined
+                    }
+                  />
+                ) : null}
+              </div>
             </Block>
             <BlockDivider />
           </>
@@ -421,7 +545,9 @@ function CandidateOverview({
           <h3 className="text-caption-m text-trim-cap text-text-secondary">Assigned</h3>
           <AssignedPeople
             appId={detail.id}
+            candidateName={detail.name}
             canAssign={canAssign}
+            onToast={onToast}
             people={(people.data ?? []).flatMap((person) =>
               person.id
                 ? [
@@ -437,6 +563,23 @@ function CandidateOverview({
           />
         </section>
       </aside>
+      {editing ? (
+        <ScheduledEmailDialog
+          jobId={jobId}
+          appId={detail.id}
+          candidateName={detail.name}
+          message={editing}
+          rejection={
+            detail.status === 'rejected' &&
+            waitingRejection([editing], detail.decidedAt) !== undefined
+          }
+          reason={disqualifyReason}
+          withCcAndBcc={Boolean(mailbox.data?.canEmail)}
+          onSaved={(saved) => emailEdited(editing, saved)}
+          onClose={() => setEditing(null)}
+          onToast={onToast}
+        />
+      ) : null}
     </div>
   )
 }

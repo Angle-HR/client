@@ -1,9 +1,16 @@
 'use client'
 
-import { useMemo, useRef, useState, type ReactElement, type RefObject } from 'react'
+import {
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactElement,
+  type RefObject,
+} from 'react'
 
 import { DashboardIcon } from '@/components/dashboard/nav-config'
-import { Floating, clampLeft, toAnchor, type AnchorRect } from '@/components/jobs/floating'
+import { Floating, toAnchor, type AnchorRect, underOrOver } from '@/components/jobs/floating'
 import { ListItemDefault, ListItemSelected, TextButton } from '@/components/ui'
 import {
   FloatingInput,
@@ -14,21 +21,6 @@ import { PROVIDERS, providerLabel, zoneLabel, zoneRow } from '@/lib/applications
 import { timeZones } from '@/lib/applications/time'
 
 import type { MeetingProvider } from '@/lib/applications/events'
-
-/** Under its button, or above it when there's more room there. */
-function underOrOver(
-  anchor: AnchorRect,
-  size: { width: number; height: number },
-  gap = 4,
-): { top: number; left: number } {
-  const below = anchor.bottom + gap
-  const over = anchor.top - gap - size.height
-  const fits = below + size.height <= window.innerHeight - 8
-  return {
-    top: fits || over < 8 ? below : over,
-    left: clampLeft(anchor.left, size.width),
-  }
-}
 
 /** Opens and closes a list from its button. */
 function useAnchor<T extends HTMLElement>(): {
@@ -60,37 +52,49 @@ function ZoneList({ zone, onPick }: { zone: string; onPick: (zone: string) => vo
   const shown = term
     ? rows.filter((row) => `${row.label} ${row.key}`.toLowerCase().includes(term))
     : rows
+  // The panel keeps the height it opened at while the search narrows the
+  // list. Opened above its button, a shrinking panel would pull away from it
+  // on every letter (the user's report, 29 Dec).
+  const box = useRef<HTMLDivElement>(null)
+  const [height, setHeight] = useState<number | undefined>()
+  useLayoutEffect(() => {
+    const panel = box.current?.firstElementChild
+    if (panel instanceof HTMLElement) setHeight(panel.offsetHeight)
+  }, [])
   return (
-    <FloatingInput
-      width={336}
-      maxHeight={304}
-      // Not in Figma: over 400 zones need a search.
-      search={
-        <FloatingInputSearch
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder="Search…"
-          aria-label="Search time zones"
-          autoFocus
-        />
-      }
-      listProps={{ 'aria-label': 'Time zones' }}
-    >
-      <FloatingInputSection>
-        {shown.map((row) => (
-          <ListItemSelected
-            key={row.key}
-            withIcon={false}
-            mainText={row.label}
-            selected={row.key === zone}
-            onClick={() => onPick(row.key)}
+    <div ref={box} className="contents">
+      <FloatingInput
+        width={336}
+        maxHeight={304}
+        style={height ? { minHeight: height } : undefined}
+        // Not in Figma: over 400 zones need a search.
+        search={
+          <FloatingInputSearch
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Search…"
+            aria-label="Search time zones"
+            autoFocus
           />
-        ))}
-        {shown.length === 0 ? (
-          <ListItemDefault withIcon={false} mainText="No matches" disabled />
-        ) : null}
-      </FloatingInputSection>
-    </FloatingInput>
+        }
+        listProps={{ 'aria-label': 'Time zones' }}
+      >
+        <FloatingInputSection>
+          {shown.map((row) => (
+            <ListItemSelected
+              key={row.key}
+              withIcon={false}
+              mainText={row.label}
+              selected={row.key === zone}
+              onClick={() => onPick(row.key)}
+            />
+          ))}
+          {shown.length === 0 ? (
+            <ListItemDefault withIcon={false} mainText="No matches" disabled />
+          ) : null}
+        </FloatingInputSection>
+      </FloatingInput>
+    </div>
   )
 }
 
@@ -188,7 +192,7 @@ function ProviderPicker({
       {anchor ? (
         <Floating
           anchor={anchor}
-          place={(size) => underOrOver(anchor, size, 2)}
+          place={(size) => underOrOver(anchor, size, { gap: 2 })}
           onClose={close}
           inside={[button]}
           returnFocus={() => button.current}

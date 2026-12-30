@@ -11,6 +11,7 @@ import {
   type EmailDraft,
   type EmailText,
 } from '@/components/applications/email-composer'
+import { EmailDialog } from '@/components/applications/email-dialog'
 import { STAGE_GLYPH } from '@/components/applications/stage-chip'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 import { Button, Checkbox, InputSelection, Modal, ModalActions, RadioButton } from '@/components/ui'
@@ -20,7 +21,7 @@ import { formatInterviewStart } from '@/lib/applications/time'
 import { useMailbox } from '@/lib/queries'
 
 import type { JobToastState } from '@/components/jobs/job-toast'
-import type { MessageBody } from '@/lib/applications/communications'
+import type { Message, MessageBody } from '@/lib/applications/communications'
 import type { PipelineStage } from '@/lib/applications/pipeline'
 
 /** The one paragraph every one of these dialogs starts with. */
@@ -122,6 +123,8 @@ interface MoveBackDecision {
   cancelInterviews: string[]
   /** Written to a disqualified candidate once they are back. */
   email?: MessageBody
+  /** Their rejection email, scheduled and not gone: stopped once they are back. */
+  cancelEmail?: Message
 }
 
 type Step =
@@ -330,15 +333,7 @@ function MoveBackDialog({
       )
     case 'withdraw-email':
       return (
-        <Modal
-          key={step}
-          open
-          title="Contract withdrawal email"
-          onClose={onClose}
-          width={661}
-          gap={24}
-        >
-          <Question>Reason: {reason}</Question>
+        <EmailDialog title="Contract withdrawal email" reason={reason} onClose={onClose}>
           <ComposerWindow
             jobId={jobId}
             recipients={[candidateName]}
@@ -354,7 +349,7 @@ function MoveBackDialog({
               offer && afterOffer({ offerId: offer.id, reason, note, email: message(email) })
             }
           />
-        </Modal>
+        </EmailDialog>
       )
     case 'interview': {
       const next = interviews[0]

@@ -10,13 +10,16 @@ import {
   DateInput,
   EMPTY_DATE,
   InputSelection,
+  ListItemRadioSelection,
   Modal,
   ModalActions,
   RadioButton,
 } from '@/components/ui'
 import { parseFutureDate } from '@/lib/jobs/actions'
+import { ACCESS_LEVELS, LEVEL_DESCRIPTION, LEVEL_LABEL } from '@/lib/jobs/permissions-step'
 
 import type { DateParts } from '@/components/ui'
+import type { AccessLevel } from '@/lib/jobs/permissions-step'
 import type { JobManager, JobStatus } from '@/lib/jobs/types'
 
 /**
@@ -176,7 +179,8 @@ interface AssignJobsModalProps {
   people: JobManager[]
   /** Who the jobs are assigned to now, pre-selected when they all agree. */
   current: JobManager[]
-  onSave: (people: JobManager[]) => void
+  /** The people picked, and the access level they get on the jobs. */
+  onSave: (people: JobManager[], level: AccessLevel) => void
   /** "Invite new team members" picked in the list: the invite modal takes this one's place. */
   onInvite: () => void
   /** While the invite modal is up. What was picked here stays for when it closes. */
@@ -198,6 +202,9 @@ function AssignJobsModal({
     onlyMe || current.length === 0 ? 'me' : 'others',
   )
   const [names, setNames] = useState<string[]>(onlyMe ? [] : current.map((person) => person.name))
+  // As the invite modal asks (the user's call, 29 Dec): the people assigned
+  // get a level at once. Assigning is making someone manage, so Manage first.
+  const [level, setLevel] = useState<AccessLevel>('manage')
 
   // Everyone who can be picked: the workspace, plus anyone already assigned.
   const people = [
@@ -260,6 +267,26 @@ function AssignJobsModal({
           }
         />
       ) : null}
+      {/* The invite modal's Access level (Figma 9270:376989): the label 14px
+          over the options, each a List Item/Radio selection 4px apart. */}
+      <fieldset className="flex flex-col gap-[14px]">
+        <legend className="float-left text-body-s font-medium text-trim-cap text-text-secondary">
+          Access level
+        </legend>
+        <div className="flex flex-col gap-[4px]">
+          {ACCESS_LEVELS.map((option) => (
+            <ListItemRadioSelection
+              key={option}
+              layout="top"
+              name="assign-access-level"
+              value={LEVEL_LABEL[option]}
+              label={LEVEL_DESCRIPTION[option]}
+              selected={level === option}
+              onSelect={() => setLevel(option)}
+            />
+          ))}
+        </div>
+      </fieldset>
       <ModalActions>
         <Button variant="primary" accent="default" size="md" onClick={onClose}>
           Cancel
@@ -269,7 +296,7 @@ function AssignJobsModal({
           accent="blue"
           size="md"
           disabled={chosen.length === 0}
-          onClick={() => onSave(chosen)}
+          onClick={() => onSave(chosen, level)}
         >
           Save changes
         </Button>

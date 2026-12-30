@@ -196,7 +196,10 @@ function useDrawnCaret(
         return
       }
       copy.textContent = field.value.slice(0, start)
-      const x = field.offsetLeft + copy.getBoundingClientRect().width - field.scrollLeft
+      // Its laid-out width, not its size on screen: a dialog opening round the
+      // field is scaled down, which would put the caret before the last letter.
+      const before = Number.parseFloat(getComputedStyle(copy).width) || 0
+      const x = field.offsetLeft + before - field.scrollLeft
       const right = field.offsetLeft + field.clientWidth
       line.style.transform = `translateX(${Math.min(x, right)}px)`
       line.style.opacity = '1'
@@ -316,6 +319,9 @@ const FloatingInputSearch = forwardRef<HTMLInputElement, FloatingInputSearchProp
     const input = [
       'h-full min-w-0 flex-1 bg-transparent outline-none',
       size === 'small' ? 'text-body-s' : 'text-body-m',
+      // 16px on a touch screen below md, so iOS doesn't zoom the page into a
+      // menu's search (as the Text and Time inputs do).
+      'max-md:pointer-coarse:text-[1rem]',
       VALUE[spec.text === 'text-error' ? 'text-error' : 'default'],
       PLACEHOLDER[spec.text],
       hover ? PLACEHOLDER_HOVER[hover.text] : '',
@@ -409,7 +415,7 @@ const FloatingInputSearch = forwardRef<HTMLInputElement, FloatingInputSearchProp
               <span
                 ref={mirrorRef}
                 aria-hidden="true"
-                className={`pointer-events-none invisible absolute top-0 left-0 whitespace-pre ${size === 'small' ? 'text-body-s' : 'text-body-m'}`}
+                className={`pointer-events-none invisible absolute top-0 left-0 whitespace-pre max-md:pointer-coarse:text-[1rem] ${size === 'small' ? 'text-body-s' : 'text-body-m'}`}
               />
             </>
           ) : null}

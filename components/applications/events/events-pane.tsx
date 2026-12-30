@@ -15,6 +15,7 @@ import {
   eventBody,
   eventStatus,
   groupEvents,
+  freeSlug,
   isBookingSlug,
 } from '@/lib/applications/events'
 import { browserZone } from '@/lib/applications/time'
@@ -115,6 +116,7 @@ function Section({
           </button>
         </h4>
       )}
+      {/* Figma 12289:173371: the rows sit on the line, the date tile 8px in. */}
       {open ? <div className="flex flex-col gap-[6px]">{children}</div> : null}
     </section>
   )
@@ -256,6 +258,8 @@ function EventsPane({
     )
   }
 
+  const slugs = (links.data ?? []).map((link) => link.slug)
+
   function newLinkBody(): BookingLinkBody {
     const company = me.data?.company_name ?? ''
     const slug = `${company} ${jobTitle}`
@@ -265,7 +269,8 @@ function EventsPane({
     return {
       title: [company, jobTitle, 'Interview'].filter(Boolean).join(' '),
       description: '',
-      slug: isBookingSlug(slug) ? slug : 'interview',
+      // Their second link for a job would have the first one's address.
+      slug: freeSlug(isBookingSlug(slug) ? slug : 'interview', slugs),
       provider: 'google_meet',
       duration_minutes: 30,
       buffer_minutes: 30,
@@ -330,24 +335,7 @@ function EventsPane({
 
   return (
     <div className="relative flex flex-col gap-[10px]">
-      {task?.kind === 'form' ? (
-        <EventForm
-          key={`${task.mode}:${task.event?.id ?? ''}`}
-          jobId={jobId}
-          appId={appId}
-          candidateName={candidateName}
-          mode={task.mode}
-          event={task.event}
-          full={full}
-          onSaved={(event) => saved(task.mode, task.event, event)}
-          onClose={() => onTask(null)}
-        />
-      ) : null}
-      {nothing ? (
-        task?.kind === 'form' ? null : (
-          empty(create)
-        )
-      ) : (
+      {nothing ? null : (
         <>
           <div className="flex min-h-[34px] flex-wrap items-end justify-between gap-[10px]">
             <div className="flex flex-col gap-[10px] py-[3px]">
@@ -393,6 +381,30 @@ function EventsPane({
             ) : null}
           </div>
           <Divider padded />
+        </>
+      )}
+      {/* Under the heading, over the list, open or minimised (the user's call,
+          30 Dec). Always the same child here, so what's typed stays if the
+          first event arrives meanwhile. */}
+      {task?.kind === 'form' ? (
+        <EventForm
+          key={`${task.mode}:${task.event?.id ?? ''}`}
+          jobId={jobId}
+          appId={appId}
+          candidateName={candidateName}
+          mode={task.mode}
+          event={task.event}
+          full={full}
+          onSaved={(event) => saved(task.mode, task.event, event)}
+          onClose={() => onTask(null)}
+        />
+      ) : null}
+      {nothing ? (
+        task?.kind === 'form' ? null : (
+          empty(create)
+        )
+      ) : (
+        <>
           {groups.upcoming.length + waiting.length > 0 ? (
             <Section title="Upcoming">
               {waiting.map((sent) => (
@@ -426,8 +438,10 @@ function EventsPane({
               <div key={group}>
                 {(index > 0 && groups.past.length > 0) ||
                 groups.upcoming.length + waiting.length > 0 ? (
-                  <div className="px-[14px]">
-                    <Divider padded />
+                  // No line between the groups (the user's call, 29 Dec), but the
+                  // same space, so an invisible divider holds it.
+                  <div className="px-[14px]" aria-hidden="true">
+                    <Divider padded className="invisible" />
                   </div>
                 ) : null}
                 <Section
@@ -472,6 +486,7 @@ function EventsPane({
         <BookingLinkDialog
           mode="create"
           initial={newLinkBody()}
+          taken={slugs}
           hours={hours.data ? availabilitySummary(hours.data) : ''}
           onEditHours={() => go({ kind: 'hours' })}
           saving={createLink.isPending}
@@ -534,6 +549,7 @@ function EventsPane({
         <BookingLinkDialog
           mode="edit"
           initial={bookingLinkBody(dialog.link)}
+          taken={slugs.filter((slug) => slug !== dialog.link.slug)}
           saving={updateLink.isPending}
           error={error}
           onSave={(body) => {

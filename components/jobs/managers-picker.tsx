@@ -3,7 +3,7 @@
 import { useRef, useState, type ReactElement } from 'react'
 
 import { DashboardIcon } from '@/components/dashboard/nav-config'
-import { Floating, clampLeft, toAnchor, type AnchorRect } from '@/components/jobs/floating'
+import { Floating, toAnchor, type AnchorRect, underOrOver } from '@/components/jobs/floating'
 import { ManagersChip } from '@/components/jobs/managers-chip'
 import { PersonAvatar } from '@/components/jobs/person-avatar'
 import { ListItemDefault, ListItemSelected } from '@/components/ui'
@@ -107,10 +107,7 @@ function ManagersPicker({
           // Figma: the panel at x 724 and y 344.5 against the chip's 728 and 340
           // (its bottom). Not in Figma: on a narrow screen it stays 8px inside
           // the window.
-          place={(size) => ({
-            top: anchor.bottom + 4.5,
-            left: clampLeft(anchor.left - 4, size.width),
-          })}
+          place={(size) => underOrOver(anchor, size, { gap: 4.5, left: anchor.left - 4 })}
           onClose={close}
           inside={[trigger]}
           returnFocus={() => trigger.current}

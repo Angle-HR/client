@@ -225,6 +225,18 @@ function isBookingSlug(slug: string): boolean {
   return /^[a-z0-9]+(?:[-/][a-z0-9]+)*$/i.test(slug)
 }
 
+/** Whether one of these endings is the same address: capitals don't make another. */
+function isTakenSlug(slug: string, taken: readonly string[]): boolean {
+  return taken.some((item) => item.toLowerCase() === slug.toLowerCase())
+}
+
+/** `slug`, or the first of `slug-2`, `slug-3`… that isn't taken. */
+function freeSlug(slug: string, taken: readonly string[]): string {
+  let free = slug
+  for (let n = 2; isTakenSlug(free, taken); n += 1) free = `${slug}-${n}`
+  return free
+}
+
 /** The path typed or pasted in the URL field, without the address in front of it. */
 function cleanSlug(typed: string): string {
   return typed
@@ -387,7 +399,9 @@ export {
   eventGroup,
   eventStatus,
   groupEvents,
+  freeSlug,
   isBookingSlug,
+  isTakenSlug,
   nextRange,
   providerLabel,
   rangesProblem,
