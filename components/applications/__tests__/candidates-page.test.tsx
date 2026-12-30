@@ -1447,6 +1447,24 @@ describe('connecting a mailbox first (Figma 11311:249555, mocked: not in the API
     expect(sentJson(posted!)).toEqual({ provider: 'google' })
   })
 
+  it('turns a Cc address red only once they try to add it, not while typing', async () => {
+    mailbox = { ...notConnected }
+    renderPage()
+    const panel = await openCandidate('Anna Bell')
+    fireEvent.click(await within(panel).findByRole('button', { name: 'Mail' }))
+    const connect = await screen.findByRole('dialog', { name: 'Connect email and calendar' })
+    fireEvent.click(within(connect).getByRole('button', { name: 'Connect Google' }))
+    const composer = await within(panel).findByRole('region', { name: 'New mail' })
+    const cc = within(composer).getByRole('textbox', { name: 'Cc recipients' })
+
+    fireEvent.change(cc, { target: { value: 'jo@examplecom' } })
+    expect(cc).not.toHaveAttribute('aria-invalid')
+    fireEvent.blur(cc)
+    expect(cc).toHaveAttribute('aria-invalid', 'true')
+    fireEvent.change(cc, { target: { value: 'jo@example.com' } })
+    expect(cc).not.toHaveAttribute('aria-invalid')
+  })
+
   it('keeps the dialog open to try again when the connection fails', async () => {
     mailbox = { ...notConnected }
     mailboxOutcome = 'fail'

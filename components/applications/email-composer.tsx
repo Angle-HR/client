@@ -381,11 +381,14 @@ function AddressField({
   onChange: (next: string[]) => void
 }): ReactElement {
   const [draft, setDraft] = useState('')
-  const invalid = draft.trim() !== '' && !EMAIL.test(draft.trim().replace(/,$/, ''))
+  // Red only once they try to add it (Enter, comma or leaving the field) and
+  // it isn't an address; typing again clears it (the user's call, 30 Dec).
+  const [invalid, setInvalid] = useState(false)
 
   function commit(): void {
     const value = draft.trim().replace(/,$/, '')
-    if (!value || !EMAIL.test(value)) return
+    if (!value) return
+    if (!EMAIL.test(value)) return setInvalid(true)
     if (!addresses.includes(value)) onChange([...addresses, value])
     setDraft('')
   }
@@ -422,7 +425,10 @@ function AddressField({
           : undefined
       }
       value={draft}
-      onChange={(event) => setDraft(event.target.value)}
+      onChange={(event) => {
+        setDraft(event.target.value)
+        setInvalid(false)
+      }}
       onKeyDown={onKeyDown}
       onBlur={commit}
     />
