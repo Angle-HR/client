@@ -7,6 +7,7 @@ import { BoardDropOverlay, useBoardDrag } from '@/components/jobs/board-drag'
 import { GroupLabel, formatPostedDate } from '@/components/jobs/job-status'
 import { CARD_SURFACE, ChipGlyph } from '@/components/jobs/jobs-board'
 import { Chip } from '@/components/ui'
+import { selectClick } from '@/lib/selection'
 
 import { CreatorChip, TEMPLATE_GROUP_META } from './templates-table'
 
@@ -42,7 +43,6 @@ type TemplateCardProps =
       selected: boolean
       /** Its slot while it is in hand: the placeholder. */
       dragging: boolean
-      anySelected: boolean
       menuOpen: boolean
       onSelect: SelectTemplate
       onOpen: (id: string) => void
@@ -91,9 +91,7 @@ function TemplateCard(props: TemplateCardProps) {
                 live.onOpen(template.id)
               } else if (event.key === ' ') {
                 event.preventDefault()
-                live.onSelect(template.id, {
-                  range: event.shiftKey && live.anySelected && !selected,
-                })
+                live.onSelect(template.id, { range: event.shiftKey })
               }
             }}
             // A button clicks on Space's keyup; the keydown above already picked.
@@ -133,9 +131,6 @@ function TemplateCard(props: TemplateCardProps) {
 
   if (props.lifted) return <div className={className}>{content}</div>
   const { onSelect, onOpen, onOpenMenu, drag } = props
-  // Shift picks: a run from the last picked card, or this card alone when
-  // nothing is picked yet; a picked card is unpicked.
-  const pick = () => onSelect(template.id, { range: props.anySelected && !selected })
 
   return (
     <article
@@ -148,7 +143,8 @@ function TemplateCard(props: TemplateCardProps) {
         if (!event.currentTarget.contains(target)) return
         const control = target.closest('button, a, input, label')
         if (control && !control.matches('h3 > button')) return
-        if (event.shiftKey) pick()
+        const pick = selectClick(event)
+        if (pick) onSelect(template.id, pick)
         else onOpen(template.id)
       }}
       // A right-click, or a two-finger click on a trackpad, opens the
@@ -242,7 +238,6 @@ function TemplatesBoard({
                     template={template}
                     selected={selectedIds.has(template.id)}
                     dragging={board.liftedId === template.id}
-                    anySelected={selectedIds.size > 0}
                     menuOpen={menuTemplateId === template.id}
                     onSelect={onSelect}
                     onOpen={onOpen}

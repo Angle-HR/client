@@ -691,13 +691,34 @@ function ComposerWindow({
   const signatures = useSignatures()
   const signatureActions = useSignatureActions()
   const [picked, setPicked] = useState(kept?.signature)
-  const signature = !onSend
-    ? null
-    : picked === undefined && signatureHtml !== undefined
-      ? signatureHtml
-        ? { id: '', html: signatureHtml }
-        : null
-      : signatureOf(signatures.data, picked)
+  /** The one a choice stands for. An email being changed keeps the one it has until another is picked. */
+  function chosen(choice: string | null | undefined): { id: string; html: string } | null {
+    if (choice !== undefined || signatureHtml === undefined) {
+      return signatureOf(signatures.data, choice)
+    }
+    return signatureHtml ? { id: '', html: signatureHtml } : null
+  }
+  const signature = onSend ? chosen(picked) : null
+  // What "Add signature" puts back: the one just removed, or their default.
+  const [removed, setRemoved] = useState<string>()
+  const leftOut =
+    onSend && !signature ? (chosen(removed) ?? signatureOf(signatures.data, undefined)) : null
+  const signatureArea = useRef<HTMLDivElement>(null)
+
+  // ✕ and "Add signature" take each other's place, so focus goes to the new one.
+  const signatureSwitched = useRef(false)
+  const hasSignature = signature !== null
+  useLayoutEffect(() => {
+    if (!signatureSwitched.current) return
+    signatureSwitched.current = false
+    signatureArea.current?.querySelector('button')?.focus({ preventScroll: true })
+  }, [hasSignature])
+
+  function switchSignature(next: string | null | undefined): void {
+    if (next === null) setRemoved(picked ?? undefined)
+    setPicked(next)
+    signatureSwitched.current = true
+  }
   const [saveError, setSaveError] = useState('')
   const [recent, setRecent] = useState<string[]>(() =>
     typeof window === 'undefined' ? [] : readRecent(),
@@ -1132,20 +1153,44 @@ function ComposerWindow({
               ) : null}
             </div>
           ) : null}
-          {signature ? (
+          {signature || leftOut ? (
             // Figma 10670:735001: the signature ends the message. Not in Figma:
-            // it can be opened by clicking it, and left out of this email.
-            <div className="group/signature relative mt-[20px] flex items-start gap-[8px]">
-              <SignatureView html={signature.html} className="min-w-0 flex-1" />
-              <IconButton
-                variant="light-w-hover"
-                size="sm"
-                aria-label="Leave out signature"
-                tooltip="Leave out"
-                onClick={() => setPicked(null)}
-                icon={<DashboardIcon name="x-mark-solid" size={14} />}
-                className="shrink-0 pointer-fine:opacity-0 pointer-fine:group-hover/signature:opacity-100 pointer-fine:focus-visible:opacity-100"
+            // a delete button on its top right corner on hover, whatever its
+            // size, leaves it out of this email, and "Add signature" in its
+            // place puts it back (the user's call, 30 Dec). Its room is kept
+            // meanwhile, so nothing around it moves. The margin undoes the
+            // padding, which keeps the button off the signature's words.
+            <div
+              ref={signatureArea}
+              className={`group/signature relative -mx-[8px] mt-[12px] -mb-[8px] w-fit max-w-[calc(100%+16px)] rounded-sm-7 p-[8px] transition-colors duration-100 ease-figma-out ${signature ? 'focus-within:bg-bg-transparent-light hover:bg-bg-transparent-light hover:ease-figma-in' : ''}`}
+            >
+              <SignatureView
+                html={(signature ?? leftOut)!.html}
+                className={signature ? '' : 'invisible'}
               />
+              {signature ? (
+                <IconButton
+                  variant="secondary"
+                  size="sm"
+                  aria-label="Remove signature"
+                  tooltip="Remove"
+                  onClick={() => switchSignature(null)}
+                  icon={<DashboardIcon name="trash-solid" size={14} />}
+                  className="absolute! top-0 right-[4px] -translate-y-1/2 pointer-fine:opacity-0 pointer-fine:group-hover/signature:opacity-100 pointer-fine:focus-visible:opacity-100"
+                />
+              ) : (
+                <TextButton
+                  size="md"
+                  wrapped
+                  underline="never"
+                  iconLeft={<DashboardIcon name="plus-outline" size={11} />}
+                  // Whole even over a narrow signature.
+                  className="absolute top-[8px] left-[2px] w-max max-w-none! whitespace-nowrap"
+                  onClick={() => switchSignature(leftOut?.id || undefined)}
+                >
+                  Add signature
+                </TextButton>
+              )}
             </div>
           ) : null}
           {attached.length > 0 ? (

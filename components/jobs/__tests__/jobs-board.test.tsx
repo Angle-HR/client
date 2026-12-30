@@ -145,19 +145,21 @@ describe('Jobs board: clicks and Shift', () => {
     expect(onSelect).not.toHaveBeenCalled()
   })
 
-  it('Shift-click picks: the card alone when none is picked, then a run', () => {
+  it('Shift-click picks a run, and ⌘-click the card alone', () => {
     const { onSelect, onOpen } = renderBoard()
     fireEvent.click(card('Visual Designer'), { shiftKey: true })
+    expect(onSelect).toHaveBeenLastCalledWith('j1', { range: true })
+    fireEvent.click(card('Visual Designer'), { metaKey: true })
     expect(onSelect).toHaveBeenLastCalledWith('j1', { range: false })
     expect(onOpen).not.toHaveBeenCalled()
   })
 
-  it('Shift-click with cards picked runs from the last one, and unpicks a picked card', () => {
+  it('Shift-click on a picked card runs too, so a run can shrink', () => {
     const { onSelect } = renderBoard({ selectedIds: new Set(['j1']) })
     fireEvent.click(card('UX Researcher'), { shiftKey: true })
     expect(onSelect).toHaveBeenLastCalledWith('j3', { range: true })
     fireEvent.click(card('Visual Designer'), { shiftKey: true })
-    expect(onSelect).toHaveBeenLastCalledWith('j1', { range: false })
+    expect(onSelect).toHaveBeenLastCalledWith('j1', { range: true })
   })
 
   it('Enter opens the job, Space picks it (on its title, the card’s button)', () => {

@@ -11,6 +11,7 @@ import { CARD_SURFACE, ChipGlyph } from '@/components/jobs/jobs-board'
 import { Chip, Tag } from '@/components/ui'
 import { syncScroll, useLinkedScroll } from '@/components/ui/shared/use-linked-scroll'
 import { marketName } from '@/lib/markets'
+import { selectClick } from '@/lib/selection'
 
 import type { Applicant } from '@/lib/applications/api'
 import type { PipelineStage } from '@/lib/applications/pipeline'
@@ -62,7 +63,6 @@ type CandidateCardProps =
       /** Picked with Shift-click. */
       checked: boolean
       /** Whether any card is picked, so Shift-click can pick a run. */
-      anyChecked: boolean
       onCheck?: (id: string, options: { range: boolean }) => void
       /** Left out when the signed-in person may not move candidates. */
       drag?: CardDrag
@@ -94,11 +94,11 @@ function CandidateCard(props: CandidateCardProps) {
         ? CARD_SURFACE.selected
         : CARD_SURFACE.rest
 
-  // A click opens the candidate; Shift-click picks (the run from the last
-  // picked card, or this card alone when none is), or unpicks a picked card.
-  function activate(shift: boolean) {
+  // A click opens the candidate; Shift-click picks a run and ⌘-click this card
+  // alone, as in the table.
+  function activate(pick: ReturnType<typeof selectClick>) {
     if (props.lifted) return
-    if (shift && props.onCheck) props.onCheck(row.id, { range: props.anyChecked && !props.checked })
+    if (pick && props.onCheck) props.onCheck(row.id, pick)
     else props.onOpen(row.id)
   }
 
@@ -113,7 +113,7 @@ function CandidateCard(props: CandidateCardProps) {
           : (event) => {
               // The link chips keep their own clicks.
               if ((event.target as HTMLElement).closest('a')) return
-              activate(event.shiftKey)
+              activate(selectClick(event))
             }
       }
       // Shift would also stretch the page's text selection to the click.
@@ -134,13 +134,13 @@ function CandidateCard(props: CandidateCardProps) {
             tabIndex={lifted ? -1 : undefined}
             onClick={(event) => {
               event.stopPropagation()
-              activate(event.shiftKey)
+              activate(selectClick(event))
             }}
             // Shift+Space or Shift+Enter picks, as Shift-click does.
             onKeyDown={(event) => {
               if (!event.shiftKey || (event.key !== ' ' && event.key !== 'Enter')) return
               event.preventDefault()
-              activate(true)
+              activate({ range: true })
             }}
             className="min-w-0 truncate text-left text-body-s leading-19_5 font-medium text-text-primary outline-none focus-visible:underline"
           >
@@ -270,7 +270,6 @@ function StageColumn({
             dragging={liftedId === row.id}
             onOpen={onOpen}
             checked={checked.has(row.id)}
-            anyChecked={checked.size > 0}
             onCheck={onCheck}
             drag={cardDrag?.(row.id)}
           />

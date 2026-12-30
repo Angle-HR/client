@@ -148,6 +148,13 @@ describe('Toaster: a pile of toasts (Sonner’s stack)', () => {
     expect(outer('One').style.opacity).toBe('0')
   })
 
+  // Clipped at its very edge, its shadow showed as square grey corners.
+  it('the clip leaves room round each toast for its shadow', () => {
+    render(<Toaster toasts={[entry(1, 'One'), entry(2, 'Two')]} onDismiss={() => {}} />)
+    expect(outer('Two').style.clipPath).toBe('inset(-32px -32px -32px -32px)')
+    expect(outer('One').style.clipPath).toBe('inset(-32px -32px 0px -32px)')
+  })
+
   it('fans out under the pointer and tells its owner', () => {
     const onExpandedChange = vi.fn()
     render(

@@ -23,7 +23,7 @@ import {
 import { useJobTemplates } from '@/lib/queries'
 import { queryKeys } from '@/lib/query-keys'
 import { requests } from '@/lib/requests'
-import { nextSelection } from '@/lib/selection'
+import { nextSelection, type SelectionAnchor } from '@/lib/selection'
 import { toShortId } from '@/lib/short-id'
 
 import { TemplatesBoard } from './templates-board'
@@ -188,7 +188,7 @@ function TemplatesPanel({ view, search }: TemplatesPanelProps) {
   // Copies made in this visit, kept under their originals.
   const [placements, setPlacements] = useState<TemplatePlacement[]>([])
   const toastId = useRef(0)
-  const lastSelectedId = useRef<string | null>(null)
+  const lastSelected = useRef<SelectionAnchor | null>(null)
 
   const groups = useMemo(
     () =>
@@ -245,15 +245,13 @@ function TemplatesPanel({ view, search }: TemplatesPanelProps) {
 
   const clearSelection = useCallback(() => {
     setSelectedIds(new Set())
-    lastSelectedId.current = null
+    lastSelected.current = null
   }, [])
 
   function select(id: string, { range }: { range: boolean }) {
-    // Read the anchor now: the updater below can run after it moves to `id`,
-    // which made a Shift-click tick only the row clicked.
-    const anchor = lastSelectedId.current
-    setSelectedIds((previous) => nextSelection(visibleIds, previous, anchor, id, range))
-    lastSelectedId.current = id
+    const next = nextSelection(visibleIds, selectedIds, lastSelected.current, id, range)
+    setSelectedIds(next.selected)
+    lastSelected.current = next.anchor
   }
 
   const editUrl = (id: string) => `/dashboard/jobs/new?template=${toShortId(id)}&mode=edit`
