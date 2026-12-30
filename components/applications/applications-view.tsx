@@ -8,6 +8,7 @@ import { BulkBar } from '@/components/applications/bulk-bar'
 import {
   BulkEmailComposer,
   type KeptBulkEmail,
+  type ScheduledBulkEmail,
 } from '@/components/applications/bulk-email-composer'
 import { findResume, openApplicationFile } from '@/components/applications/candidate-files'
 import { CandidatePanel } from '@/components/applications/candidate-panel'
@@ -69,6 +70,7 @@ import { apiMessage, colourFor } from '@/lib/jobs/api'
 import { previewJobFrom } from '@/lib/jobs/application-preview'
 import {
   useBulkMoveStage,
+  useCancelBulkEmail,
   useCreateStage,
   useDisqualifyApplication,
   useFollowApplication,
@@ -358,6 +360,7 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
   const disqualify = useDisqualifyApplication(jobId)
   const bulk = useBulkMoveStage(jobId)
   const follow = useFollowApplication(jobId)
+  const cancelBulk = useCancelBulkEmail(jobId)
   const createStage = useCreateStage(jobId)
   // Disqualify asks for a reason: for one candidate, or for every ticked one.
   const [disqualifyTarget, setDisqualifyTarget] = useState<CandidateTarget | Applicant[] | null>(
@@ -368,8 +371,8 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
   const saving = disqualify.isPending || bulk.isPending
   const disqualifiedStage = stageOfKind(stages, 'disqualified')
 
-  function done(message: string): void {
-    setToast({ id: Date.now(), kind: 'done', message })
+  function done(message: string, onUndo?: () => void): void {
+    setToast({ id: Date.now(), kind: 'done', message, onUndo })
   }
 
   /**
@@ -565,7 +568,12 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
       return () => setDisqualifyTarget({ ...target, status: 'in_review', stageId: stage.id })
     return () => {
       move
-        .mutateAsync({ appId: target.id, stage_id: from.id })
+        .mutateAsync({
+          appId: target.id,
+          stage_id: from.id,
+          // Back in Hired as if nothing happened: no second email about it.
+          ...(from.kind === 'hired' ? { notify: false } : {}),
+        })
         .then(() => done(`${firstName(target.name)} moved back to ${from.name}`))
         .catch(reportError)
     }
@@ -660,7 +668,13 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
     let cause: unknown
     for (const [stageId, ids] of groups) {
       try {
-        const results = await bulk.mutateAsync({ application_ids: ids, stage_id: stageId })
+        const kind = findStage(stages, stageId)?.kind
+        const results = await bulk.mutateAsync({
+          application_ids: ids,
+          stage_id: stageId,
+          // They were told the first time: Undo doesn't email a decision again.
+          notify: kind === 'hired' || kind === 'disqualified' ? false : undefined,
+        })
         back += results.filter((item) => item.ok).length
       } catch (error) {
         cause = error
@@ -732,34 +746,106 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
 
   const howMany = (count: number): string => `${count} candidate${count === 1 ? '' : 's'}`
 
-  /** Follows or unfollows everyone ticked; they stay ticked. */
-  async function followChecked(next: boolean): Promise<void> {
-    const ids = [...checked].filter((id) => known.current.get(id)?.followed !== next)
+  // Following, starring and Undo for both: Figma only has "Following Sofia"
+  // (11311:249929). The rest is not in Figma: every change to a candidate can
+  // be undone (the user's call, 30 Dec).
+
+  /** Follows or unfollows each one, and answers with who changed and what went wrong. */
+  async function setFollowed(
+    ids: ReadonlyArray<string>,
+    next: boolean,
+  ): Promise<{ changed: string[]; cause?: unknown }> {
     const results = await Promise.allSettled(
       ids.map((appId) => follow.mutateAsync({ appId, follow: next })),
     )
-    const refused = results.find((result) => result.status === 'rejected')
-    if (refused) reportError(refused.reason)
-    else done(`${next ? 'Following' : 'Unfollowed'} ${howMany(checked.size)}`)
+    return {
+      changed: ids.filter((_, index) => results[index]?.status === 'fulfilled'),
+      cause: results.find((result) => result.status === 'rejected')?.reason,
+    }
+  }
+
+  /** The Undo for those who changed, or none when nobody did. */
+  function undoFollow(changed: ReadonlyArray<string>, next: boolean): (() => void) | undefined {
+    if (changed.length === 0) return undefined
+    return () =>
+      void setFollowed(changed, !next).then(({ cause }) => {
+        if (cause) reportError(cause)
+      })
+  }
+
+  /** Follows or unfollows everyone ticked; they stay ticked. */
+  async function followChecked(next: boolean): Promise<void> {
+    const count = checked.size
+    const ids = [...checked].filter((id) => known.current.get(id)?.followed !== next)
+    const { changed, cause } = await setFollowed(ids, next)
+    const onUndo = undoFollow(changed, next)
+    if (cause)
+      setToast({
+        id: Date.now(),
+        kind: 'error',
+        message: apiMessage(cause, 'That did not go through. Try again.'),
+        onUndo,
+      })
+    else done(`${next ? 'Following' : 'Unfollowed'} ${howMany(count)}`, onUndo)
   }
 
   function starChecked(next: boolean): void {
-    for (const id of checked) stars.setStarred(id, next)
-    done(next ? `Starred ${howMany(checked.size)}` : `Star removed from ${howMany(checked.size)}`)
+    const changed = [...checked].filter((id) => stars.ids.has(id) !== next)
+    for (const id of changed) stars.setStarred(id, next)
+    done(
+      next ? `Starred ${howMany(checked.size)}` : `Star removed from ${howMany(checked.size)}`,
+      () => changed.forEach((id) => stars.setStarred(id, !next)),
+    )
   }
 
-  /** Figma's toast for following is "Following Sofia" (11311:249929); unfollowing has none. */
-  function toggleFollow(appId: string, next: boolean): void {
-    follow.mutate(
-      { appId, follow: next },
-      {
-        onSuccess: () => {
-          const name = rows.find((row) => row.id === appId)?.name
-          if (next && name) done(`Following ${firstName(name)}`)
-        },
-        onError: reportError,
-      },
+  function toggleStar(appId: string, next: boolean): void {
+    stars.setStarred(appId, next)
+    const name = shortName(appId)
+    done(next ? `Starred ${name}` : `Star removed from ${name}`, () =>
+      stars.setStarred(appId, !next),
     )
+  }
+
+  function shortName(appId: string): string {
+    return firstName(known.current.get(appId)?.name ?? '') || 'this candidate'
+  }
+
+  async function toggleFollow(appId: string, next: boolean): Promise<void> {
+    const { changed, cause } = await setFollowed([appId], next)
+    if (cause) reportError(cause)
+    else done(`${next ? 'Following' : 'Unfollowed'} ${shortName(appId)}`, undoFollow(changed, next))
+  }
+
+  // Undo of a scheduled group email needs to know if another is being written.
+  const emailingNow = useRef(emailing)
+  useEffect(() => {
+    emailingNow.current = emailing
+  }, [emailing])
+
+  /**
+   * Undo of a scheduled group email: stops them all, and opens it again as it
+   * was written, unless another has been started. Not in Figma.
+   */
+  function unscheduleGroup(rows: ReadonlyArray<Applicant>, scheduled: ScheduledBulkEmail): void {
+    cancelBulk.mutate(scheduled.emails, {
+      onSuccess: (gone) => {
+        const back = rows.filter((row) => !gone.includes(row.id))
+        if (back.length > 0 && !emailingNow.current) {
+          setKeptEmail(scheduled.kept)
+          setEmailing(back)
+        }
+        if (gone.length > 0)
+          setToast({
+            id: Date.now(),
+            kind: 'error',
+            message: `${gone.length} of ${rows.length} emails couldn’t be stopped`,
+            detail: 'They may have gone already.',
+          })
+        else if (emailingNow.current)
+          done(`${rows.length} scheduled email${rows.length === 1 ? '' : 's'} cancelled`)
+      },
+      onError: reportError,
+    })
   }
 
   /** Downloads the candidate's resume, the first PDF they uploaded (candidate-files). */
@@ -991,7 +1077,7 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
                   onOpen={openCandidate}
                   onPick={(row, stage) => pickStage(targetOfRow(row), stage)}
                   onAddStage={canDecide ? () => setAddingStage(true) : undefined}
-                  onToggleFollow={(row) => toggleFollow(row.id, !row.followed)}
+                  onToggleFollow={(row) => void toggleFollow(row.id, !row.followed)}
                   onDownloadCv={(row) => downloadCv(row.id)}
                   canDecide={canDecide}
                   isAdmin={isAdmin}
@@ -1076,9 +1162,9 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
             onPick={pickStage}
             onDisqualify={disqualifyCandidate}
             onReengage={(target, stage, choice) => void reengage(target, stage, choice)}
-            onToggleFollow={toggleFollow}
+            onToggleFollow={(id, next) => void toggleFollow(id, next)}
             starred={stars.ids.has(openId)}
-            onToggleStar={stars.ready ? stars.setStarred : undefined}
+            onToggleStar={stars.ready ? toggleStar : undefined}
             onDownloadCv={downloadCv}
           />
         </PanelFrame>
@@ -1170,7 +1256,8 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
             setEmailing([...left])
             setChecked(new Set(left.map((row) => row.id)))
           }}
-          onSent={(scheduledFor) => {
+          onSent={(scheduled) => {
+            const to = emailing
             const count = emailing.length
             const sent = new Set(emailing.map((row) => row.id))
             setEmailing(null)
@@ -1178,7 +1265,10 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
             // Anyone ticked while it was being written stays ticked.
             setChecked((current) => new Set([...current].filter((id) => !sent.has(id))))
             const emails = `${count} email${count === 1 ? '' : 's'}`
-            if (scheduledFor) done(`${emails} scheduled for ${scheduledFor}`)
+            if (scheduled)
+              done(`${emails} scheduled for ${scheduled.time}`, () =>
+                unscheduleGroup(to, scheduled),
+              )
             else
               done(
                 `${emails} ${count === 1 ? 'is' : 'are'} on ${count === 1 ? 'its' : 'their'} way`,

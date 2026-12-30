@@ -214,4 +214,18 @@ describe('the Disqualify menu', () => {
     tomorrow.setDate(tomorrow.getDate() + 1)
     expect([at.getDate(), at.getHours(), at.getMinutes()]).toEqual([tomorrow.getDate(), 11, 30])
   })
+
+  it('the note stops growing at 200px, however far its corner is dragged', async () => {
+    const panel = await openMenu()
+    pick('Unresponsive')
+    fireEvent.click(within(panel).getByRole('button', { name: 'Add note' }))
+    const note = within(panel).getByRole('textbox', { name: 'Add a note (optional)' })
+    const box = note.closest<HTMLElement>('.isolate')!
+    const handle = box.querySelector<HTMLElement>('[data-resize-handle]')!
+    Object.assign(handle, { setPointerCapture: () => {}, hasPointerCapture: () => true })
+    fireEvent.pointerDown(handle, { clientY: 100, pointerId: 1 })
+    fireEvent.pointerMove(handle, { clientY: 900, pointerId: 1 })
+    fireEvent.pointerUp(handle, { pointerId: 1 })
+    expect(box).toHaveStyle({ height: '200px', maxHeight: '200px' })
+  })
 })

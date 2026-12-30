@@ -119,3 +119,34 @@ describe('copy and paste in the message', () => {
     expect(store.size).toBe(0)
   })
 })
+
+// The composer's box shrinks around its first character. Measured before
+// that, the menu opened 137px above the slash.
+describe('MessageEditor: `/` and `{` open a menu', () => {
+  it.each(['/', '{'] as const)('reports %s once the page shows it', (typed) => {
+    const seen: Array<string | null> = []
+    function Composer(): ReactElement {
+      const [body, setBody] = useState('')
+      return (
+        <>
+          <MessageEditor
+            value={body}
+            onChange={setBody}
+            data={data}
+            aria-label="Message"
+            onTrigger={() => seen.push(screen.getByTestId('value').textContent)}
+            onVariable={() => {}}
+          />
+          <output data-testid="value">{body}</output>
+        </>
+      )
+    }
+    render(<Composer />)
+    const editor = message()
+    editor.focus()
+    editor.prepend(typed)
+    window.getSelection()?.collapse(editor.firstChild, 1)
+    fireEvent.input(editor, { data: typed })
+    expect(seen).toEqual([typed])
+  })
+})

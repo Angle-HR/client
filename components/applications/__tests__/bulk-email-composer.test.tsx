@@ -87,8 +87,43 @@ describe('emailing several candidates', () => {
     ])
   })
 
-  it('schedules them all for one time, and says when', async () => {
-    const post = vi.spyOn(requests, 'sendApplicationEmail').mockResolvedValue({} as never)
+  it('minimised, rests on the card’s bottom line; open, it floats over it', () => {
+    wrap(<Page onSent={vi.fn()} />)
+    const dock = screen.getByRole('region', { name: 'New mail' }).parentElement
+    // In the page's card, not the window, so it never covers the sidebar.
+    expect(dock).toHaveClass('absolute', 'max-w-full', 'pb-[10.5px]')
+    send('Minimise')
+    expect(dock).not.toHaveClass('pb-[10.5px]')
+    send('Open new mail')
+    expect(dock).toHaveClass('pb-[10.5px]')
+  })
+
+  it('narrow, shows Templates as an icon, and the tools go above Send', () => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    )
+    const width = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(300)
+    wrap(<Page onSent={vi.fn()} />)
+    const templates = screen.getByRole('button', { name: 'Templates' })
+    expect(templates).toHaveAttribute('aria-label', 'Templates')
+    expect(templates.closest('.flex-wrap-reverse')).toContainElement(
+      screen.getByRole('button', { name: 'Schedule' }),
+    )
+    fireEvent.click(templates)
+    expect(screen.getByRole('option', { name: /Save as template/ })).toBeVisible()
+    width.mockRestore()
+    vi.unstubAllGlobals()
+  })
+
+  it('schedules them all for one time, and hands over what Undo needs', async () => {
+    const post = vi
+      .spyOn(requests, 'sendApplicationEmail')
+      .mockImplementation((_job, id) => Promise.resolve({ id: `m-${id}` } as never))
     const onSent = vi.fn()
     wrap(<Page onSent={onSent} />)
     await pickTemplate()
@@ -96,7 +131,12 @@ describe('emailing several candidates', () => {
     fireEvent.click(screen.getByRole('option', { name: /^Monday morning/ }))
     send('Schedule 3 emails')
     await waitFor(() =>
-      expect(onSent).toHaveBeenCalledWith(expect.stringMatching(/^Mon .* at 09:00$/)),
+      expect(onSent).toHaveBeenCalledWith({
+        time: expect.stringMatching(/^Mon .* at 09:00$/),
+        emails: ['a1', 'a2', 'a3'].map((appId) => ({ appId, messageId: `m-${appId}` })),
+        // As it was written, with its variables.
+        kept: expect.objectContaining({ text: expect.objectContaining({ body: TEMPLATE.body }) }),
+      }),
     )
     expect(new Set(post.mock.calls.map(([, , body]) => body.schedule_at)).size).toBe(1)
     expect(post.mock.calls[0]?.[2].schedule_at).toBeTruthy()
@@ -195,7 +235,6 @@ describe('disqualifying from the table', () => {
 
   it('asks why, then writes each candidate their own email', async () => {
     const onConfirm = renderDialog()
-    expect(button('Review email')).toBeDisabled()
     await pickReason('Duplicate application')
     fireEvent.click(button('Review email'))
     expect(screen.getByRole('dialog', { name: 'Disqualification email' })).toBeInTheDocument()
@@ -241,13 +280,32 @@ describe('disqualifying from the table', () => {
     })
   })
 
+  it.each(['Review email', 'Disqualify'])('“%s” with no reason says so', async (name) => {
+    const onConfirm = renderDialog()
+    if (name === 'Disqualify') fireEvent.click(screen.getByRole('radio', { name: 'Don’t notify' }))
+    const field = screen.getByLabelText('Disqualify candidate')
+    expect(field).not.toHaveAttribute('aria-invalid', 'true')
+    expect(button(name)).toBeEnabled()
+    fireEvent.click(button(name))
+    expect(field).toHaveAttribute('aria-invalid', 'true')
+    expect(field).toHaveAccessibleDescription('Select a reason')
+    expect(field).toHaveFocus()
+    expect(onConfirm).not.toHaveBeenCalled()
+    await pickReason('Unresponsive')
+    expect(field).not.toHaveAttribute('aria-invalid', 'true')
+  })
+
   it('needs a note for “Other”', async () => {
     renderDialog()
     await pickReason('Other (requires a note)')
+    expect(screen.queryByText('Enter a note')).not.toBeInTheDocument()
+    fireEvent.click(button('Review email'))
     expect(screen.getByText('Enter a note')).toBeInTheDocument()
-    expect(button('Review email')).toBeDisabled()
+    expect(screen.getByLabelText('Add a note')).toHaveFocus()
     fireEvent.change(screen.getByLabelText('Add a note'), { target: { value: 'Moved abroad' } })
-    expect(button('Review email')).toBeEnabled()
+    expect(screen.queryByText('Enter a note')).not.toBeInTheDocument()
+    fireEvent.click(button('Review email'))
+    expect(screen.getByRole('dialog', { name: 'Disqualification email' })).toBeInTheDocument()
   })
 
   it('never clips the reasons, or lets the note’s handle show through them', () => {
