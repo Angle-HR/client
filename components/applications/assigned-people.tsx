@@ -3,8 +3,9 @@
 import { useRef, useState, type ReactElement } from 'react'
 
 import { PeopleList, type ReviewerOption } from '@/components/applications/reviewers-picker'
+import { useMenuChanges, type MenuChange } from '@/components/applications/use-menu-changes'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
-import { Floating, toAnchor, type AnchorRect } from '@/components/jobs/floating'
+import { Floating, toAnchor, underOrOver, type AnchorRect } from '@/components/jobs/floating'
 import { PersonAvatar } from '@/components/jobs/person-avatar'
 import { Avatar, AvatarStack } from '@/components/ui'
 import { useCloseOnLeave } from '@/components/ui/shared/use-close-on-leave'
@@ -21,7 +22,7 @@ interface AssignedPeopleProps {
   people: ReviewerOption[]
   /** False for people who can't act on this job's applications: the faces show, the plus doesn't. */
   canAssign: boolean
-  /** Says who was assigned or taken off, with Undo. */
+  /** Says who was assigned or taken off once the list closes, with Undo. */
   onToast?: (toast: Omit<JobToastState, 'id'>) => void
 }
 
@@ -48,20 +49,29 @@ function AssignedPeople({
   const close = () => setAnchor(null)
   const leave = useCloseOnLeave(open, close, 500)
 
+  // Not in Figma: every change to a candidate can be undone (the user's call, 30 Dec).
+  const noteChange = useMenuChanges(open, appId, (changes: MenuChange<ReviewerOption>[]) => {
+    const [first] = changes
+    const to = firstName(candidateName)
+    const who = changes.length === 1 ? first!.item.name : `${changes.length} people`
+    onToast?.({
+      kind: 'done',
+      message: changes.some(({ on }) => on !== first!.on)
+        ? `Assigned people updated for ${to}`
+        : `${who} ${first!.on ? 'assigned to' : 'unassigned from'} ${to}`,
+      onUndo: () => changes.forEach(({ item, on }) => setAssigned(item.id, !on)),
+    })
+  })
+
   // Someone no longer in the workspace drops out of the stack.
   const assigned = ids.flatMap((id) => people.filter((person) => person.id === id))
   if (!canAssign && assigned.length === 0) return null
 
   function toggle(id: string) {
     const next = !ids.includes(id)
-    const who = people.find((person) => person.id === id)?.name ?? 'A teammate'
+    const person = people.find((one) => one.id === id)
     setAssigned(id, next)
-    // Not in Figma: every change to a candidate can be undone (the user's call, 30 Dec).
-    onToast?.({
-      kind: 'done',
-      message: `${who} ${next ? 'assigned to' : 'unassigned from'} ${firstName(candidateName)}`,
-      onUndo: () => setAssigned(id, !next),
-    })
+    if (person) noteChange(person, next)
   }
 
   const names = assigned.map((person) => person.name).join(', ')
@@ -111,7 +121,7 @@ function AssignedPeople({
       {anchor ? (
         <Floating
           anchor={anchor}
-          place={() => ({ top: anchor.bottom + 2, left: anchor.left })}
+          place={(size) => underOrOver(anchor, size, { gap: 2 })}
           inside={[trigger]}
           returnFocus={() => trigger.current}
           onClose={close}

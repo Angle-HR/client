@@ -14,10 +14,10 @@ import {
   FLYOUT_AIM_MS,
   Floating,
   atPointer,
-  clampLeft,
   headingInto,
   sideListSide,
   usePointerTrail,
+  underOrOver,
 } from '@/components/jobs/floating'
 import { JOB_STATUS_META } from '@/components/jobs/job-status'
 import { ListItemDefault, ListItemWithIcon } from '@/components/ui'
@@ -389,10 +389,12 @@ function ColumnMenu({ label, anchor, onSelectAll, onExport, onClose }: ColumnMen
       anchor={anchor}
       onClose={onClose}
       // Centred under the trigger, 1px below it, kept inside the window.
-      place={({ width }) => ({
-        top: anchor.bottom + 1,
-        left: clampLeft((anchor.left + anchor.right) / 2 - width / 2, width),
-      })}
+      place={(size) =>
+        underOrOver(anchor, size, {
+          gap: 1,
+          left: (anchor.left + anchor.right) / 2 - size.width / 2,
+        })
+      }
       width={162}
     >
       <FloatingInputSection>

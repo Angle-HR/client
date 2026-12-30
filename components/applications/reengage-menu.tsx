@@ -5,7 +5,7 @@ import { useCallback, useRef, useState, type ReactElement } from 'react'
 import { EmailComposer } from '@/components/applications/email-composer'
 import { StageAvatar } from '@/components/applications/stage-chip'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
-import { Floating, clampLeft, toAnchor } from '@/components/jobs/floating'
+import { Floating, toAnchor, underOrOver } from '@/components/jobs/floating'
 import { Button, Checkbox, ListItemDefault, Modal } from '@/components/ui'
 import { FloatingInput, FloatingInputSection } from '@/components/ui/floating-input'
 import { formatDate } from '@/lib/dates'
@@ -108,10 +108,7 @@ function ReengageMenu({
       {anchor ? (
         <Floating
           anchor={anchor}
-          place={(size) => ({
-            top: anchor.bottom + GAP,
-            left: clampLeft(anchor.right - size.width, size.width),
-          })}
+          place={(size) => underOrOver(anchor, size, { gap: GAP, left: anchor.right - size.width })}
           inside={[trigger]}
           returnFocus={() => trigger.current}
           onClose={close}

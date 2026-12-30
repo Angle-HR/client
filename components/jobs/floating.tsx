@@ -37,10 +37,20 @@ interface AnchorRect {
   bottom: number
 }
 
+interface Placement {
+  top: number
+  left: number
+  /**
+   * It sits over its trigger, so its bottom edge stays put: a search that
+   * shortens the list then doesn't leave it hanging away from the trigger.
+   */
+  above?: boolean
+}
+
 interface FloatingProps {
   anchor: AnchorRect
   /** Given the popover's measured size, where its top-left corner goes. */
-  place: (size: { width: number; height: number }) => { top: number; left: number }
+  place: (size: { width: number; height: number }) => Placement
   /** Layout only (an absolutely placed flyout, say); the panel inside draws the surface. */
   className?: string
   onClose: () => void
@@ -94,6 +104,25 @@ function atPointer(
   return { left: Math.max(8, left), top: Math.max(8, top) }
 }
 
+/**
+ * Under its trigger, or above it when the window has no room below (the user's
+ * call, 30 Dec; Figma only draws it below). Too tall for either, it goes as low
+ * as the window allows. 8px is kept clear of the window's edges.
+ */
+function underOrOver(
+  anchor: AnchorRect,
+  size: { width: number; height: number },
+  { gap = 4, left = anchor.left }: { gap?: number; left?: number } = {},
+): Placement {
+  const at = clampLeft(left, size.width)
+  const below = anchor.bottom + gap
+  const above = anchor.top - gap - size.height
+  const lowest = window.innerHeight - 8 - size.height
+  if (below <= lowest) return { top: below, left: at }
+  if (above >= 8) return { top: above, left: at, above: true }
+  return { top: Math.max(8, lowest), left: at }
+}
+
 /** Keeps a popover's left edge inside the window with an 8px margin. */
 function clampLeft(left: number, width: number): number {
   return Math.max(8, Math.min(left, window.innerWidth - width - 8))
@@ -135,7 +164,8 @@ function Floating({
 }: FloatingProps): ReactNode {
   const ref = useRef<HTMLDivElement>(null)
   const [position, setPosition] = useState<{
-    top: number
+    top?: number
+    bottom?: number
     left: number
     transformOrigin: string
   } | null>(null)
@@ -146,8 +176,12 @@ function Floating({
     const element = ref.current
     if (!element) return
     const size = { width: element.offsetWidth, height: element.offsetHeight }
-    const at = place(size)
-    setPosition({ ...at, transformOrigin: originAt(anchor, at, size) })
+    const { above, top, left } = place(size)
+    setPosition({
+      ...(above ? { bottom: window.innerHeight - top - size.height } : { top }),
+      left,
+      transformOrigin: originAt(anchor, { top, left }, size),
+    })
   })
 
   // Measured before paint so the popover never flashes in the wrong place.
@@ -297,6 +331,7 @@ export {
   headingInto,
   sideListSide,
   toAnchor,
+  underOrOver,
   usePointerTrail,
 }
 export type { AnchorRect, FloatingProps }

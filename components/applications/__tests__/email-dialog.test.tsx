@@ -61,22 +61,32 @@ it('has Figma’s padding: 8px round the card, 12px between its rows', () => {
 
 it('stays the same height as text is added, which scrolls inside', () => {
   const { unmount } = render(<Dialog />)
-  expect(screen.getByRole('textbox', { name: 'Message' })).toHaveClass('h-[176px]')
+  expect(screen.getByRole('textbox', { name: 'Message' })).toHaveClass('h-[208px]')
   unmount()
   render(<Dialog body="s" />)
   expect(screen.getByRole('textbox', { name: 'Message' })).toHaveClass(
-    'h-[calc(176px-var(--banner,0px))]',
+    'h-[calc(208px-var(--banner,0px))]',
     'overflow-y-auto',
   )
 })
 
-it('gives the warning banner its room out of the message', () => {
-  const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(30)
+it('puts the warning beside the tools, so the message keeps its room', () => {
+  render(<Dialog body="Hi {{booking_link}}" />)
+  const row = screen.getByRole('button', { name: 'Variables' }).parentElement!.parentElement!
+  expect(row).toContainElement(screen.getByRole('alert'))
+})
+
+it('gives the warning its room out of the message when it wraps over the tools', () => {
+  const height = vi
+    .spyOn(HTMLElement.prototype, 'offsetHeight', 'get')
+    .mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains('flex-wrap') ? 72 : 32
+    })
   render(<Dialog body="Hi {{booking_link}}" />)
   const area = screen
     .getByRole('textbox', { name: 'Message' })
     .closest<HTMLElement>('.group\\/message')!
-  expect(area.style.getPropertyValue('--banner')).toBe('36px')
+  expect(area.style.getPropertyValue('--banner')).toBe('40px')
   height.mockRestore()
 })
 

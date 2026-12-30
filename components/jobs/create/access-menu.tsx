@@ -2,7 +2,7 @@
 
 import { type ReactNode } from 'react'
 
-import { Floating, clampLeft } from '@/components/jobs/floating'
+import { Floating, underOrOver } from '@/components/jobs/floating'
 import { ListItemDefault, ListItemSelected } from '@/components/ui'
 import { FloatingInput, FloatingInputSection } from '@/components/ui/floating-input'
 
@@ -27,14 +27,7 @@ function AccessMenu({ label, anchor, onClose, children }: AccessMenuProps) {
   return (
     <Floating
       anchor={anchor}
-      place={({ width, height }) => ({
-        // Not in Figma, which only draws it below: with no room there, it opens above.
-        top:
-          anchor.bottom + 4 + height > window.innerHeight - 8
-            ? Math.max(8, anchor.top - 4 - height)
-            : anchor.bottom + 4,
-        left: clampLeft(anchor.right - width, width),
-      })}
+      place={(size) => underOrOver(anchor, size, { left: anchor.right - size.width })}
       onClose={onClose}
     >
       <FloatingInput width={170} listProps={{ 'aria-label': label }}>

@@ -11,7 +11,7 @@ import {
 
 import { StageAvatar } from '@/components/applications/stage-chip'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
-import { Floating, clampLeft, toAnchor } from '@/components/jobs/floating'
+import { Floating, toAnchor, underOrOver } from '@/components/jobs/floating'
 import { Button, ListItemDefault, TextButton } from '@/components/ui'
 import { FloatingHeader, FloatingInput, FloatingInputSection } from '@/components/ui/floating-input'
 
@@ -120,10 +120,12 @@ function MoveToMenu({
       {open && anchor ? (
         <Floating
           anchor={anchor}
-          place={(size) => ({
-            top: anchor.bottom + GAP,
-            left: clampLeft(align === 'end' ? anchor.right - size.width : anchor.left, size.width),
-          })}
+          place={(size) =>
+            underOrOver(anchor, size, {
+              gap: GAP,
+              left: align === 'end' ? anchor.right - size.width : anchor.left,
+            })
+          }
           inside={[trigger]}
           returnFocus={() => trigger.current}
           onClose={close}

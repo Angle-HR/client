@@ -2,7 +2,7 @@
 
 import { useState, type ReactElement, type ReactNode } from 'react'
 
-import { Floating, toAnchor, type AnchorRect } from '@/components/jobs/floating'
+import { Floating, toAnchor, type AnchorRect, underOrOver } from '@/components/jobs/floating'
 import { PersonAvatar } from '@/components/jobs/person-avatar'
 import { Chip, ListItemDefault, ListItemSelected } from '@/components/ui'
 import {
@@ -141,7 +141,7 @@ function ReviewersPicker({
         <Floating
           anchor={anchor}
           // Figma: x 67.93 against the chip's 70, y 22.44 under a 20px row.
-          place={() => ({ top: anchor.bottom + 2.44, left: anchor.left - 2.07 })}
+          place={(size) => underOrOver(anchor, size, { gap: 2.44, left: anchor.left - 2.07 })}
           onClose={close}
           focusFirstItem={false}
         >
