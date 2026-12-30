@@ -23,20 +23,13 @@ import {
   type TemplateStage,
 } from '@/components/applications/email-template-dialogs'
 import { MessageEditor, type MessageEditorHandle } from '@/components/applications/message-editor'
+import { ScheduleMenu } from '@/components/applications/schedule-menu'
 import { SignatureView } from '@/components/applications/signatures/signature-view'
 import { SignaturesDialog } from '@/components/applications/signatures/signatures-dialog'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 import { Floating, clampLeft, toAnchor } from '@/components/jobs/floating'
 import { PersonAvatar } from '@/components/jobs/person-avatar'
-import {
-  BannerSmall,
-  Button,
-  Chip,
-  Divider,
-  IconButton,
-  TextButton,
-  TextInput,
-} from '@/components/ui'
+import { BannerSmall, Button, Chip, Divider, IconButton, TextButton } from '@/components/ui'
 import { FileUploadedItem } from '@/components/ui/file-upload'
 import { FloatingInputSearch } from '@/components/ui/floating-input'
 import {
@@ -58,8 +51,8 @@ import {
   type VariableData,
   type VariableProblem,
 } from '@/lib/applications/email-variables'
+import { sendTimeLabel, sendTimeProblem, type SendTime } from '@/lib/applications/send-later'
 import { signatureOf, type Signature } from '@/lib/applications/signatures'
-import { localInput } from '@/lib/applications/time'
 import { apiMessage, colourFor } from '@/lib/jobs/api'
 import {
   useDeleteAttachment,
@@ -98,8 +91,8 @@ interface EmailText {
 
 /** What Send hands over: the text, and the choices around it. */
 interface EmailDraft extends EmailText {
-  /** An ISO time; left out to send now. */
-  scheduleAt?: string
+  /** When it goes; left out to send now. */
+  sendAt?: SendTime
   cc: string[]
   bcc: string[]
   /** The signature it ends with, cleaned. */
@@ -111,8 +104,8 @@ interface KeptDraft {
   text: EmailText
   cc: string[]
   bcc: string[]
-  scheduling: boolean
-  when: string
+  /** When it was to go, or null for now. */
+  sendAt: SendTime | null
   /** The signature picked: none (null), or whichever is the default (undefined). */
   signature: string | null | undefined
 }
@@ -221,6 +214,7 @@ type ComposerMenu =
   /** `below` opens under a typed `{` or `/`; the toolbar's opens above its button. */
   | { kind: 'variables'; at: AnchorRect; below: boolean; slash?: boolean; replace?: number }
   | { kind: 'fallback'; at: AnchorRect; index: number }
+  | { kind: 'schedule'; at: AnchorRect; custom?: boolean }
 
 /** Templates used last, newest first, kept in this browser (not in the API). */
 const RECENT_KEY = 'openhr.emailTemplates.recent'
@@ -258,7 +252,9 @@ function placeBy(
   const fitsBelow = below + size.height <= window.innerHeight - 8
   const top =
     side === 'below' ? (fitsBelow || above < 8 ? below : above) : above >= 8 ? above : below
-  return { top, left: clampLeft(at.left, size.width) }
+  // Too tall for either side (the calendar in a short window): over the button, inside the window.
+  const lowest = window.innerHeight - size.height - 8
+  return { top: Math.max(8, Math.min(top, lowest)), left: clampLeft(at.left, size.width) }
 }
 
 const WHEN = new Intl.DateTimeFormat('en-GB', {
@@ -627,6 +623,7 @@ function ComposerWindow({
   const footer = useRef<HTMLDivElement>(null)
   const templatesButton = useRef<HTMLButtonElement>(null)
   const variablesButton = useRef<HTMLButtonElement>(null)
+  const scheduleButton = useRef<HTMLButtonElement>(null)
 
   const replying = replyTo !== undefined
   const group = recipients.length > 1
@@ -639,10 +636,7 @@ function ComposerWindow({
   const setBody = (next: string): void => setText({ ...text, body: next })
   const [cc, setCc] = useState<string[]>(kept?.cc ?? [])
   const [bcc, setBcc] = useState<string[]>(kept?.bcc ?? [])
-  const [scheduling, setScheduling] = useState(kept?.scheduling ?? false)
-  const [when, setWhen] = useState(
-    () => kept?.when ?? localInput(new Date(Date.now() + 60 * 60 * 1000)),
-  )
+  const [sendAt, setSendAt] = useState<SendTime | null>(kept?.sendAt ?? null)
   const [closed, setClosedState] = useState(startClosed)
   const setClosed = (next: boolean) => {
     setClosedState(next)
@@ -740,7 +734,7 @@ function ComposerWindow({
       cc.length > 0 ||
       bcc.length > 0 ||
       attached.length > 0
-    onDiscard?.(written ? { text, cc, bcc, scheduling, when, signature: picked } : null)
+    onDiscard?.(written ? { text, cc, bcc, sendAt, signature: picked } : null)
   }
 
   function applyTemplate(template: EmailTemplate): void {
@@ -829,13 +823,19 @@ function ComposerWindow({
       setError('Retry or remove the file that didn’t upload.')
       return
     }
+    // It may have sat here past the time picked for it.
+    const late = sendAt && sendTimeProblem(sendAt.at)
+    if (late) {
+      setError(late)
+      return
+    }
     setError('')
     onSend?.(
       {
         ...text,
         cc,
         bcc,
-        scheduleAt: scheduling ? new Date(when).toISOString() : undefined,
+        sendAt: sendAt ?? undefined,
         signatureHtml: signature?.html,
       },
       fail,
@@ -1094,19 +1094,6 @@ function ComposerWindow({
           ) : null}
         </div>
 
-        {scheduling ? (
-          // Not in Figma: when a scheduled email goes.
-          <div className="px-[10px]">
-            <TextInput
-              label="Send at"
-              type="datetime-local"
-              value={when}
-              helperText="A minute to 90 days from now, in your time zone."
-              onChange={(event) => setWhen(event.target.value)}
-            />
-          </div>
-        ) : null}
-
         {error ? (
           <p role="alert" className="px-[10px] text-body-s text-text-error">
             {error}
@@ -1156,9 +1143,9 @@ function ComposerWindow({
                   onClick={submit}
                 >
                   {group
-                    ? `${scheduling ? 'Schedule' : 'Send'} ${recipients.length} emails`
-                    : scheduling
-                      ? 'Schedule email'
+                    ? `${sendAt ? 'Schedule' : 'Send'} ${recipients.length} emails`
+                    : sendAt
+                      ? 'Send later'
                       : onBack
                         ? sendLabel
                         : 'Send'}
@@ -1168,13 +1155,29 @@ function ComposerWindow({
                     Back
                   </Button>
                 ) : (
+                  // Figma's Schedule button. Not in Figma: the menu it opens, and
+                  // the time picked, which takes the button's words.
                   <Button
+                    ref={scheduleButton}
                     variant="secondary"
                     size="sm"
-                    aria-pressed={scheduling}
-                    onClick={() => setScheduling((value) => !value)}
+                    disabled={sending}
+                    aria-haspopup="listbox"
+                    aria-expanded={menu?.kind === 'schedule'}
+                    aria-label={sendAt ? `Change send time: ${sendTimeLabel(sendAt)}` : undefined}
+                    iconSuffix={<DashboardIcon name="chev-down-solid" size={14} />}
+                    onClick={(event) =>
+                      setMenu(
+                        menu?.kind === 'schedule'
+                          ? null
+                          : {
+                              kind: 'schedule',
+                              at: toAnchor(event.currentTarget.getBoundingClientRect()),
+                            },
+                      )
+                    }
                   >
-                    {scheduling ? 'Send now instead' : 'Schedule'}
+                    {sendAt ? sendTimeLabel(sendAt) : 'Schedule'}
                   </Button>
                 )}
               </div>
@@ -1265,14 +1268,17 @@ function ComposerWindow({
       {menu ? (
         <Floating
           anchor={menu.at}
-          focusFirstItem={false}
-          inside={[templatesButton, variablesButton]}
+          focusFirstItem={menu.kind === 'schedule'}
+          inside={[templatesButton, variablesButton, scheduleButton]}
+          returnFocus={menu.kind === 'schedule' ? () => scheduleButton.current : undefined}
           onClose={closeMenu}
           place={(size) =>
             placeBy(
               menu.at,
               size,
-              menu.kind === 'templates' || (menu.kind === 'variables' && !menu.below)
+              menu.kind === 'templates' ||
+                menu.kind === 'schedule' ||
+                (menu.kind === 'variables' && !menu.below)
                 ? 'above'
                 : 'below',
               menu.kind === 'fallback' ? 6 : 4,
@@ -1297,6 +1303,17 @@ function ComposerWindow({
                     }
                   : undefined
               }
+            />
+          ) : menu.kind === 'schedule' ? (
+            <ScheduleMenu
+              value={sendAt}
+              custom={menu.custom ?? false}
+              onCustom={(custom) => setMenu({ ...menu, custom })}
+              onPick={(next) => {
+                setMenu(null)
+                setError('')
+                setSendAt(next)
+              }}
             />
           ) : menu.kind === 'variables' ? (
             <VariablesMenu
@@ -1471,7 +1488,7 @@ function EmailComposer({
           {
             ...filledEmail(draft, data),
             attachment_ids: attached.length ? attached.map((file) => file.id) : undefined,
-            schedule_at: draft.scheduleAt,
+            schedule_at: draft.sendAt?.at,
             signature_html: draft.signatureHtml,
             cc: withCcAndBcc && draft.cc.length ? draft.cc : undefined,
             bcc: withCcAndBcc && draft.bcc.length ? draft.bcc : undefined,
@@ -1479,8 +1496,8 @@ function EmailComposer({
           {
             onSuccess: () =>
               onSent(
-                draft.scheduleAt
-                  ? `Email to ${candidateName} scheduled`
+                draft.sendAt
+                  ? `Email to ${candidateName} scheduled for ${sendTimeLabel(draft.sendAt)}`
                   : `Email to ${candidateName} is on its way`,
               ),
             onError: fail,

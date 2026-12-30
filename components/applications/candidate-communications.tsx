@@ -15,6 +15,7 @@ import { SignatureView } from '@/components/applications/signatures/signature-vi
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 import { PersonAvatar } from '@/components/jobs/person-avatar'
 import { Button, Divider, IconButton, SidebarItem, TextButton, TextInput } from '@/components/ui'
+import { BannerSmall } from '@/components/ui/banner'
 import { FileUploadedItem } from '@/components/ui/file-upload'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { Status } from '@/components/ui/status'
@@ -30,6 +31,7 @@ import {
   type Offer,
 } from '@/lib/applications/communications'
 import { keepPanelView, readPanelView, type CommsTab } from '@/lib/applications/panel-view'
+import { browserZone, formatInterviewStart } from '@/lib/applications/time'
 import { formatDateTime } from '@/lib/dates'
 import { colourFor } from '@/lib/jobs/api'
 import { useCancelApplicationEmail, useOfferActions } from '@/lib/mutations'
@@ -307,6 +309,22 @@ function EmailItem({
       {open ? (
         <>
           <div className="flex w-full flex-col items-center gap-[18px]">
+            {message.status === 'scheduled' ? (
+              // Not in Figma: when it goes, and Cancel while it still can be
+              // stopped, over the message as Notion Mail has it.
+              <BannerSmall
+                state="info"
+                showCloseButton={false}
+                withButton={canAct}
+                buttonLabel="Cancel"
+                onUndo={() => {
+                  if (!cancelling) onCancel()
+                }}
+                className="w-full"
+              >
+                {`Sends ${formatInterviewStart(message.scheduledAt, browserZone())}`}
+              </BannerSmall>
+            ) : null}
             <p className="w-full px-[2px] text-body-s leading-19_5 whitespace-pre-wrap text-text-primary">
               {message.body}
             </p>
@@ -362,19 +380,6 @@ function EmailItem({
               >
                 Create an event
               </TextButton>
-              {message.status === 'scheduled' ? (
-                // Not in Figma: a scheduled email can still be stopped.
-                <TextButton
-                  size="md"
-                  bold
-                  wrapped
-                  underline="never"
-                  disabled={cancelling}
-                  onClick={onCancel}
-                >
-                  Cancel this email
-                </TextButton>
-              ) : null}
             </div>
           ) : null}
         </>
