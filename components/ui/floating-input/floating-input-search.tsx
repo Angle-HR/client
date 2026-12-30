@@ -196,7 +196,10 @@ function useDrawnCaret(
         return
       }
       copy.textContent = field.value.slice(0, start)
-      const x = field.offsetLeft + copy.getBoundingClientRect().width - field.scrollLeft
+      // Its laid-out width, not its size on screen: a dialog opening round the
+      // field is scaled down, which would put the caret before the last letter.
+      const before = Number.parseFloat(getComputedStyle(copy).width) || 0
+      const x = field.offsetLeft + before - field.scrollLeft
       const right = field.offsetLeft + field.clientWidth
       line.style.transform = `translateX(${Math.min(x, right)}px)`
       line.style.opacity = '1'
