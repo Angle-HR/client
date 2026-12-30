@@ -9,6 +9,7 @@ import { Button, ListItemRadioSelection, Modal, ModalActions, TextInput } from '
 import {
   ACCESS_LEVELS,
   LEVEL_CONFIRM,
+  LEVEL_DESCRIPTION,
   LEVEL_LABEL,
   addEmailTags,
   isValidEmail,
@@ -28,15 +29,6 @@ import type { JobManager } from '@/lib/jobs/types'
 
 // The same body text the other job modals use.
 const bodyText = '-my-[5px] text-body-s leading-19_5 font-medium text-text-secondary'
-
-// Level descriptions as the invite modal draws them.
-const LEVEL_DESCRIPTION: Record<AccessLevel, string> = {
-  manage:
-    'Edit, publish and close the job, invite others, move and reject applicants, export, ideal for hiring managers.',
-  review:
-    'See applicants, leave notes & scores, move stages, ideal for interviewers and team leads.',
-  view: 'See the job and hiring pipeline without making changes, for stakeholders.',
-}
 
 interface InviteModalProps {
   /** The jobs page calls it "Invite a new team member" (10910:446615). */

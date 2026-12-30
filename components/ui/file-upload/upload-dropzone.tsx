@@ -34,6 +34,11 @@ interface UploadDropzoneProps {
   fill?: boolean | 'narrow'
   /** Large: Attach as a Secondary button (Figma's "Live on the website"). */
   live?: boolean
+  /**
+   * Not in Figma, Large only: a file is already in (shown under the box), so
+   * the tiles go and the button reads Replace; the box stays to drop another on.
+   */
+  replacing?: boolean
   onOpen: () => void
   onDropFiles: (files: File[]) => void
 }
@@ -91,6 +96,7 @@ function UploadDropzone({
   disabled,
   fill = false,
   live = false,
+  replacing = false,
   onOpen,
   onDropFiles,
 }: UploadDropzoneProps) {
@@ -210,10 +216,11 @@ function UploadDropzone({
           className={error ? 'stroke-border-input-error' : 'stroke-border-transparent-medium'}
         />
       </svg>
-      {tiles ? <FileTypes fileTypes={tiles} /> : null}
+      {tiles && !replacing ? <FileTypes fileTypes={tiles} /> : null}
       <FileDropzoneText
         state={error ? 'error' : 'rest'}
         live={live}
+        {...(replacing ? { buttonLabel: 'Replace', buttonIcon: 'arrow-path-solid' } : {})}
         formats={formats}
         maxSizeMb={maxSizeMb}
         errorText={errorMessage}

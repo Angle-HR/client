@@ -83,7 +83,7 @@ describe('Slots scroll hints match Figma (4983:74482)', () => {
     })
   }
 
-  it(`a ${SLOTS_FADE.height}px fade at the bottom from ${SLOTS_FADE.edge} to ${SLOTS_FADE.inner}, with a ${SLOTS_FADE.icon.size}px chevron ${SLOTS_FADE.icon.inset}px in; no top fade`, () => {
+  it(`a ${SLOTS_FADE.height}px fade at the bottom from the menu's colour to clear, with a ${SLOTS_FADE.icon.size}px chevron ${SLOTS_FADE.icon.inset}px in; no top fade`, () => {
     const { container } = render(
       <Slots scrollable>
         <p>content</p>
@@ -106,8 +106,10 @@ describe('Slots scroll hints match Figma (4983:74482)', () => {
         'absolute',
         'inset-x-0',
         'h-[28px]',
-        `from-${SLOTS_FADE.edge}`,
-        `to-${SLOTS_FADE.inner}`,
+        // Not Figma's inverted tokens (the user's call, 29 Dec): the fade
+        // starts from the menu's own colour, so dark mode has no darker band.
+        'from-(--fade-surface,var(--color-bg-light))',
+        'to-transparent',
         `text-${SLOTS_FADE.icon.colour}`,
         'opacity-100',
         'bottom-0',

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, type ReactElement } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactElement } from 'react'
 
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 import {
@@ -140,6 +140,23 @@ function EventForm({
   )
   const [poppedOut, setPoppedOut] = useState(false)
   const [minimised, setMinimised] = useState(false)
+  // Popped out, the card is as tall as the room left under its top (less
+  // 16px), and scrolls inside itself past that, so the panel behind stays put.
+  const cardRef = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    const card = cardRef.current
+    if (!card) return
+    if (!poppedOut || minimised) {
+      card.style.maxHeight = ''
+      return
+    }
+    const measure = () => {
+      card.style.maxHeight = `${Math.max(240, window.innerHeight - card.getBoundingClientRect().top - 16)}px`
+    }
+    measure()
+    window.addEventListener('resize', measure)
+    return () => window.removeEventListener('resize', measure)
+  }, [poppedOut, minimised])
   const [error, setError] = useState('')
 
   const title = ownTitle ?? defaultTitle(type, candidateName)
@@ -271,10 +288,13 @@ function EventForm({
 
   return (
     <section
+      ref={cardRef}
       aria-label={WORDS[mode].title}
       className={`flex flex-col rounded-lg-12 bg-bg-light shadow-slots-small outline-[0.5px] -outline-offset-[0.5px] outline-border-transparent-medium ${
         poppedOut && !minimised
-          ? 'absolute top-[21px] right-0 z-10 w-[544px] max-w-full'
+          ? // Popped out it scrolls inside itself, so the panel behind stays
+            // put and Cancel and Send sit at the card's own foot (30 Dec).
+            'absolute top-[21px] right-0 z-10 w-[544px] max-w-full'
           : 'relative w-full'
       }`}
     >
@@ -297,7 +317,10 @@ function EventForm({
         </div>
       </div>
 
-      <div hidden={minimised}>
+      <div
+        hidden={minimised}
+        className={poppedOut ? 'min-h-0 flex-1 overflow-y-auto overscroll-contain' : undefined}
+      >
         <div className="flex flex-col gap-[10px] px-[16px] pb-[20px]">
           {/* Figma fills the panel's width; the user asked for a limit (27 Dec).
               619px is what its event dialog gives them (12289:174771). */}

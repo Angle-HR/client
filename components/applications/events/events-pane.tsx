@@ -115,6 +115,7 @@ function Section({
           </button>
         </h4>
       )}
+      {/* Figma 12289:173371: the rows sit on the line, the date tile 8px in. */}
       {open ? <div className="flex flex-col gap-[6px]">{children}</div> : null}
     </section>
   )
@@ -426,8 +427,10 @@ function EventsPane({
               <div key={group}>
                 {(index > 0 && groups.past.length > 0) ||
                 groups.upcoming.length + waiting.length > 0 ? (
-                  <div className="px-[14px]">
-                    <Divider padded />
+                  // No line between the groups (the user's call, 29 Dec), but the
+                  // same space, so an invisible divider holds it.
+                  <div className="px-[14px]" aria-hidden="true">
+                    <Divider padded className="invisible" />
                   </div>
                 ) : null}
                 <Section

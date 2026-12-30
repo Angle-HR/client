@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { BannerLarge, BannerSmall, Toaster, type BannerLargeState } from '@/components/ui'
 
@@ -9,7 +9,10 @@ import { BannerLarge, BannerSmall, Toaster, type BannerLargeState } from '@/comp
  * reversible changes ("Job reopened · Undo", 7964:213415), Banner/Large at the
  * bottom right for outcomes ("Jobs permanently deleted", 8941:580588), with an
  * Undo beside its close button when it can be taken back ("Sofia → Interview",
- * 11311:249927). They come and go with Sonner's motion (the Toaster).
+ * 11311:249927). They come and go with Sonner's motion (the Toaster), and
+ * several in a row pile up as Sonner's do instead of replacing each other
+ * (the user's call, 29 Dec): each keeps its own timer, paused while the pile
+ * is fanned out under the pointer.
  */
 
 interface JobToastState {
@@ -49,58 +52,112 @@ const AUTO_DISMISS_MS = 6000
 // Long enough to read the message and reach for its button.
 const ACTION_DISMISS_MS = 12000
 
+interface Stacked {
+  /** The Toaster's key: kept when a progress toast turns into its outcome. */
+  key: number
+  toast: JobToastState
+}
+
+const timeFor = (toast: JobToastState) =>
+  toast.action || toast.primaryAction ? ACTION_DISMISS_MS : AUTO_DISMISS_MS
+
+/**
+ * `toast` is the newest one: a new `id` adds it to the pile, null takes it
+ * off. `onDismiss` is called when that newest toast closes by itself.
+ */
 function JobToast({ toast, onDismiss }: { toast: JobToastState | null; onDismiss: () => void }) {
+  const [stack, setStack] = useState<Stacked[]>(() => (toast ? [{ key: toast.id, toast }] : []))
+  const [seen, setSeen] = useState<JobToastState | null>(toast)
+  const [hovered, setHovered] = useState(false)
+  // Hidden tab: the timers wait, so a toast isn't gone before it's been seen
+  // (Sonner does the same).
+  const [hidden, setHidden] = useState(false)
   useEffect(() => {
-    if (!toast || toast.kind === 'progress') return
-    const timer = window.setTimeout(
-      onDismiss,
-      toast.action || toast.primaryAction ? ACTION_DISMISS_MS : AUTO_DISMISS_MS,
-    )
-    return () => window.clearTimeout(timer)
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- restart per toast, not per render
-  }, [toast?.id, toast?.kind, onDismiss])
+    const update = () => setHidden(document.visibilityState === 'hidden')
+    document.addEventListener('visibilitychange', update)
+    return () => document.removeEventListener('visibilitychange', update)
+  }, [])
+  const paused = hovered || hidden
+  // Time each toast has left, kept across pauses.
+  const left = useRef(new Map<number, number>())
 
-  // A progress toast turns into its outcome where it is ("Exporting selection"
-  // then "Selection exported"), as Sonner's loading toasts do, instead of
-  // leaving and coming back.
-  const [slot, setSlot] = useState({ id: toast?.id, key: toast?.id, kind: toast?.kind })
-  if (toast && toast.id !== slot.id) {
-    const continues = slot.kind === 'progress' && toast.kind !== 'undoable'
-    setSlot({ id: toast.id, key: continues ? slot.key : toast.id, kind: toast.kind })
+  if (toast !== seen) {
+    setSeen(toast)
+    if (toast && toast.id !== seen?.id) {
+      setStack((list) => {
+        // A progress toast turns into its outcome where it is ("Exporting
+        // selection" then "Selection exported"), as Sonner's loading toasts do.
+        const last = list.at(-1)
+        if (last && last.toast.kind === 'progress' && toast.kind !== 'undoable') {
+          return [...list.slice(0, -1), { key: last.key, toast }]
+        }
+        return [...list, { key: toast.id, toast }]
+      })
+    } else if (toast) {
+      setStack((list) =>
+        list.map((item) => (item.toast.id === toast.id ? { ...item, toast } : item)),
+      )
+    } else if (seen) {
+      setStack((list) => list.filter((item) => item.toast.id !== seen.id))
+    }
   }
-  const key = toast && toast.id === slot.id ? slot.key : toast?.id
 
-  if (!toast || key === undefined) return <Toaster toast={null} onDismiss={onDismiss} />
+  function close(id: number) {
+    left.current.delete(id)
+    setStack((list) => list.filter((item) => item.toast.id !== id))
+    if (toast?.id === id) onDismiss()
+  }
+  const closeRef = useRef(close)
+  useEffect(() => {
+    closeRef.current = close
+  })
 
-  const content =
-    toast.kind === 'undoable' ? (
+  useEffect(() => {
+    if (paused) return
+    const stops = stack
+      .filter((item) => item.toast.kind !== 'progress')
+      .map(({ toast: item }) => {
+        const ms = left.current.get(item.id) ?? timeFor(item)
+        const started = Date.now()
+        const timer = window.setTimeout(() => closeRef.current(item.id), ms)
+        return () => {
+          window.clearTimeout(timer)
+          left.current.set(item.id, Math.max(0, ms - (Date.now() - started)))
+        }
+      })
+    return () => stops.forEach((stop) => stop())
+  }, [stack, paused])
+
+  const content = (item: JobToastState) => {
+    const dismiss = () => close(item.id)
+    return item.kind === 'undoable' ? (
       <BannerSmall
         state="info"
         // Without an Undo the banner keeps its close button (ATS: "Liam Disqualified").
-        showCloseButton={!toast.onUndo}
-        onClose={onDismiss}
-        withButton={Boolean(toast.onUndo)}
+        showCloseButton={!item.onUndo}
+        onClose={dismiss}
+        withButton={Boolean(item.onUndo)}
         onUndo={() => {
-          toast.onUndo?.()
-          onDismiss()
+          item.onUndo?.()
+          dismiss()
         }}
       >
-        {toast.message}
+        {item.message}
       </BannerSmall>
     ) : (
       <BannerLarge
-        state={LARGE_STATE[toast.kind]}
-        title={toast.message}
-        subText={toast.detail}
-        onClose={onDismiss}
+        state={LARGE_STATE[item.kind]}
+        title={item.message}
+        subText={item.detail}
+        onClose={dismiss}
         // Banner/Large's Undo beside the close button ("Sofia → Interview", 11311:249927).
         topAction={
-          toast.onUndo
+          item.onUndo
             ? {
                 label: 'Undo',
                 onClick: () => {
-                  toast.onUndo?.()
-                  onDismiss()
+                  item.onUndo?.()
+                  dismiss()
                 },
               }
             : undefined
@@ -108,38 +165,43 @@ function JobToast({ toast, onDismiss }: { toast: JobToastState | null; onDismiss
         // Its buttons close the toast first, as Sonner's do, so one that shows a
         // new toast keeps it.
         secondaryAction={
-          toast.action
+          item.action
             ? {
-                label: toast.action.label,
+                label: item.action.label,
                 onClick: () => {
-                  onDismiss()
-                  toast.action?.onClick()
+                  dismiss()
+                  item.action?.onClick()
                 },
               }
             : undefined
         }
         primaryAction={
-          toast.primaryAction
+          item.primaryAction
             ? {
-                label: toast.primaryAction.label,
+                label: item.primaryAction.label,
                 onClick: () => {
-                  onDismiss()
-                  toast.primaryAction?.onClick()
+                  dismiss()
+                  item.primaryAction?.onClick()
                 },
               }
             : undefined
         }
       />
     )
+  }
 
   return (
     <Toaster
-      toast={{
+      toasts={stack.map(({ key, toast: item }) => ({
         key,
-        position: toast.kind === 'undoable' ? 'top-center' : 'bottom-right',
-        content,
+        position: item.kind === 'undoable' ? 'top-center' : 'bottom-right',
+        content: content(item),
+      }))}
+      onDismiss={(key) => {
+        const item = stack.find((entry) => entry.key === key)
+        if (item) close(item.toast.id)
       }}
-      onDismiss={onDismiss}
+      onExpandedChange={setHovered}
     />
   )
 }

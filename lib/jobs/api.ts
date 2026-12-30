@@ -124,6 +124,12 @@ function toJob(row: ApiJobListItem, lookups: Lookups = {}): Job {
   // `created_by` is a user id; the name comes from the workspace's people.
   const creatorId = row.created_by ?? ''
   const creator = lookups.people?.get(creatorId) ?? 'Unknown'
+  const createdBy = {
+    id: creatorId || undefined,
+    name: creator,
+    colour: colourFor(creatorId || creator),
+  }
+  const managers = (row.managers ?? []).map(toManager)
   return {
     id: row.id ?? '',
     title: row.title?.trim() || 'Untitled job',
@@ -133,12 +139,12 @@ function toJob(row: ApiJobListItem, lookups: Lookups = {}): Job {
     location: row.location_mode === 'anywhere' ? 'Anywhere' : (row.markets ?? []).join(', '),
     workplace: WORKPLACE_FROM_API[row.workplace_type ?? ''] ?? '',
     status: toStatus(row.status),
-    managers: (row.managers ?? []).map(toManager),
-    createdBy: {
-      id: creatorId || undefined,
-      name: creator,
-      colour: colourFor(creatorId || creator),
-    },
+    // The API lists only the team's hiring managers, and the creator can't
+    // join their own job's team. So a job nobody else manages shows its
+    // creator, who manages it anyway: "Assign to me" on your own job shows
+    // you (the user's call, 29 Dec).
+    managers: managers.length > 0 || !creatorId ? managers : [createdBy],
+    createdBy,
     totalApplicants: row.applicant_count ?? 0,
     newApplicants: row.new_applicant_count ?? 0,
     // A job that has never been published is dated by when it was created.

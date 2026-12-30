@@ -829,6 +829,7 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
         {/* Figma 10670:729414: 40px top, 32px sides and bottom, 20px between rows. */}
         <section className="flex flex-col gap-[20px] px-[32px] pt-[40px] pb-[32px]">
           <JobHeader
+            loading={job.isPending}
             title={view?.title ?? ''}
             details={details}
             creator={creator}

@@ -83,8 +83,10 @@ function CandidatesToolbar({
         className="h-[37.5px]! items-start! pr-[4px] pl-[13px]"
         // Figma: the tabs touch, no gap between them.
         tabGap={0}
+        // Not until the stages are in: alone it sat where the first tab goes,
+        // then jumped 440px right under the pointer (fix-layout-shift, 29 Dec).
         afterTabs={
-          onAddStage ? (
+          onAddStage && tabs.length > 0 ? (
             // Figma: IconButton, Tetiary, 24px, plus 14px.
             <IconButton
               variant="tertiary"

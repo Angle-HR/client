@@ -142,6 +142,8 @@ const SLOTS_SHADOWS: Record<SlotsFigmaShadow, { token: string; value: string }> 
  * …-lighter (white → 1% white; 60% → 2% black in dark). Each has a 10px
  * chevron in text/light, centred, 4px from its outer edge.
  */
+// The code fades from the menu's own colour instead of edge/inner (the
+// user's call, 29 Dec): in dark mode these end in near-black on dark grey.
 const SLOTS_FADE = {
   height: 28,
   edge: 'bg-gradient-inverted-transparent-strong',

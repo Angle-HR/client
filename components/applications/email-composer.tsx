@@ -151,6 +151,7 @@ interface ComposerWindowProps {
   replyTo?: string
   poppedOut?: boolean
   onPopOut?: (next: boolean) => void
+  onMinimise?: (closed: boolean) => void
   initial?: EmailText
   /** Given together when a form around it keeps the text (Disqualify). */
   value?: EmailText
@@ -196,6 +197,8 @@ interface EmailComposerProps {
   /** Figma's Pop-out state, which the Emails tab places over the thread. */
   poppedOut?: boolean
   onPopOut?: (next: boolean) => void
+  /** Told when it's minimised (Figma's Closed) or opened again, so a popped-out one can dock. */
+  onMinimise?: (closed: boolean) => void
   /** A subject and body to start from. */
   initial?: { subject: string; body: string }
   onSent: (message: string) => void
@@ -578,6 +581,7 @@ function ComposerWindow({
   replyTo,
   poppedOut = false,
   onPopOut,
+  onMinimise,
   initial,
   value,
   onValueChange,
@@ -625,7 +629,11 @@ function ComposerWindow({
   const [when, setWhen] = useState(
     () => kept?.when ?? localInput(new Date(Date.now() + 60 * 60 * 1000)),
   )
-  const [closed, setClosed] = useState(false)
+  const [closed, setClosedState] = useState(false)
+  const setClosed = (next: boolean) => {
+    setClosedState(next)
+    onMinimise?.(next)
+  }
   const [error, setError] = useState('')
   const [menu, setMenu] = useState<ComposerMenu | null>(null)
   const [dialog, setDialog] = useState<'save' | 'all' | 'signatures' | null>(null)

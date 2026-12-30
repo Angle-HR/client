@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useMemo, useRef, useState } from 'react'
 
 import { copyWhenReady } from '@/lib/clipboard'
-import { statusChangeMessage } from '@/lib/jobs/actions'
+import { copyTitle, statusChangeMessage } from '@/lib/jobs/actions'
 import { BULK_ACTIONS, apiMessage, transitionFor } from '@/lib/jobs/api'
 import { changeJobs, shiftJobCounts } from '@/lib/jobs/optimistic'
 import { assignedMessage, listNames } from '@/lib/jobs/people'
@@ -461,9 +461,25 @@ function useJobsController() {
   const duplicate = useCallback(
     async (jobIds: string[]) => {
       const copies: string[] = []
-      const { failed } = await each(jobIds, async (id) => {
-        copies.push(await requests.duplicateJob(id))
-      })
+      // Each copy is named apart from its original: "- copy", then "- copy(1)"…
+      // The API copies the title as it is, so the copy is renamed after.
+      // One at a time, so two copies of one job don't take the same name.
+      const taken = new Set(jobs.map((job) => job.title))
+      const failed: { item: string; error: unknown }[] = []
+      for (const id of jobIds) {
+        try {
+          const copy = await requests.duplicateJob(id)
+          copies.push(copy)
+          const original = jobs.find((job) => job.id === id)
+          if (original && copy) {
+            const title = copyTitle(original.title, taken)
+            taken.add(title)
+            await requests.updateJob(copy, { title })
+          }
+        } catch (error) {
+          failed.push({ item: id, error })
+        }
+      }
       await reload()
 
       if (copies.length > 0) {
@@ -481,7 +497,7 @@ function useJobsController() {
       }
       if (failed.length > 0) reportFailures(failed)
     },
-    [notify, reload, reportFailures],
+    [jobs, notify, reload, reportFailures],
   )
 
   /**
@@ -602,26 +618,25 @@ function useJobsController() {
         },
       )
     },
-    assign: (people: JobManager[]) => {
+    assign: (people: JobManager[], level: AccessLevel = 'manage') => {
       if (dialog?.type !== 'assign' || people.length === 0) return
       const targets = selected(dialog.jobIds)
       setDialog(null)
+      const role = LEVEL_ROLE[level]
+      // The people picked take the level picked; the job's other hiring
+      // managers stop managing it. Reviewers and viewers stay as they were.
+      // The creator already has access and is never sent (the API refuses them).
+      const picked = new Set(
+        people.map((person) => person.id).filter((id): id is string => Boolean(id)),
+      )
       void each(targets, (job) =>
-        requests.setJobMembers(
-          job.id,
-          people
-            // The creator already has access; the API refuses them in the list.
-            .filter((person) => person.id && person.id !== job.createdBy.id)
-            .map((person) => ({ userId: person.id as string, role: 'hiring_manager' as const })),
-          job.revision,
-        ),
-      ).then(async ({ done, failed }) => {
-        // Each job's own page shows its team too.
-        for (const job of done) {
-          void queryClient.invalidateQueries({ queryKey: queryKeys.jobMembers(job.id) })
-          void queryClient.invalidateQueries({ queryKey: queryKeys.job(job.id) })
-        }
-        await reload()
+        changeTeam(job, (team) => [
+          ...team.filter((row) => row.role !== 'hiring_manager' && !picked.has(row.userId)),
+          ...[...picked]
+            .filter((id) => id !== job.createdBy.id)
+            .map((userId) => ({ userId, role })),
+        ]),
+      ).then(({ done, failed }) => {
         if (done.length > 0) {
           notify({ kind: 'done', message: 'Job assigned', detail: assignedMessage(done, people) })
         }

@@ -451,7 +451,15 @@ export const stages = [
 export const tags = [
   { id: 'tag-strong', name: 'Strong portfolio', color: 'green' },
   { id: 'tag-referral', name: 'Referral', color: 'blue' },
-  { id: 'tag-visa', name: 'Needs visa', color: 'orange' },
+  {
+    id: 'tag-visa',
+    // MOCK_DATA=worst: a long tag name, as a team writes them.
+    name:
+      process.env.MOCK_DATA === 'worst'
+        ? 'Needs visa sponsorship — check with legal first'
+        : 'Needs visa',
+    color: 'orange',
+  },
 ]
 
 export const disqualificationReasons = [

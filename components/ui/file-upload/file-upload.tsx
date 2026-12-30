@@ -58,6 +58,12 @@ interface FileUploadProps {
   maxSizeMb?: number
   /** Figma's "Live on the website": Large's Attach is a Secondary button. */
   live?: boolean
+  /**
+   * Not in Figma, Large with one file: the box stays, reading Replace or drag
+   * and drop, and the file shows under it with its remove button (the user's
+   * call, 29–30 Dec, after Ashby's CV field).
+   */
+  replaceable?: boolean
   required?: boolean
   disabled?: boolean
   id?: string
@@ -103,6 +109,7 @@ function FileUpload({
   multiple = true,
   maxSizeMb,
   live = false,
+  replaceable = false,
   required,
   disabled = false,
   id,
@@ -142,8 +149,9 @@ function FileUpload({
   const add = addMore ? <AddMore onOpen={open} onDropFiles={select} disabled={disabled} /> : null
   const box = `flex rounded-sm-8 py-[6px] pr-[16px] ${wrapped ? 'border border-border-transparent-lighter bg-bg-transparent-lighter py-[5px] pr-[15px] pl-[5px]' : uploadedLayout === 'grid' ? 'pl-[2px]' : 'pl-0'}`
 
+  const replacing = replaceable && size === 'large' && files.length > 0
   let body
-  if (!files.length)
+  if (!files.length || replacing)
     body = (
       <UploadDropzone
         size={size}
@@ -160,6 +168,7 @@ function FileUpload({
         disabled={disabled}
         fill={fill}
         live={live}
+        replacing={replacing}
         onOpen={open}
         onDropFiles={select}
       />
@@ -224,6 +233,17 @@ function FileUpload({
           className={uploadedLayout === 'grid' ? 'flex flex-wrap gap-[4px]' : 'flex min-w-0'}
         >
           {visible.map((file) => item(file, false))}
+        </div>
+      </div>
+    )
+
+  // The box to replace it, then the file under it with its remove button.
+  if (replacing)
+    body = (
+      <div className="flex flex-col gap-[8px]">
+        {body}
+        <div role="list" className="flex max-w-full min-w-0 flex-col items-start">
+          {visible.slice(0, 1).map((file) => item(file, false))}
         </div>
       </div>
     )

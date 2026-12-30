@@ -316,6 +316,9 @@ const FloatingInputSearch = forwardRef<HTMLInputElement, FloatingInputSearchProp
     const input = [
       'h-full min-w-0 flex-1 bg-transparent outline-none',
       size === 'small' ? 'text-body-s' : 'text-body-m',
+      // 16px on a touch screen below md, so iOS doesn't zoom the page into a
+      // menu's search (as the Text and Time inputs do).
+      'max-md:pointer-coarse:text-[1rem]',
       VALUE[spec.text === 'text-error' ? 'text-error' : 'default'],
       PLACEHOLDER[spec.text],
       hover ? PLACEHOLDER_HOVER[hover.text] : '',
@@ -409,7 +412,7 @@ const FloatingInputSearch = forwardRef<HTMLInputElement, FloatingInputSearchProp
               <span
                 ref={mirrorRef}
                 aria-hidden="true"
-                className={`pointer-events-none invisible absolute top-0 left-0 whitespace-pre ${size === 'small' ? 'text-body-s' : 'text-body-m'}`}
+                className={`pointer-events-none invisible absolute top-0 left-0 whitespace-pre max-md:pointer-coarse:text-[1rem] ${size === 'small' ? 'text-body-s' : 'text-body-m'}`}
               />
             </>
           ) : null}

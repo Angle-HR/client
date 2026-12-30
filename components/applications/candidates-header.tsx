@@ -7,6 +7,7 @@ import { formatPostedDate } from '@/components/jobs/job-status'
 import { PersonAvatar } from '@/components/jobs/person-avatar'
 import { Avatar, AvatarStack, Button, Chip, Stepper, TextButton } from '@/components/ui'
 import { Divider } from '@/components/ui/notification'
+import { Skeleton } from '@/components/ui/skeleton'
 import { HoverTooltip } from '@/components/ui/tooltip'
 import { listNames, shortNames } from '@/lib/jobs/people'
 
@@ -66,6 +67,8 @@ function CandidatesTopBar({ title, total, backHref }: CandidatesTopBarProps): Re
 }
 
 interface JobHeaderProps {
+  /** The job is still loading: lines of the header's own heights hold its place. */
+  loading?: boolean
   title: string
   /** ["DS-001", "Design Team", "Remote", "United States"], without the empty parts. */
   details: string[]
@@ -101,7 +104,28 @@ function JobHeader({
   reviewers,
   publishedOn,
   reviewerPicker,
+  loading = false,
 }: JobHeaderProps): ReactElement {
+  if (loading) {
+    // The title (cap height of 16px text), then the details and people rows
+    // (20px each), so the banner and stage bar under it don't jump 62px when
+    // the job arrives (fix-layout-shift, 29 Dec).
+    return (
+      <div aria-busy="true" className="flex flex-col gap-[20px]">
+        <Skeleton className="h-[11.5px] w-[220px]" />
+        <div className="flex flex-col gap-[10px]">
+          <div className="flex h-[20.5px] items-center">
+            <Skeleton className="h-[10px] w-[240px] max-w-full" />
+          </div>
+          {/* On a phone the people row wraps to two lines, 8px apart. */}
+          <div className="flex h-[20px] flex-col justify-center gap-[18px] max-sm:h-[48px]">
+            <Skeleton className="h-[10px] w-[320px] max-w-full max-sm:w-[200px]" />
+            <Skeleton className="hidden h-[10px] w-[160px] max-sm:block" />
+          </div>
+        </div>
+      </div>
+    )
+  }
   const label =
     'text-body-s leading-19_5 font-regular-450 text-trim-cap whitespace-nowrap text-text-secondary'
   // Two names at most; everyone is in the picker and the chip's accessible name.

@@ -533,8 +533,10 @@ function CandidatePanel({
         {/* Figma 10670:729537: 44px with no line under it. The arrows 2px apart
             in 10px of padding, the stage chip 2px on; the actions 20px from the
             right, 18px before Disqualify and Move to, which are 8px apart. */}
-        <div className="flex h-[44px] shrink-0 items-center justify-between">
-          <div className="flex min-w-0 items-center">
+        {/* On a phone the actions don't fit beside the arrows: the bar scrolls
+            sideways rather than drawing them over the arrows (break-ui, 29 Dec). */}
+        <div className="flex h-[44px] shrink-0 items-center justify-between max-[560px]:overflow-x-auto max-[560px]:overscroll-x-contain max-[560px]:[scrollbar-width:none]">
+          <div className="flex min-w-0 items-center max-[560px]:shrink-0">
             <div className="flex items-center gap-[2px] p-[10px]">
               <IconButton
                 variant="secondary"
@@ -689,7 +691,7 @@ function CandidatePanel({
             focus scrolls to stops clear of the 44px tabs. */}
         <div
           ref={scrollerRef}
-          className="min-h-0 flex-1 scroll-pt-[44px] overflow-x-hidden overflow-y-auto px-[6px]"
+          className="min-h-0 flex-1 scroll-pt-[44px] overflow-x-hidden overflow-y-auto overscroll-y-contain px-[6px]"
         >
           {/* The panel's own width, 910px less the 6px each side, so in full
               view it's a column in the middle. */}
@@ -700,10 +702,12 @@ function CandidatePanel({
               <div className="flex flex-col gap-[14px] px-[6px]">
                 <Avatar size={32} type="initials" colour="green" text={getInitials(name || '?')} />
                 <div className="flex flex-col items-start gap-[8px]">
-                  <div className="flex max-w-full items-center gap-[6px]">
+                  {/* A long name wraps rather than losing its end, with Follow
+                      beside its first line (break-ui, 29 Dec). */}
+                  <div className="flex max-w-full items-baseline gap-[6px]">
                     <h2
                       ref={nameRef}
-                      className="text-trim-cap truncate-cap text-body-xl font-semibold text-text-primary"
+                      className="min-w-0 text-body-xl leading-[1.3] font-semibold text-trim-cap-lines wrap-anywhere text-text-primary"
                     >
                       {name}
                     </h2>
@@ -780,7 +784,7 @@ function CandidatePanel({
 
             {/* Figma 10670:729571: 18px under the tabs and 6px in. The Overview's
               sections pad themselves; the other tabs keep their own 24px edge. */}
-            <div className="px-[6px] pt-[18px]">
+            <div className="@container px-[6px] pt-[18px]">
               {application.isError ? (
                 <p role="alert" className="px-[12px] text-body-s text-text-secondary">
                   We couldn&apos;t open this application.

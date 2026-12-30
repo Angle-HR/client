@@ -91,7 +91,7 @@ describe('Escape goes to the newest layer', () => {
     )
     const more = screen.getByRole('button', { name: 'More actions' })
     fireEvent.click(more)
-    screen.getByRole('menuitem', { name: 'Duplicate' }).focus()
+    screen.getByRole('menuitem', { name: 'Copy links' }).focus()
 
     escape()
     expect(screen.queryByRole('menu')).toBeNull()

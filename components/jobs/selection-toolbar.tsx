@@ -56,6 +56,9 @@ type SelectionToolbarProps = JobSelectionProps | TemplateSelectionProps
 
 type OpenMenu = 'status' | 'more' | null
 
+/** How many of the other actions sit on the bar before the rest go into More. */
+const INLINE_ACTIONS = 2
+
 const surface =
   'rounded-xl-14 bg-dark-grey-3 outline-[0.5px] -outline-offset-[0.5px] outline-white/10 shadow-[0_8px_16px_#00000014,0_0_4px_#0000000a]'
 // Not in Figma: the bar rises 8px into place as it fades in, and goes at once.
@@ -200,6 +203,21 @@ function JobActions({
   setMenu: (menu: OpenMenu) => void
   run: (action?: () => void) => () => void
 }) {
+  // Always listed, as before; the handler is optional.
+  const others: { icon: string; label: string; onClick?: () => void }[] = [
+    { icon: 'user-circle-solid', label: 'Assign to…', onClick: onAssign },
+    { icon: 'document-duplicate-solid', label: 'Duplicate', onClick: onDuplicate },
+    ...(onlyDrafts
+      ? []
+      : [
+          { icon: 'link-solid', label: 'Copy links', onClick: onCopyLinks },
+          { icon: 'arrow-up-tray-solid', label: 'Export selection', onClick: onExport },
+        ]),
+  ]
+  // Change status and Change closing date take their places on the bar first.
+  const room = Math.max(0, INLINE_ACTIONS - Number(!onlyDrafts) - Number(showClosingDate))
+  const inline = others.slice(0, room)
+  const overflow = others.slice(room)
   return (
     <>
       {onlyDrafts ? null : (
@@ -244,39 +262,48 @@ function JobActions({
         </button>
       ) : null}
 
-      {/* Not a positioning context: its menu hangs off the bar's right edge. */}
-      <div className="flex">
+      {/* The user's call (29–30 Dec): at most two actions sit on the bar,
+          Change status and Change closing date included; the rest go behind
+          the ellipsis, which shows only when there's something in it. */}
+      {inline.map((action) => (
         <button
+          key={action.label}
           type="button"
-          aria-label="More actions"
-          aria-haspopup="menu"
-          aria-expanded={menu === 'more'}
-          onClick={() => setMenu(menu === 'more' ? null : 'more')}
-          className={`${control} w-[24px]`}
+          onClick={run(action.onClick)}
+          className={`${control} gap-[4px] px-[8px]`}
         >
-          <DashboardIcon name="ellipsis-horizontal-solid" size={14} />
+          <DashboardIcon name={action.icon} size={14} />
+          <span className="text-body-s leading-19_5 font-medium">{action.label}</span>
         </button>
-        {menu === 'more' ? (
-          <Menu label="More actions" className="right-0 origin-bottom-right">
-            <MenuItem icon="user-circle-solid" label="Assign to…" onClick={run(onAssign)} />
-            <MenuItem
-              icon="document-duplicate-solid"
-              label="Duplicate"
-              onClick={run(onDuplicate)}
-            />
-            {onlyDrafts ? null : (
-              <>
-                <MenuItem icon="link-solid" label="Copy links" onClick={run(onCopyLinks)} />
+      ))}
+
+      {/* Not a positioning context: its menu hangs off the bar's right edge. */}
+      {overflow.length > 0 ? (
+        <div className="flex">
+          <button
+            type="button"
+            aria-label="More actions"
+            aria-haspopup="menu"
+            aria-expanded={menu === 'more'}
+            onClick={() => setMenu(menu === 'more' ? null : 'more')}
+            className={`${control} w-[24px]`}
+          >
+            <DashboardIcon name="ellipsis-horizontal-solid" size={14} />
+          </button>
+          {menu === 'more' ? (
+            <Menu label="More actions" className="right-0 origin-bottom-right">
+              {overflow.map((action) => (
                 <MenuItem
-                  icon="arrow-up-tray-solid"
-                  label="Export selection"
-                  onClick={run(onExport)}
+                  key={action.label}
+                  icon={action.icon}
+                  label={action.label}
+                  onClick={run(action.onClick)}
                 />
-              </>
-            )}
-          </Menu>
-        ) : null}
-      </div>
+              ))}
+            </Menu>
+          ) : null}
+        </div>
+      ) : null}
     </>
   )
 }

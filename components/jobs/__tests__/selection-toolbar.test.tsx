@@ -46,10 +46,52 @@ describe('the jobs selection toolbar (Figma Table/SelectionToolbar 7075:115583)'
     )
     expect(screen.queryByRole('button', { name: 'Change status' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Delete selected jobs' })).toBeTruthy()
+    // Two actions: both on the bar, no ellipsis (the user's call, 29 Dec).
+    expect(screen.getByRole('button', { name: 'Assign to…' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Duplicate' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'More actions' })).toBeNull()
+  })
+
+  it('shows at most two actions on the bar, Change status included', () => {
+    render(
+      <SelectionToolbar
+        count={2}
+        statusOptions={['open']}
+        showClosingDate={false}
+        onChangeStatus={() => {}}
+        onDelete={() => {}}
+        onClear={() => {}}
+      />,
+    )
+    expect(screen.getByRole('button', { name: /Change status/ })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Assign to…' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Duplicate' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
+    expect(screen.getAllByRole('menuitem').map((row) => row.textContent)).toEqual([
+      'Duplicate',
+      'Copy links',
+      'Export selection',
+    ])
+  })
+
+  it('puts every other action behind the ellipsis when status and closing date fill the bar', () => {
+    render(
+      <SelectionToolbar
+        count={1}
+        statusOptions={['open']}
+        showClosingDate
+        onChangeStatus={() => {}}
+        onDelete={() => {}}
+        onClear={() => {}}
+      />,
+    )
+    expect(screen.queryByRole('button', { name: 'Assign to…' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
     expect(screen.getAllByRole('menuitem').map((row) => row.textContent)).toEqual([
       'Assign to…',
       'Duplicate',
+      'Copy links',
+      'Export selection',
     ])
   })
 
