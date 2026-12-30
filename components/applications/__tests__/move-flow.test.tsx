@@ -350,7 +350,7 @@ describe('a disqualified candidate', () => {
     expect(writes()).toEqual(['a3/stage'])
     // Going back there needs a reason again.
     press('Undo')
-    expect(await dialog('Disqualify Nia Smith')).toBeInTheDocument()
+    expect(await dialog('Disqualification Reason Nia Smith')).toBeInTheDocument()
   })
 
   it('is written to only once they are back', async () => {
@@ -412,6 +412,19 @@ describe('moving a group', () => {
     press('Undo')
     await screen.findByText('2 candidates moved back')
     expect(stageOf).toEqual({ a1: 'applied', a2: 'shortlisted', a3: 'interview' })
+  })
+
+  it('disqualifies everyone ticked without an email when told not to notify', async () => {
+    await menuWithTicked(['Liam Chen', 'Sofia Martinez'], 'Liam Chen')
+    press('Disqualify')
+    const box = await dialog('Disqualification Reason 2 candidates')
+    fireEvent.click(within(box).getByRole('combobox', { name: 'Disqualify candidate' }))
+    fireEvent.click(await within(box).findByRole('option', { name: 'Position filled' }))
+    fireEvent.click(within(box).getByRole('radio', { name: 'Don’t notify' }))
+    fireEvent.click(within(box).getByRole('button', { name: 'Disqualify' }))
+    await screen.findByText('2 candidates moved to Disqualified')
+    const sent = calls.findLast((call) => call.url === `${APPS}/bulk/stage`)!
+    expect(sentJson(sent)).toMatchObject({ reason: 'position_filled', notify: false })
   })
 
   it('the menu of a row that isn’t ticked is still for that one', async () => {

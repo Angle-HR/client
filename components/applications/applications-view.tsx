@@ -74,7 +74,6 @@ import {
   useMoveApplicationStage,
 } from '@/lib/mutations'
 import {
-  useApplicantSettings,
   useApplications,
   useDisqualificationReasons,
   useHiringMe,
@@ -344,8 +343,6 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
     next()
   }
 
-  const settings = useApplicantSettings()
-  const sendEmails = settings.data?.send_status_emails
   const move = useMoveApplicationStage(jobId)
   const disqualify = useDisqualifyApplication(jobId)
   const bulk = useBulkMoveStage(jobId)
@@ -575,6 +572,7 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
         reason: decision?.reason,
         note: decision?.note || undefined,
         messages: decision?.messages,
+        notify: decision?.sendEmail,
       },
       {
         onSuccess: (results) => {
@@ -1085,10 +1083,9 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
                 }
               : undefined
           }
-          reasons={reasonList}
-          sendEmails={sendEmails}
           pending={saving}
           onCancel={() => setDisqualifyTarget(null)}
+          onToast={(next) => setToast({ ...next, id: Date.now() })}
           onConfirm={(decision) => {
             if (Array.isArray(disqualifyTarget)) {
               if (disqualifiedStage) moveChecked(disqualifiedStage, decision)

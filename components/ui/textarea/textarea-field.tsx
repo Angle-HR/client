@@ -464,7 +464,8 @@ const TextareaField = forwardRef<HTMLTextAreaElement, TextareaFieldProps>(functi
       ref={fieldRef}
       style={sized}
       onPointerLeave={() => (dragging.current ? null : setGrip(null))}
-      className={`group/textarea relative flex ${capInModal ? 'max-h-[200px]' : richText ? '' : 'max-h-[500px]'} min-h-[80px] w-full flex-col gap-[12px] rounded-sm-8 border p-[11px] transition-colors duration-100 ease-figma-out ${FIELD_STATES[look]} ${className}`}
+      // `isolate` keeps the handle, scrollbar and grip under a list opened over the field.
+      className={`group/textarea relative isolate flex ${capInModal ? 'max-h-[200px]' : richText ? '' : 'max-h-[500px]'} min-h-[80px] w-full flex-col gap-[12px] rounded-sm-8 border p-[11px] transition-colors duration-100 ease-figma-out ${FIELD_STATES[look]} ${className}`}
     >
       {rich ? (
         // The toolbar's row: the formatting buttons, and the action at its end

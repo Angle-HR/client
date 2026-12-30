@@ -1196,7 +1196,7 @@ describe('the Emails tab (Figma 10670:730604)', () => {
     fireEvent.click(within(panel).getByRole('button', { name: 'Send email' }))
     const composer = await within(panel).findByRole('region', { name: 'New mail' })
     // The email being written is a loading row in the thread list, as Figma draws it.
-    expect(within(panel).getByRole('listitem', { name: 'New mail' })).toBeInTheDocument()
+    expect(within(panel).getByRole('button', { name: 'New mail' })).toBeInTheDocument()
     expect(within(composer).getByText('Anna Bell')).toBeInTheDocument()
   })
 
@@ -1276,6 +1276,28 @@ describe('the Emails tab (Figma 10670:730604)', () => {
     // Back in the tab, not popped out over the thread.
     expect(within(composer).getByRole('button', { name: 'Pop out' })).toBeInTheDocument()
     expect(within(panel).queryByRole('heading', { name: 'Follow up mail' })).toBeNull()
+  })
+
+  it('pops out over the new mail, not a thread, and a thread minimises it', async () => {
+    emails = [email('m1', 'Follow up mail', '2026-12-01T09:00:00Z')]
+    renderPage()
+    const panel = await openEmails()
+    fireEvent.click(await within(panel).findByRole('button', { name: 'New email' }))
+    const composer = () => within(panel).getByRole('region', { name: 'New mail' })
+    const subject = () => within(composer()).getByRole('textbox', { name: 'Subject' })
+    fireEvent.change(subject(), { target: { value: 'Hello' } })
+    fireEvent.click(within(composer()).getByRole('button', { name: 'Pop out' }))
+    expect(subject()).toHaveValue('Hello')
+    expect(within(panel).queryByRole('heading', { name: 'Follow up mail' })).toBeNull()
+    const row = within(panel).getByRole('button', { name: 'New mail' })
+    expect(row).toHaveAttribute('aria-current', 'page')
+    // Reading a thread puts it away; its row brings it back, as it was written.
+    fireEvent.click(within(panel).getByRole('button', { name: 'Follow up mail' }))
+    expect(within(panel).getByRole('heading', { name: 'Follow up mail' })).toBeInTheDocument()
+    expect(within(composer()).getByRole('button', { name: 'Open new mail' })).toBeInTheDocument()
+    fireEvent.click(row)
+    expect(within(panel).queryByRole('heading', { name: 'Follow up mail' })).toBeNull()
+    expect(subject()).toHaveValue('Hello')
   })
 
   it('starts from one of the first four templates, with an Undo', async () => {

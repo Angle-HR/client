@@ -632,6 +632,7 @@ function useBulkMoveStage(jobId: string) {
   return useMutation({
     mutationFn: async ({
       messages,
+      notify,
       ...body
     }: {
       application_ids: string[]
@@ -640,8 +641,15 @@ function useBulkMoveStage(jobId: string) {
       note?: string
       /** Each candidate's own email, by application. The API takes one for all, so they go one by one. */
       messages?: ReadonlyMap<string, MessageBody>
+      /** False: no email at all. Not in the API yet, as for one candidate. */
+      notify?: boolean
     }) => {
-      if (!messages) return requests.bulkMoveStage(jobId, body)
+      if (!messages) {
+        return requests.bulkMoveStage(jobId, {
+          ...body,
+          ...(notify === false ? { notify: false } : {}),
+        })
+      }
       const results = await inBatches(body.application_ids, (id) =>
         requests
           .bulkMoveStage(jobId, { ...body, application_ids: [id], message: messages.get(id) })

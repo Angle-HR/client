@@ -145,7 +145,8 @@ interface ComposerWindowProps {
   poppedOut?: boolean
   onPopOut?: (next: boolean) => void
   onMinimise?: (closed: boolean) => void
-  startClosed?: boolean
+  /** Minimised, when the page around it decides. Otherwise it keeps this itself. */
+  closed?: boolean
   roomy?: boolean
   initial?: EmailText
   /** Given together when a form around it keeps the text (Disqualify). */
@@ -194,8 +195,8 @@ interface EmailComposerProps {
   onPopOut?: (next: boolean) => void
   /** Told when it's minimised (Figma's Closed) or opened again, so a popped-out one can dock. */
   onMinimise?: (closed: boolean) => void
-  /** Starts minimised: it was minimised before it moved (into a thread, out of one). */
-  startClosed?: boolean
+  /** Minimised (Figma's Closed), which the Emails tab keeps. */
+  closed?: boolean
   /** Figma's First time (10670:731162): 32px above the buttons, not 10. */
   roomy?: boolean
   /** A subject and body to start from. */
@@ -590,7 +591,7 @@ function ComposerWindow({
   poppedOut = false,
   onPopOut,
   onMinimise,
-  startClosed = false,
+  closed: closedByPage,
   roomy = false,
   initial,
   value,
@@ -637,9 +638,10 @@ function ComposerWindow({
   const [cc, setCc] = useState<string[]>(kept?.cc ?? [])
   const [bcc, setBcc] = useState<string[]>(kept?.bcc ?? [])
   const [sendAt, setSendAt] = useState<SendTime | null>(kept?.sendAt ?? null)
-  const [closed, setClosedState] = useState(startClosed)
+  const [ownClosed, setOwnClosed] = useState(false)
+  const closed = closedByPage ?? ownClosed
   const setClosed = (next: boolean) => {
-    setClosedState(next)
+    setOwnClosed(next)
     onMinimise?.(next)
   }
   const [error, setError] = useState('')
@@ -858,7 +860,8 @@ function ComposerWindow({
       aria-label={title}
       // Figma's Closed (both Reply? variants): only the top corners round, as it
       // sits on the bottom edge.
-      className={`flex w-full flex-col gap-[12px] px-[6px] pt-[10px] ${closed ? 'rounded-t-lg-10' : 'rounded-lg-10 pb-[10px]'} ${box}`}
+      // In a dialog the card's own padding is enough (Figma 11311:250516).
+      className={`flex w-full flex-col gap-[12px] pt-[10px] ${onBack ? '' : 'px-[6px]'} ${closed ? 'rounded-t-lg-10' : 'rounded-lg-10 pb-[10px]'} ${box}`}
     >
       {onSend && !onBack ? (
         <div className="flex w-full items-center justify-between pr-[4px] pl-[10px]">
@@ -1142,12 +1145,12 @@ function ComposerWindow({
                   loading={sending}
                   onClick={submit}
                 >
-                  {group
-                    ? `${sendAt ? 'Schedule' : 'Send'} ${recipients.length} emails`
-                    : sendAt
-                      ? 'Send later'
-                      : onBack
-                        ? sendLabel
+                  {onBack
+                    ? sendLabel
+                    : group
+                      ? `${sendAt ? 'Schedule' : 'Send'} ${recipients.length} emails`
+                      : sendAt
+                        ? 'Send later'
                         : 'Send'}
                 </Button>
                 {onBack ? (

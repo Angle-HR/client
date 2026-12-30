@@ -88,6 +88,8 @@ interface InputSelectionProps {
    * titled section for the footer.
    */
   listSearchPlaceholder?: string
+  /** With a list search: how tall the options get before they scroll, in px. Figma's 249px panel by default. */
+  listMaxHeight?: number
   /** Names that search for screen readers. Defaults to "Search" and the label. */
   listSearchLabel?: string
   /**
@@ -132,6 +134,7 @@ function InputSelection({
   selectionStyle = 'tag',
   listSearchPlaceholder,
   listSearchLabel,
+  listMaxHeight = FLOATING_LIST_MAX_HEIGHT,
   footerAction,
   groupPosition,
   invalid = false,
@@ -585,8 +588,8 @@ function InputSelection({
               aria-label={listSearchLabel ?? (label ? `Search ${label}` : listSearchPlaceholder)}
             />
           }
-          // Under the 36px search, so the whole panel stays within 249px.
-          maxHeight={FLOATING_LIST_MAX_HEIGHT}
+          // Under the 36px search, so by default the whole panel stays within 249px.
+          maxHeight={listMaxHeight}
           listProps={{
             id: listboxId,
             'aria-label': label ?? props['aria-label'],
