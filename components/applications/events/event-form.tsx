@@ -290,7 +290,8 @@ function EventForm({
     <section
       ref={cardRef}
       aria-label={WORDS[mode].title}
-      className={`flex flex-col rounded-lg-12 bg-bg-light shadow-slots-small outline-[0.5px] -outline-offset-[0.5px] outline-border-transparent-medium ${
+      // The border is drawn over the footer, whose fade would cover it.
+      className={`flex flex-col rounded-lg-12 bg-bg-light shadow-slots-small after:pointer-events-none after:absolute after:inset-0 after:z-[2] after:rounded-[inherit] after:outline-[0.5px] after:-outline-offset-[0.5px] after:outline-border-transparent-medium ${
         poppedOut && !minimised
           ? // Popped out it scrolls inside itself, so the panel behind stays
             // put and Cancel and Send sit at the card's own foot (30 Dec).
