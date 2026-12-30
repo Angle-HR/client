@@ -1,8 +1,10 @@
 'use client'
 
 import { useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
 
 import { TagPicker } from '@/components/applications/tag-picker'
+import { useMenuChanges, type MenuChange } from '@/components/applications/use-menu-changes'
 import { TAG_COLORS, type Tag } from '@/lib/applications/pipeline'
 import { firstName } from '@/lib/applications/stages'
 import { useCreateTag, useSetApplicationTags } from '@/lib/mutations'
@@ -44,23 +46,34 @@ function CandidateTags({
   const queryClient = useQueryClient()
 
   /** On top of the tags they have at that moment: others may have changed before an Undo. */
-  function setTag(tag: Tag, on: boolean): Promise<unknown> {
+  function save(changes: MenuChange<Tag>[]): Promise<unknown> {
     const record = queryClient.getQueryData<ApplicantDetail>(queryKeys.application(jobId, appId))
-    const others = (record?.tags ?? applied).map(({ id }) => id).filter((id) => id !== tag.id)
-    return setTags.mutateAsync({ appId, tagIds: on ? [...others, tag.id] : others })
+    const others = (record?.tags ?? applied)
+      .map(({ id }) => id)
+      .filter((id) => !changes.some(({ item }) => item.id === id))
+    const added = changes.filter(({ on }) => on).map(({ item }) => item.id)
+    return setTags.mutateAsync({ appId, tagIds: [...others, ...added] })
   }
 
   // Not in Figma: every change to a candidate can be undone (the user's call, 30 Dec).
+  const [menuOpen, setMenuOpen] = useState(false)
+  const noteChange = useMenuChanges(menuOpen, appId, (changes: MenuChange<Tag>[]) => {
+    const [first] = changes
+    const to = firstName(candidateName)
+    const what = changes.length === 1 ? first!.item.name : `${changes.length} tags`
+    onToast({
+      kind: 'done',
+      message: changes.some(({ on }) => on !== first!.on)
+        ? `Tags updated for ${to}`
+        : `${what} ${first!.on ? 'added to' : 'removed from'} ${to}`,
+      onUndo: () => void save(changes.map(({ item, on }) => ({ item, on: !on }))).catch(onError),
+    })
+  })
+
   function toggle(tag: Tag, on: boolean): void {
-    setTag(tag, on)
-      .then(() =>
-        onToast({
-          kind: 'done',
-          message: `${tag.name} ${on ? 'added to' : 'removed from'} ${firstName(candidateName)}`,
-          onUndo: () => void setTag(tag, !on).catch(onError),
-        }),
-      )
-      .catch(onError)
+    const saved = save([{ item: tag, on }])
+    saved.catch(onError)
+    noteChange(tag, on, saved)
   }
 
   function create(name: string, created: () => void): void {
@@ -84,6 +97,7 @@ function CandidateTags({
       loading={tags.isPending}
       applied={applied}
       onToggle={canEdit ? toggle : undefined}
+      onOpenChange={setMenuOpen}
       onCreate={canCreate ? create : undefined}
       creating={createTag.isPending}
     />

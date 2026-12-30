@@ -10,7 +10,7 @@ import {
 } from 'react'
 
 import { DashboardIcon } from '@/components/dashboard/nav-config'
-import { Floating, clampLeft, toAnchor, type AnchorRect } from '@/components/jobs/floating'
+import { Floating, toAnchor, type AnchorRect, underOrOver } from '@/components/jobs/floating'
 import { ListItemDefault, ListItemSelected, TextButton } from '@/components/ui'
 import {
   FloatingInput,
@@ -21,21 +21,6 @@ import { PROVIDERS, providerLabel, zoneLabel, zoneRow } from '@/lib/applications
 import { timeZones } from '@/lib/applications/time'
 
 import type { MeetingProvider } from '@/lib/applications/events'
-
-/** Under its button, or above it when there's more room there. */
-function underOrOver(
-  anchor: AnchorRect,
-  size: { width: number; height: number },
-  gap = 4,
-): { top: number; left: number } {
-  const below = anchor.bottom + gap
-  const over = anchor.top - gap - size.height
-  const fits = below + size.height <= window.innerHeight - 8
-  return {
-    top: fits || over < 8 ? below : over,
-    left: clampLeft(anchor.left, size.width),
-  }
-}
 
 /** Opens and closes a list from its button. */
 function useAnchor<T extends HTMLElement>(): {
@@ -207,7 +192,7 @@ function ProviderPicker({
       {anchor ? (
         <Floating
           anchor={anchor}
-          place={(size) => underOrOver(anchor, size, 2)}
+          place={(size) => underOrOver(anchor, size, { gap: 2 })}
           onClose={close}
           inside={[button]}
           returnFocus={() => button.current}

@@ -4,7 +4,7 @@ import { useCallback, useRef, useState, type ReactElement } from 'react'
 
 import { MoveToMenu } from '@/components/applications/move-to-menu'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
-import { Floating, clampLeft, toAnchor } from '@/components/jobs/floating'
+import { Floating, toAnchor, underOrOver } from '@/components/jobs/floating'
 import { IconButton, ListItemDefault, TextButton } from '@/components/ui'
 import { FloatingInput, FloatingInputSection } from '@/components/ui/floating-input'
 
@@ -95,7 +95,7 @@ function BarMenu({
       {anchor ? (
         <Floating
           anchor={anchor}
-          place={(size) => ({ top: anchor.bottom + 4, left: clampLeft(anchor.left, size.width) })}
+          place={(size) => underOrOver(anchor, size)}
           inside={[trigger]}
           returnFocus={() => trigger.current}
           onClose={close}

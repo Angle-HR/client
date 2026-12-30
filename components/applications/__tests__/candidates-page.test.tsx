@@ -1629,6 +1629,10 @@ describe('Undo of what is done to a candidate', () => {
     await openCandidate('Anna Bell')
     fireEvent.click(await screen.findByRole('button', { name: 'Add tag' }))
     fireEvent.click(await screen.findByRole('option', { name: 'Strong' }))
+    await waitFor(() => expect(writes(/a1\/tags$/)).toHaveLength(1))
+    expect(screen.queryByText('Strong added to Anna')).toBeNull()
+    // Once the list closes, so it never covers it.
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
     await screen.findByText('Strong added to Anna')
     undo()
     await waitFor(() => expect(writes(/a1\/tags$/)).toHaveLength(2))

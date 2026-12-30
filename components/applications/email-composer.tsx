@@ -686,6 +686,7 @@ function ComposerWindow({
   const footer = useRef<HTMLDivElement>(null)
   const messageArea = useRef<HTMLDivElement>(null)
   const banner = useRef<HTMLDivElement>(null)
+  const tools = useRef<HTMLDivElement>(null)
   const templatesButton = useRef<HTMLButtonElement>(null)
   const variablesButton = useRef<HTMLButtonElement>(null)
   const scheduleButton = useRef<HTMLButtonElement>(null)
@@ -774,6 +775,21 @@ function ComposerWindow({
   const title = replying ? 'Reply' : 'New mail'
   const attached = files?.attached ?? []
   const problem = textProblems(replying ? { ...text, subject: '' } : text, checks)[0]
+  const problemBanner = problem ? (
+    <div ref={banner} className="w-full">
+      <BannerSmall
+        state={problem.blocks ? 'error' : 'rest'}
+        outline={false}
+        showCloseButton={false}
+        withButton={Boolean(problem.action)}
+        buttonLabel={problem.action?.label}
+        onUndo={() => problem.action && router.push(problem.action.href)}
+        className="w-full"
+      >
+        {problem.message}
+      </BannerSmall>
+    </div>
+  ) : null
   const blocked = !subject.trim() || !body.trim() || Boolean(problem?.blocks)
   const starters = (templates.data ?? []).slice(0, 4)
 
@@ -960,11 +976,16 @@ function ComposerWindow({
         ? 'bg-bg-light shadow-slots-xsmall outline-[0.5px] -outline-offset-[0.5px] outline-border-transparent-medium'
         : ''
 
-  // In a dialog the banner takes its room (and its 6px gap) from the message,
-  // so the dialog stays the same height when it comes and goes.
+  // In a dialog the banner takes any room it needs from the message, so the
+  // dialog stays the same height when it comes and goes: none beside the tools,
+  // unless it wraps over them on a phone, and its height and 6px gap over Send.
   useLayoutEffect(() => {
     if (!inDialog) return
-    const taken = banner.current ? banner.current.offsetHeight + 6 : 0
+    const taken = !banner.current
+      ? 0
+      : onSend
+        ? banner.current.offsetHeight + 6
+        : (tools.current?.parentElement?.offsetHeight ?? 0) - (tools.current?.offsetHeight ?? 0)
     messageArea.current?.style.setProperty('--banner', `${taken}px`)
     showMore()
   })
@@ -1112,7 +1133,9 @@ function ComposerWindow({
 
         <div
           ref={messageArea}
-          className="group/message relative w-full px-[10px] py-[12px]"
+          // In a dialog the text starts 16px under the subject's line, not
+          // Figma's 32, and scrolls right up to it (the user's call, 30 Dec).
+          className={`group/message relative w-full px-[10px] pb-[12px] ${inDialog ? '-mt-[20px]' : 'pt-[12px]'}`}
           // Scrolling doesn't bubble, so it is caught on the way down.
           onScrollCapture={inDialog ? showMore : undefined}
           onInput={() => requestAnimationFrame(keepCaretInView)}
@@ -1122,7 +1145,7 @@ function ComposerWindow({
               Not in Figma, which stops it at 270 and scrolls inside: it grows
               with the text and the panel scrolls, as Notion and Gmail do, so
               there's no scroll box inside the scrolling panel. In a dialog it
-              stays at Figma's 200 and scrolls (the user's call, 30 Dec). */}
+              keeps the room Figma gives it and scrolls (the user's call, 30 Dec). */}
           <div className="relative">
             <MessageEditor
               ref={editor}
@@ -1142,8 +1165,8 @@ function ComposerWindow({
                 !inDialog
                   ? 'min-h-[176px]'
                   : body
-                    ? 'h-[calc(176px-var(--banner,0px))] overflow-y-auto'
-                    : 'h-[176px]'
+                    ? 'h-[calc(208px-var(--banner,0px))] overflow-y-auto pt-[16px]'
+                    : 'h-[208px] pt-[16px]'
               }`}
             />
             {inDialog ? (
@@ -1156,7 +1179,9 @@ function ComposerWindow({
           </div>
           {body === '' ? (
             // Figma's empty message: a hint, and the first templates to start from.
-            <div className="pointer-events-none absolute inset-x-[10px] top-[12px] flex flex-col gap-[14px]">
+            <div
+              className={`pointer-events-none absolute inset-x-[10px] flex flex-col gap-[14px] ${inDialog ? 'top-[16px]' : 'top-[12px]'}`}
+            >
               <p
                 aria-hidden="true"
                 className="flex flex-wrap items-center gap-[3px] text-body-s leading-19_5 font-medium whitespace-nowrap text-text-light"
@@ -1286,21 +1311,7 @@ function ComposerWindow({
         >
           {/* Figma's Banner/small over the buttons (10670:731847): the first
             variable that needs fixing, red when it stops the email. */}
-          {problem ? (
-            <div ref={banner} className="px-[10px]">
-              <BannerSmall
-                state={problem.blocks ? 'error' : 'rest'}
-                outline={false}
-                showCloseButton={false}
-                withButton={Boolean(problem.action)}
-                buttonLabel={problem.action?.label}
-                onUndo={() => problem.action && router.push(problem.action.href)}
-                className="w-full"
-              >
-                {problem.message}
-              </BannerSmall>
-            </div>
-          ) : null}
+          {onSend && problemBanner ? <div className="px-[10px]">{problemBanner}</div> : null}
 
           {/* Figma's frames put 32, 20 or (replying) 10px above the buttons;
             10 for all, to keep them close to the message (the user's call, 21 Dec),
@@ -1309,7 +1320,7 @@ function ComposerWindow({
             When the two groups don't fit on a line, the tools go above Send,
             from the left (not in Figma, the user's call, 30 Dec). */}
           <div
-            className={`flex w-full flex-wrap-reverse items-center gap-[10px] px-[10px] ${onSend ? 'justify-between' : 'justify-end'} ${inDialog ? '' : 'pb-[2px]'} ${problem || inDialog ? 'pt-0' : roomy ? 'pt-[32px]' : 'pt-[10px]'}`}
+            className={`flex w-full items-center gap-[10px] px-[10px] ${onSend ? 'flex-wrap-reverse justify-between' : 'flex-wrap justify-end'} ${inDialog ? '' : 'pb-[2px]'} ${problem || inDialog ? 'pt-0' : roomy ? 'pt-[32px]' : 'pt-[10px]'}`}
           >
             {onSend ? (
               <div className="flex items-center gap-[10px]">
@@ -1361,7 +1372,13 @@ function ComposerWindow({
                 )}
               </div>
             ) : null}
-            <div className="flex min-w-0 items-center">
+            {/* Not in Figma (the user's call, 30 Dec): with no Send button the
+                banner takes that place, which leaves the message its room. Too
+                narrow for both, it goes over the tools. */}
+            {!onSend && problemBanner ? (
+              <div className="min-w-0 flex-[1_1_240px]">{problemBanner}</div>
+            ) : null}
+            <div ref={tools} className="flex min-w-0 items-center">
               {templatesAsIcon ? (
                 <IconButton
                   ref={templatesButton}

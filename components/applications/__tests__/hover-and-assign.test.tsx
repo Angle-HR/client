@@ -344,14 +344,58 @@ describe('Assigned people in the candidate panel', () => {
     ).toBeInTheDocument()
   })
 
-  it('says who was assigned, and Undo takes only them off again', () => {
+  const pick = (name: RegExp) =>
+    fireEvent.click(
+      within(screen.getByRole('listbox', { name: 'Assignees' })).getByRole('option', { name }),
+    )
+  const escape = () => fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
+
+  it('says who was assigned once the list closes, in one go, and Undo takes them off', () => {
+    window.localStorage.setItem(assigneesKey('app-9'), JSON.stringify(['u3']))
+    renderAssigned()
+    fireEvent.click(screen.getByRole('button', { name: /assignee/ }))
+    pick(/Bob Okafor/)
+    pick(/Alice Morgan/)
+    expect(onToast).not.toHaveBeenCalled()
+    escape()
+    expect(onToast).toHaveBeenCalledTimes(1)
+    const toast = onToast.mock.calls[0]![0]
+    expect(toast.message).toBe('2 people assigned to Sofia')
+    act(() => toast.onUndo())
+    expect(JSON.parse(window.localStorage.getItem(assigneesKey('app-9'))!)).toEqual(['u3'])
+  })
+
+  it('says nothing when a tick was taken back, or nothing changed', () => {
     renderAssigned()
     fireEvent.click(screen.getByRole('button', { name: 'Add assignee' }))
-    const list = screen.getByRole('listbox', { name: 'Assignees' })
-    fireEvent.click(within(list).getByRole('option', { name: /Bob Okafor/ }))
+    pick(/Bob Okafor/)
+    pick(/Bob Okafor/)
+    escape()
+    expect(onToast).not.toHaveBeenCalled()
+  })
+
+  it('says so when some were assigned and others taken off, and Undo puts both back', () => {
+    window.localStorage.setItem(assigneesKey('app-9'), JSON.stringify(['u1']))
+    renderAssigned()
+    fireEvent.click(screen.getByRole('button', { name: /Change assignees/ }))
+    pick(/Alice Morgan/)
+    pick(/Bob Okafor/)
+    escape()
+    const toast = onToast.mock.calls[0]![0]
+    expect(toast.message).toBe('Assigned people updated for Sofia')
+    act(() => toast.onUndo())
+    expect(JSON.parse(window.localStorage.getItem(assigneesKey('app-9'))!)).toEqual(['u1'])
+  })
+
+  it('names the one person assigned, and Undo leaves later changes alone', () => {
+    renderAssigned()
+    fireEvent.click(screen.getByRole('button', { name: 'Add assignee' }))
+    pick(/Bob Okafor/)
+    escape()
     const toast = onToast.mock.calls[0]![0]
     expect(toast.message).toBe('Bob Okafor assigned to Sofia')
-    fireEvent.click(within(list).getByRole('option', { name: /Alice Morgan/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Change assignees/ }))
+    pick(/Alice Morgan/)
     act(() => toast.onUndo())
     expect(JSON.parse(window.localStorage.getItem(assigneesKey('app-9'))!)).toEqual(['u1'])
   })
