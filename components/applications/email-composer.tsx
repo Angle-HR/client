@@ -152,6 +152,7 @@ interface ComposerWindowProps {
   poppedOut?: boolean
   onPopOut?: (next: boolean) => void
   onMinimise?: (closed: boolean) => void
+  startClosed?: boolean
   roomy?: boolean
   initial?: EmailText
   /** Given together when a form around it keeps the text (Disqualify). */
@@ -200,6 +201,8 @@ interface EmailComposerProps {
   onPopOut?: (next: boolean) => void
   /** Told when it's minimised (Figma's Closed) or opened again, so a popped-out one can dock. */
   onMinimise?: (closed: boolean) => void
+  /** Starts minimised: it was minimised before it moved (into a thread, out of one). */
+  startClosed?: boolean
   /** Figma's First time (10670:731162): 32px above the buttons, not 10. */
   roomy?: boolean
   /** A subject and body to start from. */
@@ -591,6 +594,7 @@ function ComposerWindow({
   poppedOut = false,
   onPopOut,
   onMinimise,
+  startClosed = false,
   roomy = false,
   initial,
   value,
@@ -639,7 +643,7 @@ function ComposerWindow({
   const [when, setWhen] = useState(
     () => kept?.when ?? localInput(new Date(Date.now() + 60 * 60 * 1000)),
   )
-  const [closed, setClosedState] = useState(false)
+  const [closed, setClosedState] = useState(startClosed)
   const setClosed = (next: boolean) => {
     setClosedState(next)
     onMinimise?.(next)
