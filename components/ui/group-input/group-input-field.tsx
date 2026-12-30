@@ -171,8 +171,11 @@ const GroupInputField = forwardRef<HTMLInputElement, GroupInputFieldProps>(funct
             onClick={suffixButton.onClick}
             disabled={disabled}
             // Figma binds text/btn-default/light here, not the light Icon
-            // Button's own text/tertiary.
-            className="text-text-btn-default-light!"
+            // Button's own text/tertiary. The hover fill, 24px as the
+            // light-w-hover one's, isn't in Figma (the user's call, 30 Dec).
+            className={`isolate text-text-btn-default-light! before:absolute before:-z-1 before:rounded-[6px] before:transition-colors before:duration-100 before:ease-figma-out hover:text-text-tertiary! hover:before:bg-bg-transparent-light active:before:bg-bg-transparent-light disabled:before:hidden ${
+              size === 'sm' ? 'before:inset-0' : 'before:inset-[3px]'
+            }`}
           />
         </span>
       )}

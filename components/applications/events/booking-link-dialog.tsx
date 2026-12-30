@@ -2,6 +2,7 @@
 
 import { useState, type ReactElement } from 'react'
 
+import { CopyIcon, useCopied } from '@/components/applications/copy-icon'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 import {
   Button,
@@ -68,6 +69,7 @@ function BookingLinkDialog({
   onClose,
   onCopied,
 }: BookingLinkDialogProps): ReactElement {
+  const { copied, showCopied } = useCopied()
   const [title, setTitle] = useState(initial.title)
   const [description, setDescription] = useState(initial.description)
   const [ending, setEnding] = useState(initial.slug)
@@ -127,10 +129,16 @@ function BookingLinkDialog({
               onBlur={() => setEnding(slug)}
               suffix="button"
               suffixButton={{
-                icon: <DashboardIcon name="document-duplicate-outline" size={14} />,
+                icon: <CopyIcon copied={copied} look="outline" />,
                 'aria-label': 'Copy link',
                 onClick: () =>
-                  void navigator.clipboard.writeText(bookingUrl({ slug })).then(onCopied, () => {}),
+                  void navigator.clipboard.writeText(bookingUrl({ slug })).then(
+                    () => {
+                      showCopied()
+                      onCopied()
+                    },
+                    () => {},
+                  ),
               }}
             />
           </GroupInput>
