@@ -34,6 +34,7 @@ const TEMPLATE = {
 }
 
 let stage: string
+let body: string
 let calls: FakeRequest[]
 
 const app = () => ({
@@ -52,7 +53,7 @@ function reply(request: FakeRequest): unknown {
   if (url === `/jobs/${JOB}/stages`) return STAGES
   if (url === '/hiring/disqualification-reasons') return [{ code: 'other', label: 'Other' }]
   if (url === '/hiring/applicant-settings') return { send_status_emails: true }
-  if (url === '/hiring/email-templates') return [TEMPLATE]
+  if (url === '/hiring/email-templates') return [{ ...TEMPLATE, body }]
   if (url === APPS) return { items: [app()], counts: {}, stage_counts: {} }
   if (url === `${APPS}/a1/stage`) {
     stage = sentJson<{ stage_id: string }>(request).stage_id
@@ -100,6 +101,7 @@ const confirmButton = () =>
 beforeEach(() => {
   window.localStorage.clear()
   stage = 'applied'
+  body = TEMPLATE.body
   calls = fakeFetch(async (request) => {
     if (/signatures|mailbox|parsed-resume|booking-links/.test(request.url))
       return json({ error: { code: 'NOT_FOUND' } }, 404)
@@ -161,6 +163,25 @@ describe('the Disqualify menu', () => {
     fireEvent.click(confirmButton())
     await screen.findByText('Sofia Disqualified')
     expect(JSON.stringify(moved())).toContain('Applied twice')
+  })
+
+  it('an email that still needs something opens in the preview, with no red text in the menu', async () => {
+    body = 'See {{booking_link}}'
+    await openMenu()
+    pick('Position filled')
+    await screen.findByText('Early stage disqualification')
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(confirmButton()).toBeEnabled()
+    fireEvent.click(confirmButton())
+    const dialog = await screen.findByRole('dialog', { name: 'Preview and edit email' })
+    // Figma 11311:250515: the reason over the email, and no card of its own.
+    expect(within(dialog).getByText('Reason: Position filled')).toBeInTheDocument()
+    expect(within(dialog).getByRole('region', { name: 'New mail' }).className).not.toContain(
+      'outline-border',
+    )
+    expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeEnabled()
+    expect(within(dialog).getByRole('button', { name: 'Save' })).toBeDisabled()
+    expect(calls.some((call) => call.url.endsWith('/stage'))).toBe(false)
   })
 
   it('sends no email at all when Send email is unticked', async () => {

@@ -122,6 +122,8 @@ interface MoveBackDecision {
   cancelInterviews: string[]
   /** Written to a disqualified candidate once they are back. */
   email?: MessageBody
+  /** Their rejection email, scheduled and not gone: stopped once they are back. */
+  cancelEmailId?: string
 }
 
 type Step =
