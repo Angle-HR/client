@@ -441,7 +441,7 @@ function EmailsPane({
   // 30 Dec). It keeps its place in the tree, so nothing typed is lost.
   const [minimised, setMinimised] = useState(false)
   const popRef = useRef<HTMLDivElement>(null)
-  const sinking = Boolean(draft !== null && draft.replyTo === undefined && minimised)
+  const sinking = Boolean(draft !== null && minimised)
   // The emails row reaches the bottom of the panel, so the divider line does.
   const rowRef = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
@@ -547,7 +547,8 @@ function EmailsPane({
         poppedOut={replyTo === undefined ? poppedOut : undefined}
         // Figma's First time state has Pop out too, with no thread to cover.
         onPopOut={replyTo === undefined ? setPoppedOut : undefined}
-        onMinimise={replyTo === undefined ? setMinimised : undefined}
+        onMinimise={setMinimised}
+        roomy={surface === 'plain' && replyTo === undefined}
         onSent={(message) => {
           setPoppedOut(false)
           setMinimised(false)
@@ -626,7 +627,9 @@ function EmailsPane({
           // Minimised, it drops to the bottom of the panel's view, as the
           // popped-out one does (the user's call, 30 Dec).
           <div ref={popRef} className={sinking ? 'absolute right-0 left-0 z-10' : undefined}>
-            {composer(threads.length > 0 ? 'card' : 'plain')}
+            {/* Figma 10670:731162: a new email sits on the panel with no card,
+                whether or not there are emails already (the user's call, 30 Dec). */}
+            {composer('plain')}
           </div>
         ) : selected ? (
           <div className="flex flex-col gap-[10px] pt-[6px]">
@@ -659,9 +662,12 @@ function EmailsPane({
                 </EmailRow>
               ))}
             </ul>
-            {draft?.replyTo !== undefined && draft.replyTo === selected.subject
-              ? composer('card', selected.subject)
-              : null}
+            {draft?.replyTo !== undefined && draft.replyTo === selected.subject ? (
+              // Minimised, a reply drops to the bottom too (Figma 10670:731161).
+              <div ref={popRef} className={sinking ? 'absolute right-0 left-0 z-10' : undefined}>
+                {composer('card', selected.subject)}
+              </div>
+            ) : null}
           </div>
         ) : null}
         {writingNew && poppedOut ? (
