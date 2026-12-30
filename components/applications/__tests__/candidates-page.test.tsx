@@ -743,7 +743,7 @@ describe('the activity log', () => {
     expect(screen.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true')
   })
 
-  it('opens the email a line is about, in its own thread', async () => {
+  it('shows an email line’s details first, then opens it in its own thread', async () => {
     const mail = { status: 'sent', sender_id: 'u2', sent_at: by.created_at }
     emails = [
       { id: 'm1', subject: 'Follow up', body: 'First words', ...mail },
@@ -758,7 +758,20 @@ describe('the activity log', () => {
       ['Interview times', 'Second words'],
     ] as const) {
       await openLog()
-      fireEvent.click(await screen.findByRole('button', { name: new RegExp(`sent ${name}`) }))
+      const line = await screen.findByRole('button', { name: new RegExp(`sent ${name}`) })
+      fireEvent.click(line)
+      expect(line).toHaveAttribute('aria-expanded', 'true')
+      expect(screen.getByRole('tab', { name: 'Activity log' })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      )
+      const item = line.closest('li')!
+      expect(within(item).getByText(body)).toBeVisible()
+      fireEvent.click(within(item).getByRole('button', { name: 'Open email' }))
+      expect(screen.getByRole('tab', { name: 'Communications' })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      )
       expect(await screen.findByText(body)).toBeVisible()
       cleanup()
     }
@@ -1161,13 +1174,29 @@ describe('the Parsed resume (Figma 10670:730212, mocked: not in the API yet)', (
   it('keeps its room and the drawn pages when the view is switched', async () => {
     detailExtra = pdf
     const panel = await openParsed()
-    const original = panel.querySelector('[data-resume-original]')
+    const pane = (name: string) => panel.querySelector(`[data-resume-pane="${name}"]`)
+    const original = pane('original')
     // jsdom has no layout: the class is what stops the panel scrolling back.
     expect(original?.closest('section')).toHaveClass('min-h-dvh')
-    expect(original).toHaveClass('invisible')
+    expect(original).toHaveClass('invisible', 'opacity-0', 'absolute')
+    expect(pane('parsed')).toHaveClass('opacity-100', 'transition-[opacity,visibility]')
+    const parsed = pane('parsed')
     fireEvent.click(within(panel).getByRole('radio', { name: 'Original' }))
-    expect(panel.querySelector('[data-resume-original]')).toBe(original)
+    expect(pane('original')).toBe(original)
+    expect(pane('parsed')).toBe(parsed)
+    expect(original).toHaveClass('opacity-100', 'transition-[opacity,visibility]')
     expect(original).not.toHaveClass('invisible')
+    expect(parsed).toHaveClass('invisible', 'opacity-0')
+  })
+
+  it('switches the view at once from the keyboard', async () => {
+    detailExtra = pdf
+    renderPage()
+    const panel = await openCandidate('Anna Bell')
+    const original = await within(panel).findByRole('radio', { name: 'Original' })
+    fireEvent.keyDown(original, { key: 'ArrowRight' })
+    const parsed = panel.querySelector('[data-resume-pane="parsed"]')
+    expect(parsed).toHaveClass('opacity-100', 'transition-none')
   })
 
   it("says there's no parsed version where the API has none", async () => {

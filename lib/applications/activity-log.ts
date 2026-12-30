@@ -17,7 +17,7 @@ import { firstName } from './stages'
 
 import type { ApplicantDetail } from './api'
 import type { Interview, Message, Offer } from './communications'
-import type { ActivityItem, DisqualifyReason, PipelineStage, StageKind } from './pipeline'
+import type { ActivityItem, DisqualifyReason, Note, PipelineStage, StageKind } from './pipeline'
 
 type LogFilter = 'all' | 'stages' | 'communications' | 'notes' | 'compliance'
 
@@ -32,7 +32,7 @@ const LOG_FILTERS: ReadonlyArray<{ key: LogFilter; label: string }> = [
   { key: 'compliance', label: 'Compliance' },
 ]
 
-/** Where a line, or the link in its details, leads. */
+/** Where the link in a line's details leads. */
 type LogTarget =
   | { to: 'application' }
   | { to: 'emails'; messageId: string }
@@ -48,6 +48,13 @@ interface LogText {
   strong?: boolean
 }
 
+interface LogDetail {
+  label: string
+  value: string
+  /** What someone wrote: only its first lines show, as the link has the rest. */
+  long?: boolean
+}
+
 interface LogLine {
   key: string
   at: string
@@ -56,10 +63,11 @@ interface LogLine {
   /** Who did it: someone on the team, the candidate, or nobody. Drawn before the words. */
   actor: { id: string; name: string } | 'candidate' | null
   words: LogText[]
-  /** A click opens this. */
-  opens?: LogTarget
-  /** Or shows these under the line, with a link. */
-  details?: Array<{ label: string; value: string }>
+  /**
+   * A click shows these under the line, with a link to the thing itself. Figma
+   * has some lines go straight there; they all open first (the user's call, 30 Dec).
+   */
+  details?: LogDetail[]
   link?: { label: string; target: LogTarget }
   /** The stage to bring a disqualified candidate back to. */
   restoreTo?: PipelineStage
@@ -77,6 +85,8 @@ interface LogSources {
   messages: ReadonlyArray<Message>
   interviews: ReadonlyArray<Interview>
   offers: ReadonlyArray<Offer>
+  /** Omitted until they load, as a missing note reads as one deleted since. */
+  notes?: ReadonlyArray<Note>
   now: Date
 }
 
@@ -117,9 +127,17 @@ const STATUS_WORDS: Record<string, string> = {
 }
 
 /** Leaves out the details with nothing to say. */
-function detailsOf(rows: Array<[string, string]>): NonNullable<LogLine['details']> {
+function detailsOf(rows: Array<[string, string]>): LogDetail[] {
   return rows.filter(([, value]) => value !== '').map(([label, value]) => ({ label, value }))
 }
+
+/** What someone wrote, without its empty lines, as only three lines show. */
+function written(label: string, value: string | undefined): LogDetail[] {
+  const words = value?.trim().replace(/\n\s*\n/g, '\n')
+  return words ? [{ label, value: words, long: true }] : []
+}
+
+const dateTime = (value: string | undefined): string => (value ? formatDateTime(value) : '')
 
 /** The log's lines, newest first. */
 function activityLines(sources: LogSources): LogLine[] {
@@ -261,10 +279,11 @@ function activityLines(sources: LogSources): LogLine[] {
     const id = text(item.data.message_id)
     const message = messageOf(id)
     const failed = message?.status === 'failed'
-    const written = queued.find((other) => text(other.data.message_id) === id && id !== '')
+    const origin = queued.find((other) => text(other.data.message_id) === id && id !== '')
     const subject = strong(message?.subject || 'an email')
-    const opens: LogTarget = { to: 'emails', messageId: id }
-    const line = { ...base(item), kind: 'communications', opens } as const
+    const link = { label: 'Open email', target: { to: 'emails', messageId: id } } as const
+    const line = { ...base(item), kind: 'communications', link } as const
+    const body = written('Message', message?.body)
 
     if (invites.has(id) && !failed) return null
     if (item.type === 'message_cancelled') {
@@ -273,6 +292,7 @@ function activityLines(sources: LogSources): LogLine[] {
         ...line,
         icon: { name: 'x-circle-outline' },
         words: [strong(message?.subject || 'An email'), plain('was cancelled before it was sent')],
+        details: [...detailsOf([['Was planned for', dateTime(message?.scheduledAt)]]), ...body],
       }
     }
     if (item.type === 'message_queued' && item.data.scheduled === true) {
@@ -281,30 +301,30 @@ function activityLines(sources: LogSources): LogLine[] {
         ...line,
         icon: { name: 'clock-outline' },
         words: [plain('scheduled'), subject, ...(when ? [plain('for'), strong(when)] : [])],
+        details: [...detailsOf([['Planned for', dateTime(message?.scheduledAt)]]), ...body],
       }
     }
     if (failed) {
       return {
         ...line,
         actor: null,
-        opens: undefined,
         icon: { name: 'exclamation-triangle-outline', failed: true },
         words: [strong(message.subject || 'An email'), plain("wasn't sent")],
         details: detailsOf([['Why', message.error || 'The email could not be delivered']]),
-        link: { label: 'Open email', target: opens },
       }
     }
     // Writing an email and its sending are two events; one line is enough,
     // unless it was scheduled for later.
-    if (item.type === 'message_sent' && written && written.data.scheduled !== true) return null
-    const sender = written
-      ? { id: written.actorId, name: written.actorName }
+    if (item.type === 'message_sent' && origin && origin.data.scheduled !== true) return null
+    const sender = origin
+      ? { id: origin.actorId, name: origin.actorName }
       : { id: message?.senderId ?? '', name: '' }
     return {
       ...line,
       actor: line.actor ?? sender,
       icon: { name: 'envelope-outline' },
       words: [plain('sent'), subject],
+      details: [...detailsOf([['Sent', dateTime(message?.sentAt || item.at)]]), ...body],
     }
   }
 
@@ -317,9 +337,15 @@ function activityLines(sources: LogSources): LogLine[] {
     const name = strong(label)
     const startsAt = text(item.data.starts_at)
     const when = shortDateTime(startsAt, now)
-    const line = { ...base(item), kind: 'communications' } as const
-    const opens: LogTarget = { to: 'events' }
-    const link = { label: 'Open event', target: opens }
+    const link = { label: 'Open event', target: { to: 'events' } } as const
+    const line = { ...base(item), kind: 'communications', link } as const
+    // The event's own words are today's; the time is the one this line is about.
+    const about = (planned: string): LogDetail[] =>
+      detailsOf([
+        ['Event', event?.title ?? ''],
+        [planned, dateTime(startsAt || event?.startsAt)],
+        ['Where', event?.location ?? ''],
+      ])
 
     switch (item.type) {
       case 'interview_updated': {
@@ -333,7 +359,7 @@ function activityLines(sources: LogSources): LogLine[] {
             ...line,
             icon: { name: 'pencil-edit-outline' },
             words: [plain('changed the'), name],
-            opens,
+            details: about('Planned for'),
           }
         }
         return {
@@ -344,7 +370,6 @@ function activityLines(sources: LogSources): LogLine[] {
             ['From', was ? formatDateTime(was) : ''],
             ['To', formatDateTime(startsAt)],
           ]),
-          link,
         }
       }
       case 'interview_cancelled':
@@ -353,9 +378,7 @@ function activityLines(sources: LogSources): LogLine[] {
           icon: { name: 'x-circle-outline' },
           words: [plain('cancelled the'), name],
           // The API doesn't keep the reason sent to the candidate.
-          ...(startsAt
-            ? { details: detailsOf([['Was planned for', formatDateTime(startsAt)]]), link }
-            : { opens }),
+          details: detailsOf([['Was planned for', dateTime(startsAt)]]),
         }
       case 'interview_completed':
         // Not in Figma's table.
@@ -363,7 +386,7 @@ function activityLines(sources: LogSources): LogLine[] {
           ...line,
           icon: { name: 'calendar-date-range-outline' },
           words: [plain('marked the'), name, plain('as held')],
-          opens,
+          details: about('Held on'),
         }
       default:
         return {
@@ -374,7 +397,7 @@ function activityLines(sources: LogSources): LogLine[] {
             name,
             ...(when ? [plain('for'), strong(when)] : []),
           ],
-          opens,
+          details: about('Planned for'),
         }
     }
   }
@@ -422,7 +445,10 @@ function activityLines(sources: LogSources): LogLine[] {
       case 'status_changed':
         return statusChanged(item)
       case 'note_added':
-      case 'note_edited':
+      case 'note_edited': {
+        const id = text(item.data.note_id)
+        const note = sources.notes?.find((one) => one.id === id)
+        const gone = sources.notes !== undefined && !note
         return {
           ...base(item),
           kind: 'notes',
@@ -430,8 +456,12 @@ function activityLines(sources: LogSources): LogLine[] {
             name: item.type === 'note_added' ? 'document-plus-outline' : 'pencil-edit-outline',
           },
           words: [plain(item.type === 'note_added' ? 'added' : 'edited'), strong('a note')],
-          opens: { to: 'notes', noteId: text(item.data.note_id) },
+          details: gone
+            ? detailsOf([['Note', 'No longer available']])
+            : written('Note', note?.body || (note ? 'Only files' : '')),
+          link: gone ? undefined : { label: 'Open note', target: { to: 'notes', noteId: id } },
         }
+      }
       case 'note_deleted':
         return {
           ...base(item),

@@ -7,7 +7,7 @@ import {
   type LogLine,
   type LogSources,
 } from '@/lib/applications/activity-log'
-import { toActivity, toStage } from '@/lib/applications/pipeline'
+import { toActivity, toStage, type Note } from '@/lib/applications/pipeline'
 
 import type { ApplicantDetail } from '@/lib/applications/api'
 import type { Interview, Message, Offer } from '@/lib/applications/communications'
@@ -78,7 +78,7 @@ describe('stages', () => {
     expect(said(move)).toBe('Jerry Ol moved Sofia from Applied to Shortlisted')
     expect(move?.icon).toEqual({ stage: 'shortlisted' })
     // The row says it all.
-    expect(move?.details ?? move?.opens).toBeUndefined()
+    expect(move?.details ?? move?.link).toBeUndefined()
   })
 
   it('is one line for a decision and the stage it moved to, with the reason', () => {
@@ -194,9 +194,10 @@ describe('emails', () => {
   const sent: Event = { type: 'message_sent', created_at: at(12, 29), data: { message_id: 'm1' } }
 
   it('is one line for an email written and sent', () => {
-    const log = lines([sent, queued()], { messages: [message({})] })
+    const log = lines([sent, queued()], { messages: [message({ body: 'Hello\n\nSofia' })] })
     expect(log.map(said)).toEqual(['Jerry Ol sent Follow up'])
-    expect(log[0]?.opens).toEqual({ to: 'emails', messageId: 'm1' })
+    expect(detail(log[0])).toEqual({ Sent: '28 Dec 2026, 10:00', Message: 'Hello\nSofia' })
+    expect(log[0]?.link).toEqual({ label: 'Open email', target: { to: 'emails', messageId: 'm1' } })
   })
 
   it('is two for one that was scheduled, the second by the same person', () => {
@@ -249,12 +250,57 @@ describe('events', () => {
     expect(detail(log[0])).toEqual({ From: '30 Dec 2026, 09:00', To: '30 Dec 2026, 14:00' })
   })
 
+  it('says what an event is and where, with a link to it', () => {
+    const [held, planned] = lines(
+      [
+        event('interview_completed', 29, at(12, 28, 14)),
+        event('interview_scheduled', 27, at(12, 28, 14)),
+      ],
+      {
+        interviews: [
+          { id: 'i1', type: 'interview', title: 'First chat', location: 'Room 2' },
+        ] as Interview[],
+      },
+    )
+    expect(detail(planned)).toEqual({
+      Event: 'First chat',
+      'Planned for': '28 Dec 2026, 14:00',
+      Where: 'Room 2',
+    })
+    expect(detail(held)).toMatchObject({ 'Held on': '28 Dec 2026, 14:00' })
+    for (const line of [held, planned])
+      expect(line?.link).toEqual({ label: 'Open event', target: { to: 'events' } })
+  })
+
   it('has the year when it is another one', () => {
     const [planned] = lines(
       [event('interview_scheduled', 27, new Date(2027, 0, 5, 9).toISOString())],
       { interviews },
     )
     expect(said(planned)).toContain('for 5 Jan 2027, 09:00')
+  })
+})
+
+describe('notes', () => {
+  const added: Event = {
+    type: 'note_added',
+    ...JERRY,
+    created_at: at(12, 29),
+    data: { note_id: 'n1' },
+  }
+
+  it('shows what the note says, with a link to it', () => {
+    const [note] = lines([added], { notes: [{ id: 'n1', body: 'Strong on SQL' }] as Note[] })
+    expect(detail(note)).toEqual({ Note: 'Strong on SQL' })
+    expect(note?.link).toEqual({ label: 'Open note', target: { to: 'notes', noteId: 'n1' } })
+  })
+
+  it('has no link to a note deleted since, but waits for the notes to say so', () => {
+    expect(lines([added], { notes: [] })[0]).toMatchObject({
+      details: [{ label: 'Note', value: 'No longer available' }],
+      link: undefined,
+    })
+    expect(lines([added])[0]?.link).toBeDefined()
   })
 })
 
