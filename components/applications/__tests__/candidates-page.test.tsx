@@ -743,7 +743,7 @@ describe('the activity log', () => {
     expect(screen.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true')
   })
 
-  it('opens the email a line is about, in its own thread', async () => {
+  it('shows an email line’s details first, then opens it in its own thread', async () => {
     const mail = { status: 'sent', sender_id: 'u2', sent_at: by.created_at }
     emails = [
       { id: 'm1', subject: 'Follow up', body: 'First words', ...mail },
@@ -758,7 +758,20 @@ describe('the activity log', () => {
       ['Interview times', 'Second words'],
     ] as const) {
       await openLog()
-      fireEvent.click(await screen.findByRole('button', { name: new RegExp(`sent ${name}`) }))
+      const line = await screen.findByRole('button', { name: new RegExp(`sent ${name}`) })
+      fireEvent.click(line)
+      expect(line).toHaveAttribute('aria-expanded', 'true')
+      expect(screen.getByRole('tab', { name: 'Activity log' })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      )
+      const item = line.closest('li')!
+      expect(within(item).getByText(body)).toBeVisible()
+      fireEvent.click(within(item).getByRole('button', { name: 'Open email' }))
+      expect(screen.getByRole('tab', { name: 'Communications' })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      )
       expect(await screen.findByText(body)).toBeVisible()
       cleanup()
     }

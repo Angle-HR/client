@@ -23,6 +23,7 @@ import {
   useApplicationActivity,
   useApplicationEmails,
   useApplicationInterviews,
+  useApplicationNotes,
   useApplicationOffers,
   usePeople,
 } from '@/lib/queries'
@@ -95,8 +96,8 @@ function LogItem({
 }): ReactElement {
   const [open, setOpen] = useState(false)
   const detailsId = useId()
-  const { opens, details, link, restoreTo } = line
-  const expands = Boolean(details?.length)
+  const { details, link, restoreTo } = line
+  const expands = Boolean(details?.length || link)
 
   const body = (
     <>
@@ -148,7 +149,7 @@ function LogItem({
         {/* Figma's hover changes this circle's fill with the row's. */}
         <span
           className={`flex size-[32px] shrink-0 items-center justify-center rounded-full bg-bg-primary ${
-            opens || expands ? 'group-has-[[data-log-row]:hover]/log:bg-bg-transparent-light' : ''
+            expands ? 'group-has-[[data-log-row]:hover]/log:bg-bg-transparent-light' : ''
           }`}
         >
           {'stage' in line.icon ? (
@@ -164,13 +165,13 @@ function LogItem({
         {last ? null : <span className={`min-h-[9px] flex-1 ${LINE}`} />}
       </span>
       <div className={`flex min-w-0 flex-1 flex-col ${first ? '' : 'pt-[9px]'}`}>
-        {opens || expands ? (
+        {expands ? (
           <button
             type="button"
             data-log-row=""
-            aria-expanded={expands ? open : undefined}
-            aria-controls={expands ? detailsId : undefined}
-            onClick={() => (opens ? onOpen(opens) : setOpen(!open))}
+            aria-expanded={open}
+            aria-controls={detailsId}
+            onClick={() => setOpen(!open)}
             // Not in Figma: the keyboard's focus has the hover fill.
             className={`${row} cursor-pointer transition-colors duration-50 ease-figma-out hover:bg-bg-transparent-light hover:ease-figma-in focus-visible:bg-bg-transparent-light focus-visible:outline-none`}
           >
@@ -183,14 +184,20 @@ function LogItem({
           // Figma lists what a line shows when it opens, but not how it looks.
           <Fold id={detailsId} open={open}>
             <div className="flex flex-col items-start gap-[8px] px-[8px] pt-[4px] pb-[10px]">
-              <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-[16px] gap-y-[6px] text-body-xs leading-19_2">
-                {details?.map(({ label, value }) => (
-                  <div key={label} className="contents">
-                    <dt className="text-text-tertiary">{label}</dt>
-                    <dd className="wrap-anywhere whitespace-pre-wrap text-text-primary">{value}</dd>
-                  </div>
-                ))}
-              </dl>
+              {details?.length ? (
+                <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-[16px] gap-y-[6px] text-body-xs leading-19_2">
+                  {details.map(({ label, value, long }) => (
+                    <div key={label} className="contents">
+                      <dt className="text-text-tertiary">{label}</dt>
+                      <dd
+                        className={`wrap-anywhere whitespace-pre-wrap text-text-primary ${long ? 'line-clamp-3' : ''}`}
+                      >
+                        {value}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              ) : null}
               {link || (restoreTo && onRestore) ? (
                 <div className="-ml-[6px] flex items-center gap-[4px]">
                   {link ? (
@@ -289,6 +296,7 @@ function CandidateActivity({
   const messages = useApplicationEmails(jobId, appId)
   const interviews = useApplicationInterviews(jobId, appId)
   const offers = useApplicationOffers(jobId, appId)
+  const notes = useApplicationNotes(jobId, appId)
   const people = usePeople()
   const [filter, setFilter] = useState<LogFilter>('all')
   const [toggled, setToggled] = useState<Record<string, boolean>>({})
@@ -313,6 +321,7 @@ function CandidateActivity({
         messages: messages.data ?? [],
         interviews: interviews.data ?? [],
         offers: offers.data ?? [],
+        notes: notes.data?.notes,
         now,
       }),
     [
@@ -326,6 +335,7 @@ function CandidateActivity({
       messages.data,
       interviews.data,
       offers.data,
+      notes.data,
       now,
     ],
   )
