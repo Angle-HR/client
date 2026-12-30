@@ -52,7 +52,7 @@ import {
   useUsApplicants,
   usePeople,
 } from '@/lib/queries'
-import { nextSelection } from '@/lib/selection'
+import { nextSelection, type SelectionAnchor } from '@/lib/selection'
 import { toShortId } from '@/lib/short-id'
 import { useSettledValue } from '@/lib/use-settled-value'
 
@@ -191,20 +191,20 @@ function JobsPage() {
     () => groups.flatMap((group) => group.jobs.map((job) => job.id)),
     [groups],
   )
-  const lastSelectedId = useRef<string | null>(null)
+  const lastSelected = useRef<SelectionAnchor | null>(null)
 
   const selectJob = useCallback<SelectJob>(
     (jobId, { range }) => {
-      const anchor = lastSelectedId.current
-      setSelectedIds((previous) => nextSelection(visibleIds, previous, anchor, jobId, range))
-      lastSelectedId.current = jobId
+      const next = nextSelection(visibleIds, selectedIds, lastSelected.current, jobId, range)
+      setSelectedIds(next.selected)
+      lastSelected.current = next.anchor
     },
-    [visibleIds],
+    [visibleIds, selectedIds],
   )
 
   const clearSelection = useCallback(() => {
     setSelectedIds(new Set())
-    lastSelectedId.current = null
+    lastSelected.current = null
   }, [])
 
   // A change that had to be confirmed (open jobs leaving Open) takes the jobs
@@ -217,7 +217,7 @@ function JobsPage() {
       if (!jobIds.some((id) => previous.has(id))) return previous
       const next = new Set(previous)
       for (const id of jobIds) next.delete(id)
-      if (next.size === 0) lastSelectedId.current = null
+      if (next.size === 0) lastSelected.current = null
       return next
     })
   }, [])

@@ -89,7 +89,7 @@ import {
 } from '@/lib/queries'
 import { queryKeys } from '@/lib/query-keys'
 import { requests } from '@/lib/requests'
-import { nextSelection } from '@/lib/selection'
+import { nextSelection, type SelectionAnchor } from '@/lib/selection'
 import { useSettledValue } from '@/lib/use-settled-value'
 
 import type { SelectGroup } from '@/components/applications/bulk-bar'
@@ -155,7 +155,7 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
   const [openTab, setOpenTab] = useState<PanelTab | undefined>()
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set())
   // The last row ticked or unticked, where a Shift-click's run starts.
-  const lastChecked = useRef<string | null>(null)
+  const lastChecked = useRef<SelectionAnchor | null>(null)
   // The group ticked from the bar's ▾, and who was in it, for the bar's count.
   const [ticked, setTicked] = useState<{ group: SelectGroup; ids: ReadonlySet<string> } | null>(
     null,
@@ -711,9 +711,9 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
 
   /** Ticks or picks a candidate; `range` runs from the last one, in `order` (on-screen order). */
   function check(order: ReadonlyArray<string>, id: string, range: boolean): void {
-    const anchor = lastChecked.current
-    setChecked((current) => nextSelection(order, current, anchor, id, range))
-    lastChecked.current = id
+    const next = nextSelection(order, checked, lastChecked.current, id, range)
+    setChecked(next.selected)
+    lastChecked.current = next.anchor
   }
 
   /** Ticks a group of the list, in place of what was ticked. Loads every page first. */

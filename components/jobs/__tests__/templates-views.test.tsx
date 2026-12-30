@@ -146,8 +146,9 @@ describe('Templates grid: works as the jobs board does', () => {
     fireEvent.click(card)
     expect(onOpen).toHaveBeenCalledWith('t2')
     fireEvent.click(card, { shiftKey: true })
-    // Nothing picked yet: just this card.
-    expect(onSelect).toHaveBeenCalledWith('t2', { range: false })
+    expect(onSelect).toHaveBeenCalledWith('t2', { range: true })
+    fireEvent.click(card, { metaKey: true })
+    expect(onSelect).toHaveBeenLastCalledWith('t2', { range: false })
   })
 
   it('a right-click opens the template’s menu; the column’s ··· opens its menu', () => {

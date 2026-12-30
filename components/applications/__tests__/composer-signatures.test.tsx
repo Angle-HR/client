@@ -144,7 +144,7 @@ describe('signatures', () => {
     await waitFor(() => expect(screen.queryByRole('link', { name: 'www.a.co' })).toBeNull())
   })
 
-  it('starts a new email with the default one, sends it, and can leave it out', async () => {
+  it('starts a new email with the default one, sends it, and can remove it and add it again', async () => {
     rows = [row('s1', 'Long'), row('s2', 'Short', true)]
     show()
     expect(await screen.findByText('Short text')).toBeInTheDocument()
@@ -164,8 +164,30 @@ describe('signatures', () => {
     cleanup()
     show()
     await screen.findByText('Short text')
-    fireEvent.click(button('Leave out signature'))
-    expect(screen.queryByText('Short text')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Add signature' })).toBeNull()
+    fireEvent.click(button('Remove signature'))
+    // Its room is kept, but it isn't shown or sent.
+    expect(screen.getByText('Short text').closest('.invisible')).not.toBeNull()
+    await waitFor(() => expect(button('Add signature')).toHaveFocus())
+    fireEvent.click(button('Add signature'))
+    expect(screen.getByText('Short text').closest('.invisible')).toBeNull()
+    expect(button('Remove signature')).toBeInTheDocument()
+  })
+
+  it('sends no signature once it is removed', async () => {
+    rows = [row('s1', 'Short', true)]
+    show()
+    await screen.findByText('Short text')
+    fireEvent.click(button('Remove signature'))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Subject' }), { target: { value: 'Hi' } })
+    const message = screen.getByRole('textbox', { name: 'Message' })
+    message.textContent = 'Hello'
+    fireEvent.input(message)
+    fireEvent.click(button('Send'))
+    await waitFor(() => {
+      const sent = calls.find((call) => call.method === 'post' && call.url.endsWith('/emails'))
+      expect(sentJson(sent!)).toEqual({ subject: 'Hi', body: 'Hello' })
+    })
   })
 
   it('asks before edits are lost, by closing or by going to another', async () => {
@@ -257,13 +279,14 @@ describe('deleting the draft', () => {
     rows = [row('s1', 'Long', true)]
     show()
     await screen.findByText('Long text')
-    fireEvent.click(button('Leave out signature'))
+    fireEvent.click(button('Remove signature'))
     fireEvent.change(screen.getByRole('textbox', { name: 'Subject' }), { target: { value: 'Hi' } })
     fireEvent.click(button('Delete draft'))
     expect(kept).toMatchObject({ text: { subject: 'Hi' }, signature: null, files: [] })
     show(kept!)
     expect(screen.getByRole('textbox', { name: 'Subject' })).toHaveValue('Hi')
-    expect(screen.queryByText('Long text')).toBeNull()
+    // Still without the signature.
+    expect(await screen.findByRole('button', { name: 'Add signature' })).toBeInTheDocument()
   })
 
   it('hands back nothing when nothing was written', () => {

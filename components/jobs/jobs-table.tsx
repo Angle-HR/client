@@ -23,6 +23,7 @@ import {
   TableTitle,
 } from '@/components/ui'
 import { takesJobs } from '@/lib/jobs/actions'
+import { selectClick } from '@/lib/selection'
 
 import type { Job, JobManager, JobStatus } from '@/lib/jobs/types'
 
@@ -139,7 +140,8 @@ function JobRow({
         // Checkboxes, menus and links on the row keep their own clicks.
         if ((event.target as HTMLElement).closest('button, input, label, a')) return
         // Shift-click ticks the run from the last ticked job to this one.
-        if (event.shiftKey) onSelect(job.id, { range: true })
+        const pick = selectClick(event)
+        if (pick) onSelect(job.id, pick)
         else onOpenJob(job.id)
       }}
       // A right-click, or a two-finger click on a trackpad, opens the row's
@@ -174,9 +176,11 @@ function JobRow({
         }
       >
         <TableTitle
-          onClick={(event) =>
-            event.shiftKey ? onSelect(job.id, { range: true }) : onOpenJob(job.id)
-          }
+          onClick={(event) => {
+            const pick = selectClick(event)
+            if (pick) onSelect(job.id, pick)
+            else onOpenJob(job.id)
+          }}
         >
           {job.title}
         </TableTitle>

@@ -455,25 +455,27 @@ describe('Candidates grid view', () => {
     expect(onOpen).toHaveBeenCalledWith('a1')
   })
 
-  it('Shift-click picks a card instead of opening it: alone when none is picked', () => {
+  it('Shift-click picks a run instead of opening the card, and ⌘-click the card alone', () => {
     const { onOpen, onCheck } = renderBoard({ onCheck: vi.fn() })
     fireEvent.click(card('Amara Okafor'), { shiftKey: true })
-    expect(onCheck).toHaveBeenCalledWith('a1', { range: false })
+    expect(onCheck).toHaveBeenCalledWith('a1', { range: true })
+    fireEvent.click(card('Amara Okafor'), { metaKey: true })
+    expect(onCheck).toHaveBeenLastCalledWith('a1', { range: false })
     expect(onOpen).not.toHaveBeenCalled()
     // Shift on the name, the card's button, picks too.
     fireEvent.click(within(card('Liam Chen')).getByRole('button', { name: 'Liam Chen' }), {
       shiftKey: true,
     })
-    expect(onCheck).toHaveBeenLastCalledWith('a2', { range: false })
+    expect(onCheck).toHaveBeenLastCalledWith('a2', { range: true })
     expect(onOpen).not.toHaveBeenCalled()
   })
 
-  it('with cards picked, Shift-click runs from the last one and unpicks a picked card', () => {
+  it('Shift-click on a picked card runs too, so a run can shrink', () => {
     const { onCheck } = renderBoard({ onCheck: vi.fn(), checked: new Set(['a1']) })
     fireEvent.click(card('Sofia Martinez'), { shiftKey: true })
     expect(onCheck).toHaveBeenLastCalledWith('a3', { range: true })
     fireEvent.click(card('Amara Okafor, selected'), { shiftKey: true })
-    expect(onCheck).toHaveBeenLastCalledWith('a1', { range: false })
+    expect(onCheck).toHaveBeenLastCalledWith('a1', { range: true })
   })
 
   it('draws a picked card as Selected and names it so', () => {
