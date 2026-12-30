@@ -31,7 +31,7 @@ interface GroupInputFieldProps extends Omit<
   suffix?: GroupInputFieldSuffix
   /** A 12px (sm) or 14px icon, grey (red with an error). */
   suffixIcon?: ReactNode
-  /** Figma's ✅ Button: a light Icon Button at the field's right edge. */
+  /** Figma's ✅ Button: a light-w-hover Icon Button at the field's right edge. */
   suffixButton?: { icon: ReactNode; 'aria-label': string; onClick?: () => void }
   'aria-invalid'?: boolean | 'true' | 'false'
 }
@@ -164,18 +164,12 @@ const GroupInputField = forwardRef<HTMLInputElement, GroupInputFieldProps>(funct
       {withButton && (
         <span className={`inline-flex shrink-0 items-center ${config.buttonSlot}`}>
           <IconButton
-            variant="light"
+            variant="light-w-hover"
             size={size === 'sm' ? 'sm' : 'md'}
             icon={suffixButton.icon}
             aria-label={suffixButton['aria-label']}
             onClick={suffixButton.onClick}
             disabled={disabled}
-            // Figma binds text/btn-default/light here, not the light Icon
-            // Button's own text/tertiary. The hover fill, 24px as the
-            // light-w-hover one's, isn't in Figma (the user's call, 30 Dec).
-            className={`isolate text-text-btn-default-light! before:absolute before:-z-1 before:rounded-[6px] before:transition-colors before:duration-100 before:ease-figma-out hover:text-text-tertiary! hover:before:bg-bg-transparent-light active:before:bg-bg-transparent-light disabled:before:hidden ${
-              size === 'sm' ? 'before:inset-0' : 'before:inset-[3px]'
-            }`}
           />
         </span>
       )}

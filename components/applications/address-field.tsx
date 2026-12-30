@@ -42,8 +42,8 @@ function matching(people: ReadonlyArray<JobManager>, term: string): JobManager[]
 
 /**
  * Cc and Bcc: a typed address becomes a chip on Enter, comma or leaving the
- * field. Not in Figma: typing suggests teammates, as Notion Mail does (the
- * user's call, 30 Dec). Only teammates, never other candidates.
+ * field. Typing suggests teammates (Figma 13162:128091), never other
+ * candidates.
  */
 function AddressField({
   label,

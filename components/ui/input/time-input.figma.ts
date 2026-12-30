@@ -8,9 +8,9 @@
 //   Show Sub-Header, ✨ Input (the search) and More ?? (the bottom fade) off.
 //   One Floating Input Section (with border=no, no title) holds 🖱️ List
 //   Item/Selected ✅ rows at 24px.
-// - Without the button (Figma 12174:280559, the availability rows on the Job
-//   Screening Flow page): a Time Picker instance, State Filled, with the Text
-//   input at 🏗️ Height 25px, Show Label off and no suffix button. 88px wide
+// - Without the button (Figma 12289:174516, the availability rows in Set booking
+//   availability): a Time Picker instance, State Filled, with the Text
+//   input at 🏗️ Height 25px, Show Label off and no suffix button. 92px wide
 //   (fixed), padding 8 left and 1 right, 7px corners, Body S (13px), and ⋅
 //   between every part. Two sit in a row 6px apart with an 8px Divider (1px)
 //   between them. Its parts hug their text, as in Figma: nothing is typed
@@ -64,7 +64,7 @@ const TIME_LIST = {
    * Not in Figma: the narrowest list that fits a time and its check. The
    * panel's 1px each side, the section's 4px each side, the row's 6px, the
    * widest time ("04:00 AM", 61.1px at 13px), 8px, the 14px check and 8px.
-   * Narrower lists (under the 88px field) leave the check out.
+   * Narrower lists (under the 92px field) leave the check out.
    */
   checkFitsFrom: 2 + 8 + 6 + 62 + 8 + 14 + 8,
   height: { down: 140, up: 150 },
@@ -104,11 +104,9 @@ const TIME_SIZES = {
   },
 } as const
 
-/** The buttonless example: two 88px fields, 6px apart, an 8px Divider between. */
+/** The buttonless example: two 92px fields, 6px apart, an 8px Divider between. */
 const TIME_RANGE_EXAMPLE = {
-  width: 88,
-  /** Not in Figma: see "Without the button, 8px on the right" below. */
-  codeWidth: 92,
+  width: 92,
   paddingRight: 8,
   gap: 6,
   divider: { width: 8, line: 'thin' },
@@ -140,12 +138,11 @@ const TIME_STATES = INPUT_STATES
  * - Without the button, the field is one button: click, Enter, Space, ↓ or ↑
  *   opens the list, and the time is picked rather than typed. Its keyboard
  *   focus takes the Text input's Focus look. Figma draws only Filled.
- * - A list narrower than checkFitsFrom (108px; under the 88px field) has no
+ * - A list narrower than checkFitsFrom (108px; under the 92px field) has no
  *   room for the check, so it's left out (chosen 10 Dec 2026). The chosen
  *   time still opens at the top and stays selected for screen readers.
- * - Without the button, 8px on the right, as on the left, and 92px (5.75rem) wide.
- *   Figma's 88px sample shows 11 ⋅ 30, whose narrow digits leave 7px after AM;
- *   09 ⋅ 00 left 1px (the user's call, 30 Dec 2026). 92px fits every time.
+ * - Without the button, 8px on the right, as on the left (Figma's 1px, where
+ *   the 92px width leaves the room for 11 ⋅ 30).
  * - listPosition "auto", the list pinned to the window, error text and 16px
  *   text on small screens, all as the Date input.
  * - Keyboard: ↑/↓ move through the list, Enter picks, Escape closes.

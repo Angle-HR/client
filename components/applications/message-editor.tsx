@@ -61,6 +61,8 @@ type EditorTrigger = '{' | '/'
 
 interface MessageEditorHandle {
   focus: () => void
+  /** The caret after the last words, as a click under them puts it. */
+  focusEnd: () => void
   /** Puts a variable where the caret was, in place of the `{` or `/` that opened the menu. */
   insertVariable: (key: string) => void
   /** Gives the n-th variable a fallback (or, for an input, its value). */
@@ -305,6 +307,20 @@ function MessageEditor({
         selection.removeAllRanges()
         selection.addRange(range.cloneRange())
       }
+    },
+    focusEnd() {
+      const root = rootRef.current
+      const selection = window.getSelection()
+      if (!root || !selection) return
+      root.focus()
+      const range = document.createRange()
+      const end = root.lastChild
+      range.selectNodeContents(root)
+      if (end instanceof HTMLElement && end.dataset.end !== undefined) range.setEndBefore(end)
+      range.collapse(false)
+      selection.removeAllRanges()
+      selection.addRange(range)
+      caret.current = range.cloneRange()
     },
     insertVariable(key) {
       const root = rootRef.current

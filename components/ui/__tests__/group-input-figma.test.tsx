@@ -11,6 +11,7 @@ import { GroupInputLeftFlag } from '../group-input/group-input-left-flag'
 import { GroupInputLeftText } from '../group-input/group-input-left-text'
 import { GroupInputRightText } from '../group-input/group-input-right-text'
 import {
+  GROUP_FIELD_BUTTON,
   GROUP_FIELD_CORNERS,
   GROUP_FIELD_GAP,
   GROUP_FIELD_LAYOUT,
@@ -76,7 +77,7 @@ describe('GroupInputField matches Figma (991:22214)', () => {
       }
     })
 
-    it(`${spec.figmaSize}: the ✅ Button is the ${spec.button.px}px light Icon Button, right padding ${spec.buttonPaddingRight}px`, () => {
+    it(`${spec.figmaSize}: the ✅ Button is the ${spec.button.px}px light-w-hover Icon Button, right padding ${spec.buttonPaddingRight}px`, () => {
       render(
         <GroupInputField
           aria-label="Password"
@@ -87,7 +88,8 @@ describe('GroupInputField matches Figma (991:22214)', () => {
       )
       const button = screen.getByRole('button', { name: 'Show password' })
       expect(classes(button)).toContain(`h-[${spec.button.px}px]`)
-      expect(classes(button)).toContain('text-text-btn-default-light!')
+      expect(classes(button)).toContain(`text-${GROUP_FIELD_BUTTON.icon}`)
+      expect(classes(button)).toContain('hover:bg-bg-transparent-light')
       const pr = Math.max(spec.buttonPaddingRight - 1, 0)
       expect(classes(field())).toContain(pr ? `px-[${pr}px]` : 'pr-0')
     })

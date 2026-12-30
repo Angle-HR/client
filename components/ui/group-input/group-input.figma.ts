@@ -80,9 +80,8 @@ const GROUP_FIELD_CORNERS: Record<GroupFieldPosition, [number, number, number, n
 
 /**
  * Per state: fill, border, text, prefix icon (same token as the text) and
- * suffix icon. The ✅ Button's icon is text/btn-default/light in every state
- * (#b3b3b3, #4c4c4c dark, the same values as text/input/icon-suffix). The
- * code adds a hover fill and text/tertiary, which Figma doesn't have.
+ * suffix icon. The ✅ Button is the light-w-hover Icon Button in every state,
+ * with its own icon colour (text/tertiary) and hover fill.
  */
 const GROUP_FIELD_STATES: Record<
   GroupFieldState,
@@ -133,7 +132,7 @@ const GROUP_FIELD_STATES: Record<
   },
 }
 
-const GROUP_FIELD_BUTTON = { variant: 'light', icon: 'text-btn-default-light' } as const
+const GROUP_FIELD_BUTTON = { variant: 'light-w-hover', icon: 'text-tertiary' } as const
 
 /**
  * Prototype: Place-holder → Hover on mouse enter (Smart animate 100ms, ease
