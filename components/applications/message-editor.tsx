@@ -1,6 +1,7 @@
 'use client'
 
 import {
+  useEffect,
   useImperativeHandle,
   useLayoutEffect,
   useRef,
@@ -13,6 +14,7 @@ import {
 } from 'react'
 import { createPortal, flushSync } from 'react-dom'
 
+import { SIGNATURE_LOOK } from '@/components/applications/signatures/signature-view'
 import { Tooltip } from '@/components/ui/tooltip'
 import {
   variableStatus,
@@ -23,6 +25,7 @@ import {
   type VariableData,
   type VariableStatus,
 } from '@/lib/applications/email-variables'
+import { cleanSignature, isBlankSignature } from '@/lib/applications/signatures'
 
 import type { AnchorRect } from '@/components/jobs/floating'
 
@@ -56,6 +59,13 @@ const CHIP_ICON: Partial<Record<VariableStatus, string>> = {
  */
 const MESSAGE_CLIPBOARD_TYPE = 'application/x-openhr-message'
 
+/**
+ * The signature in the message, 12px under its words. The margin undoes the
+ * padding, which keeps its delete button off its words; that button, hovered,
+ * marks what it would take out.
+ */
+const SIGNATURE_BOX = `${SIGNATURE_LOOK} -mx-[8px] mt-[12px] w-fit max-w-[calc(100%+6px)] rounded-sm-7 p-[8px] whitespace-normal transition-colors duration-100 ease-figma-out group-has-[[data-remove-signature]:hover]/message:bg-bg-transparent-light group-has-[[data-remove-signature]:focus-visible]/message:bg-bg-transparent-light`
+
 /** Typed to open a menu: `{` the variables, `/` the templates and variables. */
 type EditorTrigger = '{' | '/'
 
@@ -86,6 +96,13 @@ interface MessageEditorProps {
   onTrigger: (trigger: EditorTrigger, measure: () => AnchorRect) => void
   /** A variable was clicked: which one (in order), and where it is drawn. */
   onVariable: (index: number, at: AnchorRect) => void
+  /**
+   * The signature the message ends with, cleaned. It is written in like the
+   * rest, but kept apart from `value`, which is plain text.
+   */
+  signature?: string
+  /** It was changed for this message, or deleted (null). */
+  onSignature?: (html: string | null) => void
   className?: string
   ref?: Ref<MessageEditorHandle>
 }
@@ -171,18 +188,41 @@ function nodesFor(value: string, data: VariableData): Node[] {
   return parts
 }
 
-/** Draws the text, with a `<br>` that keeps a last empty line. */
+function signatureIn(root: ParentNode): HTMLElement | null {
+  return root.querySelector<HTMLElement>('[data-signature]')
+}
+
+/** Draws the text, with a `<br>` that keeps a last empty line, over the signature. */
 function draw(root: HTMLElement, value: string, data: VariableData): void {
   const end = document.createElement('br')
   end.dataset.end = ''
-  root.replaceChildren(...nodesFor(value, data), end)
+  const signature = signatureIn(root)
+  root.replaceChildren(...nodesFor(value, data), end, ...(signature ? [signature] : []))
 }
+
+/** A caret after the message's last words, over its signature. */
+function endOfMessage(root: HTMLElement): Range {
+  const range = document.createRange()
+  const end = root.querySelector('br[data-end]') ?? signatureIn(root)
+  if (end) range.setStartBefore(end)
+  else range.selectNodeContents(root)
+  range.collapse(end !== null)
+  return range
+}
+
+/** Nothing to see between two places: no words, no picture, no variable. */
+function isEmptyRange(range: Range): boolean {
+  return read(range.cloneContents()) === '' && !range.cloneContents().querySelector('img')
+}
+
+const BLOCK = /^(DIV|P|UL|OL|LI|H[1-6]|BLOCKQUOTE)$/
 
 /**
  * The text back from what is drawn, line breaks as `\n`: chips as `{{key}}`,
  * or as they show (`shown`), for the plain text other apps get.
+ * The signature is left out unless asked for: it isn't part of the text.
  */
-function read(root: Node, chips: 'token' | 'shown' = 'token'): string {
+function read(root: Node, chips: 'token' | 'shown' = 'token', withSignature = false): string {
   let out = ''
   for (const node of root.childNodes) {
     if (node.nodeType === Node.TEXT_NODE) {
@@ -191,10 +231,10 @@ function read(root: Node, chips: 'token' | 'shown' = 'token'): string {
       if (node.dataset.token)
         out += chips === 'token' ? node.dataset.token : (node.dataset.text ?? '')
       else if (node.tagName === 'BR') out += node.dataset.end === undefined ? '\n' : ''
-      else {
-        // A line a browser wrapped in its own <div>.
-        if (out !== '' && !out.endsWith('\n')) out += '\n'
-        out += read(node, chips)
+      else if (withSignature || node.dataset.signature === undefined) {
+        // A line a browser wrapped in its own <div>, or one of the signature's.
+        if (BLOCK.test(node.tagName) && out !== '' && !out.endsWith('\n')) out += '\n'
+        out += read(node, chips, withSignature)
       }
     }
   }
@@ -203,11 +243,18 @@ function read(root: Node, chips: 'token' | 'shown' = 'token'): string {
 
 function insertText(text: string): void {
   // execCommand keeps the browser's undo; jsdom and old browsers lack it.
-  if (
-    typeof document.execCommand === 'function' &&
-    document.execCommand('insertText', false, text)
-  ) {
-    return
+  // Lines as `<br>`: from text, Chrome makes a <div> of each, which takes the
+  // signature after it into the last one.
+  if (typeof document.execCommand === 'function') {
+    if (text === '\n') {
+      if (document.execCommand('insertLineBreak')) return
+    } else if (text.includes('\n')) {
+      const holder = document.createElement('p')
+      holder.textContent = text
+      const html = holder.innerHTML.replaceAll('\n', '<br>')
+      if (document.execCommand('insertHTML', false, html)) return
+    }
+    if (document.execCommand('insertText', false, text)) return
   }
   const selection = window.getSelection()
   if (!selection?.rangeCount) return
@@ -226,6 +273,10 @@ function insertText(text: string): void {
  * Plain text in and out: a chip is `{{key}}` in `value`. Typing `{` opens the
  * variables menu and `/` (at the start of a word) the templates and
  * variables; a click on a chip opens its fallback.
+ *
+ * The signature is in the same box, so it is clicked into, changed, selected
+ * and deleted like any other words. Only the two never run into each other: the
+ * message is sent as plain text and the signature isn't.
  */
 function MessageEditor({
   value,
@@ -234,12 +285,16 @@ function MessageEditor({
   'aria-label': ariaLabel,
   onTrigger,
   onVariable,
+  signature,
+  onSignature,
   className = '',
   ref,
 }: MessageEditorProps): ReactElement {
   const rootRef = useRef<HTMLDivElement>(null)
   // The text last drawn or read, so a re-render only redraws for a new value.
   const shown = useRef<string | null>(null)
+  // The signature last drawn or read, and how the browser has it.
+  const shownSignature = useRef<{ html?: string; drawn?: string }>({})
   // Where a typed `{` or `/` is (the caret just after it), while its menu is open.
   const trigger = useRef<Range | null>(null)
   // Where the caret was last, for the toolbar's Variables menu.
@@ -254,7 +309,19 @@ function MessageEditor({
       shown.current = value
       trigger.current = null
       caret.current = null
-      return
+    }
+    if (shownSignature.current.html !== signature) {
+      signatureIn(root)?.remove()
+      shownSignature.current = { html: signature }
+      if (signature !== undefined) {
+        const box = document.createElement('div')
+        box.dataset.signature = ''
+        box.className = SIGNATURE_BOX
+        const parsed = new DOMParser().parseFromString(cleanSignature(signature), 'text/html')
+        box.append(...parsed.body.childNodes)
+        shownSignature.current.drawn = box.innerHTML
+        root.append(box)
+      }
     }
     // Same text: the data may have arrived since, so repaint the chips.
     for (const chip of root.querySelectorAll<HTMLElement>('[data-token]')) {
@@ -267,17 +334,125 @@ function MessageEditor({
     if (!root) return
     let next = read(root)
     // An editor a browser emptied keeps one <br>: that is no text, not a line.
-    if (next === '\n' && root.childNodes.length === 1) next = ''
+    const lines = [...root.childNodes].filter((node) => node !== signatureIn(root))
+    if (next === '\n' && lines.length === 1) next = ''
     shown.current = next
+    emitSignature(root)
     onChange(next)
   }
+
+  function emitSignature(root: HTMLElement): void {
+    const box = signatureIn(root)
+    const known = shownSignature.current
+    if (box && !isBlankSignature(box.innerHTML)) {
+      box.hidden = false
+      if (box.innerHTML === known.drawn) return
+      const html = cleanSignature(box.innerHTML)
+      shownSignature.current = { html, drawn: box.innerHTML }
+      onSignature?.(html)
+    } else if (known.html !== undefined) {
+      // All of it deleted: the next words are the message's. The empty box is
+      // hidden, not removed, so the browser's undo can fill it again.
+      const inside = box?.contains(window.getSelection()?.anchorNode ?? null)
+      if (box) box.hidden = true
+      shownSignature.current = {}
+      if (inside) caretTo(endOfMessage(root))
+      onSignature?.(null)
+    }
+  }
+
+  function caretTo(range: Range): void {
+    const selection = window.getSelection()
+    selection?.removeAllRanges()
+    selection?.addRange(range)
+    caret.current = range.cloneRange()
+  }
+
+  /** Whether the selection starts and ends in the signature. */
+  function selectionInSignature(): { range: Range; start: boolean; end: boolean } | null {
+    const root = rootRef.current
+    const selection = window.getSelection()
+    if (!root || !selection?.rangeCount) return null
+    const range = selection.getRangeAt(0)
+    if (!root.contains(range.commonAncestorContainer)) return null
+    const box = signatureIn(root)
+    return {
+      range,
+      start: box?.contains(range.startContainer) ?? false,
+      end: box?.contains(range.endContainer) ?? false,
+    }
+  }
+
+  /**
+   * Takes out a selection from the message into part of the signature. A
+   * browser would join what is left of the two; here each keeps its own.
+   */
+  function clearAcross(): boolean {
+    const root = rootRef.current
+    const at = selectionInSignature()
+    const box = root && signatureIn(root)
+    if (!root || !box || !at || at.start || !at.end) return false
+    const rest = document.createRange()
+    rest.selectNodeContents(box)
+    rest.setStart(at.range.endContainer, at.range.endOffset)
+    // To its end: the browser takes out the whole of it, and can undo that.
+    if (isEmptyRange(rest)) return false
+    at.range.deleteContents()
+    if (!root.querySelector('br[data-end]')) {
+      const end = document.createElement('br')
+      end.dataset.end = ''
+      box.before(end)
+    }
+    caretTo(endOfMessage(root))
+    return true
+  }
+
+  // React has no `beforeinput` of its own for deletes.
+  useEffect(() => {
+    const root = rootRef.current
+    if (!root) return
+    function onBeforeInput(event: InputEvent): void {
+      const at = selectionInSignature()
+      const box = root && signatureIn(root)
+      if (!root || !at) return
+      const { inputType } = event
+      if (inputType.startsWith('format')) {
+        // The message is plain text; only the signature has bold and the like.
+        if (!at.start || !at.end) event.preventDefault()
+        return
+      }
+      if (!box) return
+      if (at.range.collapsed) {
+        const between = document.createRange()
+        if (at.start && /^delete.*Backward$/.test(inputType)) {
+          between.selectNodeContents(box)
+          between.setEnd(at.range.startContainer, at.range.startOffset)
+          if (!isEmptyRange(between)) return
+          event.preventDefault()
+          caretTo(endOfMessage(root))
+        } else if (!at.start && /^delete.*Forward$/.test(inputType)) {
+          between.setStart(at.range.startContainer, at.range.startOffset)
+          between.setEndBefore(box)
+          if (isEmptyRange(between)) event.preventDefault()
+        }
+      } else if (/^(delete|insertText$)/.test(inputType) && clearAcross()) {
+        event.preventDefault()
+        if (inputType === 'insertText' && event.data) insertText(event.data)
+        emit()
+      }
+    }
+    root.addEventListener('beforeinput', onBeforeInput)
+    return () => root.removeEventListener('beforeinput', onBeforeInput)
+  })
 
   function saveCaret(): void {
     const root = rootRef.current
     const selection = window.getSelection()
     if (!root || !selection?.rangeCount) return
     const range = selection.getRangeAt(0)
-    if (root.contains(range.startContainer)) caret.current = range.cloneRange()
+    // Variables go in the message, so the signature's caret isn't kept.
+    if (root.contains(range.startContainer) && !signatureIn(root)?.contains(range.startContainer))
+      caret.current = range.cloneRange()
   }
 
   function chipAt(index: number): HTMLElement | null {
@@ -310,30 +485,16 @@ function MessageEditor({
     },
     focusEnd() {
       const root = rootRef.current
-      const selection = window.getSelection()
-      if (!root || !selection) return
+      if (!root) return
       root.focus()
-      const range = document.createRange()
-      const end = root.lastChild
-      range.selectNodeContents(root)
-      if (end instanceof HTMLElement && end.dataset.end !== undefined) range.setEndBefore(end)
-      range.collapse(false)
-      selection.removeAllRanges()
-      selection.addRange(range)
-      caret.current = range.cloneRange()
+      caretTo(endOfMessage(root))
     },
     insertVariable(key) {
       const root = rootRef.current
       if (!root) return
       let range = trigger.current ?? caret.current
       if (range && !root.contains(range.startContainer)) range = null
-      if (!range) {
-        range = document.createRange()
-        const end = root.lastChild
-        if (end instanceof HTMLElement && end.dataset.end !== undefined) range.setStartBefore(end)
-        else range.selectNodeContents(root)
-        range.collapse(range.startContainer === root && !end)
-      }
+      range ??= endOfMessage(root)
       if (
         trigger.current &&
         range.startContainer.nodeType === Node.TEXT_NODE &&
@@ -375,7 +536,8 @@ function MessageEditor({
 
   function onInput(event: FormEvent<HTMLDivElement>): void {
     const root = event.currentTarget
-    const typed = (event.nativeEvent as InputEvent).data
+    const inSignature = selectionInSignature()?.start
+    const typed = inSignature ? null : (event.nativeEvent as InputEvent).data
     // Drawn at once for a character that opens a menu: the first one can
     // resize the box, which moves the line the menu has to open beside.
     if (typed === '{' || typed === '/') flushSync(emit)
@@ -397,8 +559,11 @@ function MessageEditor({
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>): void {
     if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+      const at = selectionInSignature()
+      if (at?.start && at.end) return
       // A line break as text, not the <div> a browser would add.
       event.preventDefault()
+      clearAcross()
       insertText('\n')
       emit()
     }
@@ -418,15 +583,18 @@ function MessageEditor({
     const part = selectedPart()
     if (!part) return false
     event.preventDefault()
-    event.clipboardData.setData('text/plain', read(part, 'shown'))
-    event.clipboardData.setData(MESSAGE_CLIPBOARD_TYPE, read(part))
+    event.clipboardData.setData('text/plain', read(part, 'shown', true))
+    event.clipboardData.setData(MESSAGE_CLIPBOARD_TYPE, read(part, 'token', true))
     return true
   }
 
   function onCut(event: ClipboardEvent<HTMLDivElement>): void {
     if (!onCopy(event)) return
     // execCommand keeps the browser's undo; jsdom and old browsers lack it.
-    if (!(typeof document.execCommand === 'function' && document.execCommand('delete'))) {
+    if (
+      !clearAcross() &&
+      !(typeof document.execCommand === 'function' && document.execCommand('delete'))
+    ) {
       window.getSelection()?.getRangeAt(0).deleteContents()
     }
     emit()
@@ -457,7 +625,8 @@ function MessageEditor({
       event.clipboardData.getData('text/plain')
     ).replace(/\r\n?/g, '\n')
     // Text alone goes in through the browser, which keeps its undo; chips can't.
-    if (variableTokens(text).length > 0) insertWithChips(text)
+    clearAcross()
+    if (variableTokens(text).length > 0 && !selectionInSignature()?.start) insertWithChips(text)
     else insertText(text)
     emit()
   }
