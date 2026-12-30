@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, type ReactElement } from 'react'
+import { useRef, useState, type ReactElement } from 'react'
 
 import {
   ComposerWindow,
@@ -35,13 +35,21 @@ interface NoteFieldProps {
   onChange: (note: string) => void
   /** "Other (requires a note)" makes the note required (12, 13). */
   required: boolean
+  /** Whether an empty required note says so yet; from the start unless told. */
+  showMissing?: boolean
   /** Without its label, as the panel's Disqualify menu draws it (Figma 11311:254553). */
   bare?: boolean
 }
 
 /** The private note, with its helper copy and the error when a required note is empty. */
-function NoteField({ value, onChange, required, bare = false }: NoteFieldProps): ReactElement {
-  const missing = required && !value.trim()
+function NoteField({
+  value,
+  onChange,
+  required,
+  showMissing = true,
+  bare = false,
+}: NoteFieldProps): ReactElement {
+  const missing = required && showMissing && !value.trim()
   const label = required ? 'Add a note' : 'Add a note (optional)'
   return (
     <Textarea
@@ -115,7 +123,23 @@ function DisqualifyDialog({
   const checks = recipients.map((person) => dataFor(person.name))
   const group = recipients.length > 1
   const needsNote = reasonNeedsNote(reason)
-  const blocked = !reason || (needsNote && !note.trim())
+  const noteMissing = needsNote && !note.trim()
+  // Not in Figma (the user's call, 30 Dec): the button is never off for a
+  // missing answer; pressing it says what's missing and goes there.
+  const [tried, setTried] = useState(false)
+  const reasonBox = useRef<HTMLDivElement>(null)
+  const noteBox = useRef<HTMLDivElement>(null)
+
+  function next(): void {
+    if (!reason || noteMissing) {
+      setTried(true)
+      if (!reason) reasonBox.current?.querySelector<HTMLElement>('[role="combobox"]')?.focus()
+      else noteBox.current?.querySelector('textarea')?.focus()
+      return
+    }
+    if (notify) setStep('email')
+    else confirm()
+  }
 
   function confirm(draft?: EmailDraft): void {
     rememberReason(reason)
@@ -182,18 +206,27 @@ function DisqualifyDialog({
       width={500}
       gap={24}
     >
-      <InputSelection
-        label="Disqualify candidate"
-        placeholder="Select a reason"
-        listSearchPlaceholder="Search"
-        listSearchLabel="Search a reason"
-        // Figma's list is 222px here: it ends just above the buttons.
-        listMaxHeight={180}
-        options={REASON_OPTIONS}
-        value={reason}
-        onChange={(next) => setReason(typeof next === 'string' ? next : '')}
-      />
-      <NoteField value={note} onChange={setNote} required={needsNote} />
+      <div ref={reasonBox}>
+        <InputSelection
+          label="Disqualify candidate"
+          placeholder="Select a reason"
+          listSearchPlaceholder="Search"
+          listSearchLabel="Search a reason"
+          // Figma's list is 222px here: it ends just above the buttons.
+          listMaxHeight={180}
+          options={REASON_OPTIONS}
+          value={reason}
+          errorText={tried && !reason ? 'Select a reason' : undefined}
+          onChange={(picked) => {
+            setReason(typeof picked === 'string' ? picked : '')
+            // "Other" asks for its note only once the button is pressed again.
+            setTried(false)
+          }}
+        />
+      </div>
+      <div ref={noteBox}>
+        <NoteField value={note} onChange={setNote} required={needsNote} showMissing={tried} />
+      </div>
       <div
         role="radiogroup"
         aria-labelledby="notify-candidate"
@@ -226,9 +259,9 @@ function DisqualifyDialog({
           variant="primary"
           accent="blue"
           size="md"
-          disabled={blocked || pending}
+          disabled={pending}
           loading={pending}
-          onClick={() => (notify ? setStep('email') : confirm())}
+          onClick={next}
         >
           {notify ? 'Review email' : 'Disqualify'}
         </Button>

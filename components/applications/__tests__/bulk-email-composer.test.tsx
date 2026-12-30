@@ -235,7 +235,6 @@ describe('disqualifying from the table', () => {
 
   it('asks why, then writes each candidate their own email', async () => {
     const onConfirm = renderDialog()
-    expect(button('Review email')).toBeDisabled()
     await pickReason('Duplicate application')
     fireEvent.click(button('Review email'))
     expect(screen.getByRole('dialog', { name: 'Disqualification email' })).toBeInTheDocument()
@@ -281,13 +280,32 @@ describe('disqualifying from the table', () => {
     })
   })
 
+  it.each(['Review email', 'Disqualify'])('“%s” with no reason says so', async (name) => {
+    const onConfirm = renderDialog()
+    if (name === 'Disqualify') fireEvent.click(screen.getByRole('radio', { name: 'Don’t notify' }))
+    const field = screen.getByLabelText('Disqualify candidate')
+    expect(field).not.toHaveAttribute('aria-invalid', 'true')
+    expect(button(name)).toBeEnabled()
+    fireEvent.click(button(name))
+    expect(field).toHaveAttribute('aria-invalid', 'true')
+    expect(field).toHaveAccessibleDescription('Select a reason')
+    expect(field).toHaveFocus()
+    expect(onConfirm).not.toHaveBeenCalled()
+    await pickReason('Unresponsive')
+    expect(field).not.toHaveAttribute('aria-invalid', 'true')
+  })
+
   it('needs a note for “Other”', async () => {
     renderDialog()
     await pickReason('Other (requires a note)')
+    expect(screen.queryByText('Enter a note')).not.toBeInTheDocument()
+    fireEvent.click(button('Review email'))
     expect(screen.getByText('Enter a note')).toBeInTheDocument()
-    expect(button('Review email')).toBeDisabled()
+    expect(screen.getByLabelText('Add a note')).toHaveFocus()
     fireEvent.change(screen.getByLabelText('Add a note'), { target: { value: 'Moved abroad' } })
-    expect(button('Review email')).toBeEnabled()
+    expect(screen.queryByText('Enter a note')).not.toBeInTheDocument()
+    fireEvent.click(button('Review email'))
+    expect(screen.getByRole('dialog', { name: 'Disqualification email' })).toBeInTheDocument()
   })
 
   it('never clips the reasons, or lets the note’s handle show through them', () => {
