@@ -201,7 +201,13 @@ describe('the Disqualify menu', () => {
     await screen.findByText('Early stage disqualification')
     fireEvent.click(screen.getByRole('radio', { name: 'Tomorrow' }))
     fireEvent.click(screen.getByRole('button', { name: /, \w+ \d+ 9:00am/ }))
-    fireEvent.click(within(screen.getByRole('listbox', { name: 'Time' })).getByText('11:30 AM'))
+    // Opened from the keyboard: ↓ goes on from the chosen 9:00.
+    const list = screen.getByRole('listbox', { name: 'Time' })
+    expect(list).toHaveFocus()
+    fireEvent.keyDown(list, { key: 'ArrowDown' })
+    expect(list.querySelector('[data-active]')).toHaveTextContent('09:30 AM')
+    fireEvent.click(within(list).getByText('11:30 AM'))
+    expect(screen.getByRole('button', { name: /, \w+ \d+ 11:30am/ })).toHaveFocus()
     fireEvent.click(confirmButton())
     await screen.findByText('Sofia Disqualified')
     const sent = moved() as {
