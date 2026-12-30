@@ -11,6 +11,7 @@ import {
   type EmailDraft,
   type EmailText,
 } from '@/components/applications/email-composer'
+import { EmailDialog } from '@/components/applications/email-dialog'
 import { STAGE_GLYPH } from '@/components/applications/stage-chip'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 import { Button, Checkbox, InputSelection, Modal, ModalActions, RadioButton } from '@/components/ui'
@@ -332,15 +333,7 @@ function MoveBackDialog({
       )
     case 'withdraw-email':
       return (
-        <Modal
-          key={step}
-          open
-          title="Contract withdrawal email"
-          onClose={onClose}
-          width={661}
-          gap={24}
-        >
-          <Question>Reason: {reason}</Question>
+        <EmailDialog title="Contract withdrawal email" reason={reason} onClose={onClose}>
           <ComposerWindow
             jobId={jobId}
             recipients={[candidateName]}
@@ -356,7 +349,7 @@ function MoveBackDialog({
               offer && afterOffer({ offerId: offer.id, reason, note, email: message(email) })
             }
           />
-        </Modal>
+        </EmailDialog>
       )
     case 'interview': {
       const next = interviews[0]

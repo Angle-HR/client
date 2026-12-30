@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation'
 import {
+  useContext,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -14,6 +15,7 @@ import {
   type RefObject,
 } from 'react'
 
+import { EmailSubjectContext } from '@/components/applications/email-dialog'
 import {
   FallbackPopover,
   TemplatesMenu,
@@ -35,6 +37,7 @@ import { PersonAvatar } from '@/components/jobs/person-avatar'
 import { BannerSmall, Button, Chip, Divider, IconButton, TextButton } from '@/components/ui'
 import { FileUploadedItem } from '@/components/ui/file-upload'
 import { FloatingInputSearch } from '@/components/ui/floating-input'
+import { ScrollFade } from '@/components/ui/slots/slots'
 import { isApiError } from '@/config/api-client'
 import {
   ATTACHMENT_ACCEPT,
@@ -340,22 +343,37 @@ function scrollParent(element: HTMLElement): HTMLElement | null {
  * caret stays 8px above the buttons stuck at its foot, rather than under them.
  */
 function keepCaretAbove(bar: HTMLElement | null): void {
+  const rect = caretBox()
+  if (!bar || !rect) return
+  const limit = bar.getBoundingClientRect().top - 8
+  if (rect.bottom > limit) scrollParent(bar)?.scrollBy({ top: rect.bottom - limit })
+}
+
+/** Scrolls a message that scrolls in its own box, so the caret stays in it. */
+function keepCaretIn(box: HTMLElement | null): void {
+  const rect = caretBox()
+  if (!box || !rect) return
+  const view = box.getBoundingClientRect()
+  if (rect.bottom > view.bottom) box.scrollBy({ top: rect.bottom - view.bottom })
+  else if (rect.top < view.top) box.scrollBy({ top: rect.top - view.top })
+}
+
+/** Where the caret is on screen, or null when there is none. */
+function caretBox(): DOMRect | null {
   const selection = window.getSelection()
-  if (!bar || !selection || selection.rangeCount === 0) return
+  if (!selection || selection.rangeCount === 0) return null
   const range = selection.getRangeAt(0)
   // jsdom has no layout for ranges.
-  if (typeof range.getBoundingClientRect !== 'function') return
+  if (typeof range.getBoundingClientRect !== 'function') return null
   // A caret at the start of an empty line has no box; its line's element does.
   let rect = range.getBoundingClientRect()
   if (rect.height === 0) {
     const node = range.startContainer
     const element = node instanceof Element ? node : node.parentElement
-    if (!element) return
+    if (!element) return null
     rect = element.getBoundingClientRect()
   }
-  const limit = bar.getBoundingClientRect().top - 8
-  if (rect.height === 0 || rect.bottom <= limit) return
-  scrollParent(bar)?.scrollBy({ top: rect.bottom - limit })
+  return rect.height === 0 ? null : rect
 }
 
 /**
@@ -660,9 +678,14 @@ function ComposerWindow({
     colour: mine?.colour ?? colourFor(myId || 'you'),
     avatarUrl: mine?.avatarUrl,
   }
+  const subjectField = useContext(EmailSubjectContext)
+  /** In an EmailDialog, whose card has the padding (Figma 11311:250457). */
+  const inDialog = subjectField !== undefined
   const fileInput = useRef<HTMLInputElement>(null)
   const editor = useRef<MessageEditorHandle>(null)
   const footer = useRef<HTMLDivElement>(null)
+  const messageArea = useRef<HTMLDivElement>(null)
+  const banner = useRef<HTMLDivElement>(null)
   const templatesButton = useRef<HTMLButtonElement>(null)
   const variablesButton = useRef<HTMLButtonElement>(null)
   const scheduleButton = useRef<HTMLButtonElement>(null)
@@ -916,13 +939,36 @@ function ComposerWindow({
         ? 'bg-bg-light shadow-slots-xsmall outline-[0.5px] -outline-offset-[0.5px] outline-border-transparent-medium'
         : ''
 
+  // In a dialog the banner takes its room (and its 6px gap) from the message,
+  // so the dialog stays the same height when it comes and goes.
+  useLayoutEffect(() => {
+    if (!inDialog) return
+    const taken = banner.current ? banner.current.offsetHeight + 6 : 0
+    messageArea.current?.style.setProperty('--banner', `${taken}px`)
+    showMore()
+  })
+
+  /** Shows the fade while there is more of the message below. */
+  function showMore(): void {
+    const area = messageArea.current
+    const box = area?.querySelector('[role="textbox"]')
+    if (!area || !box) return
+    const more = box.scrollTop + box.clientHeight < box.scrollHeight - 1
+    area.toggleAttribute('data-more', more)
+  }
+
+  function keepCaretInView(): void {
+    if (inDialog) keepCaretIn(messageArea.current?.querySelector('[role="textbox"]') ?? null)
+    else keepCaretAbove(footer.current)
+  }
+
   return (
     <section
       aria-label={title}
       // Figma's Closed (both Reply? variants): only the top corners round, as it
       // sits on the bottom edge.
       // In a dialog the card's own padding is enough (Figma 11311:250516).
-      className={`flex w-full flex-col gap-[12px] pt-[10px] ${onBack || (surface === 'plain' && !onSend) ? '' : 'px-[6px]'} ${closed ? 'rounded-t-lg-10' : 'rounded-lg-10 pb-[10px]'} ${box}`}
+      className={`flex w-full flex-col gap-[12px] ${inDialog ? '' : 'pt-[10px]'} ${onBack || (surface === 'plain' && !onSend) ? '' : 'px-[6px]'} ${closed ? 'rounded-t-lg-10' : `rounded-lg-10 ${inDialog ? '' : 'pb-[10px]'}`} ${box}`}
     >
       {onSend && !onBack ? (
         <div className="flex w-full items-center justify-between pr-[4px] pl-[10px]">
@@ -1024,6 +1070,7 @@ function ComposerWindow({
           </div>
           {replying ? null : (
             <FloatingInputSearch
+              ref={subjectField}
               prefixIcon={false}
               aria-label="Subject"
               // Figma: "Subject…" in the empty field, and the label written in
@@ -1043,30 +1090,49 @@ function ComposerWindow({
         </div>
 
         <div
-          className="relative w-full px-[10px] py-[12px]"
-          onInput={() => requestAnimationFrame(() => keepCaretAbove(footer.current))}
-          onKeyUp={() => keepCaretAbove(footer.current)}
+          ref={messageArea}
+          className="group/message relative w-full px-[10px] py-[12px]"
+          // Scrolling doesn't bubble, so it is caught on the way down.
+          onScrollCapture={inDialog ? showMore : undefined}
+          onInput={() => requestAnimationFrame(keepCaretInView)}
+          onKeyUp={keepCaretInView}
         >
           {/* 200px tall at first (Figma), counting the 12px above and below.
               Not in Figma, which stops it at 270 and scrolls inside: it grows
               with the text and the panel scrolls, as Notion and Gmail do, so
-              there's no scroll box inside the scrolling panel. */}
-          <MessageEditor
-            ref={editor}
-            aria-label="Message"
-            value={body}
-            onChange={setBody}
-            data={data}
-            onTrigger={(trigger, measure) => {
-              // Any scroll first, so the menu opens where the caret ends up.
-              keepCaretAbove(footer.current)
-              setMenu({ kind: 'variables', at: measure(), below: true, slash: trigger === '/' })
-            }}
-            onVariable={(index, at) => setMenu({ kind: 'fallback', at, index })}
-            // Not in Figma: with a signature under it, the text starts two lines
-            // tall once it has begun, so the signature isn't far below a short one.
-            className={`block w-full text-body-s leading-19_5 text-text-primary ${signature && body ? 'min-h-[39px]' : 'min-h-[176px]'}`}
-          />
+              there's no scroll box inside the scrolling panel. In a dialog it
+              stays at Figma's 200 and scrolls (the user's call, 30 Dec). */}
+          <div className="relative">
+            <MessageEditor
+              ref={editor}
+              aria-label="Message"
+              value={body}
+              onChange={setBody}
+              data={data}
+              onTrigger={(trigger, measure) => {
+                // Any scroll first, so the menu opens where the caret ends up.
+                keepCaretInView()
+                setMenu({ kind: 'variables', at: measure(), below: true, slash: trigger === '/' })
+              }}
+              onVariable={(index, at) => setMenu({ kind: 'fallback', at, index })}
+              // The same height empty and written in, so nothing under it moves
+              // as the first letter is typed (the user's call, 30 Dec).
+              className={`block w-full text-body-s leading-19_5 text-text-primary ${
+                !inDialog
+                  ? 'min-h-[176px]'
+                  : body
+                    ? 'h-[calc(176px-var(--banner,0px))] overflow-y-auto'
+                    : 'h-[176px]'
+              }`}
+            />
+            {inDialog ? (
+              // Not in Figma here: its scrolling list's fade and chevron, so a
+              // long message doesn't look finished where the box ends.
+              <div className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-120 ease-out [--fade-surface:var(--color-bg-secondary)] group-data-more/message:opacity-100">
+                <ScrollFade edge="bottom" hidden={false} />
+              </div>
+            ) : null}
+          </div>
           {body === '' ? (
             // Figma's empty message: a hint, and the first templates to start from.
             <div className="pointer-events-none absolute inset-x-[10px] top-[12px] flex flex-col gap-[14px]">
@@ -1176,7 +1242,7 @@ function ComposerWindow({
           {/* Figma's Banner/small over the buttons (10670:731847): the first
             variable that needs fixing, red when it stops the email. */}
           {problem ? (
-            <div className="px-[10px]">
+            <div ref={banner} className="px-[10px]">
               <BannerSmall
                 state={problem.blocks ? 'error' : 'rest'}
                 outline={false}
@@ -1193,11 +1259,12 @@ function ComposerWindow({
 
           {/* Figma's frames put 32, 20 or (replying) 10px above the buttons;
             10 for all, to keep them close to the message (the user's call, 21 Dec),
-            except a new email in the tab, which matches Figma's 32 (30 Dec).
+            except a new email in the tab, which matches Figma's 32, and a
+            dialog's, which has only the 20px gap (30 Dec).
             When the two groups don't fit on a line, the tools go above Send,
             from the left (not in Figma, the user's call, 30 Dec). */}
           <div
-            className={`flex w-full flex-wrap-reverse items-center gap-[10px] px-[10px] pb-[2px] ${onSend ? 'justify-between' : 'justify-end'} ${problem ? 'pt-0' : roomy ? 'pt-[32px]' : 'pt-[10px]'}`}
+            className={`flex w-full flex-wrap-reverse items-center gap-[10px] px-[10px] ${onSend ? 'justify-between' : 'justify-end'} ${inDialog ? '' : 'pb-[2px]'} ${problem || inDialog ? 'pt-0' : roomy ? 'pt-[32px]' : 'pt-[10px]'}`}
           >
             {onSend ? (
               <div className="flex items-center gap-[10px]">
