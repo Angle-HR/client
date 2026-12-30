@@ -170,6 +170,44 @@ describe('a booking link’s address', () => {
   })
 })
 
+describe('the booking link’s Copy button', () => {
+  it('turns into a tick once the link is copied, then back', async () => {
+    const writeText = vi.fn(() => Promise.resolve())
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
+    const onCopied = vi.fn()
+    render(
+      <BookingLinkDialog
+        mode="create"
+        initial={{
+          title: 'Interview',
+          description: '',
+          slug: 'northwind',
+          provider: 'google_meet',
+          duration_minutes: 30,
+          buffer_minutes: 30,
+        }}
+        taken={[]}
+        saving={false}
+        error=""
+        onSave={() => {}}
+        onBack={() => {}}
+        onClose={() => {}}
+        onCopied={onCopied}
+      />,
+    )
+    const copy = screen.getByRole('button', { name: 'Copy link' })
+    expect(copy.querySelector('[data-copied="false"]')).not.toBeNull()
+    fireEvent.click(copy)
+    await waitFor(() => expect(copy.querySelector('[data-copied="true"]')).not.toBeNull())
+    expect(writeText).toHaveBeenCalledWith(expect.stringContaining('northwind'))
+    expect(onCopied).toHaveBeenCalledOnce()
+    await waitFor(() => expect(copy.querySelector('[data-copied="false"]')).not.toBeNull(), {
+      timeout: 2500,
+    })
+    vi.unstubAllGlobals()
+  })
+})
+
 describe('the booking hours', () => {
   it('draws its tooltips over the page, so the list it scrolls in can’t cut them off', async () => {
     extras = true
