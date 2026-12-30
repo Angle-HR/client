@@ -99,8 +99,6 @@ interface CandidatePanelProps {
   onOpen: (appId: string) => void
   onClose: () => void
   onError: (cause: unknown) => void
-  /** Whether the company emails rejected candidates (send_status_emails), or unknown. */
-  sendEmails: boolean | undefined
   /** A stage or disqualification is being saved. */
   pending: boolean
   /** Whether the signed-in person may move or disqualify this job's applications. */
@@ -160,7 +158,6 @@ function CandidatePanel({
   onOpen,
   onClose,
   onError,
-  sendEmails,
   pending,
   canDecide,
   isAdmin = false,
@@ -661,8 +658,9 @@ function CandidatePanel({
                     open={disqualifyOpen}
                     onOpenChange={setDisqualifyOpen}
                     disabled={!target || !canDisqualify || !canDecide}
+                    jobId={jobId}
+                    candidateName={name}
                     reasons={reasons}
-                    sendEmails={sendEmails}
                     pending={pending}
                     onConfirm={(decision) => {
                       setDisqualifyOpen(false)
