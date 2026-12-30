@@ -9,6 +9,7 @@ import {
   useSharedVariables,
   type EmailText,
 } from '@/components/applications/email-composer'
+import { EmailDialog } from '@/components/applications/email-dialog'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 import { Button, Divider, Modal, ModalActions, RadioButton, TextButton } from '@/components/ui'
 import { bookingAddress, bookingUrl } from '@/lib/applications/events'
@@ -137,7 +138,7 @@ function BookingMailDialog({
     [shared, candidateName, url],
   )
   return (
-    <Modal open title="Event booking mail" onClose={onClose} width={661}>
+    <EmailDialog title="Event booking mail" padding={10} onClose={onClose}>
       <ComposerWindow
         jobId={jobId}
         recipients={[candidateName]}
@@ -163,7 +164,7 @@ function BookingMailDialog({
           )
         }
       />
-    </Modal>
+    </EmailDialog>
   )
 }
 

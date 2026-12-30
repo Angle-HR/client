@@ -15,6 +15,7 @@ import {
   eventBody,
   eventStatus,
   groupEvents,
+  freeSlug,
   isBookingSlug,
 } from '@/lib/applications/events'
 import { browserZone } from '@/lib/applications/time'
@@ -257,6 +258,8 @@ function EventsPane({
     )
   }
 
+  const slugs = (links.data ?? []).map((link) => link.slug)
+
   function newLinkBody(): BookingLinkBody {
     const company = me.data?.company_name ?? ''
     const slug = `${company} ${jobTitle}`
@@ -266,7 +269,8 @@ function EventsPane({
     return {
       title: [company, jobTitle, 'Interview'].filter(Boolean).join(' '),
       description: '',
-      slug: isBookingSlug(slug) ? slug : 'interview',
+      // Their second link for a job would have the first one's address.
+      slug: freeSlug(isBookingSlug(slug) ? slug : 'interview', slugs),
       provider: 'google_meet',
       duration_minutes: 30,
       buffer_minutes: 30,
@@ -482,6 +486,7 @@ function EventsPane({
         <BookingLinkDialog
           mode="create"
           initial={newLinkBody()}
+          taken={slugs}
           hours={hours.data ? availabilitySummary(hours.data) : ''}
           onEditHours={() => go({ kind: 'hours' })}
           saving={createLink.isPending}
@@ -544,6 +549,7 @@ function EventsPane({
         <BookingLinkDialog
           mode="edit"
           initial={bookingLinkBody(dialog.link)}
+          taken={slugs.filter((slug) => slug !== dialog.link.slug)}
           saving={updateLink.isPending}
           error={error}
           onSave={(body) => {

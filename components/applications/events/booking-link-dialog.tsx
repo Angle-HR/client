@@ -18,9 +18,10 @@ import {
 } from '@/components/ui'
 import {
   BOOKING_HOST,
-  bookingAddress,
+  bookingUrl,
   cleanSlug,
   isBookingSlug,
+  isTakenSlug,
   toProvider,
 } from '@/lib/applications/events'
 
@@ -32,6 +33,8 @@ interface BookingLinkDialogProps {
   /** A new link, or one being changed. */
   mode: 'create' | 'edit'
   initial: BookingLinkBody
+  /** The endings their other links have, which this one can't. */
+  taken: readonly string[]
   /** "Mon-Fri, 09:00-17:00"; only a new link shows it. */
   hours?: string
   onEditHours?: () => void
@@ -55,6 +58,7 @@ function minutes(text: string, min: number): number | null {
 function BookingLinkDialog({
   mode,
   initial,
+  taken,
   hours,
   onEditHours,
   saving,
@@ -66,16 +70,23 @@ function BookingLinkDialog({
 }: BookingLinkDialogProps): ReactElement {
   const [title, setTitle] = useState(initial.title)
   const [description, setDescription] = useState(initial.description)
-  const [address, setAddress] = useState(bookingAddress(initial))
+  const [ending, setEnding] = useState(initial.slug)
   const [provider, setProvider] = useState<MeetingProvider>(toProvider(initial.provider))
   const [duration, setDuration] = useState(String(initial.duration_minutes))
   const [buffer, setBuffer] = useState(String(initial.buffer_minutes))
 
-  const slug = cleanSlug(address)
+  const slug = cleanSlug(ending)
   const length = minutes(duration, 5)
   const gap = minutes(buffer, 0)
-  const slugError =
-    slug && !isBookingSlug(slug) ? 'Use letters, numbers, dashes and slashes only' : undefined
+  // Not while saving: a new link joins the list just before this closes.
+  const used = !saving && isTakenSlug(slug, taken)
+  const slugError = !slug
+    ? 'Enter an ending for the link'
+    : !isBookingSlug(slug)
+      ? 'Use letters, numbers, dashes and slashes only'
+      : used
+        ? 'You already have a link with this ending'
+        : undefined
   const digits = (text: string) => text.replace(/\D/g, '').slice(0, 4)
 
   return (
@@ -103,22 +114,23 @@ function BookingLinkDialog({
         />
         <div className="grid grid-cols-2 gap-[10px] max-sm:grid-cols-1">
           <GroupInput label="URL" size="md" showHelper={false} errorText={slugError}>
-            <GroupInputLeftText text="https://" />
+            {/* Figma has https:// here and the whole address in the field. The
+                host is ours, so only what follows it can be typed (the user's
+                call, 30 Dec). It's never cut short: it says where the link goes. */}
+            <GroupInputLeftText text={`${BOOKING_HOST}/`} className="max-w-none! shrink-0" />
             <GroupInputField
               position="right"
-              aria-label="URL"
-              value={address}
-              onChange={(event) => setAddress(event.target.value)}
-              // The host is ours: whatever was typed goes after it.
-              onBlur={() => setAddress(`${BOOKING_HOST}/${slug}`)}
+              aria-label={`URL, after ${BOOKING_HOST}/`}
+              value={ending}
+              onChange={(event) => setEnding(event.target.value)}
+              // A whole address pasted in leaves just its ending.
+              onBlur={() => setEnding(slug)}
               suffix="button"
               suffixButton={{
                 icon: <DashboardIcon name="document-duplicate-outline" size={14} />,
                 'aria-label': 'Copy link',
                 onClick: () =>
-                  void navigator.clipboard
-                    .writeText(`https://${BOOKING_HOST}/${slug}`)
-                    .then(onCopied, () => {}),
+                  void navigator.clipboard.writeText(bookingUrl({ slug })).then(onCopied, () => {}),
               }}
             />
           </GroupInput>
@@ -198,7 +210,7 @@ function BookingLinkDialog({
             variant="primary"
             accent="blue"
             size="md"
-            disabled={!title.trim() || !isBookingSlug(slug) || length === null || gap === null}
+            disabled={!title.trim() || slugError !== undefined || length === null || gap === null}
             loading={saving}
             onClick={() =>
               onSave({
