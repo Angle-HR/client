@@ -373,23 +373,29 @@ function DisqualifyForm({
       </div>
 
       <div className="flex items-center justify-between pt-[6px]">
-        {/* Figma keeps "Add note" under an open note: there it takes you to it. */}
-        <TextButton
-          size="md"
-          wrapped
-          underline="never"
-          iconLeft={<DashboardIcon name="plus-solid" size={11} />}
-          onClick={() => {
-            setNoteOpen(true)
-            requestAnimationFrame(() => noteRef.current?.querySelector('textarea')?.focus())
-          }}
-        >
-          Add note
-        </TextButton>
+        {/* Figma keeps "Add note" under an open note; it hides it instead (the
+            user's call, 30 Dec). What was written stays and is still saved, so
+            it then says "Show note". A note that's needed can't be hidden. */}
+        {needsNote ? null : (
+          <TextButton
+            size="md"
+            wrapped
+            underline="never"
+            iconLeft={<DashboardIcon name={noteOpen ? 'minus-solid' : 'plus-solid'} size={11} />}
+            onClick={() => {
+              setNoteOpen(!noteOpen)
+              if (!noteOpen)
+                requestAnimationFrame(() => noteRef.current?.querySelector('textarea')?.focus())
+            }}
+          >
+            {noteOpen ? 'Hide note' : note.trim() ? 'Show note' : 'Add note'}
+          </TextButton>
+        )}
         <Button
           variant="primary"
           accent="blue"
           size="sm"
+          className="ml-auto"
           disabled={blocked || late || pending}
           loading={pending}
           onClick={confirm}

@@ -1058,6 +1058,7 @@ const requests = {
       reason?: string
       note?: string
       message?: MessageBody
+      notify?: boolean
     },
   ): Promise<Array<{ applicationId: string; ok: boolean; reason: string }>> => {
     const { data } = await apiClient.post<

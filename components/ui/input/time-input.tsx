@@ -455,7 +455,8 @@ function TimeInput({
               }
             }}
             // A double click opens and closes it; it shouldn't select the AM or PM.
-            className={`${fieldClass} text-left outline-none select-none ${BUTTON_FOCUS}`}
+            // As much room after AM as before the hour (paddingRight in the spec).
+            className={`${fieldClass} pr-[7px]! text-left outline-none select-none ${BUTTON_FOCUS}`}
           >
             <span id={valueId} className="sr-only">
               {chosen || 'No time set'}

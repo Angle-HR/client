@@ -18,6 +18,7 @@ import { Button, Divider, IconButton, SidebarItem, TextButton, TextInput } from 
 import { BannerSmall } from '@/components/ui/banner'
 import { FileUploadedItem } from '@/components/ui/file-upload'
 import { SegmentedControl } from '@/components/ui/segmented-control'
+import { Skeleton } from '@/components/ui/skeleton/skeleton'
 import { Status } from '@/components/ui/status'
 import {
   attachmentFormat,
@@ -441,6 +442,16 @@ function EmailsPane({
   }
   const [isOpen, setOpen] = useOpenEmails(openMessageId)
 
+  const writingNew = draft !== null && draft.replyTo === undefined
+  // A thread read while a new email waits, minimised, at the bottom: an open
+  // one never covers a thread (the user's call, 30 Dec).
+  const [reading, setReading] = useState(false)
+  const [wasWritingNew, setWasWritingNew] = useState(writingNew)
+  if (writingNew !== wasWritingNew) {
+    setWasWritingNew(writingNew)
+    setReading(false)
+  }
+
   // Popped out and minimised, the email drops to the bottom of the panel's
   // view and stays there as it scrolls, as Gmail's does (the user's call,
   // 30 Dec). It keeps its place in the tree, so nothing typed is lost.
@@ -500,7 +511,6 @@ function EmailsPane({
   if (!messages) return <p className="text-body-s text-text-secondary">Loading…</p>
 
   const threads = emailThreads(messages)
-  const writingNew = draft !== null && draft.replyTo === undefined
   if (threads.length === 0 && !writingNew) {
     return (
       <Empty
@@ -538,7 +548,14 @@ function EmailsPane({
     // Brought back in a panel opened again: the thread it answers.
     threads.find((thread) => draft?.kept && thread.subject === draft.replyTo) ??
     threads[0]
-  const docked = writingNew && !poppedOut
+  const onNewMail = writingNew && !reading
+
+  /** Back to the new email, in its own place in the tab (the user's call, 30 Dec). */
+  function reopen(): void {
+    setMinimised(false)
+    setPoppedOut(false)
+    setReading(false)
+  }
 
   function composer(surface: 'plain' | 'card', replyTo?: string): ReactNode {
     return (
@@ -552,13 +569,8 @@ function EmailsPane({
         poppedOut={replyTo === undefined ? poppedOut : undefined}
         // Figma's First time state has Pop out too, with no thread to cover.
         onPopOut={replyTo === undefined ? setPoppedOut : undefined}
-        startClosed={minimised}
-        onMinimise={(closed) => {
-          setMinimised(closed)
-          // A new email opened again goes back to its own place, not over
-          // whichever thread is open (the user's call, 30 Dec).
-          if (!closed && replyTo === undefined) setPoppedOut(false)
-        }}
+        closed={minimised}
+        onMinimise={(closed) => (closed || replyTo !== undefined ? setMinimised(closed) : reopen())}
         roomy={surface === 'plain' && replyTo === undefined}
         onSent={(message) => {
           setPoppedOut(false)
@@ -594,19 +606,34 @@ function EmailsPane({
           <ul aria-label="Email threads" className="flex flex-col gap-[2px]">
             {/* Figma draws the email being written as a loading row. */}
             {writingNew ? (
-              <li aria-label="New mail">
-                <SidebarItem loading />
+              // As big as an email's row, so the gaps match (the user's call,
+              // 30 Dec; Figma's bar is 5px and 8px inside it).
+              <li>
+                <button
+                  type="button"
+                  aria-label="New mail"
+                  aria-current={onNewMail ? 'page' : undefined}
+                  className="flex h-[27px] w-full cursor-pointer rounded-sm-7"
+                  onClick={() => {
+                    if (reading) reopen()
+                  }}
+                >
+                  <Skeleton className="h-full w-full rounded-sm-7!" />
+                </button>
               </li>
             ) : null}
             {shown.map((thread) => (
               <li key={thread.key}>
                 <SidebarItem
                   label={thread.subject || '(No subject)'}
-                  active={!docked && thread.key === selected?.key}
+                  active={!onNewMail && thread.key === selected?.key}
                   onClick={() => {
                     setSelectedKey(thread.key)
-                    // Not in Figma: the draft moves out of the way, so the thread shows.
-                    if (writingNew) setPoppedOut(true)
+                    // Not in Figma: the draft is minimised, so the thread shows.
+                    if (writingNew) {
+                      setReading(true)
+                      setMinimised(true)
+                    }
                   }}
                 />
               </li>
@@ -634,15 +661,7 @@ function EmailsPane({
         <Divider orientation="vertical" width="hairline" />
       </div>
       <div className="relative min-w-0 flex-1">
-        {docked ? (
-          // Minimised, it drops to the bottom of the panel's view, as the
-          // popped-out one does (the user's call, 30 Dec).
-          <div ref={popRef} className={sinking ? 'absolute right-0 left-0 z-10' : undefined}>
-            {/* Figma 10670:731162: a new email sits on the panel with no card,
-                whether or not there are emails already (the user's call, 30 Dec). */}
-            {composer('plain')}
-          </div>
-        ) : selected ? (
+        {!onNewMail && selected ? (
           <div className="flex flex-col gap-[10px] pt-[6px]">
             <h3 className="px-[14px] py-[3px] text-body-s leading-19_5 font-semibold text-text-primary">
               {selected.subject || '(No subject)'}
@@ -681,11 +700,24 @@ function EmailsPane({
             ) : null}
           </div>
         ) : null}
-        {writingNew && poppedOut ? (
-          // Figma's Pop-out (10670:730956, the user's update, 30 Dec): 544px at
-          // the pane's right, 88px down, so the open email's title stays clear.
-          <div ref={popRef} className="absolute top-[88px] right-0 z-10 w-[544px] max-w-full">
-            {composer('card')}
+        {writingNew ? (
+          // One place in the tree wherever it shows, so nothing typed is lost.
+          // Figma 10670:731162: a new email sits on the panel with no card,
+          // whether or not there are emails already. Popped out (10670:730956):
+          // 544px at the pane's right, 88px down, over the new mail and never
+          // over a thread. Minimised, it drops to the bottom of the panel's
+          // view (the user's calls, 30 Dec).
+          <div
+            ref={popRef}
+            className={
+              poppedOut
+                ? 'absolute top-[88px] right-0 z-10 w-[544px] max-w-full'
+                : sinking
+                  ? 'absolute right-0 left-0 z-10'
+                  : undefined
+            }
+          >
+            {composer(poppedOut ? 'card' : 'plain')}
           </div>
         ) : null}
       </div>

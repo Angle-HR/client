@@ -105,7 +105,14 @@ const TIME_SIZES = {
 } as const
 
 /** The buttonless example: two 88px fields, 6px apart, an 8px Divider between. */
-const TIME_RANGE_EXAMPLE = { width: 88, gap: 6, divider: { width: 8, line: 'thin' } } as const
+const TIME_RANGE_EXAMPLE = {
+  width: 88,
+  /** Not in Figma: see "Without the button, 8px on the right" below. */
+  codeWidth: 92,
+  paddingRight: 8,
+  gap: 6,
+  divider: { width: 8, line: 'thin' },
+} as const
 
 const TIME_STATES = INPUT_STATES
 
@@ -136,6 +143,9 @@ const TIME_STATES = INPUT_STATES
  * - A list narrower than checkFitsFrom (108px; under the 88px field) has no
  *   room for the check, so it's left out (chosen 10 Dec 2026). The chosen
  *   time still opens at the top and stays selected for screen readers.
+ * - Without the button, 8px on the right, as on the left, and 92px (5.75rem) wide.
+ *   Figma's 88px sample shows 11 ⋅ 30, whose narrow digits leave 7px after AM;
+ *   09 ⋅ 00 left 1px (the user's call, 30 Dec 2026). 92px fits every time.
  * - listPosition "auto", the list pinned to the window, error text and 16px
  *   text on small screens, all as the Date input.
  * - Keyboard: ↑/↓ move through the list, Enter picks, Escape closes.

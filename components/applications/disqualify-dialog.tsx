@@ -7,46 +7,28 @@ import {
   NAME_LABELS,
   filledEmail,
   nameVariables,
-  textBlocked,
   useSharedVariables,
+  type EmailDraft,
   type EmailText,
 } from '@/components/applications/email-composer'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 import { Button, InputSelection, Modal, ModalActions, RadioButton, Textarea } from '@/components/ui'
-import { reasonNeedsNote, type DisqualifyReason } from '@/lib/applications/pipeline'
+import { DISQUALIFY_REASON_GROUPS, rememberReason } from '@/lib/applications/disqualify-reasons'
+import { reasonNeedsNote } from '@/lib/applications/pipeline'
 import { disqualifyNote } from '@/lib/applications/stages'
 
+import type { JobToastState } from '@/components/jobs/job-toast'
 import type { SelectOption } from '@/components/ui'
 import type { MessageBody } from '@/lib/applications/communications'
 
-/** The reasons as the select lists them: the server's list, by code. */
-function reasonOptions(reasons: ReadonlyArray<DisqualifyReason>): SelectOption[] {
-  return reasons.map((reason) => ({ value: reason.code, label: reason.label }))
-}
-
-interface ReasonFieldProps {
-  /** The reason's code. */
-  value: string
-  reasons: ReadonlyArray<DisqualifyReason>
-  onChange: (reason: string) => void
-  /** Helper copy under the picker, as the dialog's design draws it. */
-  helperText?: string
-}
-
-/** The reason picker: a list with a search box at its top. */
-function ReasonField({ value, reasons, onChange, helperText }: ReasonFieldProps): ReactElement {
-  return (
-    <InputSelection
-      label="Disqualify candidate"
-      placeholder="Select a reason"
-      listSearchPlaceholder="Search a reason"
-      helperText={helperText}
-      options={reasonOptions(reasons)}
-      value={value}
-      onChange={(next) => onChange(typeof next === 'string' ? next : '')}
-    />
-  )
-}
+/** Figma's reasons as the select lists them, under their group's title. */
+const REASON_OPTIONS: SelectOption[] = DISQUALIFY_REASON_GROUPS.flatMap((group) =>
+  group.reasons.map((reason) => ({
+    value: reason.code,
+    label: reason.label,
+    group: group.title,
+  })),
+)
 
 interface NoteFieldProps {
   value: string
@@ -82,44 +64,8 @@ interface DisqualifyDecision {
   messages?: ReadonlyMap<string, MessageBody>
   /** One candidate's email, from the panel's menu (template, when it goes, edits). */
   message?: MessageBody
-  /** Unticked "Send email": no email at all. */
+  /** False: no email at all ("Don’t notify", or "Send email" unticked). */
   sendEmail?: boolean
-}
-
-type Notify = 'standard' | 'own'
-
-/**
- * "Notify candidate": the company's standard email goes unless it turned status
- * emails off (a setting, so shown read-only), or the person writes their own,
- * which goes instead of it.
- */
-function NotifyChoice({
-  sendEmails,
-  value,
-  onChange,
-}: {
-  sendEmails: boolean | undefined
-  value: Notify
-  onChange: (value: Notify) => void
-}): ReactElement {
-  return (
-    <div className="flex flex-col gap-[10px]">
-      <p className="text-body-s leading-19_5 font-medium text-text-secondary">Notify candidate:</p>
-      <RadioButton
-        name="notify-candidate"
-        label={sendEmails === false ? 'Standard email (turned off in settings)' : 'Standard email'}
-        checked={value === 'standard'}
-        disabled={sendEmails === false}
-        onChange={() => onChange('standard')}
-      />
-      <RadioButton
-        name="notify-candidate"
-        label="Write my own email"
-        checked={value === 'own'}
-        onChange={() => onChange('own')}
-      />
-    </div>
-  )
 }
 
 interface DisqualifyRecipient {
@@ -134,74 +80,143 @@ interface DisqualifyDialogProps {
   /** For several: the ✕ on a name leaves them out, so they aren't disqualified either. */
   onRemove?: (id: string) => void
   name: string
-  reasons: ReadonlyArray<DisqualifyReason>
-  sendEmails: boolean | undefined
   pending: boolean
   onCancel: () => void
-  /**
-   * Called with the reason's code, the optional note and, when they wrote one,
-   * each candidate's own email by application.
-   */
+  /** The reason's code, the note, and each candidate's own email by application, or none at all. */
   onConfirm: (decision: DisqualifyDecision) => void
+  /** "Template applied · Undo", from the email. */
+  onToast?: (toast: Omit<JobToastState, 'id'>) => void
 }
 
 /**
- * Disqualify from the row menu or the Move to menu. The primary button is the
- * "Disqualify" variant: the composer behind "Review email" cannot be built.
+ * Disqualify from the table, for one candidate or every ticked one (Figma:
+ * Disqualified from Table, 11311:249969): why, a private note and whether to
+ * tell them (11311:250090), then the email itself (11311:250410). "Don't
+ * notify" skips the email (11311:250575). Nothing happens before the last
+ * button, and Back keeps what was written.
  */
 function DisqualifyDialog({
   jobId,
   recipients,
   onRemove,
   name,
-  reasons,
-  sendEmails,
   pending,
   onCancel,
   onConfirm,
+  onToast,
 }: DisqualifyDialogProps): ReactElement {
+  const [step, setStep] = useState<'reason' | 'email'>('reason')
   const [reason, setReason] = useState('')
   const [note, setNote] = useState('')
-  const [notify, setNotify] = useState<Notify>('standard')
+  const [notify, setNotify] = useState(true)
   const [email, setEmail] = useState<EmailText>({ subject: '', body: '' })
   const shared = useSharedVariables(jobId)
-  const dataFor = (name: string) => ({ ...shared, ...nameVariables(name) })
+  const dataFor = (person: string) => ({ ...shared, ...nameVariables(person) })
   const checks = recipients.map((person) => dataFor(person.name))
+  const group = recipients.length > 1
   const needsNote = reasonNeedsNote(reason)
-  const own = notify === 'own'
-  const blocked = !reason || (needsNote && !note.trim()) || (own && textBlocked(email, checks))
+  const blocked = !reason || (needsNote && !note.trim())
+
+  function confirm(draft?: EmailDraft): void {
+    rememberReason(reason)
+    onConfirm({
+      reason,
+      note: disqualifyNote(note),
+      sendEmail: draft !== undefined,
+      messages:
+        draft &&
+        new Map(
+          recipients.map((person) => [
+            person.id,
+            {
+              ...filledEmail(draft, dataFor(person.name)),
+              signature_html: draft.signatureHtml,
+            },
+          ]),
+        ),
+    })
+  }
+
+  // Each step is its own dialog (the key), so focus starts in it.
+  if (step === 'email') {
+    return (
+      <Modal
+        key="email"
+        open
+        title="Disqualification email"
+        onClose={onCancel}
+        width={661}
+        gap={24}
+      >
+        <p className="text-body-s leading-19_5 font-medium text-trim-cap-lines text-text-secondary">
+          Reason: {REASON_OPTIONS.find((option) => option.value === reason)?.label ?? reason}
+        </p>
+        <ComposerWindow
+          jobId={jobId}
+          recipients={recipients.map((person) => person.name)}
+          onRemoveRecipient={onRemove && ((index) => onRemove(recipients[index]!.id))}
+          data={group ? { ...shared, ...NAME_LABELS } : checks[0]!}
+          subjectData={group ? shared : undefined}
+          checks={checks}
+          surface="plain"
+          value={email}
+          onValueChange={setEmail}
+          sending={pending}
+          sendLabel="Disqualify & send"
+          onBack={() => setStep('reason')}
+          onToast={onToast}
+          onSend={confirm}
+        />
+      </Modal>
+    )
+  }
 
   return (
     <Modal
+      key="reason"
       open
-      title={`Disqualify ${name}`}
+      // Figma's two spaces before the name.
+      title={`Disqualification Reason\u00a0 ${name}`}
       icon={<DashboardIcon name="minus-circle-solid" size={14} />}
       onClose={onCancel}
-      // Figma's popped-out composer is 544px; the card's padding makes 584 of it.
-      width={own ? 584 : 500}
+      width={500}
       gap={24}
     >
-      {/* On a short window the fields scroll and the title and buttons stay:
-          175px is those, the card's padding and the 16px round the dialog. The
-          18px out and back in keeps the fields' edges from being cut. */}
-      <div className="-mx-[18px] flex max-h-[calc(100dvh-175px)] flex-col gap-[24px] overflow-y-auto px-[18px] *:shrink-0">
-        <ReasonField value={reason} reasons={reasons} onChange={setReason} />
-        <NoteField value={note} onChange={setNote} required={needsNote} />
-        <NotifyChoice sendEmails={sendEmails} value={notify} onChange={setNotify} />
-        {own ? (
-          // The designed composer, without the buttons Disqualify stands in for.
-          <ComposerWindow
-            jobId={jobId}
-            recipients={recipients.map((person) => person.name)}
-            onRemoveRecipient={onRemove && ((index) => onRemove(recipients[index]!.id))}
-            data={recipients.length > 1 ? { ...shared, ...NAME_LABELS } : checks[0]!}
-            subjectData={recipients.length > 1 ? shared : undefined}
-            checks={checks}
-            surface="card"
-            value={email}
-            onValueChange={setEmail}
-          />
-        ) : null}
+      <InputSelection
+        label="Disqualify candidate"
+        placeholder="Select a reason"
+        listSearchPlaceholder="Search"
+        listSearchLabel="Search a reason"
+        // Figma's list is 222px here: it ends just above the buttons.
+        listMaxHeight={180}
+        options={REASON_OPTIONS}
+        value={reason}
+        onChange={(next) => setReason(typeof next === 'string' ? next : '')}
+      />
+      <NoteField value={note} onChange={setNote} required={needsNote} />
+      <div
+        role="radiogroup"
+        aria-labelledby="notify-candidate"
+        className="flex flex-col gap-[10px]"
+      >
+        <p
+          id="notify-candidate"
+          className="text-body-s leading-19_5 font-medium text-trim-cap text-text-secondary"
+        >
+          Notify candidate
+        </p>
+        <RadioButton
+          name="notify-candidate"
+          label="Send email"
+          checked={notify}
+          onChange={() => setNotify(true)}
+        />
+        <RadioButton
+          name="notify-candidate"
+          label="Don’t notify"
+          checked={!notify}
+          onChange={() => setNotify(false)}
+        />
       </div>
       <ModalActions>
         <Button variant="primary" accent="default" size="md" onClick={onCancel}>
@@ -213,27 +228,14 @@ function DisqualifyDialog({
           size="md"
           disabled={blocked || pending}
           loading={pending}
-          onClick={() =>
-            onConfirm({
-              reason,
-              note: disqualifyNote(note),
-              messages: own
-                ? new Map(
-                    recipients.map((person) => [
-                      person.id,
-                      filledEmail(email, dataFor(person.name)),
-                    ]),
-                  )
-                : undefined,
-            })
-          }
+          onClick={() => (notify ? setStep('email') : confirm())}
         >
-          Disqualify
+          {notify ? 'Review email' : 'Disqualify'}
         </Button>
       </ModalActions>
     </Modal>
   )
 }
 
-export { DisqualifyDialog, NoteField, ReasonField }
+export { DisqualifyDialog, NoteField }
 export type { DisqualifyDecision, DisqualifyDialogProps }

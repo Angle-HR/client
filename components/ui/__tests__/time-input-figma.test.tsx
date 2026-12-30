@@ -5,6 +5,7 @@ import { EMPTY_TIME, formatTime, TimeInput, timeOptions, type TimeParts } from '
 import {
   TIME_LAYOUT,
   TIME_LIST,
+  TIME_RANGE_EXAMPLE,
   TIME_SEGMENTS,
   TIME_SIZES,
   TIME_STATES,
@@ -236,6 +237,8 @@ describe('TimeInput without the button (Figma 12174:280559)', () => {
     expect(c).toContain(`h-[${TIME_SIZES.sm.height}px]`)
     expect(c).toContain(`rounded-sm-${TIME_SIZES.sm.radius}`)
     expect(c).toContain(`pl-[${TIME_SIZES.sm.paddingLeft - 1}px]`)
+    // The same room after AM as before the hour (30 Dec).
+    expect(c).toContain(`pr-[${TIME_RANGE_EXAMPLE.paddingRight - 1}px]!`)
     expect(c).toContain(`bg-${TIME_STATES.filled.bg}`)
     expect(c).toContain(`border-${TIME_STATES.filled.border}`)
     expect(screen.queryByRole('button', { name: 'Choose a time' })).toBeNull()
