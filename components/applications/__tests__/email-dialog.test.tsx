@@ -97,6 +97,10 @@ it('shows there is more of a long message until it is scrolled to the end', () =
   const box = screen.getByRole('textbox', { name: 'Message' })
   const area = box.closest('.group\\/message')
   expect(area).toHaveAttribute('data-more')
+  // Past the box's edge, or a line of the text shows under the fade.
+  expect(box.nextElementSibling ?? box.parentElement!.querySelector('.-inset-px')).toHaveClass(
+    '-inset-px',
+  )
   box.scrollTop = 124
   fireEvent.scroll(box)
   expect(area).not.toHaveAttribute('data-more')
