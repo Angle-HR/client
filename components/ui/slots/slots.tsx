@@ -23,8 +23,9 @@ interface SlotsProps {
   style?: CSSProperties
 }
 
+// Each also tells the fade which colour it sits on (--fade-surface).
 const bgClasses: Record<SlotsBackground, string> = {
-  neutral: 'bg-bg-secondary',
+  neutral: 'bg-bg-secondary [--fade-surface:var(--color-bg-secondary)]',
   light: 'bg-bg-light',
 }
 
@@ -124,8 +125,11 @@ function Slots({
 }
 
 /**
- * Figma's Scrolling-list-item: a 28px fade from the inverted gradient tokens
- * with a 10px chevron in text/light, 4px from the outer edge.
+ * Figma's Scrolling-list-item: a 28px fade with a 10px chevron in text/light,
+ * 4px from the outer edge. Not Figma's inverted gradient tokens: in dark mode
+ * they end in near-black on a dark grey menu, a band of a different colour.
+ * The fade goes from the menu's own colour (--fade-surface, bg/light unless
+ * set) to clear instead (the user's call, 29 Dec).
  */
 function Fade({ edge, hidden }: { edge: 'top' | 'bottom'; hidden: boolean }) {
   const top = edge === 'top'
@@ -133,7 +137,7 @@ function Fade({ edge, hidden }: { edge: 'top' | 'bottom'; hidden: boolean }) {
     <div
       aria-hidden="true"
       data-slots-fade={edge}
-      className={`pointer-events-none absolute inset-x-0 flex h-[28px] justify-center from-bg-gradient-inverted-transparent-strong to-bg-gradient-inverted-transparent-lighter text-text-light transition-opacity duration-120 ease-out ${top ? 'top-0 items-start bg-gradient-to-b pt-[4px]' : 'bottom-0 items-end bg-gradient-to-t pb-[4px]'} ${hidden ? 'opacity-0' : 'opacity-100'}`}
+      className={`pointer-events-none absolute inset-x-0 flex h-[28px] justify-center from-(--fade-surface,var(--color-bg-light)) to-transparent text-text-light transition-opacity duration-120 ease-out ${top ? 'top-0 items-start bg-gradient-to-b pt-[4px]' : 'bottom-0 items-end bg-gradient-to-t pb-[4px]'} ${hidden ? 'opacity-0' : 'opacity-100'}`}
     >
       <MaskIcon src={`/dashboard/icons/chevron-${top ? 'up' : 'down'}-outline.svg`} size={10} />
     </div>

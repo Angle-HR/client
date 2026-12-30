@@ -188,7 +188,7 @@ function CandidateOverviewLoading(): ReactElement {
       aria-busy="true"
       aria-label="Loading application"
       role="status"
-      className="flex gap-[44px]"
+      className="flex gap-[44px] @max-[640px]:flex-col @max-[640px]:gap-[24px]"
     >
       <div className="flex min-w-0 flex-1 flex-col gap-[28px] p-[12px]">
         <Skeleton className="h-[14px] w-[150px]" />
@@ -201,7 +201,7 @@ function CandidateOverviewLoading(): ReactElement {
           ))}
         </div>
       </div>
-      <div className="flex w-[301px] shrink-0 flex-col gap-[20px] px-[18px] py-[10px]">
+      <div className="flex w-[301px] shrink-0 flex-col gap-[20px] px-[18px] py-[10px] @max-[640px]:w-full">
         <Skeleton className="h-[10px] w-[80px]" />
         <Skeleton className="h-[14px] w-[130px]" />
         <Skeleton className="h-[14px] w-[180px]" />
@@ -256,8 +256,9 @@ function CandidateOverview({
 
   return (
     // Figma 10670:729571: the answers and resume fill the width left of a
-    // 301px column, 44px apart.
-    <div className="flex gap-[44px]">
+    // 301px column, 44px apart. A panel narrower than 640px (a phone) has no
+    // room for both: the column goes under them (break-ui, 29 Dec).
+    <div className="flex gap-[44px] @max-[640px]:flex-col @max-[640px]:gap-[24px]">
       <div className="flex min-w-0 flex-1 flex-col gap-[44px] pb-[40px]">
         {screening.length > 0 ? (
           // Figma 10670:729573: 12px in; title, answers and Submitted 28px
@@ -309,7 +310,7 @@ function CandidateOverview({
         <Attachments jobId={jobId} appId={detail.id} files={attachments} onError={onError} />
       </div>
 
-      <aside className="flex w-[301px] shrink-0 flex-col py-[5px]">
+      <aside className="flex w-[301px] shrink-0 flex-col py-[5px] @max-[640px]:w-full">
         {/* With nothing coming up, there's no Next up (the user's call, 21 Dec). */}
         {next ? (
           <>

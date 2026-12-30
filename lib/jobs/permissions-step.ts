@@ -22,6 +22,15 @@ const LEVEL_ROLE: Record<AccessLevel, JobMemberRole> = {
 }
 
 /** The short label on a level in the invite modal and on a member's button. */
+/** Each level as the invite and assign modals describe it. */
+const LEVEL_DESCRIPTION: Record<AccessLevel, string> = {
+  manage:
+    'Edit, publish and close the job, invite others, move and reject applicants, export, ideal for hiring managers.',
+  review:
+    'See applicants, leave notes & scores, move stages, ideal for interviewers and team leads.',
+  view: 'See the job and hiring pipeline without making changes, for stakeholders.',
+}
+
 const LEVEL_LABEL: Record<AccessLevel, string> = {
   manage: 'Manage',
   review: 'Review',
@@ -263,6 +272,7 @@ export {
   ACCESS_LEVELS,
   COLLAPSED_ROWS,
   LEVEL_CONFIRM,
+  LEVEL_DESCRIPTION,
   LEVEL_LABEL,
   LEVEL_MENU_LABEL,
   LEVEL_ROLE,

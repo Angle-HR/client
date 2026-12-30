@@ -119,7 +119,9 @@ function CandidateCommunications(props: CandidateCommunicationsProps): ReactElem
   }
 
   return (
-    <div className="flex flex-col gap-[20px]">
+    // 12px in, so the control, headings and cards start on the avatar's line
+    // (the user's call, 29 Dec); rows with a hover sit out by their own padding.
+    <div className="flex flex-col gap-[20px] px-[12px]">
       {/* Figma 10670:730682: a Segmented Control, two options with Toggle On. */}
       <SegmentedControl
         aria-label="Communications"
@@ -498,7 +500,9 @@ function EmailsPane({
   }
 
   return (
-    <div className="flex min-h-[424px] w-full items-stretch">
+    // Figma 10670:731233: the 202px list, 2px, the 21px divider strip, 2px,
+    // then the open email.
+    <div className="flex min-h-[424px] w-full items-stretch gap-[2px]">
       <div className="flex w-[202px] shrink-0 flex-col gap-[16px]">
         <TextInput
           size="sm"
@@ -592,8 +596,9 @@ function EmailsPane({
           </div>
         ) : null}
         {writingNew && poppedOut ? (
-          // Figma's Pop-out (10670:731627): 544px, over the thread, 21px down.
-          <div className="absolute top-[21px] right-0 z-10 w-[544px] max-w-full">
+          // Figma's Pop-out (10670:730956, the user's update, 30 Dec): 544px at
+          // the pane's right, 88px down, so the open email's title stays clear.
+          <div className="absolute top-[88px] right-0 z-10 w-[544px] max-w-full">
             {composer('card')}
           </div>
         ) : null}

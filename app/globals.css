@@ -789,6 +789,7 @@ body {
   }
   button,
   [role='button'],
+  [role='option'],
   [role='tab'] {
     -webkit-user-select: none;
     user-select: none;

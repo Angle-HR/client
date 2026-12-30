@@ -271,7 +271,7 @@ describe('TimeInput without the button (Figma 12174:280559)', () => {
     expect(document.activeElement).toBe(fieldButton())
   })
 
-  it("the list is the field's width; at 88px the check is hidden but the time stays selected", () => {
+  it('the list is never narrower than a time and its check, so an 88px field shows both (29 Dec)', () => {
     // An 88px field, 25px tall, in a 1000 × 800 window.
     const rect = Element.prototype.getBoundingClientRect
     const root = document.documentElement
@@ -292,12 +292,12 @@ describe('TimeInput without the button (Figma 12174:280559)', () => {
       render(<TimeInput label="From" value={FILLED} onChange={noop} {...compact} />)
       fireEvent.click(fieldButton())
       const pinned = screen.getByRole('listbox').closest<HTMLElement>('[data-placement]')!
-      expect(pinned.style.width).toBe('88px')
-      expect(pinned.style.left).toBe('50px')
       expect(88).toBeLessThan(TIME_LIST.checkFitsFrom)
+      expect(pinned.style.width).toBe(`${TIME_LIST.checkFitsFrom}px`)
+      expect(pinned.style.left).toBe('50px')
       const chosen = screen.getByRole('option', { name: '11:30 AM' })
       expect(chosen.getAttribute('aria-selected')).toBe('true')
-      expect(classes(chosen)).toContain('[&>[data-list-item-trailing]]:hidden')
+      expect(classes(chosen)).not.toContain('[&>[data-list-item-trailing]]:hidden')
     } finally {
       Element.prototype.getBoundingClientRect = rect
       Object.defineProperty(root, 'clientWidth', { configurable: true, value: 0 })

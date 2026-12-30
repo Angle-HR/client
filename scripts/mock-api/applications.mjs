@@ -303,7 +303,50 @@ function makeApplications(jobs, stages, tags) {
       }
     })
   }
+  if (process.env.MOCK_DATA === 'worst' && jobs[0]) worstCase(byJob[jobs[0].id])
   return byJob
+}
+
+/**
+ * MOCK_DATA=worst (dev only): the first job's newest candidates get the
+ * realistic worst case, one failure per row, to see what the table and the
+ * candidate panel do with it (break-ui, 29 Dec). No length limits were found
+ * on the client for names, emails, companies or roles.
+ */
+const WORST = [
+  {
+    name: 'Aleksandra Wiśniewska-Kowalczyk',
+    email: 'bartholomew.fitzgerald@northwind-industries-holdings.example.test',
+    company: 'Northwind Industries Holdings International Group',
+    role: 'Principal Product Designer, Design Systems & Accessibility',
+  },
+  { name: 'Jo', email: 'jo@x.example.test', company: '', role: '' },
+  {
+    name: 'Nguyễn Thị Ánh Tuyết',
+    email: 'anh.tuyet@example.test',
+    company: 'Công ty TNHH Thiết kế Sài Gòn',
+    role: 'Senior Product Designer',
+  },
+  {
+    name: 'Christopher Alexander Montgomery III',
+    email: 'c.a.montgomery.iii@example.test',
+    company: 'Acme',
+    role: 'Product Designer',
+  },
+  { name: '😀 Sam', email: 'sam@example.test', company: 'Freelance', role: 'Designer' },
+]
+
+function worstCase(list = []) {
+  WORST.forEach((worst, i) => {
+    const app = list[i]
+    if (!app) return
+    app.name = worst.name
+    app.email = worst.email
+    app.company = worst.company
+    app.detail = { ...app.detail, company: worst.company, role: worst.role }
+  })
+  // Every tag on the first, and a long one among them.
+  if (list[0]) list[0].tag_ids = ['tag-strong', 'tag-referral', 'tag-visa']
 }
 
 export { hash, makeApplications, seeded }

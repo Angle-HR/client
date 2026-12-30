@@ -3,6 +3,7 @@ import { useId, useState, type FormEvent } from 'react'
 
 import { getApiError, getFieldErrors } from '@/lib/api-error'
 import {
+  isAcceptedFile,
   validateApplication,
   validateDeclaration,
   type AnswerValue,
@@ -10,11 +11,38 @@ import {
   type ApplicationErrors,
   type Declaration,
 } from '@/lib/careers/application'
+import { autofillAnswers, readResume } from '@/lib/careers/resume-autofill'
+import { resumeText } from '@/lib/careers/resume-text'
 import { countriesIn, toCountryCode } from '@/lib/markets'
 import { useSubmitApplication } from '@/lib/mutations'
 
 import type { CareersJob } from '@/lib/careers/types'
 import type { FormQuestion } from '@/lib/jobs/application-form'
+
+/** Not in Figma: what the autofill button says under it. */
+const AUTOFILL_FAILED =
+  'We couldn’t read details from that file. Try a PDF or Word file, or fill in the form.'
+
+function autofillNote({ state, name }: { state: 'reading' | 'done' | 'failed'; name: string }) {
+  if (state === 'reading') return `Reading ${name}…`
+  if (state === 'done') return `Filled in from ${name}. Check the answers before you apply.`
+  return undefined
+}
+
+/** Only the answers still empty in `previous`: what typing meanwhile filled stays. */
+function pickEmpty(found: ApplicationAnswers, previous: ApplicationAnswers): ApplicationAnswers {
+  return Object.fromEntries(
+    Object.entries(found).filter(([key]) => {
+      const value = previous[key]
+      return (
+        value === undefined ||
+        value === null ||
+        (typeof value === 'string' && !value.trim()) ||
+        (Array.isArray(value) && value.length === 0)
+      )
+    }),
+  )
+}
 
 interface CandidateApplicationOptions {
   /** The questions the page draws. Only these are checked. */
@@ -49,6 +77,11 @@ function useCandidateApplication(
     ReturnType<typeof validateDeclaration>
   >({})
   const [formError, setFormError] = useState('')
+  // "Autofill with resume": what it's doing, and a count per question it
+  // filled, so a field that keeps its own typed text starts again from the
+  // filled answer.
+  const [resume, setResume] = useState<{ state: 'reading' | 'done' | 'failed'; name: string }>()
+  const [refilled, setRefilled] = useState<Record<string, number>>({})
   const [received, setReceived] = useState(false)
 
   // A field's error clears as soon as the candidate changes it.
@@ -60,6 +93,48 @@ function useCandidateApplication(
       delete next[key]
       return next
     })
+  }
+
+  /**
+   * Reads the CV in the browser and fills in the empty answers it has details
+   * for, the CV question included. Nothing typed is replaced.
+   */
+  async function autofill(file: File): Promise<void> {
+    setResume({ state: 'reading', name: file.name })
+    try {
+      const details = readResume(await resumeText(file))
+      let found = autofillAnswers(questions, details, file, answers)
+      // The CV question takes the file only if it takes that type.
+      found = Object.fromEntries(
+        Object.entries(found).filter(([key, value]) => {
+          if (!Array.isArray(value)) return true
+          const question = questions.find((q) => q.key === key)
+          const rules = question?.config.accept?.length
+            ? question.config
+            : { ...question?.config, accept: ['.docx', '.dotx', '.pdf'] }
+          return value.every((item) => !(item instanceof File) || isAcceptedFile(item, rules))
+        }),
+      )
+      const keys = Object.keys(found)
+      if (keys.length === 0) {
+        setResume({ state: 'failed', name: file.name })
+        return
+      }
+      setAnswers((previous) => ({ ...found, ...previous, ...pickEmpty(found, previous) }))
+      setErrors((previous) => {
+        const next = { ...previous }
+        for (const key of keys) delete next[key]
+        return next
+      })
+      setRefilled((previous) => {
+        const next = { ...previous }
+        for (const key of keys) next[key] = (next[key] ?? 0) + 1
+        return next
+      })
+      setResume({ state: 'done', name: file.name })
+    } catch {
+      setResume({ state: 'failed', name: file.name })
+    }
   }
 
   function declare(change: Partial<Declaration>): void {
@@ -130,6 +205,23 @@ function useCandidateApplication(
   /** What one question's field needs: `control` for QuestionControl, and the message under it. */
   function fieldOf(question: FormQuestion) {
     const invalid = question.key in errors
+    if (question.type === 'autofill_resume')
+      return {
+        control: {
+          question,
+          inputId: `${idPrefix}-${question.key}`,
+          // The file is read here, not kept as an answer: it isn't sent as one.
+          onChange: (value: AnswerValue) => {
+            const file = Array.isArray(value) ? value[0] : undefined
+            if (file instanceof File) void autofill(file)
+          },
+          invalid: false,
+          reading: resume?.state === 'reading',
+        },
+        error: resume?.state === 'failed' ? AUTOFILL_FAILED : undefined,
+        note: resume ? autofillNote(resume) : undefined,
+        revision: 0,
+      }
     return {
       control: {
         question,
@@ -142,6 +234,9 @@ function useCandidateApplication(
         country: declaration.country || toCountryCode(job.markets?.[0] ?? ''),
       },
       error: errors[question.key] ?? undefined,
+      note: undefined,
+      /** Goes up each time autofill fills this question; use it in the field's key. */
+      revision: refilled[question.key] ?? 0,
     }
   }
 

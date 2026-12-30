@@ -77,8 +77,15 @@ function CandidateApplicationForm({
       {/* Figma: 20px between questions, and 16px more after Autofill. */}
       <div className="flex flex-col gap-[20px] [&>[data-question^=autofill]]:mb-[16px]">
         {autofillFirst(job.questions).map((question) => {
-          const { control, error } = form.fieldOf(question)
-          return <QuestionField key={question.key} {...control} error={error} />
+          const { control, error, note, revision } = form.fieldOf(question)
+          return (
+            <QuestionField
+              key={`${question.key}:${revision}`}
+              {...control}
+              error={error}
+              note={note}
+            />
+          )
         })}
         {asksCountry ? (
           // Not in Figma: asked unless the job is open in just one country.

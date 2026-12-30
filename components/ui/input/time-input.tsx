@@ -208,7 +208,8 @@ function TimeInput({
   // Pinned to the window at the field, placed before paint, as the Date input:
   // 2px below it or 3px above, as Figma. It fills the field's width (Figma's
   // is 1px narrower), measured on the field itself, which can grow past its
-  // container on phones.
+  // container on phones. Never narrower than a time and its check, so a 25px
+  // field's list doesn't cut "06:00 PM" short (the user's call, 29 Dec).
   useLayoutEffect(() => {
     if (!open) return
     function place() {
@@ -220,7 +221,7 @@ function TimeInput({
         width: document.documentElement.clientWidth,
         height: document.documentElement.clientHeight,
       }
-      const width = field.width
+      const width = Math.max(field.width, TIME_LIST.checkFitsFrom)
       const { vertical, align } = placeCalendar(
         field,
         { width, height: TIME_LIST.height.down },
@@ -254,13 +255,13 @@ function TimeInput({
   useEffect(() => {
     if (!open || !placement) return
     const row = document.getElementById(`${listId}-${active}`)
+    const first = document.getElementById(`${listId}-0`)
     const scroller = document.getElementById(listId)
-    if (row && scroller) {
+    if (row && first && scroller) {
       // The row sits where Figma's first row does, under the section's 4px.
-      scroller.scrollTop +=
-        row.getBoundingClientRect().top -
-        scroller.getBoundingClientRect().top -
-        TIME_LIST.sectionPaddingTop
+      // Read from the layout, not the screen: the list is still scaling in,
+      // which would scroll it short of the chosen time.
+      scroller.scrollTop = row.offsetTop - first.offsetTop
     }
     scroller?.focus({ preventScroll: true })
     // Only on opening.
@@ -453,7 +454,8 @@ function TimeInput({
                 openList()
               }
             }}
-            className={`${fieldClass} text-left outline-none ${BUTTON_FOCUS}`}
+            // A double click opens and closes it; it shouldn't select the AM or PM.
+            className={`${fieldClass} text-left outline-none select-none ${BUTTON_FOCUS}`}
           >
             <span id={valueId} className="sr-only">
               {chosen || 'No time set'}

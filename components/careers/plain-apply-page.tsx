@@ -36,7 +36,8 @@ function PlainApplyPage({ publicId }: { publicId: string }): ReactElement {
 function ApplyForm({ publicId, data }: { publicId: string; data: CareersJobPage }): ReactElement {
   const { job, company } = data
   const countries = useMemo(() => allCountries(), [])
-  // The resume autofill button does nothing yet, so it is not offered.
+  // The plain page keeps to plain fields, so autofill (which needs the full
+  // form's button and notes) is offered on the main job page only.
   const questions = job.questions.filter((question) => question.type !== 'autofill_resume')
   const { declaration, declarationErrors, declare, ...form } = useCandidateApplication(job, {
     questions,

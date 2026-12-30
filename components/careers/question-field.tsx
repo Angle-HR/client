@@ -28,6 +28,7 @@ import {
   withoutProtocol,
 } from '@/lib/careers/application'
 
+import { LocationField } from './location-field'
 import { PhoneField } from './phone-field'
 
 import type { AnswerValue } from '@/lib/careers/application'
@@ -53,9 +54,13 @@ interface QuestionControlProps {
   country?: string
   /** The id of the text that describes the control. */
   describedBy?: string
+  /** Autofill only: the CV picked is being read. */
+  reading?: boolean
 }
 
 const DEFAULT_MAX_UPLOAD_MB = 5
+/** What the file box lists: DOCX, DOTX and PDF (Figma's document formats). */
+const DOCUMENT_TYPES = ['.docx', '.dotx', '.pdf']
 /** The linear scale when the question has no scale of its own. */
 const DEFAULT_SCALE_MIN = 1
 const DEFAULT_SCALE_MAX = 10
@@ -63,6 +68,15 @@ const DEFAULT_SCALE_MAX = 10
 const INPUT_TYPES: Partial<Record<QuestionType, string>> = { email: 'email', number: 'number' }
 
 const nothing = () => {}
+
+/** The default form's Location, or a short text question that asks where someone is. */
+function isLocationQuestion(question: FormQuestion): boolean {
+  return (
+    question.type === 'short_text' &&
+    (question.key === 'location' ||
+      /^(location|city|where are you based)\b/i.test(question.label.trim()))
+  )
+}
 
 /** The labels a multi-choice question holds: its answers as strings, not files. */
 function pickedLabels(value: AnswerValue | undefined): string[] {
@@ -84,6 +98,7 @@ function QuestionControl({
   invalid = false,
   country,
   describedBy,
+  reading = false,
 }: QuestionControlProps): ReactElement {
   const interactive = onChange !== undefined
   const id = inputId ?? question.key
@@ -97,18 +112,16 @@ function QuestionControl({
 
   switch (question.type) {
     case 'autofill_resume':
-      // Inert: no resume parsing service exists yet, so the button is drawn and does nothing.
+      // The CV is read in the browser and fills in the empty answers it has
+      // details for (the user's call, 29 Dec). In the builder's preview,
+      // with no onChange, the button is drawn and does nothing.
       return (
-        <UploadDropzone
-          size="button"
-          buttonLabel="Upload file"
-          smallIcon="arrow-up-tray-solid"
-          mediumIcon="arrow-up-tray-solid"
-          error={false}
-          controlLabel={question.label}
-          fill
-          onOpen={nothing}
-          onDropFiles={nothing}
+        <AutofillControl
+          label={question.label}
+          inputId={id}
+          reading={reading}
+          describedBy={describedBy}
+          onPick={interactive ? (file) => onChange([file]) : undefined}
         />
       )
 
@@ -287,6 +300,20 @@ function QuestionControl({
       )
 
     default:
+      // A location question suggests places as the candidate types (the
+      // user's call, 29 Dec).
+      if (isLocationQuestion(question))
+        return (
+          <LocationField
+            id={id}
+            value={textOf(value)}
+            onChange={interactive ? (text) => onChange(text) : undefined}
+            placeholder={placeholder}
+            invalid={invalid}
+            required={question.required}
+            describedBy={describedBy}
+          />
+        )
       // Short text, number and email show one line.
       return (
         <Input
@@ -304,6 +331,56 @@ function QuestionControl({
         />
       )
   }
+}
+
+/** Autofill's Upload file button, with its own file input: PDF and Word only. */
+function AutofillControl({
+  label,
+  inputId,
+  reading,
+  describedBy,
+  onPick,
+}: {
+  label: string
+  inputId: string
+  reading: boolean
+  describedBy?: string
+  onPick?: (file: File) => void
+}): ReactElement {
+  const inputRef = useRef<HTMLInputElement>(null)
+  return (
+    <>
+      <UploadDropzone
+        size="button"
+        buttonLabel={reading ? 'Reading…' : 'Upload file'}
+        smallIcon="arrow-up-tray-solid"
+        mediumIcon="arrow-up-tray-solid"
+        error={false}
+        controlLabel={label}
+        describedBy={describedBy}
+        disabled={reading}
+        fill
+        onOpen={onPick ? () => inputRef.current?.click() : nothing}
+        onDropFiles={(files) => {
+          if (files[0]) onPick?.(files[0])
+        }}
+      />
+      <input
+        ref={inputRef}
+        id={inputId}
+        type="file"
+        className="sr-only"
+        tabIndex={-1}
+        aria-hidden="true"
+        accept=".pdf,.docx,.dotx"
+        onChange={(event) => {
+          const file = event.target.files?.[0]
+          if (file) onPick?.(file)
+          event.target.value = ''
+        }}
+      />
+    </>
+  )
 }
 
 interface UploadControlProps {
@@ -344,10 +421,16 @@ function UploadControl({
   )
 
   const isImage = question.type === 'image_upload'
+  // The box lists DOCX, DOTX and PDF, so a file question with no types of its
+  // own takes only those: a PNG CV is turned away (the user's call, 29 Dec).
+  const rules =
+    isImage || question.config.accept?.length
+      ? question.config
+      : { ...question.config, accept: DOCUMENT_TYPES }
 
   function pick(picked: File | undefined): void {
     if (!picked || !onChange) return
-    const accepted = isAcceptedFile(picked, question.config)
+    const accepted = isAcceptedFile(picked, rules)
     setRejected(!accepted)
     if (!accepted) return
     if (isImage) showImage(URL.createObjectURL(picked))
@@ -369,7 +452,7 @@ function UploadControl({
     // as on a phone (9270:378255), at the user's request (29 Dec).
     fill: true,
     maxSizeMb: question.config.max_mb ?? DEFAULT_MAX_UPLOAD_MB,
-    accept: question.config.accept?.join(','),
+    accept: rules.accept?.join(','),
     // Figma has one error text. Not in Figma: a missing file says so instead.
     errorText: rejected
       ? DROPZONE_TEXT.error.text
@@ -393,6 +476,7 @@ function UploadControl({
       fileType="document"
       multiple={false}
       addMore={false}
+      replaceable
       files={file ? [{ id: file.name, name: file.name, type: attachmentKind(file.name) }] : []}
       onFilesSelected={(files) => pick(files[0])}
       onRemoveFile={remove}
@@ -443,6 +527,8 @@ interface QuestionFieldProps extends QuestionControlProps {
   inputId: string
   /** The error's words. Null or undefined shows the helper text. */
   error?: string | null
+  /** Shown in the helper's place when there's no error, e.g. what autofill did. */
+  note?: string
 }
 
 /**
@@ -454,12 +540,13 @@ function QuestionField({
   inputId,
   placeholder,
   error,
+  note,
   ...control
 }: QuestionFieldProps): ReactElement {
   const { type, description, helper_text: helperText } = question
   const inField = PLACEHOLDER_TYPES.has(type) && description.length <= PLACEHOLDER_LIMIT
   const problem = error ?? (control.invalid && CHOICE_TYPES.has(type) ? CHOICE_ERROR : undefined)
-  const helper = problem ?? (helperText || (type === 'phone_number' ? PHONE_HELPER : ''))
+  const helper = problem ?? note ?? (helperText || (type === 'phone_number' ? PHONE_HELPER : ''))
   const helperId = `${inputId}-help`
   return (
     <div
