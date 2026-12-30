@@ -41,6 +41,9 @@ interface ApiMessage {
   attachments?: ApiAttachment[]
   /** Not in the API yet (lib/applications/signatures.ts). */
   signature_html?: string
+  /** Not in the API yet (lib/applications/mailbox.ts). */
+  cc?: string[]
+  bcc?: string[]
 }
 
 interface Message {
@@ -57,6 +60,8 @@ interface Message {
   attachments: Attachment[]
   /** Cleaned HTML; empty without one. */
   signatureHtml: string
+  cc: string[]
+  bcc: string[]
 }
 
 /** What is sent to write a message: the template is optional, the recipient is never sent. */
@@ -317,6 +322,21 @@ function toMessage(row: ApiMessage): Message {
     createdAt: row.created_at ?? '',
     attachments: (row.attachments ?? []).map(toAttachment),
     signatureHtml: row.signature_html ? cleanSignature(row.signature_html) : '',
+    cc: row.cc ?? [],
+    bcc: row.bcc ?? [],
+  }
+}
+
+/** What writes a scheduled email again as it is, but for its files: those stay with the first one. */
+function bodyOf(message: Message): MessageBody {
+  return {
+    subject: message.subject,
+    body: message.body,
+    template_id: message.templateId || undefined,
+    schedule_at: message.scheduledAt,
+    signature_html: message.signatureHtml || undefined,
+    cc: message.cc.length ? message.cc : undefined,
+    bcc: message.bcc.length ? message.bcc : undefined,
   }
 }
 
@@ -519,6 +539,7 @@ const ATTACHMENT_MAX_BYTES = 5 * 1024 * 1024
 const MAX_ATTACHMENTS_PER_MESSAGE = 3
 
 export {
+  bodyOf,
   ATTACHMENT_ACCEPT,
   ATTACHMENT_MAX_BYTES,
   INTERVIEW_KINDS,

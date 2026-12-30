@@ -266,6 +266,8 @@ function CandidatePanel({
     return () => observer.disconnect()
   }, [])
   const emails = useApplicationEmails(jobId, appId)
+  const whyDisqualified =
+    reasons.find((item) => item.code === detail?.disqualifyReason)?.label ?? ''
   const mailbox = useMailbox()
   const mailboxActions = useMailboxActions()
   const cancelEmail = useCancelApplicationEmail(jobId, appId)
@@ -692,9 +694,7 @@ function CandidatePanel({
                   // Until their emails are read, it isn't known which of the two menus it is.
                   disabled={!target || pending || !canDecide || !detail || emails.isPending}
                   onPick={(picked, choice) => {
-                    const code = detail?.disqualifyReason ?? ''
-                    const reason = reasons.find((item) => item.code === code)?.label ?? ''
-                    if (target) onReengage(target, picked, { ...choice, reason })
+                    if (target) onReengage(target, picked, { ...choice, reason: whyDisqualified })
                   }}
                 />
               ) : (
@@ -845,6 +845,7 @@ function CandidatePanel({
                     selectTab('communications')
                   }}
                   onOpenEmail={(messageId) => openLogTarget({ to: 'emails', messageId })}
+                  disqualifyReason={whyDisqualified}
                   onCompose={canDecide ? () => compose() : undefined}
                   onToast={toast}
                   canAssign={canDecide}

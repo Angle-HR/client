@@ -35,15 +35,18 @@ import { PersonAvatar } from '@/components/jobs/person-avatar'
 import { BannerSmall, Button, Chip, Divider, IconButton, TextButton } from '@/components/ui'
 import { FileUploadedItem } from '@/components/ui/file-upload'
 import { FloatingInputSearch } from '@/components/ui/floating-input'
+import { isApiError } from '@/config/api-client'
 import {
   ATTACHMENT_ACCEPT,
   ATTACHMENT_MAX_BYTES,
   MAX_ATTACHMENTS_PER_MESSAGE,
   attachmentFormat,
+  bodyOf,
   formatFileSize,
   replySubject,
   type EmailTemplate,
   type Interview,
+  type Message,
   type MessageBody,
 } from '@/lib/applications/communications'
 import {
@@ -56,9 +59,11 @@ import {
 } from '@/lib/applications/email-variables'
 import { sendTimeLabel, sendTimeProblem, type SendTime } from '@/lib/applications/send-later'
 import { signatureOf, type Signature } from '@/lib/applications/signatures'
+import { browserZone } from '@/lib/applications/time'
 import { apiMessage, colourFor } from '@/lib/jobs/api'
 import {
   useDeleteAttachment,
+  useEditScheduledEmail,
   useEmailTemplateActions,
   useSendApplicationEmail,
   useSignatureActions,
@@ -173,6 +178,8 @@ interface ComposerWindowProps {
   onDiscard?: (kept: KeptDraft | null) => void
   /** A deleted draft to go on with. */
   kept?: KeptDraft
+  /** The signature an email being changed already ends with ('' for none), until another is picked. */
+  signatureHtml?: string
   onToast?: (toast: Omit<JobToastState, 'id'>) => void
 }
 
@@ -210,7 +217,11 @@ interface EmailComposerProps {
   roomy?: boolean
   /** A subject and body to start from. */
   initial?: { subject: string; body: string }
-  onSent: (message: string, scheduled?: ScheduledEmail) => void
+  onSent?: (message: string, scheduled?: ScheduledEmail) => void
+  /** A scheduled email to change, rather than a new one; it goes when it was going to. */
+  editing?: Message
+  /** Told the email that took its place. */
+  onEdited?: (saved: Message) => void
   /** The bin: the draft is thrown away, unless Undo brings it back as `kept`. No bin without it. */
   onDiscard?: (kept: KeptEmail | null) => void
   /** In a dialog: Back, and the words on the button beside it (ComposerWindow). */
@@ -632,6 +643,7 @@ function ComposerWindow({
   sendLabel = 'Send mail',
   onDiscard,
   kept,
+  signatureHtml,
   onToast,
 }: ComposerWindowProps): ReactElement {
   const router = useRouter()
@@ -682,7 +694,13 @@ function ComposerWindow({
   const signatures = useSignatures()
   const signatureActions = useSignatureActions()
   const [picked, setPicked] = useState(kept?.signature)
-  const signature = onSend ? signatureOf(signatures.data, picked) : null
+  const signature = !onSend
+    ? null
+    : picked === undefined && signatureHtml !== undefined
+      ? signatureHtml
+        ? { id: '', html: signatureHtml }
+        : null
+      : signatureOf(signatures.data, picked)
   const [saveError, setSaveError] = useState('')
   const [recent, setRecent] = useState<string[]>(() =>
     typeof window === 'undefined' ? [] : readRecent(),
@@ -869,7 +887,8 @@ function ComposerWindow({
     // It may have sat here past the time picked for it.
     const late = sendAt && sendTimeProblem(sendAt.at)
     if (late) {
-      setError(late)
+      // In a dialog the time can't be changed.
+      setError(onBack ? 'It’s about to go, so it can’t be changed now.' : late)
       return
     }
     setError('')
@@ -1441,14 +1460,31 @@ function EmailComposer({
   candidateName,
   withCcAndBcc,
   onSent,
+  editing,
+  onEdited,
   onDiscard,
-  kept,
+  kept: deleted,
   ...window
 }: EmailComposerProps): ReactElement {
   const shared = useSharedVariables(jobId)
   const people = usePeople()
   const interviews = useApplicationInterviews(jobId, appId)
   const send = useSendApplicationEmail(jobId, appId)
+  const edit = useEditScheduledEmail(jobId, appId)
+  const kept: KeptEmail | undefined = editing
+    ? {
+        text: {
+          subject: editing.subject,
+          body: editing.body,
+          templateId: editing.templateId || undefined,
+        },
+        cc: editing.cc,
+        bcc: editing.bcc,
+        sendAt: { at: editing.scheduledAt, zone: browserZone() },
+        signature: undefined,
+        files: [],
+      }
+    : deleted
   const upload = useUploadAttachment(jobId, appId)
   const removeFile = useDeleteAttachment(jobId, appId)
   const [attached, setAttached] = useState<ComposerFile[]>(kept?.files ?? [])
@@ -1535,29 +1571,41 @@ function EmailComposer({
       }}
       kept={kept}
       onDiscard={onDiscard && discard}
-      sending={send.isPending}
-      onSend={(draft, fail, written) =>
-        send.mutate(
-          {
-            ...filledEmail(draft, data),
-            attachment_ids: attached.length ? attached.map((file) => file.id) : undefined,
-            schedule_at: draft.sendAt?.at,
-            signature_html: draft.signatureHtml,
-            cc: withCcAndBcc && draft.cc.length ? draft.cc : undefined,
-            bcc: withCcAndBcc && draft.bcc.length ? draft.bcc : undefined,
-          },
-          {
-            onSuccess: (sent) =>
-              draft.sendAt
-                ? onSent(`Email to ${candidateName} scheduled for ${sendTimeLabel(draft.sendAt)}`, {
-                    messageId: sent.id,
-                    kept: { ...written, files: attached },
-                  })
-                : onSent(`Email to ${candidateName} is on its way`),
-            onError: fail,
-          },
-        )
-      }
+      signatureHtml={editing?.signatureHtml}
+      sending={send.isPending || edit.isPending}
+      onSend={(draft, fail, written) => {
+        const body: MessageBody = {
+          ...filledEmail(draft, data),
+          schedule_at: draft.sendAt?.at,
+          signature_html: draft.signatureHtml,
+          cc: withCcAndBcc && draft.cc.length ? draft.cc : undefined,
+          bcc: withCcAndBcc && draft.bcc.length ? draft.bcc : undefined,
+          attachment_ids: attached.length ? attached.map((file) => file.id) : undefined,
+        }
+        if (editing) {
+          // Nothing changed: the email stays, with its files.
+          if (JSON.stringify(body) === JSON.stringify(bodyOf(editing))) return window.onBack?.()
+          edit.mutate(
+            { id: editing.id, body },
+            {
+              onSuccess: (saved) => onEdited?.(saved),
+              // The API's refusals are put into words; ours already are.
+              onError: (cause) => fail(isApiError(cause) ? cause : cause.message),
+            },
+          )
+          return
+        }
+        send.mutate(body, {
+          onSuccess: (sent) =>
+            draft.sendAt
+              ? onSent?.(`Email to ${candidateName} scheduled for ${sendTimeLabel(draft.sendAt)}`, {
+                  messageId: sent.id,
+                  kept: { ...written, files: attached },
+                })
+              : onSent?.(`Email to ${candidateName} is on its way`),
+          onError: fail,
+        })
+      }}
     />
   )
 }

@@ -21,6 +21,7 @@ import { SegmentedControl } from '@/components/ui/segmented-control'
 import { Skeleton } from '@/components/ui/skeleton/skeleton'
 import { Status } from '@/components/ui/status'
 import {
+  bodyOf,
   attachmentFormat,
   emailThreads,
   formatFileSize,
@@ -444,16 +445,7 @@ function EmailsPane({
           // Its files went with it, so one that had any can't come back whole.
           onUndo: message.attachments.length
             ? undefined
-            : () =>
-                void again
-                  .mutateAsync({
-                    subject: message.subject,
-                    body: message.body,
-                    template_id: message.templateId || undefined,
-                    schedule_at: message.scheduledAt,
-                    signature_html: message.signatureHtml || undefined,
-                  })
-                  .catch(onError),
+            : () => void again.mutateAsync(bodyOf(message)).catch(onError),
         }),
       onError,
     })

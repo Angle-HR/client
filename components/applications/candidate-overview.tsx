@@ -11,15 +11,27 @@ import {
   openApplicationFile,
 } from '@/components/applications/candidate-files'
 import { LINK_META } from '@/components/applications/candidate-links'
+import { waitingRejection } from '@/components/applications/reengage-menu'
+import { ScheduledEmailDialog } from '@/components/applications/scheduled-email-dialog'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 import { Divider, IconButton, ListItemButton, ListItemDefault, TextButton } from '@/components/ui'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Status } from '@/components/ui/status'
+import { bodyOf } from '@/lib/applications/communications'
 import { contactFromAnswers, type CandidateLink } from '@/lib/applications/contact'
 import { formatDate, formatDateTime, formatTime } from '@/lib/dates'
 import { marketName } from '@/lib/markets'
-import { useCancelApplicationEmail, useSendApplicationEmail } from '@/lib/mutations'
-import { useApplicationEmails, useApplicationInterviews, usePeople } from '@/lib/queries'
+import {
+  useCancelApplicationEmail,
+  useEditScheduledEmail,
+  useSendApplicationEmail,
+} from '@/lib/mutations'
+import {
+  useApplicationEmails,
+  useApplicationInterviews,
+  useMailbox,
+  usePeople,
+} from '@/lib/queries'
 
 import type { JobToastState } from '@/components/jobs/job-toast'
 import type { ApplicantDetail, ApplicantLink } from '@/lib/applications/api'
@@ -57,7 +69,8 @@ function nextInterview(items: ReadonlyArray<Interview>, now: number): Interview 
 
 /**
  * Figma's "Email sends tomorrow 9am" (11311:252027), in the app's 24-hour
- * clock: "Email sends tomorrow at 09:00".
+ * clock: "Email sends tomorrow 09:00". A later day has no year, as an email goes
+ * within 90 days and the row has to show the time.
  */
 function emailSendsText(scheduledAt: string, now: number): string {
   const at = new Date(scheduledAt)
@@ -71,8 +84,8 @@ function emailSendsText(scheduledAt: string, now: number): string {
       ? 'today'
       : at.toDateString() === day(1)
         ? 'tomorrow'
-        : formatDate(at)
-  return `Email sends ${when} at ${formatTime(at)}`
+        : formatDate(at).slice(0, 6)
+  return `Email sends ${when} ${formatTime(at)}`
 }
 
 /** The API's links and any the candidate typed into an answer, each once. */
@@ -241,6 +254,8 @@ interface CandidateOverviewProps {
   onOpenEvents?: () => void
   /** Opens a scheduled email in the Communications tab. */
   onOpenEmail?: (messageId: string) => void
+  /** Why they were disqualified, in words, over the email that tells them. */
+  disqualifyReason?: string
   /** A toast with an Undo, e.g. "Email deleted". */
   onToast?: (toast: Omit<JobToastState, 'id'>) => void
   /** Opens the email composer. Without it the email row only shows the address. */
@@ -263,6 +278,7 @@ function CandidateOverview({
   onError,
   onOpenEvents,
   onOpenEmail,
+  disqualifyReason = '',
   onToast,
   onCompose,
   canAssign = false,
@@ -279,6 +295,9 @@ function CandidateOverview({
     .sort((a, b) => Date.parse(a.scheduledAt) - Date.parse(b.scheduledAt))[0]
   const cancelEmail = useCancelApplicationEmail(jobId, detail.id)
   const sendEmail = useSendApplicationEmail(jobId, detail.id)
+  const editEmail = useEditScheduledEmail(jobId, detail.id)
+  const mailbox = useMailbox()
+  const [editing, setEditing] = useState<Message | null>(null)
 
   /** Figma's "Email deleted · Undo" (11311:251765): Undo schedules it again. */
   function deleteEmail(message: Message): void {
@@ -290,19 +309,21 @@ function CandidateOverview({
           // Its files went with it, so one that had any can't come back whole.
           onUndo: message.attachments.length
             ? undefined
-            : () =>
-                sendEmail.mutate(
-                  {
-                    subject: message.subject,
-                    body: message.body,
-                    template_id: message.templateId || undefined,
-                    schedule_at: message.scheduledAt,
-                    signature_html: message.signatureHtml || undefined,
-                  },
-                  { onError },
-                ),
+            : () => sendEmail.mutate(bodyOf(message), { onError }),
         }),
       onError,
+    })
+  }
+
+  /** Not in Figma, which draws no toast once the edit is saved. */
+  function emailEdited(before: Message, saved: Message): void {
+    setEditing(null)
+    onToast?.({
+      kind: 'done',
+      message: 'Email updated',
+      onUndo: before.attachments.length
+        ? undefined
+        : () => editEmail.mutate({ id: saved.id, body: bodyOf(before) }, { onError }),
     })
   }
 
@@ -385,7 +406,7 @@ function CandidateOverview({
                     icon={<DashboardIcon name="calendar-solid" size={14} />}
                   />
                 ) : null}
-                {/* Figma 11311:252027. Its pencil, which edits the email, isn't built yet. */}
+                {/* Figma 11311:252027: the pencil edits the email, ✕ deletes it, 2px apart. */}
                 {waiting ? (
                   <ListItemButton
                     as={onOpenEmail ? 'row' : 'static'}
@@ -393,7 +414,21 @@ function CandidateOverview({
                     mainText={emailSendsText(waiting.scheduledAt, openedAt)}
                     icon={<DashboardIcon name="envelope-solid" size={14} />}
                     alwaysShowButton
+                    button="two"
                     trailingButton={
+                      canAssign ? (
+                        <IconButton
+                          variant="tertiary"
+                          size="sm"
+                          aria-label="Edit scheduled email"
+                          tooltip="Edit"
+                          disabled={cancelEmail.isPending}
+                          onClick={() => setEditing(waiting)}
+                          icon={<DashboardIcon name="pencil-solid" size={14} />}
+                        />
+                      ) : undefined
+                    }
+                    trailingButton2={
                       canAssign ? (
                         <IconButton
                           variant="tertiary"
@@ -528,6 +563,23 @@ function CandidateOverview({
           />
         </section>
       </aside>
+      {editing ? (
+        <ScheduledEmailDialog
+          jobId={jobId}
+          appId={detail.id}
+          candidateName={detail.name}
+          message={editing}
+          rejection={
+            detail.status === 'rejected' &&
+            waitingRejection([editing], detail.decidedAt) !== undefined
+          }
+          reason={disqualifyReason}
+          withCcAndBcc={Boolean(mailbox.data?.canEmail)}
+          onSaved={(saved) => emailEdited(editing, saved)}
+          onClose={() => setEditing(null)}
+          onToast={onToast}
+        />
+      ) : null}
     </div>
   )
 }

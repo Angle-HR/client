@@ -1430,6 +1430,8 @@ function queueEmail(x, app, body) {
       .filter(Boolean),
     // Not in the API yet.
     signature_html: String(body.signature_html ?? ''),
+    cc: body.cc ?? [],
+    bcc: body.bcc ?? [],
   }
   x.mailFiles = (x.mailFiles ?? []).filter((f) => !message.attachments.includes(f))
   x.emails.unshift(message)
