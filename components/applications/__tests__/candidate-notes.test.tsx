@@ -108,6 +108,18 @@ describe('writing a note', () => {
     })
   })
 
+  it('Undo takes the note away and puts its words back in the field', async () => {
+    show()
+    fireEvent.click(await screen.findByRole('button', { name: 'Write a note' }))
+    type('Strong')
+    fireEvent.click(screen.getByRole('button', { name: 'Post' }))
+    await waitFor(() => expect(toasts.at(-1)?.message).toBe('Note added'))
+    expect(screen.queryByRole('textbox')).toBeNull()
+    toasts.at(-1)?.onUndo?.()
+    await waitFor(() => expect(field().value).toBe('Strong'))
+    expect(writes('delete').map((call) => call.url)).toEqual([`${NOTES}/n`])
+  })
+
   it('keeps the text when posting fails, and Retry sends it again', async () => {
     failing = true
     show()

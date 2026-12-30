@@ -310,10 +310,18 @@ describe('Assigned people in the candidate panel', () => {
   ]
   afterEach(() => window.localStorage.clear())
 
+  const onToast = vi.fn()
   function renderAssigned(canAssign = true) {
+    onToast.mockClear()
     return render(
       <QueryClientProvider client={new QueryClient()}>
-        <AssignedPeople appId="app-9" people={PEOPLE} canAssign={canAssign} />
+        <AssignedPeople
+          appId="app-9"
+          candidateName="Sofia Rossi"
+          people={PEOPLE}
+          canAssign={canAssign}
+          onToast={onToast}
+        />
       </QueryClientProvider>,
     )
   }
@@ -334,6 +342,18 @@ describe('Assigned people in the candidate panel', () => {
     expect(
       screen.getByRole('button', { name: 'Assigned: Bob Okafor, Alice Morgan. Change assignees' }),
     ).toBeInTheDocument()
+  })
+
+  it('says who was assigned, and Undo takes only them off again', () => {
+    renderAssigned()
+    fireEvent.click(screen.getByRole('button', { name: 'Add assignee' }))
+    const list = screen.getByRole('listbox', { name: 'Assignees' })
+    fireEvent.click(within(list).getByRole('option', { name: /Bob Okafor/ }))
+    const toast = onToast.mock.calls[0]![0]
+    expect(toast.message).toBe('Bob Okafor assigned to Sofia')
+    fireEvent.click(within(list).getByRole('option', { name: /Alice Morgan/ }))
+    act(() => toast.onUndo())
+    expect(JSON.parse(window.localStorage.getItem(assigneesKey('app-9'))!)).toEqual(['u1'])
   })
 
   it('unticking removes someone, and the last one clears the store', () => {

@@ -10,13 +10,19 @@ import { Avatar, AvatarStack } from '@/components/ui'
 import { useCloseOnLeave } from '@/components/ui/shared/use-close-on-leave'
 import { HoverTooltip } from '@/components/ui/tooltip'
 import { useAssignees } from '@/lib/applications/assignees'
+import { firstName } from '@/lib/applications/stages'
+
+import type { JobToastState } from '@/components/jobs/job-toast'
 
 interface AssignedPeopleProps {
   appId: string
+  candidateName: string
   /** Everyone who can be assigned: the workspace's people. */
   people: ReviewerOption[]
   /** False for people who can't act on this job's applications: the faces show, the plus doesn't. */
   canAssign: boolean
+  /** Says who was assigned or taken off, with Undo. */
+  onToast?: (toast: Omit<JobToastState, 'id'>) => void
 }
 
 /**
@@ -28,8 +34,14 @@ interface AssignedPeopleProps {
  * each face names its person on hover. Assignees are kept in this browser
  * (see lib/applications/assignees): the API has none yet.
  */
-function AssignedPeople({ appId, people, canAssign }: AssignedPeopleProps): ReactElement | null {
-  const { ids, setIds } = useAssignees(appId)
+function AssignedPeople({
+  appId,
+  candidateName,
+  people,
+  canAssign,
+  onToast,
+}: AssignedPeopleProps): ReactElement | null {
+  const { ids, setAssigned } = useAssignees(appId)
   const [anchor, setAnchor] = useState<AnchorRect | null>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const open = anchor !== null
@@ -41,7 +53,15 @@ function AssignedPeople({ appId, people, canAssign }: AssignedPeopleProps): Reac
   if (!canAssign && assigned.length === 0) return null
 
   function toggle(id: string) {
-    setIds(ids.includes(id) ? ids.filter((current) => current !== id) : [...ids, id])
+    const next = !ids.includes(id)
+    const who = people.find((person) => person.id === id)?.name ?? 'A teammate'
+    setAssigned(id, next)
+    // Not in Figma: every change to a candidate can be undone (the user's call, 30 Dec).
+    onToast?.({
+      kind: 'done',
+      message: `${who} ${next ? 'assigned to' : 'unassigned from'} ${firstName(candidateName)}`,
+      onUndo: () => setAssigned(id, !next),
+    })
   }
 
   const names = assigned.map((person) => person.name).join(', ')

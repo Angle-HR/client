@@ -545,7 +545,9 @@ function CandidateOverview({
           <h3 className="text-caption-m text-trim-cap text-text-secondary">Assigned</h3>
           <AssignedPeople
             appId={detail.id}
+            candidateName={detail.name}
             canAssign={canAssign}
+            onToast={onToast}
             people={(people.data ?? []).flatMap((person) =>
               person.id
                 ? [
