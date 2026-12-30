@@ -1,6 +1,14 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react'
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from 'react'
 
 import { NoteField } from '@/components/applications/disqualify-dialog'
 import {
@@ -23,7 +31,6 @@ import {
   ListItemSelected,
   Modal,
   ModalActions,
-  Slots,
   TextButton,
 } from '@/components/ui'
 import {
@@ -31,7 +38,9 @@ import {
   FloatingInputSearch,
   FloatingInputSection,
 } from '@/components/ui/floating-input'
+import { FLOATING_PANEL } from '@/components/ui/floating-input/floating-input.figma'
 import { timeOptions } from '@/components/ui/input/time-input'
+import { TIME_LIST } from '@/components/ui/input/time-input.figma'
 import { SegmentedControl } from '@/components/ui/segmented-control/segmented-control'
 import { MENU_ENTER, MENU_KEY_INSTANT } from '@/components/ui/shared/menu-motion'
 import { useDismiss } from '@/components/ui/shared/use-dismiss'
@@ -504,6 +513,10 @@ function useChipMenu() {
   return { open, setOpen, root }
 }
 
+/** The Time input's list, less the panel's own padding above and below. */
+const LIST_HEIGHT =
+  TIME_LIST.height.down - FLOATING_PANEL.padding.top - FLOATING_PANEL.padding.bottom
+
 /** Figma's Text button chip (13px, wrapped, chevron) that opens the time list under it. */
 function TimePick({
   label,
@@ -518,15 +531,21 @@ function TimePick({
   after?: Date
 }): ReactElement {
   const { open, setOpen, root } = useChipMenu()
-  const list = useRef<HTMLDivElement>(null)
+  const listId = useId()
+  /** Opened from the keyboard, so the chosen time is lit for the arrow keys. */
+  const [keyed, setKeyed] = useState(false)
   const floor = after ? after.getHours() * 60 + after.getMinutes() : -1
   const times = TIMES.filter((minutes) => minutes > floor)
 
-  // The chosen time in view when the list opens.
+  // The chosen time at the top when the list opens, as in the Time input.
   useEffect(() => {
-    if (!open) return
-    list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest' })
-  }, [open])
+    const list = open ? document.getElementById(listId) : null
+    if (!list) return
+    const [first] = list.querySelectorAll<HTMLElement>('[role="option"]')
+    const chosen = list.querySelector<HTMLElement>('[aria-selected="true"]')
+    if (first && chosen) list.scrollTop = chosen.offsetTop - first.offsetTop
+    list.focus({ preventScroll: true })
+  }, [open, listId])
 
   return (
     <div ref={root} className="relative">
@@ -537,30 +556,43 @@ function TimePick({
         aria-haspopup="listbox"
         aria-expanded={open}
         iconRight={<DashboardIcon name="chev-down-solid" size={10} />}
-        onClick={() => setOpen(!open)}
+        onClick={(event) => {
+          // A press from the keyboard has no click count.
+          setKeyed(event.detail === 0)
+          setOpen(!open)
+        }}
       >
         {label}
       </TextButton>
       {open ? (
-        <div ref={list} className="absolute top-full right-0 z-20 mt-[3px] w-[128px]">
-          {/* Figma: Slots, 8px horizontal, 4px gap, Light, Large shadow, 139px tall. */}
-          <Slots background="light" shadow="large" gap={4} scrollable style={{ maxHeight: 139 }}>
-            <ul role="listbox" aria-label="Time" className="flex flex-col gap-[4px]">
+        <div className="absolute top-full right-0 z-20 mt-[3px]">
+          {/* Figma has Slots here, with a fade over the last row. The user
+              asked for the Time input's list instead (30 Dec). */}
+          <FloatingInput
+            width={128}
+            maxHeight={LIST_HEIGHT}
+            fade={TIME_LIST.fade}
+            initialActiveId={keyed ? `${listId}-${value}` : undefined}
+            listProps={{ id: listId, 'aria-label': 'Time', tabIndex: -1 }}
+          >
+            <FloatingInputSection>
               {times.map((minutes) => (
                 <ListItemSelected
                   key={minutes}
-                  size={24}
+                  id={`${listId}-${minutes}`}
+                  size={TIME_LIST.row.size}
                   withIcon={false}
                   mainText={listTime(minutes)}
                   selected={minutes === value}
                   onClick={() => {
                     onChange(minutes)
                     setOpen(false)
+                    root.current?.querySelector('button')?.focus()
                   }}
                 />
               ))}
-            </ul>
-          </Slots>
+            </FloatingInputSection>
+          </FloatingInput>
         </div>
       ) : null}
     </div>

@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 
 import { Tooltip } from './tooltip'
@@ -24,6 +24,15 @@ const GAP_BELOW = 8.5
 /** Small is 22px tall; with the gap, the room it needs above the thing. */
 const ROOM = 22 + GAP
 
+/** The least space between a tooltip and the window's side. */
+const EDGE = 4
+
+const PLACES = {
+  above: { direction: 'down', className: 'origin-bottom -translate-x-1/2 -translate-y-full' },
+  below: { direction: 'top', className: 'origin-top -translate-x-1/2' },
+  left: { direction: 'right', className: 'origin-right -translate-x-full -translate-y-1/2' },
+} as const
+
 /** The top of the nearest part of the page that scrolls up and down, or the window's. */
 function roomTop(element: HTMLElement): number {
   for (let part = element.parentElement; part; part = part.parentElement) {
@@ -45,7 +54,8 @@ function roomTop(element: HTMLElement): number {
  * centred above the thing, arrow down, as Figma's Icon Button tooltip (the
  * user's call, 21 Dec). It goes under only when there's no room above: by the
  * window's top edge, or by the top of the page part it scrolls in, so it never
- * covers the bar over that (the user's call, 22 Dec).
+ * covers the bar over that (the user's call, 22 Dec). Where the window's right
+ * edge would cut it off, it goes to the left of the thing instead.
  * Comes and goes like Icon Button's (tooltip-motion.ts). Not in Figma, which
  * only puts tooltips on Icon Buttons and the closed sidebar.
  */
@@ -57,7 +67,8 @@ function HoverTooltip({
   className = '',
 }: HoverTooltipProps) {
   const ref = useRef<HTMLSpanElement>(null)
-  const [at, setAt] = useState<{ x: number; top: number; above: boolean } | null>(null)
+  const [at, setAt] = useState<{ x: number; top: number; place: keyof typeof PLACES } | null>(null)
+  const tip = useRef<HTMLSpanElement>(null)
   // Reached with the keyboard: no wait and no motion.
   const [byKey, setByKey] = useState(false)
   useTooltipGroup()
@@ -68,9 +79,22 @@ function HoverTooltip({
     const rect = element.getBoundingClientRect()
     const above = !below && rect.top - ROOM >= roomTop(element)
     const under = rect.bottom + (below ? GAP_BELOW : GAP)
-    setAt({ x: rect.left + rect.width / 2, top: above ? rect.top - GAP : under, above })
+    setAt({
+      x: rect.left + rect.width / 2,
+      top: above ? rect.top - GAP : under,
+      place: above ? 'above' : 'below',
+    })
   }
   const hide = () => setAt(null)
+
+  // Its width is only known once it's drawn; moved before it's painted.
+  useLayoutEffect(() => {
+    if (!at || at.place === 'left' || !ref.current || !tip.current) return
+    const width = tip.current.offsetWidth
+    const rect = ref.current.getBoundingClientRect()
+    if (at.x + width / 2 <= window.innerWidth - EDGE || rect.left - GAP - width < EDGE) return
+    setAt({ x: rect.left - GAP, top: rect.top + rect.height / 2, place: 'left' })
+  }, [at])
 
   // It would stay where it was while the page moved under it.
   useEffect(() => {
@@ -105,14 +129,15 @@ function HoverTooltip({
       {at && typeof document !== 'undefined'
         ? createPortal(
             <span
+              ref={tip}
               aria-hidden="true"
               data-hover-tooltip=""
               style={{ left: at.x, top: at.top }}
-              className={`pointer-events-none fixed z-[60] flex -translate-x-1/2 starting:opacity-0 motion-safe:starting:scale-[0.97] ${byKey ? 'transition-none' : `transition-[opacity,scale] ${TOOLTIP_TIMING}`} ${at.above ? 'origin-bottom -translate-y-full' : 'origin-top'}`}
+              className={`pointer-events-none fixed z-[60] flex starting:opacity-0 motion-safe:starting:scale-[0.97] ${byKey ? 'transition-none' : `transition-[opacity,scale] ${TOOLTIP_TIMING}`} ${PLACES[at.place].className}`}
             >
               <Tooltip
                 size={subText ? 'large' : 'small'}
-                direction={at.above ? 'down' : 'top'}
+                direction={PLACES[at.place].direction}
                 subText={subText}
                 fitTitle={Boolean(subText)}
               >

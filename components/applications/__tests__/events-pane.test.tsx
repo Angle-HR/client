@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { BookingLinkDialog } from '@/components/applications/events/booking-link-dialog'
 import { EventsPane, type EventTask } from '@/components/applications/events/events-pane'
 import { fakeFetch, json, sentJson } from '@/lib/__tests__/fake-fetch'
 import { useApplicationInterviews } from '@/lib/queries'
@@ -125,7 +126,84 @@ describe('the events list', () => {
   })
 })
 
+describe('a booking link’s address', () => {
+  it('keeps the host fixed, and takes only the ending', () => {
+    const onSave = vi.fn()
+    render(
+      <BookingLinkDialog
+        mode="create"
+        initial={{
+          title: 'Interview',
+          description: '',
+          slug: 'northwind',
+          provider: 'google_meet',
+          duration_minutes: 30,
+          buffer_minutes: 30,
+        }}
+        taken={['northwind-2']}
+        saving={false}
+        error=""
+        onSave={onSave}
+        onBack={() => {}}
+        onClose={() => {}}
+        onCopied={() => {}}
+      />,
+    )
+    const field = screen.getByRole('textbox', { name: /^URL/ })
+    expect(field).toHaveValue('northwind')
+    expect(screen.getByText('book.tryopenhr.com/')).toBeInTheDocument()
+
+    fireEvent.change(field, { target: { value: '' } })
+    expect(screen.getByText('Enter an ending for the link')).toBeInTheDocument()
+
+    // One they already use, whatever its capitals.
+    fireEvent.change(field, { target: { value: 'Northwind-2' } })
+    expect(screen.getByText('You already have a link with this ending')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Save and continue' })).toBeDisabled()
+
+    // The whole address pasted in leaves its ending.
+    fireEvent.change(field, { target: { value: 'https://book.tryopenhr.com/northwind/design' } })
+    fireEvent.blur(field)
+    expect(field).toHaveValue('northwind/design')
+    fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }))
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ slug: 'northwind/design' }))
+  })
+})
+
+describe('the booking hours', () => {
+  it('draws its tooltips over the page, so the list it scrolls in can’t cut them off', async () => {
+    extras = true
+    events = [event('a')]
+    show()
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit availability' }))
+    const add = (await screen.findAllByRole('button', { name: /^Add new time slot on/ }))[0]!
+    fireEvent.pointerEnter(add.parentElement!)
+    const shown = document.querySelector('[data-hover-tooltip]')
+    expect(shown).toHaveTextContent('Add new time slot')
+    expect(shown?.parentElement).toBe(document.body)
+    expect(screen.getByRole('dialog', { name: /availability/ })).not.toContainElement(
+      shown as HTMLElement,
+    )
+  })
+})
+
 describe('the event form', () => {
+  it('sits under the heading and over the list, open or minimised', async () => {
+    events = [event('a')]
+    show()
+    const row = await screen.findByRole('button', { name: 'Event a' })
+    fireEvent.click(screen.getByRole('button', { name: 'Create event' }))
+    const placed = () => {
+      const form = screen.getByRole('region', { name: 'Create Event' })
+      const after = (first: Element, second: Element) =>
+        Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING)
+      return after(screen.getByRole('heading', { name: 'Events' }), form) && after(form, row)
+    }
+    expect(placed()).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Minimise' }))
+    expect(placed()).toBe(true)
+  })
+
   it('titles the event after its type until you write your own', async () => {
     show({ kind: 'form', mode: 'create' })
     const title = await screen.findByLabelText<HTMLInputElement>('Title')

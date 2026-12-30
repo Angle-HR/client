@@ -11,7 +11,8 @@ const EmailSubjectContext = createContext<RefObject<HTMLInputElement | null> | u
  * The dialog an email with a reason is written in: disqualifying, its preview,
  * a follow-up, a scheduled one, a withdrawn contract. Figma 11311:250454, as
  * its padding was changed on 30 Dec: 8px round the card and 12px between its
- * rows, so the reason starts where From, To and the subject do.
+ * rows, so the reason starts where From, To and the subject do. The booking
+ * mail has no reason and 10px round the card (12289:175173).
  *
  * Not in Figma: Subject has the caret when it opens (the user's call, 30 Dec).
  */
@@ -19,13 +20,15 @@ function EmailDialog({
   title,
   icon,
   reason,
+  padding = 8,
   onClose,
   children,
 }: {
   title: string
   icon?: ReactNode
   /** In words; no line without it. */
-  reason: string
+  reason?: string
+  padding?: 8 | 10
   onClose: () => void
   children: ReactNode
 }): ReactElement {
@@ -38,7 +41,7 @@ function EmailDialog({
       onClose={onClose}
       width={661}
       gap={12}
-      padding={8}
+      padding={padding}
       initialFocus={subject}
     >
       {reason ? (
