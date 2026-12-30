@@ -73,8 +73,14 @@ function reply(request: FakeRequest): unknown {
         : {}),
     }
   if (url === `${APP}/emails` && method === 'get') return emails
-  if (url === `${APP}/emails/m1`) {
-    emails = []
+  if (url === `${APP}/emails`) {
+    const sent = sentJson<Record<string, unknown>>(request)
+    const saved = { ...sent, id: `m${calls.length}` }
+    emails = [{ ...saved, status: 'scheduled', scheduled_at: sent.schedule_at }, ...emails]
+    return emails[0]
+  }
+  if (method === 'delete' && url.startsWith(`${APP}/emails/`)) {
+    emails = emails.filter((mail) => !url.endsWith(`/${String(mail.id)}`))
     return {}
   }
   if (url.endsWith('/activity')) return { items: [] }
@@ -148,7 +154,7 @@ describe('Re-engage', () => {
     fireEvent.click(within(list).getByRole('option', { name: 'Shortlisted' }))
     await screen.findByText('Sofia moved to Shortlisted')
     expect(writes()).toEqual(['post /stage'])
-    expect(screen.getByText(/^Email sends 05 Jan 2099 at/)).toBeInTheDocument()
+    expect(screen.getByText(/^Email sends 05 Jan \d\d:\d\d$/)).toBeInTheDocument()
   })
 
   it('keeps the scheduled email when the move is refused', async () => {
@@ -229,5 +235,100 @@ describe('the scheduled email under Next up', () => {
       subject: 'Your application',
       schedule_at: WAITING.scheduled_at,
     })
+  })
+})
+
+describe('editing the scheduled email', () => {
+  // Within the 90 days the server takes.
+  const SOON = { ...WAITING, scheduled_at: new Date(Date.now() + 86_400_000).toISOString() }
+  async function openEditor(): Promise<HTMLElement> {
+    await openMenu()
+    fireEvent.click(screen.getByRole('button', { name: 'Edit scheduled email' }))
+    return screen.findByRole('dialog', { name: 'Disqualification email' })
+  }
+  const setSubject = (dialog: HTMLElement, value: string) =>
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Subject' }), {
+      target: { value },
+    })
+  const save = (dialog: HTMLElement) =>
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save Edit' }))
+  const posted = () => sentJson(calls.findLast((call) => call.method === 'post')!)
+
+  it('puts the changed email in its place, at the same time, and Undo puts it back', async () => {
+    emails = [SOON]
+    const dialog = await openEditor()
+    expect(
+      within(dialog).getByText('Reason: Doesn’t meet required qualifications'),
+    ).toBeInTheDocument()
+    expect(within(dialog).getByRole('textbox', { name: 'Subject' })).toHaveValue('Your application')
+    setSubject(dialog, 'An update')
+    save(dialog)
+    await screen.findByText('Email updated')
+    expect(writes()).toEqual(['post /emails', 'delete /emails/m1'])
+    expect(posted()).toEqual({
+      subject: 'An update',
+      body: 'Thank you.',
+      schedule_at: SOON.scheduled_at,
+    })
+    expect(screen.queryByRole('dialog', { name: 'Disqualification email' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    await waitFor(() => expect(writes()).toHaveLength(4))
+    expect(posted()).toMatchObject({ subject: 'Your application' })
+    expect(emails).toHaveLength(1)
+  })
+
+  it('changes nothing on Back, or when nothing was changed', async () => {
+    emails = [SOON]
+    const dialog = await openEditor()
+    save(dialog)
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Disqualification email' })).toBeNull(),
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Edit scheduled email' }))
+    const again = await screen.findByRole('dialog', { name: 'Disqualification email' })
+    setSubject(again, 'An update')
+    fireEvent.click(within(again).getByRole('button', { name: 'Back' }))
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Disqualification email' })).toBeNull(),
+    )
+    expect(writes()).toEqual([])
+  })
+
+  it('never leaves two emails when the first has already gone', async () => {
+    emails = [SOON]
+    refuse = /\/emails\/m1$/
+    const dialog = await openEditor()
+    setSubject(dialog, 'An update')
+    save(dialog)
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('It may have gone already')
+    expect(emails.map((mail) => mail.id)).toEqual(['m1'])
+  })
+
+  it('keeps the email when the changed one is refused', async () => {
+    emails = [SOON]
+    refuse = /\/emails$/
+    const dialog = await openEditor()
+    setSubject(dialog, 'An update')
+    save(dialog)
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('It is final.')
+    expect(writes()).toEqual(['post /emails'])
+    expect(emails).toHaveLength(1)
+  })
+
+  it('says its files have to be attached again', async () => {
+    emails = [{ ...SOON, attachments: [{ id: 'f1', filename: 'Feedback.pdf', size: 10 }] }]
+    const dialog = await openEditor()
+    expect(
+      within(dialog).getByText('If you save changes, attach Feedback.pdf again.'),
+    ).toBeInTheDocument()
+  })
+
+  it('won’t change one that is about to go', async () => {
+    emails = [{ ...SOON, scheduled_at: new Date(Date.now() + 20_000).toISOString() }]
+    const dialog = await openEditor()
+    setSubject(dialog, 'An update')
+    save(dialog)
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('about to go')
+    expect(writes()).toEqual([])
   })
 })
