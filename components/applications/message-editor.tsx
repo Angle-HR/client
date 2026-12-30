@@ -32,7 +32,7 @@ import type { AnchorRect } from '@/components/jobs/floating'
  * something, and a darker fill on hover. Resolved has 3px corners; the rest 4.
  */
 const CHIP_BASE =
-  'mx-[1px] inline-flex h-[14px] cursor-pointer items-center gap-[2px] p-[2px] align-[-2px] font-mono text-[12px] leading-[10px] font-medium whitespace-nowrap transition-colors duration-100 select-none'
+  'mx-[1px] inline-flex h-[14px] cursor-pointer items-center gap-[2px] p-[2px] align-baseline font-mono text-[12px] leading-[10px] font-medium whitespace-nowrap transition-colors duration-100 select-none'
 
 const CHIP_LOOK: Record<VariableStatus, string> = {
   resolved:
@@ -145,7 +145,8 @@ function paintChip(chip: HTMLElement, raw: string, data: VariableData): void {
   const label = document.createElement('span')
   label.textContent = text
   // Figma's Invalid: a wavy underline.
-  if (status === 'invalid') label.className = 'underline decoration-wavy'
+  // The chip sits on the line by its words, not by the icon before them.
+  label.className = `self-baseline ${status === 'invalid' ? 'underline decoration-wavy' : ''}`
   chip.replaceChildren(...(icon ? [iconNode(icon), label] : [label]))
 }
 
