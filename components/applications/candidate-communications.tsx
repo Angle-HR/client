@@ -1,6 +1,13 @@
 'use client'
 
-import { useEffect, useState, type ReactElement, type ReactNode } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from 'react'
 
 import { EmailComposer, type KeptEmail } from '@/components/applications/email-composer'
 import { EventsPane, type EventTask } from '@/components/applications/events/events-pane'
@@ -429,6 +436,40 @@ function EmailsPane({
   }
   const [isOpen, setOpen] = useOpenEmails(openMessageId)
 
+  // Popped out and minimised, the email drops to the bottom of the panel's
+  // view and stays there as it scrolls, as Gmail's does (the user's call,
+  // 30 Dec). It keeps its place in the tree, so nothing typed is lost.
+  const [minimised, setMinimised] = useState(false)
+  const popRef = useRef<HTMLDivElement>(null)
+  const sinking = Boolean(draft !== null && draft.replyTo === undefined && poppedOut && minimised)
+  useLayoutEffect(() => {
+    const box = popRef.current
+    if (!box) return
+    if (!sinking) {
+      box.style.top = ''
+      return
+    }
+    let scroller = box.parentElement
+    while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY))
+      scroller = scroller.parentElement
+    const pane = box.offsetParent
+    if (!scroller || !pane) return
+    const view = scroller
+    const place = () => {
+      const top = view.getBoundingClientRect().bottom - pane.getBoundingClientRect().top
+      box.style.top = `${top - box.offsetHeight}px`
+    }
+    place()
+    view.addEventListener('scroll', place, { passive: true })
+    window.addEventListener('resize', place)
+    const sized = new ResizeObserver(place)
+    sized.observe(box)
+    return () => {
+      view.removeEventListener('scroll', place)
+      window.removeEventListener('resize', place)
+      sized.disconnect()
+    }
+  }, [sinking])
   if (failed) return <Failed what="the emails" />
   if (!messages) return <p className="text-body-s text-text-secondary">Loading…</p>
 
@@ -485,13 +526,16 @@ function EmailsPane({
         poppedOut={replyTo === undefined ? poppedOut : undefined}
         // Figma's First time state has Pop out too, with no thread to cover.
         onPopOut={replyTo === undefined ? setPoppedOut : undefined}
+        onMinimise={replyTo === undefined ? setMinimised : undefined}
         onSent={(message) => {
           setPoppedOut(false)
+          setMinimised(false)
           onSent(message)
         }}
         kept={draft?.kept}
         onDiscard={(kept) => {
           setPoppedOut(false)
+          setMinimised(false)
           onCloseDraft(kept && { kept, replyTo, poppedOut })
         }}
         onToast={onToast}
@@ -598,7 +642,7 @@ function EmailsPane({
         {writingNew && poppedOut ? (
           // Figma's Pop-out (10670:730956, the user's update, 30 Dec): 544px at
           // the pane's right, 88px down, so the open email's title stays clear.
-          <div className="absolute top-[88px] right-0 z-10 w-[544px] max-w-full">
+          <div ref={popRef} className="absolute top-[88px] right-0 z-10 w-[544px] max-w-full">
             {composer('card')}
           </div>
         ) : null}
