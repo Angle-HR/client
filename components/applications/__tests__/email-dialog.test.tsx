@@ -72,9 +72,13 @@ it('has the follow-up’s own spacing: 10px round the card, 24px under the reaso
 })
 
 it('stays the same height as text is added, which scrolls inside', () => {
-  const box = () => screen.getByRole('textbox', { name: 'Message' }).parentElement!
+  const box = () =>
+    screen.getByRole('textbox', { name: 'Message' }).closest<HTMLElement>('.overflow-y-auto')!
   const { unmount } = render(<Dialog />)
-  expect(box()).toHaveClass('h-[calc(208px-var(--banner,0px))]', 'overflow-y-auto')
+  expect(box()).toHaveClass(
+    'h-[calc(208px+min(var(--signature,0px),80px)-var(--banner,0px))]',
+    'overflow-y-auto',
+  )
   const empty = box().className
   unmount()
   render(<Dialog body="s" />)
@@ -105,7 +109,9 @@ it('shows there is more of a long message until it is scrolled to the end', () =
   const inner = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(300)
   const outer = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(176)
   render(<Dialog body="A long one" />)
-  const box = screen.getByRole('textbox', { name: 'Message' }).parentElement!
+  const box = screen
+    .getByRole('textbox', { name: 'Message' })
+    .closest<HTMLElement>('.overflow-y-auto')!
   const area = box.closest('.group\\/message')
   expect(area).toHaveAttribute('data-more')
   // Past the box's edge, or a line of the text shows under the fade.

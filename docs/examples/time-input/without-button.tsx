@@ -5,9 +5,8 @@ import { useState } from 'react'
 import { TimeInput, type TimeParts } from '@/components/ui/input'
 import { Divider } from '@/components/ui/notification'
 
-// Figma's availability row (12174:280559): two 25px times with no button and
-// no label, 6px apart, with an 8px divider between them. 92px wide rather than
-// Figma's 88px, so every time has at least 8px on both sides.
+// Figma's availability row (12289:174516): two 25px times with no button and
+// no label, 92px wide, 6px apart, with an 8px divider between them.
 export default function TimeInputWithoutButton() {
   const [from, setFrom] = useState<TimeParts>({ hour: '11', minute: '30', period: 'AM' })
   const [to, setTo] = useState<TimeParts>({ hour: '05', minute: '00', period: 'PM' })

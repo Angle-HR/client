@@ -33,6 +33,8 @@ let deleted: Row[] = []
 let calls: FakeRequest[] = []
 let toasts: Omit<JobToastState, 'id'>[] = []
 let kept: KeptEmail | null | undefined
+/** Whether there is a template to start from. */
+let starters = false
 
 const row = (id: string, name: string, is_default = false): Row => ({
   id,
@@ -43,6 +45,7 @@ const row = (id: string, name: string, is_default = false): Row => ({
 
 beforeEach(() => {
   rows = []
+  starters = false
   deleted = []
   toasts = []
   uploads = []
@@ -68,6 +71,8 @@ beforeEach(() => {
       }
       return json({ data: rows })
     }
+    if (url === '/hiring/email-templates' && starters)
+      return json({ data: [{ id: 't1', name: 'Next steps', subject: 'Next', body: 'Hi' }] })
     if (url === '/hiring/me') return json({ data: { user_id: 'u1', permissions: [] } })
     if (url === '/hiring/people') return json({ data: [{ user_id: 'u1', name: 'Jerry Demo' }] })
     if (url === '/jobs/j1') return json({ data: { id: 'j1', title: 'Designer' } })
@@ -189,6 +194,7 @@ describe('signatures', () => {
 
   it('scrolls with the message in a dialog, as part of the email', async () => {
     rows = [row('s1', 'Short', true)]
+    starters = true
     render(
       <QueryClientProvider
         client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
@@ -199,9 +205,19 @@ describe('signatures', () => {
       </QueryClientProvider>,
     )
     const signature = await screen.findByText('Short text')
-    const box = screen.getByRole('textbox', { name: 'Message' }).parentElement!
-    expect(box).toHaveClass('overflow-y-auto')
+    const message = screen.getByRole('textbox', { name: 'Message' })
+    const box = message.closest('.overflow-y-auto')
     expect(box).toContainElement(signature)
+
+    // Straight under the message, with the templates after it.
+    const templates = await screen.findByRole('list', { name: 'Start from a template' })
+    const after = Node.DOCUMENT_POSITION_FOLLOWING
+    expect(message.compareDocumentPosition(signature) & after).toBeTruthy()
+    expect(signature.compareDocumentPosition(templates) & after).toBeTruthy()
+
+    // A click in the empty room under it writes on in the message.
+    fireEvent.mouseDown(box!)
+    expect(message).toHaveFocus()
   })
 
   it('opens Templates held by its bottom edge, so a search keeps it on its button', async () => {

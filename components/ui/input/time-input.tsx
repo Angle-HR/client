@@ -565,7 +565,7 @@ function TimeInput({
                     selected={index === chosenIndex}
                     state={keyed && index === active ? 'hover' : 'rest'}
                     onClick={() => pick(index)}
-                    // Too narrow for the check (under the 88px field): it's
+                    // Too narrow for the check (under the 92px field): it's
                     // hidden, and the chosen time stays selected for screen readers.
                     className={withCheck ? '' : '[&>[data-list-item-trailing]]:hidden'}
                   />
