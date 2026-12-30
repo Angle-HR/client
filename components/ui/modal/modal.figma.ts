@@ -67,15 +67,16 @@ const MODAL_CLOSE = {
  * Card: bg/secondary (white, #171717 dark), 10px corners, 18px padding and a
  * 28px gap between its rows. Some modals use other values, all from Figma:
  * gap 24 (Disqualify, Save as template, Withdraw contract), 32, 14 (Keyboard
- * shortcuts) or 10; padding 20 (Add a question) or 10.
+ * shortcuts), 12 (Disqualification email) or 10; padding 20 (Add a question),
+ * 10 or 8 (Disqualification email, 11311:250454).
  */
 const MODAL_CARD = {
   bg: 'bg-secondary',
   radius: 10,
   padding: 18,
   gap: 28,
-  gaps: [10, 14, 24, 28, 32],
-  paddings: [10, 18, 20],
+  gaps: [10, 12, 14, 24, 28, 32],
+  paddings: [8, 10, 18, 20],
 } as const
 
 /**
@@ -98,6 +99,7 @@ const MODAL_FIGMA_EXAMPLES = {
   'Delete selection': { node: '8928:561264', width: 400, accent: 'red' },
   'Add a question': { node: '9270:378041', width: 584, accent: 'blue', padding: 20, gap: 10 },
   'Disqualify {name}': { node: '11311:250619', width: 500, gap: 24 },
+  'Disqualification email': { node: '11311:250454', width: 661, gap: 12, padding: 8 },
   'Keyboard shortcuts': { node: '11311:249740', width: 500, gap: 14 },
 } as const
 

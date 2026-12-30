@@ -11,6 +11,7 @@ import {
   useSharedVariables,
   type EmailText,
 } from '@/components/applications/email-composer'
+import { EmailDialog } from '@/components/applications/email-dialog'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 import {
   Button,
@@ -636,17 +637,12 @@ function PreviewDialog({
 }): ReactElement {
   const [text, setText] = useState(initial)
   return (
-    <Modal
-      open
+    <EmailDialog
       title="Preview and edit email"
       icon={<DashboardIcon name="envelope-solid" size={14} />}
+      reason={reason}
       onClose={onCancel}
-      width={661}
-      gap={24}
     >
-      <p className="text-body-s leading-19_5 font-medium text-trim-cap-lines text-text-secondary">
-        Reason: {reason}
-      </p>
       <ComposerWindow
         jobId={jobId}
         recipients={[candidateName]}
@@ -656,21 +652,23 @@ function PreviewDialog({
         value={text}
         onValueChange={setText}
       />
-      <ModalActions>
-        <Button variant="primary" accent="default" size="md" onClick={onCancel}>
-          Cancel
-        </Button>
-        <Button
-          variant="primary"
-          accent="blue"
-          size="md"
-          disabled={textBlocked(text, [data])}
-          onClick={() => onSave(text)}
-        >
-          Save
-        </Button>
-      </ModalActions>
-    </Modal>
+      <div className="px-[10px] pb-[10px]">
+        <ModalActions>
+          <Button variant="primary" accent="default" size="md" onClick={onCancel}>
+            Cancel
+          </Button>
+          <Button
+            variant="primary"
+            accent="blue"
+            size="md"
+            disabled={textBlocked(text, [data])}
+            onClick={() => onSave(text)}
+          >
+            Save
+          </Button>
+        </ModalActions>
+      </div>
+    </EmailDialog>
   )
 }
 

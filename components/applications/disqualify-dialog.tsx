@@ -11,6 +11,7 @@ import {
   type EmailDraft,
   type EmailText,
 } from '@/components/applications/email-composer'
+import { EmailDialog } from '@/components/applications/email-dialog'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 import { Button, InputSelection, Modal, ModalActions, RadioButton, Textarea } from '@/components/ui'
 import { DISQUALIFY_REASON_GROUPS, rememberReason } from '@/lib/applications/disqualify-reasons'
@@ -140,17 +141,11 @@ function DisqualifyDialog({
   // Each step is its own dialog (the key), so focus starts in it.
   if (step === 'email') {
     return (
-      <Modal
-        key="email"
-        open
+      <EmailDialog
         title="Disqualification email"
+        reason={REASON_OPTIONS.find((option) => option.value === reason)?.label ?? reason}
         onClose={onCancel}
-        width={661}
-        gap={24}
       >
-        <p className="text-body-s leading-19_5 font-medium text-trim-cap-lines text-text-secondary">
-          Reason: {REASON_OPTIONS.find((option) => option.value === reason)?.label ?? reason}
-        </p>
         <ComposerWindow
           jobId={jobId}
           recipients={recipients.map((person) => person.name)}
@@ -167,7 +162,7 @@ function DisqualifyDialog({
           onToast={onToast}
           onSend={confirm}
         />
-      </Modal>
+      </EmailDialog>
     )
   }
 

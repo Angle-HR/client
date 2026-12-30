@@ -1,7 +1,8 @@
 'use client'
 
 import { EmailComposer } from '@/components/applications/email-composer'
-import { BannerSmall, Modal } from '@/components/ui'
+import { EmailDialog } from '@/components/applications/email-dialog'
+import { BannerSmall } from '@/components/ui'
 
 import type { JobToastState } from '@/components/jobs/job-toast'
 import type { Message } from '@/lib/applications/communications'
@@ -41,24 +42,19 @@ function ScheduledEmailDialog({
 }): ReactElement {
   const files = message.attachments.map((file) => file.filename)
   return (
-    <Modal
-      open
+    <EmailDialog
       title={rejection ? 'Disqualification email' : 'Scheduled email'}
+      reason={rejection ? reason : ''}
       onClose={onClose}
-      width={661}
-      gap={24}
     >
-      {rejection && reason ? (
-        <p className="text-body-s leading-19_5 font-medium text-trim-cap-lines text-text-secondary">
-          Reason: {reason}
-        </p>
-      ) : null}
       {files.length > 0 ? (
         // Not in Figma: the API keeps an email's files with that email, so the
         // one that takes its place starts without them.
-        <BannerSmall state="info" showCloseButton={false} withButton={false} className="w-full">
-          {`If you save changes, attach ${files.join(', ')} again.`}
-        </BannerSmall>
+        <div className="px-[10px]">
+          <BannerSmall state="info" showCloseButton={false} withButton={false} className="w-full">
+            {`If you save changes, attach ${files.join(', ')} again.`}
+          </BannerSmall>
+        </div>
       ) : null}
       <EmailComposer
         jobId={jobId}
@@ -72,7 +68,7 @@ function ScheduledEmailDialog({
         onBack={onClose}
         onToast={onToast}
       />
-    </Modal>
+    </EmailDialog>
   )
 }
 
