@@ -83,10 +83,19 @@ describe("the job page's tabs (Figma 9328:560487)", () => {
   it('Apply opens the form, where neither it nor the description is left', () => {
     show()
     expect(screen.queryByRole('img', { name: 'Open HR' })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Apply for the role' }))
+    fireEvent.click(screen.getAllByRole('button', { name: 'Apply for the role' })[0]!)
     expect(tab('Application form')).toHaveAttribute('aria-selected', 'true')
     expect(screen.queryByRole('button', { name: 'Apply for the role' })).toBeNull()
     expect(screen.getByRole('img', { name: 'Open HR' })).toBeInTheDocument()
+  })
+
+  it('a second Apply under the description opens the form too', () => {
+    show()
+    const applies = screen.getAllByRole('button', { name: 'Apply for the role' })
+    expect(applies).toHaveLength(2)
+    fireEvent.click(applies[1]!)
+    expect(tab('Application form')).toHaveAttribute('aria-selected', 'true')
+    expect(screen.queryByRole('button', { name: 'Apply for the role' })).toBeNull()
   })
 })
 
@@ -108,5 +117,21 @@ it('is wider with bigger text from 1600px (not in Figma)', () => {
   expect(page).toHaveAttribute('data-wide-type')
   expect(page).toHaveClass('max-w-[832px]', 'min-[100rem]:max-w-[1040px]')
   const text = screen.getByText('About the job').parentElement
-  expect(text).toHaveClass('text-[14px]', 'min-[100rem]:text-[16px]', 'min-[100rem]:leading-[29px]')
+  expect(text).toHaveClass('text-[14px]', 'min-[100rem]:text-[16px]', 'min-[100rem]:leading-[24px]')
+})
+
+it('the form tab leaves Seniority and Experience out of the details', () => {
+  render(
+    <JobPageView
+      slug="acme"
+      company={{ name: 'Northwind Studio', about: '' }}
+      job={{ ...JOB, seniority: 'Senior', experience: '5 to 10 years' }}
+    />,
+  )
+  expect(screen.getByText('Seniority')).toBeInTheDocument()
+  expect(screen.getByText('Experience')).toBeInTheDocument()
+  fireEvent.click(screen.getAllByRole('button', { name: 'Apply for the role' })[0]!)
+  expect(screen.queryByText('Seniority')).toBeNull()
+  expect(screen.queryByText('Experience')).toBeNull()
+  expect(screen.getByText('Team')).toBeInTheDocument()
 })

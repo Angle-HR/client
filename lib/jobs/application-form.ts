@@ -192,6 +192,17 @@ function isChoiceType(type: QuestionType): boolean {
   return CHOICE_TYPES.includes(type)
 }
 
+/**
+ * The questions as a candidate sees them: Autofill with resume always first,
+ * wherever it sits in the form's sections; the rest keep their order.
+ */
+function autofillFirst<T extends { type: QuestionType }>(questions: readonly T[]): T[] {
+  return [
+    ...questions.filter((question) => question.type === 'autofill_resume'),
+    ...questions.filter((question) => question.type !== 'autofill_resume'),
+  ]
+}
+
 /** Autofill with resume is drawn without a Required toggle. */
 function hasRequiredToggle(type: QuestionType): boolean {
   return type !== 'autofill_resume'
@@ -202,6 +213,9 @@ function typeOption(type: QuestionType): QuestionTypeOption {
   if (!found) throw new Error(`Unknown question type: ${type}`)
   return found
 }
+
+/** Right to work's starting answers. */
+const RIGHT_TO_WORK_OPTIONS = ['Yes', 'No, I will need sponsorship'] as const
 
 /**
  * The rows the form starts with, as drawn. Used only when there is no job to
@@ -249,7 +263,11 @@ function defaultApplicationForm(): ApplicationForm {
       // The design reads "Linkedln"; a default label should not ship that typo.
       row('socials', 'profile', 'link', 'Socials - LinkedIn / Twitter'),
       row('portfolio', 'profile', 'link', 'Portfolio Link / Github'),
-      row('right-to-work', 'eligibility', 'single_choice', 'Right to work'),
+      // A choice question needs at least two options to be answered (and saved:
+      // the server refuses fewer), so it starts with these.
+      row('right-to-work', 'eligibility', 'single_choice', 'Right to work', {
+        options: RIGHT_TO_WORK_OPTIONS.map((label) => ({ label })),
+      }),
       row('notice-period', 'eligibility', 'short_text', "What's your notice period?"),
       row('salary-expectations', 'eligibility', 'number', 'What are your salary expectations?'),
       // The design cuts this label off with "..."; the full wording is not in the file.
@@ -599,6 +617,7 @@ function findLastIndex<T>(items: readonly T[], test: (item: T) => boolean): numb
 }
 
 export {
+  autofillFirst,
   PURPOSE_MAX_LENGTH,
   QUESTION_SECTIONS,
   QUESTION_TYPES,

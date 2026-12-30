@@ -101,10 +101,10 @@ describe('the live Form blocks (Figma 5402:57613)', () => {
     expect(onChange).toHaveBeenLastCalledWith('Two')
   })
 
-  it('Autofill: the 186px Primary button, 8px under its label', () => {
+  it('Autofill: the Primary button across the whole width, 8px under its label', () => {
     const { block } = show(ask('autofill_resume'))
     expect(block).toHaveClass('gap-[8px]')
-    expect(screen.getByRole('button', { name: 'Upload file' })).toHaveClass('w-[186px]')
+    expect(screen.getByRole('button', { name: 'Upload file' })).toHaveClass('w-full')
   })
 })
 
@@ -179,7 +179,8 @@ describe('uploads', () => {
       expect(screen.getByRole('button', { name: 'Upload The question' })).toHaveTextContent(
         'Attach',
       )
-      expect(block.querySelector('.max-w-\\[300px\\]')).not.toBeNull()
+      // The whole width, not Figma's 300px (the user's call, 29 Dec).
+      expect(block.querySelector('.max-w-\\[300px\\]')).toBeNull()
       pick(block, 'a.png')
       const files = onChange.mock.lastCall![0]
       rerender(
