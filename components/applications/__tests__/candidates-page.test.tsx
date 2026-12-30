@@ -1478,9 +1478,13 @@ describe('connecting a mailbox first (Figma 11311:249555, mocked: not in the API
     fireEvent.click(within(connect).getByRole('button', { name: 'Connect Google' }))
 
     const composer = await within(panel).findByRole('region', { name: 'New mail' })
-    // Their own mailbox can copy people in (Figma's "with CC and Bcc").
-    expect(within(composer).getByRole('textbox', { name: 'Cc recipients' })).toBeInTheDocument()
-    expect(within(composer).getByRole('textbox', { name: 'Bcc recipients' })).toBeInTheDocument()
+    // Their own mailbox can copy people in (Figma's "with CC and Bcc"),
+    // behind one button until they want to.
+    expect(within(composer).queryByRole('combobox', { name: 'Cc recipients' })).toBeNull()
+    fireEvent.click(within(composer).getByRole('button', { name: 'Add Cc or Bcc' }))
+    expect(within(composer).getByRole('combobox', { name: 'Cc recipients' })).toHaveFocus()
+    expect(within(composer).getByRole('combobox', { name: 'Bcc recipients' })).toBeInTheDocument()
+    expect(within(composer).queryByRole('button', { name: 'Add Cc or Bcc' })).toBeNull()
     expect(screen.queryByRole('dialog', { name: 'Connect email and calendar' })).toBeNull()
     expect(await screen.findByText('Google connected')).toBeInTheDocument()
     expect(screen.getByText('Connected as me@example.com')).toBeInTheDocument()
@@ -1496,7 +1500,8 @@ describe('connecting a mailbox first (Figma 11311:249555, mocked: not in the API
     const connect = await screen.findByRole('dialog', { name: 'Connect email and calendar' })
     fireEvent.click(within(connect).getByRole('button', { name: 'Connect Google' }))
     const composer = await within(panel).findByRole('region', { name: 'New mail' })
-    const cc = within(composer).getByRole('textbox', { name: 'Cc recipients' })
+    fireEvent.click(within(composer).getByRole('button', { name: 'Add Cc or Bcc' }))
+    const cc = within(composer).getByRole('combobox', { name: 'Cc recipients' })
 
     fireEvent.change(cc, { target: { value: 'jo@examplecom' } })
     expect(cc).not.toHaveAttribute('aria-invalid')

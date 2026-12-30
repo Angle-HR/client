@@ -634,19 +634,19 @@ function EmailsPane({
           <ul aria-label="Email threads" className="flex flex-col gap-[2px]">
             {/* Figma draws the email being written as a loading row. */}
             {writingNew ? (
-              // As big as an email's row, so the gaps match (the user's call,
-              // 30 Dec; Figma's bar is 5px and 8px inside it).
+              // The row is as big as an email's, so the gaps match; the bar is
+              // Figma's, 5px and 8px inside it, as an email's title is.
               <li>
                 <button
                   type="button"
                   aria-label="New mail"
                   aria-current={onNewMail ? 'page' : undefined}
-                  className="flex h-[27px] w-full cursor-pointer rounded-sm-7"
+                  className="flex h-[27px] w-full cursor-pointer rounded-sm-7 px-[8px] py-[5px]"
                   onClick={() => {
                     if (reading) reopen()
                   }}
                 >
-                  <Skeleton className="h-full w-full rounded-sm-7!" />
+                  <Skeleton className="h-full w-full" />
                 </button>
               </li>
             ) : null}

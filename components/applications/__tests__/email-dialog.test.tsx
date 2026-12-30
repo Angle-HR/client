@@ -72,14 +72,13 @@ it('has the follow-up’s own spacing: 10px round the card, 24px under the reaso
 })
 
 it('stays the same height as text is added, which scrolls inside', () => {
+  const box = () => screen.getByRole('textbox', { name: 'Message' }).parentElement!
   const { unmount } = render(<Dialog />)
-  expect(screen.getByRole('textbox', { name: 'Message' })).toHaveClass('h-[208px]')
+  expect(box()).toHaveClass('h-[calc(208px-var(--banner,0px))]', 'overflow-y-auto')
+  const empty = box().className
   unmount()
   render(<Dialog body="s" />)
-  expect(screen.getByRole('textbox', { name: 'Message' })).toHaveClass(
-    'h-[calc(208px-var(--banner,0px))]',
-    'overflow-y-auto',
-  )
+  expect(box().className).toBe(empty)
 })
 
 it('puts the warning beside the tools, so the message keeps its room', () => {
@@ -106,13 +105,11 @@ it('shows there is more of a long message until it is scrolled to the end', () =
   const inner = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(300)
   const outer = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(176)
   render(<Dialog body="A long one" />)
-  const box = screen.getByRole('textbox', { name: 'Message' })
+  const box = screen.getByRole('textbox', { name: 'Message' }).parentElement!
   const area = box.closest('.group\\/message')
   expect(area).toHaveAttribute('data-more')
   // Past the box's edge, or a line of the text shows under the fade.
-  expect(box.nextElementSibling ?? box.parentElement!.querySelector('.-inset-px')).toHaveClass(
-    '-inset-px',
-  )
+  expect(box.nextElementSibling).toHaveClass('-inset-px')
   box.scrollTop = 124
   fireEvent.scroll(box)
   expect(area).not.toHaveAttribute('data-more')
