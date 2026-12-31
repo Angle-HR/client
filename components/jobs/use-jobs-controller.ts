@@ -1,9 +1,10 @@
 'use client'
 
 import { useQueryClient } from '@tanstack/react-query'
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { copyWhenReady } from '@/lib/clipboard'
+import { takeNote } from '@/lib/contracts/paths'
 import { copyTitle, statusChangeMessage } from '@/lib/jobs/actions'
 import { BULK_ACTIONS, apiMessage, transitionFor } from '@/lib/jobs/api'
 import { changeJobs, shiftJobCounts } from '@/lib/jobs/optimistic'
@@ -90,6 +91,29 @@ function useJobsController() {
     toastId.current += 1
     setToast({ ...next, id: toastId.current })
   }, [])
+
+  // Back from a contract by its trail's "Jobs": what was done there, and its Undo.
+  useEffect(() => {
+    const left = takeNote()
+    if (!left) return
+    const { undo } = left
+    const undoIt = async (): Promise<void> => {
+      try {
+        await undo?.()
+        await queryClient.invalidateQueries({ queryKey: queryKeys.applications(left.jobId) })
+      } catch (cause) {
+        notify({ kind: 'error', message: apiMessage(cause, 'That couldn’t be undone.') })
+      }
+    }
+    // After this first draw, so the toast slides in.
+    queueMicrotask(() =>
+      notify({
+        kind: 'done',
+        message: left.message,
+        onUndo: undo ? () => void undoIt() : undefined,
+      }),
+    )
+  }, [notify, queryClient])
 
   const reload = useCallback(
     () => queryClient.invalidateQueries({ queryKey: queryKeys.jobs }),

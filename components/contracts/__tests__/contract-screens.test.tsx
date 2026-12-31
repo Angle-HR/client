@@ -167,6 +167,18 @@ describe('the contract page', () => {
     expect(field).toHaveFocus()
   })
 
+  it('shows each signer as a chip that can be taken away', async () => {
+    show(<ContractEditor jobId="job1" appId="a1" />)
+    await press('Request signatures')
+    const field = await screen.findByLabelText('Email address')
+    fireEvent.change(field, { target: { value: 'sam@example.com, kim@example.com' } })
+    fireEvent.keyDown(field, { key: 'Enter' })
+    await press('Remove sam@example.com')
+    expect(screen.queryByText('sam@example.com')).toBeNull()
+    expect(screen.getByText('kim@example.com')).toBeInTheDocument()
+    expect(field).toHaveFocus()
+  })
+
   it('closes an untouched draft without asking, back to the candidate', async () => {
     show(<ContractEditor jobId="job1" appId="a1" />)
     await press('Close the contract')
@@ -174,12 +186,14 @@ describe('the contract page', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
-  it('goes to the job’s candidates from the trail', async () => {
+  it('goes to the jobs, or the job’s candidates, from the trail', async () => {
     show(<ContractEditor jobId="job1" appId="a1" />)
     await screen.findByRole('button', { name: 'Close the contract' })
     const trail = screen.getByRole('navigation', { name: 'Breadcrumb' })
-    fireEvent.click(within(trail).getByRole('link'))
-    expect(push).toHaveBeenCalledWith('/dashboard/jobs/job1/applications')
+    fireEvent.click(within(trail).getByRole('link', { name: 'Jobs' }))
+    expect(push).toHaveBeenLastCalledWith('/dashboard/jobs')
+    fireEvent.click(within(trail).getByRole('link', { name: /Designer|Job$/ }))
+    expect(push).toHaveBeenLastCalledWith('/dashboard/jobs/job1/applications')
   })
 
   it('goes back to the candidate after saving a draft on the way out', async () => {

@@ -5,6 +5,7 @@ import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useJobsController } from '@/components/jobs/use-jobs-controller'
+import { leaveNote } from '@/lib/contracts/paths'
 import { JOB_FIXTURES } from '@/lib/jobs/fixtures'
 import { queryKeys } from '@/lib/query-keys'
 
@@ -730,5 +731,21 @@ describe('copying links', () => {
     await release('getShareKit')
     await act(() => copied!)
     expect(clipboard).toBe(link(OPEN[0]!))
+  })
+})
+
+describe('back from a contract', () => {
+  it('says what was done there, and undoes it', async () => {
+    const undo = vi.fn(async () => {})
+    leaveNote({ jobId: 'job1', stageId: 'offer', message: 'Draft discarded', undo })
+    const client = new QueryClient()
+    const { result } = renderHook(() => useJobsController(), {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    })
+    await waitFor(() => expect(result.current.toast?.message).toBe('Draft discarded'))
+    await act(async () => result.current.toast?.onUndo?.())
+    expect(undo).toHaveBeenCalledOnce()
   })
 })

@@ -673,14 +673,15 @@ function Editor({
             if (!link || event.metaKey || event.ctrlKey || event.shiftKey) return
             event.preventDefault()
             event.stopPropagation()
-            close(list)
+            close(link.getAttribute('href') ?? list)
           }}
         >
           <Stepper
             aria-label="Breadcrumb"
             currentAs="page"
             steps={[
-              { label: 'Candidates', completed: true },
+              // Figma has a plain "Candidates"; the user's call, 31 Dec, as on the job's list.
+              { label: 'Jobs', href: '/dashboard/jobs', completed: true },
               {
                 label: job
                   ? `${job.title}${job.applicant_count ? ` (${job.applicant_count})` : ''}`
