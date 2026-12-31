@@ -47,4 +47,19 @@ function useCountdown(seconds: number, read?: () => number): [number, (seconds: 
   return [left, restart]
 }
 
-export { useCountdown }
+/**
+ * The time left as the code screens say it: "49 Secs", and from a minute up
+ * "4 Mins 49 Secs". Figma draws only seconds; the minutes are the user's call
+ * (31 Dec).
+ */
+function countdownText(seconds: number): string {
+  const minutes = Math.floor(seconds / 60)
+  const rest = seconds % 60
+  const parts = [
+    minutes > 0 ? `${minutes} ${minutes === 1 ? 'Min' : 'Mins'}` : '',
+    rest > 0 || minutes === 0 ? `${rest} ${rest === 1 ? 'Sec' : 'Secs'}` : '',
+  ]
+  return parts.filter(Boolean).join(' ')
+}
+
+export { countdownText, useCountdown }

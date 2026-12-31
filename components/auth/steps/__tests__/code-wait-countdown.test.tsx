@@ -106,7 +106,7 @@ describe('sign-in code screen: Request a new code, refused for now', () => {
     await seconds(12)
     expect(screen.queryByText(/before requesting another code/)).not.toBeInTheDocument()
     // Back to the code's own helper line, not an empty error.
-    expect(screen.getByText(/^Expires in \d+ Secs$/)).toBeInTheDocument()
+    expect(screen.getByText('Expires in 4 Mins 47 Secs')).toBeInTheDocument()
   })
 
   it('typing a code clears the wait message', async () => {

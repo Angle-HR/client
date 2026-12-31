@@ -28,7 +28,7 @@ import {
 } from '@/lib/auth-session'
 import { PRIVACY_POLICY_URL } from '@/lib/legal'
 import { useResendVerification, useVerifyEmail } from '@/lib/mutations'
-import { useCountdown } from '@/lib/use-countdown'
+import { countdownText, useCountdown } from '@/lib/use-countdown'
 
 import type { AuthSessionData } from '@/lib/types'
 
@@ -146,7 +146,7 @@ function StepVerify({ email, onEditEmail, onVerified }: StepVerifyProps) {
 
   const helperText = expired
     ? 'Verification timed out. Request a new code.'
-    : `Expires in ${secondsLeft} Secs`
+    : `Expires in ${countdownText(secondsLeft)}`
 
   const helperState = expired ? 'info' : 'neutral'
   const resendLabel =
@@ -235,7 +235,7 @@ function StepVerify({ email, onEditEmail, onVerified }: StepVerifyProps) {
               onClick={() => void handleResend()}
             >
               {resendCooldown > 0 ? (
-                `Resend in ${resendCooldown}s`
+                `Resend in ${resendCooldown < 60 ? `${resendCooldown}s` : countdownText(resendCooldown)}`
               ) : (
                 <>
                   {resendLabel} <TextArrow />
