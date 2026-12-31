@@ -12,8 +12,9 @@ import {
 import { StageAvatar } from '@/components/applications/stage-chip'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 import { Floating, toAnchor, underOrOver } from '@/components/jobs/floating'
+import { MENU_B_ROW, STATUS_LIST_WIDTH } from '@/components/jobs/job-menus'
 import { Button, ListItemDefault, TextButton } from '@/components/ui'
-import { FloatingHeader, FloatingInput, FloatingInputSection } from '@/components/ui/floating-input'
+import { FloatingInput, FloatingInputSection } from '@/components/ui/floating-input'
 
 import type { AnchorRect } from '@/components/jobs/floating'
 import type { PipelineStage } from '@/lib/applications/pipeline'
@@ -41,14 +42,15 @@ interface MoveToMenuProps {
   /** The edge the list lines up with: the trigger's right (the panel's) or its left (the selection bar's). */
   align?: 'end' | 'start'
   /**
-   * Just the stages: no "Move to stage" header with Back, and no Add new stage
-   * (the selection bar's, the user's call on 20 Dec). Escape or a click
-   * outside still closes it.
+   * Just the stages, at Figma's 24px, with no Add new stage (the selection
+   * bar's, the user's call on 20 Dec).
    */
   stagesOnly?: boolean
 }
 
 const WIDTH = 190
+/** The jobs menu's rows and fly-out, so the menus match (the user's call, 21 Dec). */
+const STAGE_ROWS = { width: STATUS_LIST_WIDTH, className: MENU_B_ROW }
 // Not in Figma: how far below the trigger the list opens.
 const GAP = 4
 
@@ -134,7 +136,8 @@ function MoveToMenu({
             options={options}
             onPick={(stage) => choose(() => onPick(stage))}
             onAddStage={onAddStage ? () => choose(onAddStage) : undefined}
-            onBack={stagesOnly ? undefined : close}
+            withAddStage={!stagesOnly}
+            menuRows={stagesOnly ? undefined : STAGE_ROWS}
           />
         </Floating>
       ) : null}
@@ -147,33 +150,27 @@ interface MoveToStagePanelProps {
   onPick: (stage: PipelineStage) => void
   /** Opens the add-a-stage form; omitted when the person cannot manage stages. */
   onAddStage?: () => void
-  /**
-   * The header's Back. Left out, the panel is just the stages, with no header
-   * and no Add new stage (the selection bar's, the user's call on 20 Dec).
-   */
-  onBack?: () => void
   /** A row to highlight when it opens, for a panel opened from the keyboard. */
   initialActiveId?: string
   /** Ids for the stage rows, so a caller can name one in `initialActiveId`. */
   rowId?: (stage: PipelineStage) => string
   onKeyDown?: (event: KeyboardEvent<HTMLDivElement>) => void
-  /**
-   * Add new stage under the stages even with no header: the row menu's list
-   * beside it has no Back but keeps Add new stage. On whenever there's a Back.
-   */
+  /** Add new stage under the stages, after a line. */
   withAddStage?: boolean
   /**
    * Not in Figma: the jobs menu's rows (28px, 14px icons) and the given
-   * width, for the row menu's list beside it (the user's call, 21 Dec).
+   * width, for the row menu's list beside it (the user's call, 21 Dec) and
+   * the panel's Move to (31 Dec).
    */
   menuRows?: { width: number; className: string }
 }
 
 /**
- * The "Move to stage" panel: a small header with Back, the job's stages with
- * the ones this application cannot reach disabled, a line, then Add new
+ * The "Move to stage" panel: the job's stages with the ones this application cannot reach disabled, a line, then Add new
  * stage. Figma 11311:249926 (and 11747:1028505): Inputs/Floating Input ↕️,
  * 190px. Its rows are 24px List Item/Default with the 14px stage avatar.
+ * Figma also has a header with Back; it's left out, as there's no list to go
+ * back to (the user's calls, 20 to 31 Dec).
  * Older frames draw Interview with a phone; the newest has the calendar, as
  * the Stage column does, so that's used here. The panel's Move to and the
  * table row's ··· menu both open it.
@@ -182,28 +179,16 @@ function MoveToStagePanel({
   options,
   onPick,
   onAddStage,
-  onBack,
   initialActiveId,
   rowId,
   onKeyDown,
-  withAddStage = Boolean(onBack),
+  withAddStage = false,
   menuRows,
 }: MoveToStagePanelProps): ReactElement {
-  const stagesOnly = !onBack
   const rowSize = menuRows ? 32 : 24
   return (
     <FloatingInput
       width={menuRows?.width ?? WIDTH}
-      header={
-        stagesOnly ? undefined : (
-          <FloatingHeader
-            size="small"
-            navigation="back"
-            title="Move to stage"
-            onNavigate={onBack}
-          />
-        )
-      }
       listProps={{ 'aria-label': 'Move to stage' }}
       initialActiveId={initialActiveId}
       onKeyDown={onKeyDown}
@@ -239,5 +224,5 @@ function MoveToStagePanel({
   )
 }
 
-export { MoveToMenu, MoveToStagePanel }
+export { MoveToMenu, MoveToStagePanel, STAGE_ROWS }
 export type { MoveToMenuProps, MoveToOption, MoveToStagePanelProps }

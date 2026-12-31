@@ -765,6 +765,127 @@ const routes = [
       return ok(db.tags.filter((t) => app.tag_ids.includes(t.id)))
     },
   ],
+  // Not in the API yet, down to restore: editing a candidate, moving them to another job, and deleting them.
+  [
+    'PATCH',
+    '/jobs/:id/applications/:appId',
+    ({ id, appId }, _q, body) => {
+      const app = appOf(id, appId)
+      if (!app) return fail(404, 'NOT_FOUND', 'application not found')
+      if (!body.name?.trim() || !body.email?.trim())
+        return fail(400, 'VALIDATION_ERROR', 'A candidate needs a name and an email.')
+      if (alreadyIn(id, { id: appId, email: body.email.trim() }))
+        return fail(409, 'CONFLICT', 'Someone else in this job has that email address.')
+      const before = { name: app.name, email: app.email, phone: app.detail.phone ?? '' }
+      const after = {
+        name: body.name.trim(),
+        email: body.email.trim(),
+        phone: body.phone?.trim() ?? '',
+      }
+      const changes = Object.keys(after)
+        .filter((field) => after[field] !== before[field])
+        .map((field) => ({ field, from: before[field], to: after[field] }))
+      // Rolled before the change, so the made-up history is of who they were.
+      const extras = extrasOf(id, app)
+      app.name = after.name
+      app.email = after.email
+      app.detail.phone = after.phone
+      if (changes.length > 0) logEvent(extras, 'candidate_edited', { changes })
+      return ok(applicationDetail(id, app))
+    },
+  ],
+  [
+    'POST',
+    '/jobs/:id/applications/:appId/job',
+    ({ id, appId }, _q, body) => {
+      const app = appOf(id, appId)
+      const to = db.jobs.find((j) => j.id === body.job_id)
+      if (!app || !to) return fail(404, 'NOT_FOUND', 'application or job not found')
+      if (alreadyIn(to.id, app)) return fail(409, 'CONFLICT', ALREADY_IN)
+      // Rolled before the move, so the made-up history is of the job it was in.
+      extrasOf(id, app)
+      const { stage_id, status, decided_at, disqualify_reason, status_note } = app
+      app.detail.came_from = {
+        job_id: id,
+        was: { stage_id, status, decided_at, disqualify_reason, status_note },
+      }
+      Object.assign(app, {
+        stage_id: db.stages[0].id,
+        status: 'in_review',
+        decided_at: undefined,
+        disqualify_reason: '',
+        status_note: '',
+      })
+      takeApplication(id, appId)
+      putApplication(to.id, app)
+      return ok({})
+    },
+  ],
+  // What they applied with, and nothing the team added: no stage, tags, notes, emails or offers.
+  [
+    'POST',
+    '/jobs/:id/applications/:appId/copy',
+    ({ id, appId }, _q, body) => {
+      const app = appOf(id, appId)
+      const to = db.jobs.find((j) => j.id === body.job_id)
+      if (!app || !to) return fail(404, 'NOT_FOUND', 'application or job not found')
+      if (alreadyIn(to.id, app)) return fail(409, 'CONFLICT', ALREADY_IN)
+      const detail = structuredClone(app.detail)
+      delete detail.came_from
+      delete detail.contact_info
+      const copy = {
+        ...structuredClone(app),
+        id: `${to.id}-copy-${randomUUID()}`,
+        stage_id: db.stages[0].id,
+        status: 'in_review',
+        decided_at: undefined,
+        disqualify_reason: '',
+        status_note: '',
+        opened: false,
+        followed: false,
+        note_count: 0,
+        tag_ids: [],
+        detail,
+      }
+      putApplication(to.id, copy)
+      return ok({ id: copy.id })
+    },
+  ],
+  [
+    'DELETE',
+    '/jobs/:id/applications/:appId/job',
+    ({ id, appId }) => {
+      const app = appOf(id, appId)
+      const from = app?.detail.came_from
+      if (!from) return fail(404, 'NOT_FOUND', 'there is no move to undo')
+      Object.assign(app, from.was)
+      delete app.detail.came_from
+      takeApplication(id, appId)
+      putApplication(from.job_id, app)
+      return ok({})
+    },
+  ],
+  [
+    'DELETE',
+    '/jobs/:id/applications/:appId',
+    ({ id, appId }) => {
+      const app = takeApplication(id, appId)
+      if (!app) return fail(404, 'NOT_FOUND', 'application not found')
+      deletedApplications.set(appId, { jobId: id, app })
+      return ok({})
+    },
+  ],
+  [
+    'POST',
+    '/jobs/:id/applications/:appId/restore',
+    ({ appId }) => {
+      const gone = deletedApplications.get(appId)
+      if (!gone) return fail(404, 'NOT_FOUND', 'application not found')
+      deletedApplications.delete(appId)
+      putApplication(gone.jobId, gone.app)
+      return ok({})
+    },
+  ],
   // Not in the API yet: what the team added to the contact details.
   [
     'PUT',
@@ -1320,6 +1441,38 @@ const CONTACT_WORDS = {
 }
 const appsOf = (jobId) => db.applications[jobId] ?? []
 const appOf = (jobId, appId) => appsOf(jobId).find((a) => a.id === appId)
+const ALREADY_IN = 'They have already applied to that job.'
+
+/** One application per email and job, as the server's unique index has it. */
+function alreadyIn(jobId, app) {
+  const email = app.email.toLowerCase()
+  return appsOf(jobId).some((a) => a.id !== app.id && a.email.toLowerCase() === email)
+}
+
+/** Deleted here, so Undo can put them back. */
+const deletedApplications = new Map()
+
+function countApplicants(jobId, change) {
+  const job = db.jobs.find((j) => j.id === jobId)
+  if (job) job.applicant_count = Math.max(0, (job.applicant_count ?? 0) + change)
+}
+
+function takeApplication(jobId, appId) {
+  const app = appOf(jobId, appId)
+  if (!app) return null
+  db.applications[jobId] = appsOf(jobId).filter((a) => a !== app)
+  countApplicants(jobId, -1)
+  return app
+}
+
+/** The list is newest first. */
+function putApplication(jobId, app) {
+  db.applications[jobId] = [...appsOf(jobId), app].sort((a, b) =>
+    String(b.submitted_at).localeCompare(String(a.submitted_at)),
+  )
+  countApplicants(jobId, 1)
+}
+
 function summary(app) {
   const row = { ...app }
   delete row.detail
@@ -1379,6 +1532,10 @@ function applicationDetail(jobId, app) {
     disqualify_reason: app.disqualify_reason ?? '',
     consent_given_at: app.submitted_at,
     contact_info: detail.contact_info ?? [],
+    // Not in the API yet.
+    can_edit: true,
+    can_change_job: true,
+    can_delete: true,
     // Kept a year from the decision.
     retention_until: decidedAt
       ? new Date(Date.parse(decidedAt) + 365 * 86_400_000).toISOString()

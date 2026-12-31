@@ -131,6 +131,25 @@ function detailsOf(rows: Array<[string, string]>): LogDetail[] {
   return rows.filter(([, value]) => value !== '').map(([label, value]) => ({ label, value }))
 }
 
+/** What an edit of a candidate can change, in the words the log uses. */
+const EDITED = { name: 'name', email: 'email', phone: 'phone number' }
+
+interface CandidateEdit {
+  field: keyof typeof EDITED
+  from: string
+  to: string
+}
+
+/** The edit's changes, leaving out any this app has no words for. */
+function editsOf(changes: unknown): CandidateEdit[] {
+  if (!Array.isArray(changes)) return []
+  return changes.flatMap((change: Record<string, unknown> | null) => {
+    const field = change?.field
+    if (field !== 'name' && field !== 'email' && field !== 'phone') return []
+    return [{ field, from: text(change?.from), to: text(change?.to) }]
+  })
+}
+
 /** What someone wrote, without its empty lines, as only three lines show. */
 function written(label: string, value: string | undefined): LogDetail[] {
   const words = value?.trim().replace(/\n\s*\n/g, '\n')
@@ -484,6 +503,27 @@ function activityLines(sources: LogSources): LogLine[] {
             strong(who),
           ],
         }
+      // Not in the API yet, nor Figma's table: their name, email or phone put right.
+      case 'candidate_edited': {
+        const changes = editsOf(item.data.changes)
+        return {
+          ...base(item),
+          kind: 'profile',
+          icon: { name: 'pencil-edit-outline' },
+          words: [
+            plain('changed'),
+            strong(changes.map(({ field }) => EDITED[field]).join(', ') || 'details'),
+            plain('for'),
+            strong(who),
+          ],
+          details: detailsOf(
+            changes.map(({ field, from, to }) => [
+              capital(EDITED[field]),
+              `${from || 'None'} → ${to || 'None'}`,
+            ]),
+          ),
+        }
+      }
       case 'message_queued':
       case 'message_sent':
       case 'message_cancelled':

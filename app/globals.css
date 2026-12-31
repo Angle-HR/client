@@ -1021,3 +1021,18 @@ body {
   transition: none !important;
   animation: none !important;
 }
+
+/* Print profile (print-profile.tsx): the sheet alone, on as many pages as it
+   takes. Every other page prints as it did. */
+@media print {
+  html:has([data-print-sheet]),
+  body:has(> [data-print-sheet]) {
+    height: auto !important;
+    overflow: visible !important;
+    background: white !important;
+  }
+
+  body:has(> [data-print-sheet]) > :not([data-print-sheet]) {
+    display: none !important;
+  }
+}

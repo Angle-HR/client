@@ -4,6 +4,7 @@ import { useEffect, useEffectEvent, useRef, useState, type ReactElement } from '
 
 import { CandidateActivity } from '@/components/applications/candidate-activity'
 import { CandidateCommunications } from '@/components/applications/candidate-communications'
+import { CandidateMoreMenu } from '@/components/applications/candidate-more-menu'
 import { CandidateNotes } from '@/components/applications/candidate-notes'
 import {
   CandidateOverview,
@@ -12,8 +13,10 @@ import {
 import { CandidateTags } from '@/components/applications/candidate-tags'
 import { ConnectMailboxDialog } from '@/components/applications/connect-mailbox-dialog'
 import { DisqualifyPopover } from '@/components/applications/disqualify-popover'
+import { EditCandidateDialog } from '@/components/applications/edit-candidate-dialog'
 import { MoveToMenu } from '@/components/applications/move-to-menu'
 import { OfferDialog } from '@/components/applications/offer-dialog'
+import { PrintProfile } from '@/components/applications/print-profile'
 import { ReengageMenu, waitingRejection } from '@/components/applications/reengage-menu'
 import { ShortcutsDialog } from '@/components/applications/shortcuts-dialog'
 import { StageChip } from '@/components/applications/stage-chip'
@@ -22,6 +25,7 @@ import { Avatar, Button, Divider, IconButton, Tabs, TextButton, getInitials } fr
 import { useDismiss } from '@/components/ui/shared/use-dismiss'
 import { useFocusTrap } from '@/components/ui/shared/use-focus-trap'
 import { Skeleton } from '@/components/ui/skeleton'
+import { candidateLink } from '@/lib/applications/candidate-link'
 import { currentRoleFromAnswers } from '@/lib/applications/contact'
 import { PROVIDER_NAMES, needsMailbox } from '@/lib/applications/mailbox'
 import { EMPTY_NOTE, NO_DRAFTS, type NoteDrafts } from '@/lib/applications/note-text'
@@ -39,6 +43,7 @@ import { useCancelApplicationEmail, useMailboxActions, useUploadAttachment } fro
 import { useApplication, useApplicationEmails, useMailbox } from '@/lib/queries'
 
 import type { EmailDraft, RestoredDraft } from '@/components/applications/candidate-communications'
+import type { TargetJob } from '@/components/applications/candidate-more-menu'
 import type { EventTask } from '@/components/applications/events/events-pane'
 import type { ReengageChoice } from '@/components/applications/reengage-menu'
 import type { JobToastState } from '@/components/jobs/job-toast'
@@ -124,6 +129,14 @@ interface CandidatePanelProps {
   /** Stars or unstars them; omitted while there's nowhere to keep a star yet. */
   onToggleStar?: (appId: string, star: boolean) => void
   onDownloadCv: (appId: string) => void
+  /** Opens the add-a-stage form; omitted when the person cannot manage stages. */
+  onAddStage?: () => void
+  /** Moves them to another job, which closes the panel. */
+  onChangeJob: (target: CandidateTarget, job: TargetJob) => void
+  /** Adds a copy of them to another job, and leaves the panel open. */
+  onCopyToJob: (target: CandidateTarget, job: TargetJob) => void
+  /** Asks before deleting them. */
+  onDelete: (target: CandidateTarget) => void
   /** Notes being written when it was last closed, brought back by Undo. */
   initialNotes?: NoteDrafts
   /** An email deleted here before, brought back by Undo; opens with `initialAction` compose. */
@@ -178,6 +191,10 @@ function CandidatePanel({
   starred,
   onToggleStar,
   onDownloadCv,
+  onAddStage,
+  onChangeJob,
+  onCopyToJob,
+  onDelete,
   jobTitle,
   onNotify,
   onToast,
@@ -229,6 +246,8 @@ function CandidatePanel({
   const [moveOpen, setMoveOpen] = useState(false)
   const [disqualifyOpen, setDisqualifyOpen] = useState(false)
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
+  const [editing, setEditing] = useState(false)
+  const [printing, setPrinting] = useState(false)
   // Each N asks for the note's field; it may already be on screen, so it's a count.
   const [noteAsked, setNoteAsked] = useState(0)
   useEffect(() => {
@@ -422,6 +441,19 @@ function CandidatePanel({
   const canDisqualify = target ? disqualifyPlan(target.status, target.canDecide) !== null : false
   // D opens the Disqualify popover only where the button would be enabled (01, 03).
   const canOpenDisqualify = canDecide && canDisqualify
+
+  /** Not in Figma: a link that opens this candidate, for teammates who can open the job. */
+  function share(): void {
+    void navigator.clipboard.writeText(candidateLink(window.location.origin, jobId, appId)).then(
+      () =>
+        toast({
+          kind: 'done',
+          message: 'Link copied',
+          detail: 'It opens for teammates who have access to this job.',
+        }),
+      () => toast({ kind: 'error', message: 'Couldn’t copy the link' }),
+    )
+  }
 
   function writeNote(): void {
     selectTab('notes')
@@ -673,13 +705,35 @@ function CandidatePanel({
                 }
               />
               {/* Figma's tooltip here says "Add new stage", which looks like a
-                slip: the button has no menu yet, so it keeps its own name. */}
-              <IconButton
-                variant="tertiary"
-                size="md"
-                aria-label="More actions"
-                tooltip="More actions"
-                icon={<DashboardIcon name="ellipsis-horizontal-solid" size={14} />}
+                slip. It draws no menu either: the rows are the user's (31 Dec). */}
+              <CandidateMoreMenu
+                jobId={jobId}
+                appId={appId}
+                name={name}
+                ready={Boolean(detail)}
+                canOffer={canDecide && status === 'in_review'}
+                canChangeJob={canDecide && Boolean(detail?.canChangeJob)}
+                canEdit={canDecide && Boolean(detail?.canEdit)}
+                canDelete={isAdmin && Boolean(detail?.canDelete)}
+                onShare={share}
+                onPrint={() => setPrinting(true)}
+                onMoveToJob={(job) => {
+                  if (target) onChangeJob(target, job)
+                }}
+                onCopyToJob={(job) => {
+                  if (target) onCopyToJob(target, job)
+                }}
+                onSendOffer={(live) => {
+                  if (!live) return setDialog({ kind: 'offer' })
+                  if (live.status === 'draft') return setDialog({ kind: 'offer', draft: live })
+                  // One is with them already: show it rather than write a second.
+                  keepPanelView({ comms: 'offers' })
+                  selectTab('communications')
+                }}
+                onEdit={() => setEditing(true)}
+                onDelete={() => {
+                  if (target) onDelete(target)
+                }}
               />
             </div>
             <div className="flex items-center gap-[8px]">
@@ -719,6 +773,7 @@ function CandidatePanel({
                     onPick={(picked) => {
                       if (target) onPick(target, picked)
                     }}
+                    onAddStage={onAddStage}
                     disabled={!target || pending || !canDecide}
                   />
                 </>
@@ -920,6 +975,23 @@ function CandidatePanel({
           connecting={mailboxActions.connect.isPending ? mailboxActions.connect.variables : null}
           onConnect={(provider) => connectMailbox(provider, writing)}
           onClose={() => setDialog(null)}
+        />
+      ) : null}
+      {editing && detail ? (
+        <EditCandidateDialog
+          jobId={jobId}
+          detail={detail}
+          onClose={() => setEditing(false)}
+          onToast={toast}
+          onError={onError}
+        />
+      ) : null}
+      {printing && detail ? (
+        <PrintProfile
+          detail={detail}
+          jobTitle={jobTitle}
+          stageName={stage?.name ?? ''}
+          onDone={() => setPrinting(false)}
         />
       ) : null}
       {dialog?.kind === 'offer' ? (
