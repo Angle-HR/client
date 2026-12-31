@@ -29,6 +29,7 @@ const DOCUMENT = {
 
 let contract: ApiContract
 let calls: FakeRequest[]
+let plain: boolean
 
 function reply({ url, method }: FakeRequest): unknown {
   if (url === '/hiring/me') return { user_id: 'u1', permissions: [], company_name: 'Northwind' }
@@ -53,13 +54,14 @@ function reply({ url, method }: FakeRequest): unknown {
       candidate_name: 'Sofia Martinez',
       company: 'Northwind',
       job_title: 'Designer',
-      document: DOCUMENT,
+      document: plain ? undefined : DOCUMENT,
     }
   return method === 'get' ? [] : {}
 }
 
 beforeEach(() => {
   push.mockClear()
+  plain = false
   vi.stubGlobal('matchMedia', () => ({ matches: true }))
   contract = { id: 'o1', title: 'Designer', status: 'draft', document: { ...DOCUMENT, fields: [] } }
   calls = fakeFetch((request) =>
@@ -164,5 +166,21 @@ describe('the candidate’s contract page', () => {
         ),
       ).toBe(true),
     )
+  })
+  it('answers an offer of words alone with only what the API takes today', async () => {
+    plain = true
+    show(<PublicOfferPage token="t1" />)
+    await press('Finish')
+    const dialog = await screen.findByRole('dialog', { name: 'Submit contract' })
+    fireEvent.change(within(dialog).getByLabelText('Type your full name to sign'), {
+      target: { value: 'Sofia Martinez' },
+    })
+    fireEvent.click(within(dialog).getByRole('checkbox'))
+    await press('Sign & submit', dialog)
+    await waitFor(() => expect(calls.some((call) => call.method === 'post')).toBe(true))
+    expect(sentJson(calls.find((call) => call.method === 'post')!)).toEqual({
+      full_name: 'Sofia Martinez',
+      consent: true,
+    })
   })
 })

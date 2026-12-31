@@ -261,7 +261,14 @@ function SigningPage({ token, offer }: { token: string; offer: PublicOffer }): R
           askName={!hasSignature}
           pending={sign.isPending}
           error={sign.error ? messageOf(sign.error) : undefined}
-          onSubmit={(name) => sign.mutate({ full_name: name, consent: true, values })}
+          // The API refuses `values` today, so an offer of words alone goes without them.
+          onSubmit={(name) =>
+            sign.mutate({
+              full_name: name,
+              consent: true,
+              values: offer.document ? values : undefined,
+            })
+          }
           onClose={() => setDialog(null)}
         />
       ) : null}
@@ -270,7 +277,17 @@ function SigningPage({ token, offer }: { token: string; offer: PublicOffer }): R
           company={offer.company}
           pending={decline.isPending}
           error={decline.error ? messageOf(decline.error) : undefined}
-          onDecline={(answer) => decline.mutate(answer)}
+          // Nor does it take a message, which goes with the reason on such an offer.
+          onDecline={({ reason, message }) =>
+            decline.mutate(
+              offer.document
+                ? { reason, message }
+                : {
+                    reason:
+                      [reason, message].filter(Boolean).join(': ').slice(0, 1000) || undefined,
+                  },
+            )
+          }
           onClose={() => setDialog(null)}
         />
       ) : null}
