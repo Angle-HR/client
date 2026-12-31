@@ -62,7 +62,7 @@ function typedSignature(name: string, width: number): string {
   )
 }
 
-const MAX_MB = 5
+const MAX_MB = 2
 
 /** What is wrong with a picked picture, or null. */
 function pictureProblem(file: File): string | null {

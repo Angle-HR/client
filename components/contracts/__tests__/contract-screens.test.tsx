@@ -121,6 +121,18 @@ describe('the contract page', () => {
     expect(panel()).toHaveAttribute('inert')
   })
 
+  it('takes a contract up to 10 MB, PDF or Word', async () => {
+    contract = { ...contract, document: undefined }
+    show(<ContractEditor jobId="job1" appId="a1" />)
+    expect(await screen.findByRole('radio', { name: 'Upload a PDF or Word file' })).toBeChecked()
+    expect(screen.getByText('Max 10 MB')).toBeInTheDocument()
+    const large = new File([new Uint8Array(10 * 1024 * 1024 + 1)], 'Contract.docx')
+    const input = document.querySelector('input[type="file"]')!
+    fireEvent.change(input, { target: { files: [large] } })
+    expect(await screen.findByText('It has to be under 10 MB')).toBeInTheDocument()
+    expect(calls.some((call) => call.url.endsWith('/file'))).toBe(false)
+  })
+
   it('draws a checkbox in its field, and no handle to resize it', async () => {
     contract = {
       ...contract,

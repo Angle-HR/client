@@ -16,6 +16,7 @@ import {
 } from '@/lib/contracts/contract'
 import { contractBanner } from '@/lib/contracts/contract-banner'
 import { fieldsLeft, fieldsToFill, newField, PAGE_WIDTH } from '@/lib/contracts/fields'
+import { pictureProblem } from '@/lib/contracts/signature-image'
 import { documentFrom, templateBody, toContractTemplate } from '@/lib/contracts/templates'
 import { useContractEdits } from '@/lib/contracts/use-contract-edits'
 import { withdrawnToast } from '@/lib/contracts/withdraw'
@@ -249,4 +250,12 @@ it('says which part of a withdrawal didn’t go through', () => {
     kind: 'error',
     message: 'Contract withdrawn, but the email wasn’t sent',
   })
+})
+
+it('takes a picture of a signature up to 2 MB, as the server does', () => {
+  const picture = (bytes: number, type = 'image/png'): File =>
+    new File([new Uint8Array(bytes)], 'signature', { type })
+  expect(pictureProblem(picture(2 * 1024 * 1024))).toBeNull()
+  expect(pictureProblem(picture(2 * 1024 * 1024 + 1))).toBe('It has to be under 2 MB')
+  expect(pictureProblem(picture(10, 'image/gif'))).toBe('Choose a JPEG or PNG image')
 })
