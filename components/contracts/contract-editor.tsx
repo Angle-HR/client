@@ -694,8 +694,10 @@ function Editor({
       </header>
       <div className="flex min-h-0 flex-1 flex-col p-[2px]">
         <div className="flex min-h-0 flex-1 flex-col rounded-lg-12 bg-bg-primary">
-          <div className="flex min-h-[42px] shrink-0 flex-wrap items-center justify-between gap-x-[12px] gap-y-[4px] py-[6px] pr-[10px] pl-[18px]">
-            <div className="flex min-w-0 items-center gap-[4px]">
+          <div className="flex min-h-[42px] shrink-0 flex-wrap items-center gap-x-[12px] gap-y-[4px] py-[6px] pr-[10px] pl-[18px]">
+            {/* Not in Figma: on one row this side takes the spare room. On two, the buttons
+                fill theirs, and the panel’s button stays at the right edge. */}
+            <div className="flex min-w-0 grow-[9999] items-center gap-[4px]">
               <h1 className="shrink-0 text-body-s font-medium text-text-primary">New Contract</h1>
               <span aria-hidden="true" className="text-caption-m text-text-tertiary">
                 ⋅
@@ -727,7 +729,7 @@ function Editor({
               </div>
             </div>
             {/* Not in Figma: on a phone the buttons wrap as one run, not group by group. */}
-            <div className="flex min-w-0 flex-wrap items-center gap-[6px] sm:gap-x-[12px]">
+            <div className="flex min-w-0 grow flex-wrap items-center gap-[6px] sm:gap-x-[12px]">
               <button
                 ref={team.button}
                 type="button"
@@ -797,19 +799,21 @@ function Editor({
                   onClick={more.toggle}
                 />
               </div>
-              <span
-                aria-hidden="true"
-                className="hidden h-[22px] w-px bg-border-transparent-light sm:block"
-              />
-              <IconButton
-                variant="tertiary"
-                size="md"
-                aria-label={panel ? 'Hide the fields' : 'Show the fields'}
-                aria-expanded={panel && !reading}
-                disabled={reading}
-                icon={<DashboardIcon name="sidebar-right-outline" size={14} />}
-                onClick={() => setPanel(!panel)}
-              />
+              <div className="ml-auto flex shrink-0 items-center gap-[12px]">
+                <span
+                  aria-hidden="true"
+                  className="hidden h-[22px] w-px bg-border-transparent-light sm:block"
+                />
+                <IconButton
+                  variant="tertiary"
+                  size="md"
+                  aria-label={panel ? 'Hide the fields' : 'Show the fields'}
+                  aria-expanded={panel && !reading}
+                  disabled={reading}
+                  icon={<DashboardIcon name="sidebar-right-outline" size={14} />}
+                  onClick={() => setPanel(!panel)}
+                />
+              </div>
             </div>
           </div>
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg-10 bg-bg-secondary">
