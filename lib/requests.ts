@@ -11,6 +11,7 @@ import {
   toOfferEvent,
   toOfferTemplate,
 } from './applications/communications'
+import { toContactInfo, type ContactInfo } from './applications/contact-info'
 import { toAvailability, toBookingLink, toSentLink } from './applications/events'
 import { toMailbox } from './applications/mailbox'
 import { toPublicOffer } from './applications/offers'
@@ -28,6 +29,7 @@ import type {
   ApiApplicationDetail,
   ApiApplicationPage,
   ApiApplicationResult,
+  ApiContactInfo,
   ApiFileLink,
   ApplicationDecision,
   ApplicationListQuery,
@@ -1151,6 +1153,19 @@ const requests = {
       { tag_ids: tagIds },
     )
     return (data.data ?? []).map(toTag)
+  },
+
+  /** Replaces what the team added to the contact details. Not in the API yet. */
+  setContactInfo: async (
+    jobId: string,
+    appId: string,
+    items: ReadonlyArray<ContactInfo>,
+  ): Promise<ContactInfo[]> => {
+    const { data } = await apiClient.put<ApiResponse<ApiContactInfo[]>>(
+      ENDPOINTS.jobs.applicationContactInfo(jobId, appId),
+      { contact_info: items.map(({ id, kind, value }) => ({ id, type: kind, value })) },
+    )
+    return toContactInfo(data.data ?? []) ?? []
   },
 
   followApplication: async (jobId: string, appId: string, follow: boolean): Promise<void> => {

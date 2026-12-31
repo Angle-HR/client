@@ -10,8 +10,7 @@ import {
   findResume,
   openApplicationFile,
 } from '@/components/applications/candidate-files'
-import { LINK_META } from '@/components/applications/candidate-links'
-import { CopyIcon, useCopied } from '@/components/applications/copy-icon'
+import { ContactDetails } from '@/components/applications/contact-details'
 import { waitingRejection } from '@/components/applications/reengage-menu'
 import { ScheduledEmailDialog } from '@/components/applications/scheduled-email-dialog'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
@@ -19,7 +18,7 @@ import { Divider, IconButton, ListItemButton, ListItemDefault, TextButton } from
 import { Skeleton } from '@/components/ui/skeleton'
 import { Status } from '@/components/ui/status'
 import { bodyOf } from '@/lib/applications/communications'
-import { contactFromAnswers, type CandidateLink } from '@/lib/applications/contact'
+import { contactFromAnswers } from '@/lib/applications/contact'
 import { formatDate, formatDateTime, formatTime } from '@/lib/dates'
 import { marketName } from '@/lib/markets'
 import {
@@ -35,7 +34,7 @@ import {
 } from '@/lib/queries'
 
 import type { JobToastState } from '@/components/jobs/job-toast'
-import type { ApplicantDetail, ApplicantLink } from '@/lib/applications/api'
+import type { ApplicantDetail } from '@/lib/applications/api'
 import type { Interview, Message } from '@/lib/applications/communications'
 
 const NEXT_UP_KIND: Record<Interview['kind'], string> = {
@@ -87,68 +86,6 @@ function emailSendsText(scheduledAt: string, now: number): string {
         ? 'tomorrow'
         : formatDate(at).slice(0, 6)
   return `Email sends ${when} ${formatTime(at)}`
-}
-
-/** The API's links and any the candidate typed into an answer, each once. */
-function candidateLinks(
-  fromApi: ReadonlyArray<ApplicantLink>,
-  fromAnswers: ReadonlyArray<CandidateLink>,
-): ApplicantLink[] {
-  const seen = new Set<string>()
-  const links: ApplicantLink[] = []
-  for (const link of [...fromApi, ...fromAnswers]) {
-    const key = link.url
-      .replace(/^https?:\/\/(www\.)?/i, '')
-      .replace(/\/$/, '')
-      .toLowerCase()
-    if (seen.has(key)) continue
-    seen.add(key)
-    links.push(link)
-  }
-  return links
-}
-
-/** Figma's order for the profile buttons: LinkedIn, Twitter (X), GitHub. */
-const PROFILE_ORDER: ReadonlyArray<ApplicantLink['kind']> = ['linkedin', 'x', 'github']
-
-function toUrl(url: string): string {
-  return /^https?:\/\//i.test(url) ? url : `https://${url}`
-}
-
-/**
- * Figma's List Item/Button hover button (2336:64713): a 24px light-w-hover
- * IconButton at the row's end, with no tooltip. The icon and the copying are
- * the code's own; Figma's button has a placeholder.
- */
-function CopyButton({
-  value,
-  what,
-  onNotify,
-}: {
-  value: string
-  /** "phone number", "email address", "link". */
-  what: string
-  onNotify?: (message: string) => void
-}): ReactElement {
-  const label = `Copy ${what}`
-  const { copied, showCopied } = useCopied()
-  return (
-    <IconButton
-      variant="light-w-hover"
-      size="sm"
-      aria-label={label}
-      icon={<CopyIcon copied={copied} />}
-      onClick={() => {
-        void navigator.clipboard.writeText(value).then(
-          () => {
-            showCopied()
-            onNotify?.(`${what.charAt(0).toUpperCase()}${what.slice(1)} copied`)
-          },
-          () => onNotify?.(`Couldn’t copy the ${what}`),
-        )
-      }}
-    />
-  )
 }
 
 /**
@@ -232,7 +169,7 @@ interface CandidateOverviewProps {
   onToast?: (toast: Omit<JobToastState, 'id'>) => void
   /** Opens the email composer. Without it the email row only shows the address. */
   onCompose?: () => void
-  /** Whether the plus under Assigned shows, to add or remove people. */
+  /** Whether people can be assigned, and contact details added. */
   canAssign?: boolean
   /** A short message, e.g. "Email address copied". */
   onNotify?: (message: string) => void
@@ -241,8 +178,8 @@ interface CandidateOverviewProps {
 /**
  * The Overview tab: the screening answers and the resume on the left, and the
  * contact details, location and work authorisation on the right. Next up is
- * the soonest interview still to come, and isn't there when none is. "Add more info" is drawn with nothing
- * behind it yet; Assigned keeps its people in this browser, as the API has no assignees.
+ * the soonest interview still to come, and isn't there when none is. Assigned
+ * keeps its people in this browser, as the API has no assignees.
  */
 function CandidateOverview({
   jobId,
@@ -303,10 +240,6 @@ function CandidateOverview({
   const resume = findResume(detail.files)
   const attachments = detail.files.filter((file) => file !== resume)
   const contact = contactFromAnswers(detail.answers)
-
-  const links = candidateLinks(detail.links, contact.links)
-  const websites = links.filter((link) => link.kind === 'website')
-  const profiles = PROFILE_ORDER.flatMap((kind) => links.filter((link) => link.kind === kind))
 
   return (
     // Figma 10670:729571: the answers and resume fill the width left of a
@@ -421,72 +354,17 @@ function CandidateOverview({
           </>
         ) : null}
         <Block title="Contact details">
-          {/* Figma: List Item/Button rows 2px apart (phone, email, website),
-              then the profiles as 32px light-w-hover IconButtons, 2px apart.
-              On hover each row shows its button: here, Copy. */}
-          <div className="flex flex-col gap-[2px]">
-            {contact.phone ? (
-              <ListItemButton
-                as="row"
-                href={`tel:${contact.phone.replace(/[^\d+]/g, '')}`}
-                mainText={contact.phone}
-                icon={<DashboardIcon name="phone-solid" size={14} />}
-                trailingButton={
-                  <CopyButton value={contact.phone} what="phone number" onNotify={onNotify} />
-                }
-              />
-            ) : null}
-            {detail.email ? (
-              <ListItemButton
-                as={onCompose ? 'row' : 'static'}
-                onClick={onCompose}
-                mainText={detail.email}
-                icon={<DashboardIcon name="envelope-solid" size={14} />}
-                trailingButton={
-                  <CopyButton value={detail.email} what="email address" onNotify={onNotify} />
-                }
-              />
-            ) : null}
-            {websites.map((link) => (
-              <ListItemButton
-                key={link.url}
-                as="row"
-                href={toUrl(link.url)}
-                target="_blank"
-                mainText={link.url}
-                icon={<DashboardIcon name={LINK_META[link.kind].icon} size={14} />}
-                trailingButton={
-                  <CopyButton value={toUrl(link.url)} what="link" onNotify={onNotify} />
-                }
-              />
-            ))}
-            {profiles.length > 0 ? (
-              <div className="flex items-center gap-[2px]">
-                {profiles.map((link) => (
-                  <IconButton
-                    key={link.url}
-                    href={toUrl(link.url)}
-                    target="_blank"
-                    variant="light-w-hover"
-                    size="md"
-                    aria-label={LINK_META[link.kind].label}
-                    icon={<DashboardIcon name={LINK_META[link.kind].icon} size={14} />}
-                  />
-                ))}
-              </div>
-            ) : null}
-          </div>
-          {/* Drawn with no flow behind it yet. */}
-          <TextButton
-            size="md"
-            wrapped
-            underline="never"
-            className="self-start"
-            iconRight={<DashboardIcon name="plus-solid" size={11} />}
-            iconRightSize={11}
-          >
-            Add more info
-          </TextButton>
+          {/* A form left open belongs to its candidate. */}
+          <ContactDetails
+            key={detail.id}
+            jobId={jobId}
+            detail={detail}
+            contact={contact}
+            canEdit={canAssign}
+            onCompose={onCompose}
+            onNotify={onNotify}
+            onToast={onToast}
+          />
         </Block>
         {detail.country || contact.authorizedToWork ? (
           <>

@@ -729,6 +729,30 @@ const routes = [
       return ok(db.tags.filter((t) => app.tag_ids.includes(t.id)))
     },
   ],
+  // Not in the API yet: what the team added to the contact details.
+  [
+    'PUT',
+    '/jobs/:id/applications/:appId/contact-info',
+    ({ id, appId }, _q, body) => {
+      const app = appOf(id, appId)
+      if (!app) return fail(404, 'NOT_FOUND', 'application not found')
+      const before = app.detail.contact_info ?? []
+      const after = body.contact_info ?? []
+      app.detail.contact_info = after
+      const log = (action, item) =>
+        logEvent(extrasOf(id, app), 'contact_info_changed', {
+          action,
+          what: CONTACT_WORDS[item.type],
+        })
+      for (const item of after) {
+        const old = before.find((one) => one.id === item.id)
+        if (!old) log('added', item)
+        else if (old.value !== item.value) log('changed', item)
+      }
+      for (const old of before) if (!after.some((one) => one.id === old.id)) log('removed', old)
+      return ok(after)
+    },
+  ],
   ['PUT', '/jobs/:id/applications/:appId/follow', ({ id, appId }) => setFollow(id, appId, true)],
   [
     'DELETE',
@@ -1250,6 +1274,14 @@ function logEvent(extras, type, data = {}) {
 
 // Demo candidates (applications.mjs). `detail` holds what only the single
 // application read returns.
+const CONTACT_WORDS = {
+  phone: 'a phone number',
+  email: 'an email address',
+  website: 'a website',
+  linkedin: 'a LinkedIn link',
+  x: 'an X link',
+  github: 'a GitHub link',
+}
 const appsOf = (jobId) => db.applications[jobId] ?? []
 const appOf = (jobId, appId) => appsOf(jobId).find((a) => a.id === appId)
 function summary(app) {
@@ -1310,6 +1342,7 @@ function applicationDetail(jobId, app) {
     status_note: app.status_note ?? '',
     disqualify_reason: app.disqualify_reason ?? '',
     consent_given_at: app.submitted_at,
+    contact_info: detail.contact_info ?? [],
     // Kept a year from the decision.
     retention_until: decidedAt
       ? new Date(Date.parse(decidedAt) + 365 * 86_400_000).toISOString()

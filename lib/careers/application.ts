@@ -256,6 +256,7 @@ export {
   isAcceptedFile,
   isAnswered,
   isValidEmail,
+  isValidPhone,
   validateApplication,
 }
 export type {
