@@ -17,7 +17,14 @@
 
 type VariableStatus = 'resolved' | 'input' | 'missing' | 'invalid'
 
-type VariableGroupKey = 'candidate' | 'job' | 'interview' | 'interviewer' | 'sender' | 'company'
+type VariableGroupKey =
+  | 'candidate'
+  | 'job'
+  | 'interview'
+  | 'interviewer'
+  | 'offer'
+  | 'sender'
+  | 'company'
 
 interface VariableGroup {
   key: VariableGroupKey
@@ -48,6 +55,8 @@ const VARIABLE_GROUPS: ReadonlyArray<VariableGroup> = [
   { key: 'job', label: 'Job title', icon: 'briefcase-solid' },
   { key: 'interview', label: 'Interview', icon: 'calendar-date-range-solid' },
   { key: 'interviewer', label: 'Interviewer', icon: 'chat-bubble-left-right-solid' },
+  // Not in Figma's menu: Figma's offer mail has both, as Inputs (11311:256585).
+  { key: 'offer', label: 'Offer', icon: 'document-text-solid' },
   { key: 'sender', label: 'Sender', icon: 'identification-solid' },
   { key: 'company', label: 'Company', icon: 'building-office-2-solid' },
 ]
@@ -144,6 +153,24 @@ const VARIABLES: ReadonlyArray<VariableDef> = [
     blocks: false,
     hint: LEAVE_OUT,
     problem: 'No job title for this interviewer. It will be left out.',
+  },
+  {
+    key: 'offer_link',
+    group: 'offer',
+    label: 'Offer link',
+    input: true,
+    blocks: true,
+    hint: 'E.g. https://tryopenhr.com/offers/…',
+    problem: 'Add the link to the offer.',
+  },
+  {
+    key: 'offer_deadline',
+    group: 'offer',
+    label: 'Offer deadline',
+    input: true,
+    blocks: true,
+    hint: 'E.g. 12 January 2027',
+    problem: 'Add the date to answer by.',
   },
   {
     key: 'sender_name',

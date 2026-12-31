@@ -28,7 +28,7 @@ import {
 import { MENU_B_ROW, MENU_B_WIDTH, STATUS_LIST_WIDTH } from '@/components/jobs/job-menus'
 import { ListItemDefault, ListItemWithIcon } from '@/components/ui'
 import { FloatingInput, FloatingInputSection } from '@/components/ui/floating-input'
-import { moveOptionsFor } from '@/lib/applications/stages'
+import { contractAction, moveOptionsFor } from '@/lib/applications/stages'
 
 import type { AnchorRect } from '@/components/jobs/floating'
 import type { Applicant } from '@/lib/applications/api'
@@ -49,6 +49,8 @@ interface CandidateRowMenuProps {
   row: Applicant
   stages: ReadonlyArray<PipelineStage>
   onView: () => void
+  /** Their contract's page, once they have one. */
+  onContract?: () => void
   /** Picks a stage from the submenu. Disqualified opens the dialog; the rest move at once. */
   onPick: (stage: PipelineStage) => void
   /** Opens the add-a-stage form; left out when the person cannot manage stages. */
@@ -117,6 +119,7 @@ function CandidateRowMenu({
   row,
   stages,
   onView,
+  onContract,
   onPick,
   onAddStage,
   onAddNote,
@@ -142,6 +145,7 @@ function CandidateRowMenu({
   useEffect(() => cancelTimer, [])
   const trail = usePointerTrail()
   const name = row.name || row.email
+  const contractLabel = onContract ? contractAction(row.offerStatus) : null
   const baseId = useId()
   const rowId = (key: string) => `${baseId}-${key}`
   const moveRowId = rowId('move')
@@ -358,6 +362,15 @@ function CandidateRowMenu({
                     onClick={() => choose(onView)}
                   />
                 )}
+                {/* Figma 11311:255349 and 255406: once there is a contract. */}
+                {!group && contractLabel ? (
+                  <MenuRow
+                    icon="document-text-solid"
+                    label={contractLabel}
+                    disabled={!canDecide}
+                    onClick={() => choose(() => onContract?.())}
+                  />
+                ) : null}
                 <MenuRow
                   id={rowId('email')}
                   icon="envelope-solid"

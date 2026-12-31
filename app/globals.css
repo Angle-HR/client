@@ -351,6 +351,7 @@ input:-webkit-autofill:active {
   --color-fuchsia-5: var(--color-fuchsia-5);
   --color-fuchsia-6: var(--color-fuchsia-6);
   --color-fuchsia-7: var(--color-fuchsia-7);
+  --color-fuchsia-8: var(--color-fuchsia-8);
 
   /* ── Teal ── */
   --color-teal-1: var(--color-teal-1);
@@ -562,6 +563,16 @@ input:-webkit-autofill:active {
   --color-bg-table-expired: var(--bg-table-expired);
   --color-bg-table-template-pin: var(--bg-table-template-pin);
   --color-bg-table-template-others: var(--bg-table-template-others);
+  --color-border-document-rest-company: var(--border-document-rest-company);
+  --color-border-document-rest-candidate: var(--border-document-rest-candidate);
+  --color-border-document-hover-company: var(--border-document-hover-company);
+  --color-border-document-hover-candidate: var(--border-document-hover-candidate);
+  --color-border-document-click-company: var(--border-document-click-company);
+  --color-border-document-click-candidate: var(--border-document-click-candidate);
+  --color-bg-document-company: var(--bg-document-company);
+  --color-bg-document-candidate: var(--bg-document-candidate);
+  --color-bg-document-icon-company: var(--bg-document-icon-company);
+  --color-bg-document-icon-candidate: var(--bg-document-icon-candidate);
 
   /* ── Text / Generic ── */
   --color-text-primary: var(--text-primary);
@@ -655,6 +666,7 @@ input:-webkit-autofill:active {
   /* ── Border / Surface ── */
   --color-border-light: var(--border-light);
   --color-border-blue-accent: var(--border-blue-accent);
+  --color-border-red-accent: var(--border-red-accent);
   --color-border-non: var(--border-non);
 
   /* ── Border / Transparent ── */

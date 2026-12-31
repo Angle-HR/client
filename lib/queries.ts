@@ -243,6 +243,22 @@ function useApplicationOffers(jobId: string, appId: string | null, enabled = tru
   })
 }
 
+/** A candidate's offers as contracts (lib/contracts/contract.ts), newest first. */
+function useContracts(jobId: string, appId: string) {
+  return useQuery({
+    queryKey: queryKeys.contracts(jobId, appId),
+    queryFn: () => requests.getContracts(jobId, appId),
+    enabled: Boolean(jobId) && Boolean(appId),
+  })
+}
+
+function useContractTemplates() {
+  return useQuery({
+    queryKey: queryKeys.contractTemplates,
+    queryFn: requests.getContractTemplates,
+  })
+}
+
 function useOfferAudit(jobId: string, appId: string, offerId: string | null) {
   return useQuery({
     queryKey: queryKeys.offerAudit(jobId, appId, offerId ?? ''),
@@ -483,6 +499,8 @@ export {
   useApplicationInterviews,
   useParsedResume,
   useApplicationOffers,
+  useContractTemplates,
+  useContracts,
   useOfferAudit,
   useEmailTemplates,
   useSignatures,

@@ -202,8 +202,9 @@ describe('work in progress', () => {
     answer = () => json({ data: OFFER })
     client.setDefaultOptions({ queries: { retry: false, staleTime: 0 } })
     show(<PublicOfferPage token="t1" />)
+    fireEvent.click(await screen.findByRole('button', { name: 'More actions' }))
+    fireEvent.click(await screen.findByText('Decline to Sign'))
     fireEvent.click(await screen.findByRole('button', { name: 'Decline' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Decline offer' }))
     await screen.findByText('You declined this offer.')
     // The server ends the link when an offer is declined.
     const reload = vi.fn(gone)

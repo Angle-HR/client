@@ -63,6 +63,26 @@ function stageOfKind(
 type DisqualifyPlan = { kind: 'review' } | { kind: 'move' }
 
 /** The candidate a stage decision is made for: what the disqualify plan and the toasts need. */
+/** Contracts that can still be opened from a row's menu: the others are over. */
+const OPEN_CONTRACT: Record<string, string> = {
+  draft: 'Edit Draft',
+  sent: 'Edit Contract',
+  viewed: 'Edit Contract',
+  failed: 'Edit Contract',
+}
+
+/** The row menu's way to their contract, or null with none to edit (Figma 11311:255349 and 255406). */
+function contractAction(offerStatus: string | undefined): string | null {
+  return OPEN_CONTRACT[offerStatus ?? ''] ?? null
+}
+
+/** The stage as a row shows it: Offer says when the offer is with them (Figma 11311:255406). */
+function stageText(stage: PipelineStage, offerStatus: string | undefined): string {
+  return stage.kind === 'offer' && (offerStatus === 'sent' || offerStatus === 'viewed')
+    ? `${stage.name} sent`
+    : stage.name
+}
+
 interface CandidateTarget {
   id: string
   name: string
@@ -167,6 +187,8 @@ function firstName(name: string): string {
 }
 
 export {
+  contractAction,
+  stageText,
   ALL_TAB,
   canMove,
   canReopen,

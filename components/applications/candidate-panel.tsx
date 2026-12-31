@@ -15,7 +15,6 @@ import { ConnectMailboxDialog } from '@/components/applications/connect-mailbox-
 import { DisqualifyPopover } from '@/components/applications/disqualify-popover'
 import { EditCandidateDialog } from '@/components/applications/edit-candidate-dialog'
 import { MoveToMenu } from '@/components/applications/move-to-menu'
-import { OfferDialog } from '@/components/applications/offer-dialog'
 import { PrintProfile } from '@/components/applications/print-profile'
 import { ReengageMenu, waitingRejection } from '@/components/applications/reengage-menu'
 import { ShortcutsDialog } from '@/components/applications/shortcuts-dialog'
@@ -49,9 +48,9 @@ import type { ReengageChoice } from '@/components/applications/reengage-menu'
 import type { JobToastState } from '@/components/jobs/job-toast'
 import type { LogTarget } from '@/lib/applications/activity-log'
 import type { Applicant } from '@/lib/applications/api'
-import type { Offer } from '@/lib/applications/communications'
 import type { MailboxProvider } from '@/lib/applications/mailbox'
 import type { DisqualifyReason, PipelineStage } from '@/lib/applications/pipeline'
+import type { ContractOptions } from '@/lib/contracts/paths'
 
 /** The tabs as the design draws them. Communications waits for the email flow. */
 const PANEL_TABS: ReadonlyArray<{ key: PanelTab; label: string }> = [
@@ -99,8 +98,8 @@ interface CandidatePanelProps {
   reasons: ReadonlyArray<DisqualifyReason>
   /** The tab to open on. Left out, the one the panel was last left on. */
   initialTab?: PanelTab
-  /** Opens this form at once: from a row's menu, or after choosing to send the offer when moving to Offer. */
-  initialAction?: 'compose' | 'schedule' | 'offer'
+  /** Opens this form at once, from a row's menu. */
+  initialAction?: 'compose' | 'schedule'
   /** Filling the window (PanelFrame), and the button that switches it. */
   full: boolean
   onFullChange: (full: boolean) => void
@@ -135,6 +134,8 @@ interface CandidatePanelProps {
   onChangeJob: (target: CandidateTarget, job: TargetJob) => void
   /** Adds a copy of them to another job, and leaves the panel open. */
   onCopyToJob: (target: CandidateTarget, job: TargetJob) => void
+  /** Opens their contract, or asks for an offer's terms first; `view` opens it even when it's over. */
+  onContract: (target: CandidateTarget, options?: ContractOptions) => void
   /** Asks before deleting them. */
   onDelete: (target: CandidateTarget) => void
   /** Notes being written when it was last closed, brought back by Undo. */
@@ -159,7 +160,6 @@ type PanelDialog =
   | ({ kind: 'compose' } & EmailDraft)
   /** Done in the Events tab (Figma 12289:338106). */
   | { kind: 'schedule'; task: EventTask }
-  | { kind: 'offer'; draft?: Offer }
 
 /**
  * One candidate over the page: the stage, the actions, and the overview. The
@@ -194,6 +194,7 @@ function CandidatePanel({
   onAddStage,
   onChangeJob,
   onCopyToJob,
+  onContract,
   onDelete,
   jobTitle,
   onNotify,
@@ -604,10 +605,12 @@ function CandidatePanel({
         {/* Figma 10670:729537: 44px with no line under it. The arrows 2px apart
             in 10px of padding, the stage chip 2px on; the actions 20px from the
             right, 18px before Disqualify and Move to, which are 8px apart. */}
-        {/* On a phone the actions don't fit beside the arrows: the bar scrolls
-            sideways rather than drawing them over the arrows (break-ui, 29 Dec). */}
-        <div className="flex h-[44px] shrink-0 items-center justify-between max-[560px]:overflow-x-auto max-[560px]:overscroll-x-contain max-[560px]:[scrollbar-width:none]">
-          <div className="flex min-w-0 items-center max-[560px]:shrink-0">
+        {/* Not in Figma, which is drawn for desktop: on a phone the actions don't
+            fit beside the arrows, so Disqualify and Move to share a second row.
+            Nothing here may scroll or clip: Disqualify's form opens inside the
+            bar, and a sideways scroller cut it off (31 Dec). */}
+        <div className="flex h-[44px] shrink-0 items-center justify-between max-[640px]:h-auto max-[640px]:flex-wrap">
+          <div className="flex min-w-0 items-center max-[640px]:flex-1">
             <div className="flex items-center gap-[2px] p-[10px]">
               <IconButton
                 variant="secondary"
@@ -646,13 +649,17 @@ function CandidatePanel({
               </p>
             ) : null}
             {stage ? (
-              <div className="flex h-[44px] min-w-0 items-center px-[2px] py-[10px]">
+              // On a phone there's room for one: the name takes the chip's place,
+              // as the line above still says the stage.
+              <div
+                className={`flex h-[44px] min-w-0 items-center px-[2px] py-[10px] ${nameAway && name && index >= 0 ? 'max-[640px]:hidden' : ''}`}
+              >
                 <StageChip kind={stage.kind} name={stage.name} />
               </div>
             ) : null}
           </div>
-          <div className="flex shrink-0 items-center gap-[18px] px-[20px] py-[6px]">
-            <div className="flex items-center">
+          <div className="flex shrink-0 items-center gap-[18px] px-[20px] py-[6px] max-[640px]:contents">
+            <div className="flex items-center max-[640px]:shrink-0 max-[640px]:pr-[10px]">
               {/* Figma's tooltips (Show Tooltip) name each action. */}
               <IconButton
                 variant="tertiary"
@@ -723,12 +730,8 @@ function CandidatePanel({
                 onCopyToJob={(job) => {
                   if (target) onCopyToJob(target, job)
                 }}
-                onSendOffer={(live) => {
-                  if (!live) return setDialog({ kind: 'offer' })
-                  if (live.status === 'draft') return setDialog({ kind: 'offer', draft: live })
-                  // One is with them already: show it rather than write a second.
-                  keepPanelView({ comms: 'offers' })
-                  selectTab('communications')
+                onSendOffer={() => {
+                  if (target) onContract(target)
                 }}
                 onEdit={() => setEditing(true)}
                 onDelete={() => {
@@ -736,7 +739,7 @@ function CandidatePanel({
                 }}
               />
             </div>
-            <div className="flex items-center gap-[8px]">
+            <div className="flex items-center gap-[8px] max-[640px]:relative max-[640px]:w-full max-[640px]:px-[10px] max-[640px]:pb-[8px] max-[640px]:*:flex-1">
               {/* Not in the API yet: a rejected status is final there, so it answers
                 with an error, which is shown (canReopen in lib/applications/stages). */}
               {status === 'rejected' ? (
@@ -916,6 +919,7 @@ function CandidatePanel({
                   jobTitle={jobTitle}
                   canAct={canDecide}
                   canOffer={status === 'in_review'}
+                  canForward={canDecide && Boolean(detail?.canForward)}
                   openMessageId={focus?.messageId}
                   draft={dialog?.kind === 'compose' && writerReady ? dialog : null}
                   withCcAndBcc={Boolean(mailbox.data?.canEmail)}
@@ -933,7 +937,9 @@ function CandidatePanel({
                   onToast={toast}
                   task={dialog?.kind === 'schedule' && writerReady ? dialog.task : null}
                   onTask={plan}
-                  onOffer={(draft) => setDialog({ kind: 'offer', draft })}
+                  onContract={(options) => {
+                    if (target) onContract(target, options)
+                  }}
                   onNotify={onNotify}
                   onError={onError}
                 />
@@ -992,20 +998,6 @@ function CandidatePanel({
           jobTitle={jobTitle}
           stageName={stage?.name ?? ''}
           onDone={() => setPrinting(false)}
-        />
-      ) : null}
-      {dialog?.kind === 'offer' ? (
-        <OfferDialog
-          jobId={jobId}
-          appId={appId}
-          candidateName={name}
-          jobTitle={jobTitle}
-          draft={dialog.draft}
-          onClose={() => setDialog(null)}
-          onDone={(message, undo) => {
-            selectTab('communications')
-            toast({ kind: 'done', message, onUndo: () => void undo().catch(onError) })
-          }}
         />
       ) : null}
     </>

@@ -1,5 +1,6 @@
 'use client'
 
+import { usePathname } from 'next/navigation'
 import { useEffect, useState } from 'react'
 
 import { DashboardSidebar } from '@/components/dashboard/dashboard-sidebar'
@@ -25,12 +26,18 @@ const SHOWN_ON: Record<SidebarKind, string> = {
   rail: 'contents min-[768px]:hidden',
 }
 
+/** The contract's page needs the width, so it starts beside the icon rail (Figma 11311:255839). */
+const isContractPage = (path: string): boolean => path.endsWith('/contract')
+
 function DashboardLayout({ children }: { children: ReactNode }) {
   const me = useMe()
   const hiringMe = useHiringMe()
   // Null in the server's HTML and until this has run in the browser: which sidebar the screen needs
   // isn't known yet. `first` is the one it started with.
   const [sidebar, setSidebar] = useState<{ first: SidebarKind; collapsed: boolean } | null>(null)
+  const onContract = isContractPage(usePathname())
+  // Opened by hand there; the other pages keep their own.
+  const [openOnContract, setOpenOnContract] = useState(false)
   const [signOutFailed, setSignOutFailed] = useState(false)
   const session = useSessionStatus()
 
@@ -41,7 +48,9 @@ function DashboardLayout({ children }: { children: ReactNode }) {
     const narrow = window.matchMedia('(width < 768px)')
     const follow = () =>
       setSidebar((current) => ({
-        first: current?.first ?? (narrow.matches ? 'rail' : 'open'),
+        first:
+          current?.first ??
+          (narrow.matches || isContractPage(window.location.pathname) ? 'rail' : 'open'),
         collapsed: narrow.matches,
       }))
     follow()
@@ -133,19 +142,23 @@ function DashboardLayout({ children }: { children: ReactNode }) {
           {/* Both sidebars at first, and CSS shows the right one, so on a phone the page doesn't start
           beside the open sidebar and slide over as it closes. Then only that one stays. */}
           {(['open', 'rail'] as const)
-            .filter((kind) => !sidebar || kind === sidebar.first)
+            .filter((kind) => (sidebar ? kind === sidebar.first : !onContract || kind === 'rail'))
             .map((kind) => (
-              <div key={kind} className={sidebar ? 'contents' : SHOWN_ON[kind]}>
+              <div key={kind} className={sidebar || onContract ? 'contents' : SHOWN_ON[kind]}>
                 <DashboardSidebar
                   workspaceName={workspaceName}
-                  collapsed={sidebar ? sidebar.collapsed : kind === 'rail'}
+                  collapsed={
+                    onContract ? !openOnContract : sidebar ? sidebar.collapsed : kind === 'rail'
+                  }
                   verification={verification}
                   failureReason={kyb.data?.failure_reason}
                   loading={accountLoading}
                   onToggleCollapsed={() =>
-                    setSidebar(
-                      (current) => current && { ...current, collapsed: !current.collapsed },
-                    )
+                    onContract
+                      ? setOpenOnContract(!openOnContract)
+                      : setSidebar(
+                          (current) => current && { ...current, collapsed: !current.collapsed },
+                        )
                   }
                   onSignOut={() => leavePage(() => void handleSignOut())}
                 />

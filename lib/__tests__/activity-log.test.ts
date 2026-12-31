@@ -125,6 +125,21 @@ describe('stages', () => {
     expect(decided[0]?.restoreTo?.name).toBe('Shortlisted')
   })
 
+  it('says who an email was forwarded to', () => {
+    const [line] = lines(
+      [
+        {
+          type: 'message_forwarded',
+          ...JERRY,
+          created_at: at(12, 29),
+          data: { message_id: 'm1', to_names: ['Grace Kim', 'Tom Reed'], note: 'Look' },
+        },
+      ],
+      { messages: [message({})] },
+    )
+    expect(said(line!)).toBe('Jerry Ol forwarded Follow up to Grace Kim, Tom Reed')
+  })
+
   it('offers no way back, and no note, on a disqualification since undone', () => {
     const log = lines(
       [

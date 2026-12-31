@@ -1,3 +1,12 @@
+import { toContractDocument } from '../contracts/contract'
+
+import type {
+  ApiContractDocument,
+  ContractDocument,
+  FieldParty,
+  FieldValues,
+} from '../contracts/contract'
+
 /**
  * An offer as the candidate sees it (`/public/offers/{token}`). The token in the
  * link is the only credential: a link that is unknown, ended or withdrawn
@@ -19,6 +28,13 @@ interface ApiPublicOffer {
   has_document?: boolean
   signed_at?: string
   signed_name?: string
+  /** Not in the API yet, down to `values`: the contract, whose link it is, and what is filled in. */
+  document?: ApiContractDocument | null
+  party?: string
+  signer_name?: string
+  values?: Record<string, string>
+  names?: Partial<Record<FieldParty, string>>
+  signed_on?: Partial<Record<FieldParty, string>>
 }
 
 /** sent | viewed | signed | declined | expired | withdrawn */
@@ -41,6 +57,15 @@ interface PublicOffer {
   hasDocument: boolean
   signedAt: string
   signedName: string
+  /** Null for an offer with words alone. */
+  document: ContractDocument | null
+  /** The candidate's link, or one of the company's signers'. */
+  party: FieldParty
+  signerName: string
+  values: FieldValues
+  /** Who signs for each side, and when they did. */
+  names: Record<FieldParty, string>
+  signedOn: Record<FieldParty, string>
 }
 
 function toPublicOffer(row: ApiPublicOffer): PublicOffer {
@@ -59,6 +84,18 @@ function toPublicOffer(row: ApiPublicOffer): PublicOffer {
     hasDocument: row.has_document ?? false,
     signedAt: row.signed_at ?? '',
     signedName: row.signed_name ?? '',
+    document: toContractDocument(row.document),
+    party: row.party === 'company' ? 'company' : 'candidate',
+    signerName: row.signer_name ?? row.candidate_name ?? '',
+    values: row.values ?? {},
+    names: {
+      candidate: row.names?.candidate ?? row.candidate_name ?? '',
+      company: row.names?.company ?? '',
+    },
+    signedOn: {
+      candidate: row.signed_on?.candidate ?? '',
+      company: row.signed_on?.company ?? '',
+    },
   }
 }
 

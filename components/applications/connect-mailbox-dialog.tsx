@@ -69,15 +69,22 @@ function ConnectMailboxDialog({
           requirements.
         </p>
       </div>
-      <div className="flex items-center justify-end gap-[10px] pt-[6px]">
-        <Button variant="tertiary" size="md" onClick={onClose}>
+      {/* Not in Figma: on a phone the three don't fit in a row, so the Connect
+          buttons share the width and Cancel goes under them. */}
+      <div className="flex items-center justify-end gap-[10px] pt-[6px] max-[560px]:flex-wrap">
+        <Button
+          variant="tertiary"
+          size="md"
+          className="max-[560px]:order-last max-[560px]:w-full"
+          onClick={onClose}
+        >
           Cancel
         </Button>
         {/* Figma oddity, kept: the 25px Flow Button stretched to 32px. */}
         <FlowButton
           variant="secondary"
           size="xs"
-          className="h-[32px]!"
+          className="h-[32px]! max-[560px]:flex-1"
           loading={connecting === 'google'}
           disabled={connecting === 'microsoft'}
           iconPrefix={<ProviderLogo provider="google" />}
@@ -88,7 +95,7 @@ function ConnectMailboxDialog({
         <FlowButton
           variant="secondary"
           size="xs"
-          className="h-[32px]!"
+          className="h-[32px]! max-[560px]:flex-1"
           loading={connecting === 'microsoft'}
           disabled={connecting === 'google'}
           iconPrefix={<ProviderLogo provider="microsoft" />}

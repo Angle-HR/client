@@ -1,7 +1,11 @@
-import { useEffect, type RefObject } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 
 const FOCUSABLE =
   'button:not([disabled]), [href], input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])'
+
+function focused(): HTMLElement | null {
+  return typeof document === 'undefined' ? null : (document.activeElement as HTMLElement | null)
+}
 
 /**
  * Keeps keyboard focus in a dialog while it is open: moves it in, wraps Tab and
@@ -17,10 +21,26 @@ function useFocusTrap(
   /** Where focus starts. The dialog itself when this gives nothing. */
   initialFocus?: () => HTMLElement | null | undefined,
 ): void {
+  // Read while rendering: by the time the effect runs, a field in the dialog
+  // with `autoFocus` already has it.
+  const [opener, setOpener] = useState(() => (active ? focused() : null))
+  const [wasActive, setWasActive] = useState(active)
+  if (active !== wasActive) {
+    setWasActive(active)
+    if (active) setOpener(focused())
+  }
+
+  // The `autoFocus` field, kept for development, where React runs the effect twice.
+  const field = useRef<HTMLElement | null>(null)
+
   useEffect(() => {
     if (!active) return
-    const previouslyFocused = document.activeElement as HTMLElement | null
-    ;(initialFocus?.() ?? ref.current)?.focus({ preventScroll: true })
+    const inside = Boolean(ref.current?.contains(document.activeElement))
+    const previouslyFocused = inside ? opener : focused()
+    if (inside) field.current = focused()
+    const kept = ref.current?.contains(field.current) ? field.current : null
+    const start = initialFocus?.() ?? kept ?? ref.current
+    start?.focus({ preventScroll: true })
 
     function handleKeyDown(event: KeyboardEvent): void {
       if (event.key !== 'Tab' || !ref.current?.contains(document.activeElement)) return
@@ -45,7 +65,7 @@ function useFocusTrap(
       document.removeEventListener('keydown', handleKeyDown, true)
       previouslyFocused?.focus({ preventScroll: true })
     }
-    // initialFocus is read once, when the dialog opens.
+    // initialFocus and the opener are read once, when the dialog opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, ref])
 }

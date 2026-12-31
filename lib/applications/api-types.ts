@@ -34,6 +34,8 @@ interface ApiApplicationSummary {
   experience?: string
   company?: string
   links?: Array<{ type?: string; url?: string }>
+  /** Not in the API yet: where their latest offer is. */
+  offer_status?: string
 }
 
 /** `GET /jobs/{id}/applications`: one page, newest first. `counts` are for the whole job. */
@@ -110,6 +112,12 @@ interface ApiApplicationDetail extends ApiApplicationSummary {
   can_edit?: boolean
   can_change_job?: boolean
   can_delete?: boolean
+  /**
+   * Whether this person may forward its emails to teammates. Not in the API yet,
+   * only in the local mock (with `POST .../emails/{id}/forward`): without it an
+   * email has no Forward.
+   */
+  can_forward?: boolean
 }
 
 /** What the filters of the list take. `status` may be repeated. */

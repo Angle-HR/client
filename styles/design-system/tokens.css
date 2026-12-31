@@ -374,6 +374,7 @@
   --border-input-hover: var(--color-black-11);
   --border-input-focus: var(--color-blue-8);
   --border-blue-accent: var(--color-blue-8);
+  --border-red-accent: var(--color-red-7);
   --border-input-error: var(--color-red-10);
   --border-input-success: var(--color-green-6);
   --border-input-disabled: var(--color-light-grey-3);
@@ -388,6 +389,18 @@
   --border-banner-error: var(--color-red-9);
   --border-banner-info: var(--color-blue-alpha-2);
   --border-banner-neutral: var(--color-light-grey-4);
+
+  /* ── Contract fields (Figma: document-fields, document-details) ── */
+  --border-document-rest-company: var(--color-blue-11);
+  --border-document-rest-candidate: var(--color-fuchsia-5);
+  --border-document-hover-company: var(--color-blue-10);
+  --border-document-hover-candidate: var(--color-fuchsia-5);
+  --border-document-click-company: var(--color-blue-9);
+  --border-document-click-candidate: var(--color-fuchsia-4);
+  --bg-document-company: var(--color-blue-12);
+  --bg-document-candidate: var(--color-fuchsia-6);
+  --bg-document-icon-company: var(--color-blue-9);
+  --bg-document-icon-candidate: var(--color-fuchsia-4);
 
   /* ── Other ── */
   --top-nav: var(--color-dark-grey-1);
@@ -762,6 +775,7 @@
     --border-input-hover: var(--color-white-11);
     --border-input-focus: var(--color-blue-8);
     --border-blue-accent: var(--color-blue-8);
+    --border-red-accent: var(--color-red-7);
     --border-input-error: var(--color-red-3);
     --border-input-success: var(--color-green-4);
     --border-input-disabled: var(--color-dark-grey-3);
@@ -776,6 +790,18 @@
     --border-banner-error: var(--color-red-4);
     --border-banner-info: var(--color-blue-6);
     --border-banner-neutral: var(--color-dark-grey-4);
+
+    /* ── Contract fields (Figma: document-fields, document-details) ── */
+    --border-document-rest-company: var(--color-blue-4);
+    --border-document-rest-candidate: var(--color-fuchsia-2);
+    --border-document-hover-company: var(--color-blue-5);
+    --border-document-hover-candidate: var(--color-fuchsia-3);
+    --border-document-click-company: var(--color-blue-7);
+    --border-document-click-candidate: var(--color-fuchsia-4);
+    --bg-document-company: var(--color-blue-2);
+    --bg-document-candidate: var(--color-fuchsia-2);
+    --bg-document-icon-company: var(--color-blue-7);
+    --bg-document-icon-candidate: var(--color-fuchsia-8);
 
     /* ── Other ── */
     --top-nav: var(--color-light-grey-1);
@@ -1149,6 +1175,7 @@
     --border-input-hover: var(--color-white-11);
     --border-input-focus: var(--color-blue-8);
     --border-blue-accent: var(--color-blue-8);
+    --border-red-accent: var(--color-red-7);
     --border-input-error: var(--color-red-3);
     --border-input-success: var(--color-green-4);
     --border-input-disabled: var(--color-dark-grey-3);
@@ -1163,6 +1190,18 @@
     --border-banner-error: var(--color-red-4);
     --border-banner-info: var(--color-blue-6);
     --border-banner-neutral: var(--color-dark-grey-4);
+
+    /* ── Contract fields (Figma: document-fields, document-details) ── */
+    --border-document-rest-company: var(--color-blue-4);
+    --border-document-rest-candidate: var(--color-fuchsia-2);
+    --border-document-hover-company: var(--color-blue-5);
+    --border-document-hover-candidate: var(--color-fuchsia-3);
+    --border-document-click-company: var(--color-blue-7);
+    --border-document-click-candidate: var(--color-fuchsia-4);
+    --bg-document-company: var(--color-blue-2);
+    --bg-document-candidate: var(--color-fuchsia-2);
+    --bg-document-icon-company: var(--color-blue-7);
+    --bg-document-icon-candidate: var(--color-fuchsia-8);
 
     /* ── Other ── */
     --top-nav: var(--color-light-grey-1);
