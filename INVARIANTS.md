@@ -57,6 +57,13 @@ Most tests are in `lib/__tests__/fixed-bugs.property.test.ts`, one block per bug
 | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ----------- |
 | Pasting keeps only what the editor can show (paragraphs, line breaks, headings, bold, italic, underline, strike, lists, links), no attributes except a safe link, and no script. | Tested, 500 generated documents with hostile attributes and links (c2e0f70) | `pasteHtml` |
 
+## Security policy
+
+| Rule                                                                                                                | Status                                                                                                               | Checked by                |
+| ------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| Every page's own scripts are allowed by the policy: by hash on a ready-made page, by nonce on one drawn on request. | Tested on the rules. All 101 pages were also opened in Chrome with the rules blocking, by hand: nothing was refused. | `security-policy.test.ts` |
+| A report about something blocked holds the rule and the other site's name, never the rest of an address.            | Tested                                                                                                               | `error-reporting.test.ts` |
+
 ## Build
 
 | Rule                                                                                                                                                                                                                                | Status                                                                                                                                                                                                                       | Checked by                           |

@@ -28,7 +28,16 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const work = join(root, '.landing-build')
 const output = join(root, 'out-landing')
 const KEEP_ROUTES = new Set(['(open-hr)', 'survey'])
-const SKIP_COPY = new Set(['node_modules', '.next', '.git', 'out', 'out-landing', '.landing-build'])
+// proxy.ts needs a server, which a static export doesn't have.
+const SKIP_COPY = new Set([
+  'node_modules',
+  '.next',
+  '.git',
+  'out',
+  'out-landing',
+  '.landing-build',
+  'proxy.ts',
+])
 
 rmSync(work, { recursive: true, force: true })
 rmSync(output, { recursive: true, force: true })
