@@ -287,6 +287,7 @@ function makeApplications(jobs, stages, tags) {
         followed: rng() < 0.1,
         note_count: rng() < 0.2 ? 1 + Math.floor(rng() * 3) : 0,
         tag_ids: tagIds,
+        assignee_ids: [],
         experience: years === 1 ? '1 yr' : `${years} yrs`,
         company,
         links,

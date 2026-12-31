@@ -1,12 +1,14 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { FilterMenu } from '@/components/jobs/job-filters'
 import { AvatarStack } from '@/components/ui'
 import { HoverTooltip } from '@/components/ui/tooltip'
+import { fakeFetch, json, sentJson } from '@/lib/__tests__/fake-fetch'
 import { assigneesKey } from '@/lib/applications/assignees'
+import { useApplication } from '@/lib/queries'
 
 import { AssignedPeople } from '../assigned-people'
 
@@ -329,7 +331,69 @@ describe('AvatarStack more slot', () => {
   })
 })
 
-describe('Assigned people in the candidate panel', () => {
+describe('Assigned people kept by the server', () => {
+  const RECORD = '/jobs/job-9/applications/app-9'
+  afterEach(() => vi.unstubAllGlobals())
+
+  function Shown({ onError }: { onError: (cause: unknown) => void }) {
+    const record = useApplication('job-9', 'app-9')
+    return (
+      <AssignedPeople
+        jobId="job-9"
+        appId="app-9"
+        assigneeIds={record.data?.assigneeIds}
+        candidateName="Sofia Rossi"
+        people={[
+          { id: 'u1', name: 'Alice Morgan', colour: 'orange' },
+          { id: 'u2', name: 'Bob Okafor', colour: 'yellow' },
+        ]}
+        canAssign
+        onError={onError}
+      />
+    )
+  }
+
+  it('sends the whole list, and puts it back when refused', async () => {
+    let refuse = false
+    const calls = fakeFetch((request) => {
+      if (request.url === RECORD) return json({ data: { id: 'app-9', assignee_ids: ['u1'] } })
+      if (request.url === `${RECORD}/assignees`)
+        return refuse
+          ? json({ error: { code: 'VALIDATION_ERROR', message: 'no' } }, 400)
+          : json({ data: sentJson<{ user_ids: string[] }>(request).user_ids })
+      return json({ data: [] })
+    })
+    const onError = vi.fn()
+    render(
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        <Shown onError={onError} />
+      </QueryClientProvider>,
+    )
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Assigned: Alice Morgan. Change assignees' }),
+    )
+    const pick = (name: RegExp) =>
+      fireEvent.click(
+        within(screen.getByRole('listbox', { name: 'Assignees' })).getByRole('option', { name }),
+      )
+    pick(/Bob Okafor/)
+    await screen.findByRole('button', { name: /^Assigned: Alice Morgan, Bob Okafor/ })
+    await waitFor(() =>
+      expect(sentJson(calls.findLast((call) => call.method === 'put')!)).toEqual({
+        user_ids: ['u1', 'u2'],
+      }),
+    )
+    expect(window.localStorage.getItem(assigneesKey('app-9'))).toBeNull()
+    refuse = true
+    pick(/Alice Morgan/)
+    await waitFor(() => expect(onError).toHaveBeenCalled())
+    await screen.findByRole('button', { name: /^Assigned: Alice Morgan, Bob Okafor/ })
+  })
+})
+
+describe('Assigned people in the candidate panel, on an older server', () => {
   const PEOPLE = [
     { id: 'u1', name: 'Alice Morgan', colour: 'orange' as const },
     { id: 'u2', name: 'Bob Okafor', colour: 'yellow' as const },
@@ -342,6 +406,7 @@ describe('Assigned people in the candidate panel', () => {
     return render(
       <QueryClientProvider client={new QueryClient()}>
         <AssignedPeople
+          jobId="job-9"
           appId="app-9"
           candidateName="Sofia Rossi"
           people={PEOPLE}
