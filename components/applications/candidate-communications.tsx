@@ -364,7 +364,7 @@ function EmailItem({
           </div>
           {canAct ? (
             // Figma also has Forward and Add to Task, which the API can't do yet.
-            <div className="flex items-start gap-[7px] pt-[10px]">
+            <div className="flex flex-wrap items-start gap-[7px] pt-[10px]">
               <TextButton
                 size="md"
                 bold
@@ -618,9 +618,14 @@ function EmailsPane({
 
   return (
     // Figma 10670:731233: the 202px list, 2px, the 21px divider strip, 2px,
-    // then the open email.
-    <div ref={rowRef} className="flex min-h-[424px] w-full items-stretch gap-[2px]">
-      <div className="flex w-[202px] shrink-0 flex-col gap-[16px]">
+    // then the open email. Not in Figma: a panel narrower than 640px (a phone)
+    // has no room for both, so the email goes under the list, as the Overview's
+    // columns do, with the line between them lying down.
+    <div
+      ref={rowRef}
+      className="flex min-h-[424px] w-full items-stretch gap-[2px] @max-[640px]:flex-col @max-[640px]:gap-[16px]"
+    >
+      <div className="flex w-[202px] shrink-0 flex-col gap-[16px] @max-[640px]:w-full">
         <TextInput
           size="sm"
           showPrefixIcon
@@ -685,8 +690,11 @@ function EmailsPane({
           ) : null}
         </div>
       </div>
-      <div className="flex w-[21px] shrink-0 justify-center">
+      <div className="flex w-[21px] shrink-0 justify-center @max-[640px]:hidden">
         <Divider orientation="vertical" width="hairline" />
+      </div>
+      <div className="hidden @max-[640px]:flex">
+        <Divider width="hairline" />
       </div>
       <div className="relative min-w-0 flex-1">
         {!onNewMail && selected ? (
