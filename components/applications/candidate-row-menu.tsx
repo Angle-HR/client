@@ -14,7 +14,7 @@ import {
   type Ref,
 } from 'react'
 
-import { MoveToStagePanel } from '@/components/applications/move-to-menu'
+import { MoveToStagePanel, STAGE_ROWS } from '@/components/applications/move-to-menu'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 import {
   FLYOUT_AIM_MS,
@@ -34,9 +34,6 @@ import type { AnchorRect } from '@/components/jobs/floating'
 import type { Applicant } from '@/lib/applications/api'
 import type { PipelineStage } from '@/lib/applications/pipeline'
 import type { MoveOption } from '@/lib/applications/stages'
-
-/** The jobs menu's rows and fly-out, so the two menus match (the user's call, 21 Dec). */
-const STAGE_ROWS = { width: STATUS_LIST_WIDTH, className: MENU_B_ROW }
 
 /** Everyone ticked, for the menu of a ticked row: what it does, it does to all of them. */
 interface RowMenuGroup {

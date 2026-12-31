@@ -58,6 +58,13 @@ const ENDPOINTS = {
     dismissDuplicates: (id: string) => `/jobs/${seg(id)}/duplicates/dismiss`,
     applications: (id: string) => `/jobs/${seg(id)}/applications`,
     application: (id: string, appId: string) => `/jobs/${seg(id)}/applications/${seg(appId)}`,
+    /** Not in the API yet, down to applicationRestore (mock only). */
+    applicationJob: (id: string, appId: string) =>
+      `/jobs/${seg(id)}/applications/${seg(appId)}/job`,
+    applicationCopy: (id: string, appId: string) =>
+      `/jobs/${seg(id)}/applications/${seg(appId)}/copy`,
+    applicationRestore: (id: string, appId: string) =>
+      `/jobs/${seg(id)}/applications/${seg(appId)}/restore`,
     applicationFile: (id: string, appId: string, fileId: string) =>
       `/jobs/${seg(id)}/applications/${seg(appId)}/files/${seg(fileId)}`,
     applicationReview: (id: string, appId: string) =>

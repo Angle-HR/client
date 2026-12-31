@@ -9,7 +9,12 @@ import { disqualifyPlan } from './applications/stages'
 import { queryKeys } from './query-keys'
 import { requests } from './requests'
 
-import type { Applicant, ApplicantDetail, ApplicationStatus } from './applications/api'
+import type {
+  Applicant,
+  ApplicantDetail,
+  ApplicationStatus,
+  CandidateFields,
+} from './applications/api'
 import type { ApplicationDecision } from './applications/api-types'
 import type {
   EmailTemplateBody,
@@ -829,6 +834,79 @@ function useChangeContactInfo(jobId: string, appId: string) {
   })
 }
 
+/** Changes a candidate's name, email and phone. Not in the API yet. */
+function useEditApplication(jobId: string, appId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (fields: CandidateFields) => requests.editApplication(jobId, appId, fields),
+    onSuccess: (detail) => {
+      queryClient.setQueryData(queryKeys.application(jobId, appId), detail)
+      refreshAround(queryClient, jobId)
+    },
+  })
+}
+
+type JobChange =
+  | { kind: 'move'; appId: string; toJobId: string }
+  /** Undo of a move: `toJobId` is where they went. */
+  | { kind: 'moveBack'; appId: string; toJobId: string }
+  | { kind: 'delete' | 'restore'; appId: string }
+
+/**
+ * Takes a candidate out of this job, to another one or for good, and puts them
+ * back. Not in the API yet. Their own record isn't read again: they are gone
+ * from here, and the panel may still be sliding out.
+ */
+function useLeaveJob(jobId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (change: JobChange) => {
+      const { appId } = change
+      if (change.kind === 'move') return requests.changeApplicationJob(jobId, appId, change.toJobId)
+      if (change.kind === 'moveBack') return requests.undoApplicationJob(change.toJobId, appId)
+      if (change.kind === 'delete') return requests.deleteApplication(jobId, appId)
+      return requests.restoreApplication(jobId, appId)
+    },
+    onSuccess: (_, change) => {
+      const stale: QueryKey[] = [
+        [...queryKeys.applications(jobId), 'list'],
+        queryKeys.stages(jobId),
+        queryKeys.jobs,
+      ]
+      if ('toJobId' in change)
+        stale.push(queryKeys.applications(change.toJobId), queryKeys.stages(change.toJobId))
+      for (const queryKey of stale) void queryClient.invalidateQueries({ queryKey })
+    },
+  })
+}
+
+/** Copies a candidate to another job. This job keeps them as they are. Not in the API yet. */
+function useCopyToJob(jobId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ appId, toJobId }: { appId: string; toJobId: string }) =>
+      requests.copyApplication(jobId, appId, toJobId),
+    onSuccess: (_, { toJobId }) => refreshApplicants(queryClient, toJobId),
+  })
+}
+
+/** Undo of a copy: takes it out of the job it was added to. */
+function useRemoveCopy() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ copyId, toJobId }: { copyId: string; toJobId: string }) =>
+      requests.deleteApplication(toJobId, copyId),
+    onSuccess: (_, { toJobId }) => refreshApplicants(queryClient, toJobId),
+  })
+}
+
+/** Reads a job's applicants again, and the counts on the jobs page. */
+function refreshApplicants(queryClient: QueryClient, jobId: string): void {
+  for (const queryKey of [queryKeys.applications(jobId), queryKeys.stages(jobId), queryKeys.jobs]) {
+    void queryClient.invalidateQueries({ queryKey })
+  }
+}
+
 /** Follows or unfollows an application. The star changes at once. */
 function useFollowApplication(jobId: string) {
   const queryClient = useQueryClient()
@@ -1132,6 +1210,10 @@ export {
   useReorderStages,
   useSetApplicationTags,
   useChangeContactInfo,
+  useEditApplication,
+  useLeaveJob,
+  useCopyToJob,
+  useRemoveCopy,
   useSendApplicationEmail,
   useCancelBulkEmail,
   useSendBulkEmail,

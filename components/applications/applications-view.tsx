@@ -24,6 +24,7 @@ import {
   CandidatesToolbar,
   type CandidatesView,
 } from '@/components/applications/candidates-toolbar'
+import { DeleteCandidateDialog } from '@/components/applications/delete-candidate-dialog'
 import { DisqualifyDialog } from '@/components/applications/disqualify-dialog'
 import { ExportCandidatesDialog } from '@/components/applications/export-candidates-dialog'
 import { InterviewInviteDialog, MoveBackDialog } from '@/components/applications/move-dialogs'
@@ -60,6 +61,7 @@ import { keepPanelView, readPanelView } from '@/lib/applications/panel-view'
 import { DEFAULT_SORT, sortApplicants, sortsOnPage } from '@/lib/applications/sort'
 import {
   ALL_TAB,
+  disqualifyPlan,
   findStage,
   firstName,
   stageForTab,
@@ -78,6 +80,9 @@ import {
   useCreateStage,
   useDisqualifyApplication,
   useFollowApplication,
+  useLeaveJob,
+  useCopyToJob,
+  useRemoveCopy,
   useMoveApplicationStage,
 } from '@/lib/mutations'
 import {
@@ -98,6 +103,7 @@ import { useSettledValue } from '@/lib/use-settled-value'
 
 import type { SelectGroup } from '@/components/applications/bulk-bar'
 import type { RestoredDraft } from '@/components/applications/candidate-communications'
+import type { TargetJob } from '@/components/applications/candidate-more-menu'
 import type { PanelTab } from '@/components/applications/candidate-panel'
 import type { DisqualifyDecision } from '@/components/applications/disqualify-dialog'
 import type { MoveBackDecision } from '@/components/applications/move-dialogs'
@@ -114,6 +120,8 @@ interface ApplicationsViewProps {
   jobId: string
   /** The jobs page this was opened from, for the top bar's "Jobs" link. */
   backHref?: string | null
+  /** The candidate a shared link asks for: the page starts with them open. */
+  openAppId?: string | null
 }
 
 /** What Undo needs to disqualify someone again as they were. */
@@ -142,7 +150,11 @@ function targetOfRow(row: Applicant): CandidateTarget {
  * The candidates of one job, in the designer's table: the job's stage tabs,
  * the search, bulk moves, and a side panel per candidate.
  */
-function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElement {
+function ApplicationsView({
+  jobId,
+  backHref,
+  openAppId = null,
+}: ApplicationsViewProps): ReactElement {
   const [tab, setTab] = useState<StageTab>('all')
   const [search, setSearch] = useState('')
   const [sort, setSort] = useState<CandidateSort>(DEFAULT_SORT)
@@ -159,9 +171,9 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
     observer.observe(node)
     return () => observer.disconnect()
   }, [])
-  const [openId, setOpenId] = useState<string | null>(null)
+  const [openId, setOpenId] = useState<string | null>(openAppId)
   // Closed at once; the panel stays mounted while it slides out (PanelFrame).
-  const [panelOpen, setPanelOpen] = useState(false)
+  const [panelOpen, setPanelOpen] = useState(openAppId !== null)
   const [panelFull, setPanelFull] = useState(false)
   const panelMounted = usePresence(panelOpen, PANEL_LEAVE_MS)
   const [openTab, setOpenTab] = useState<PanelTab | undefined>()
@@ -379,6 +391,10 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
   const follow = useFollowApplication(jobId)
   const cancelBulk = useCancelBulkEmail(jobId)
   const createStage = useCreateStage(jobId)
+  const leaveJob = useLeaveJob(jobId)
+  const copyToJob = useCopyToJob(jobId)
+  const removeCopy = useRemoveCopy()
+  const [deleting, setDeleting] = useState<CandidateTarget | null>(null)
   // Disqualify asks for a reason: for one candidate, or for every ticked one.
   const [disqualifyTarget, setDisqualifyTarget] = useState<CandidateTarget | Applicant[] | null>(
     null,
@@ -983,6 +999,75 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
     })
   }
 
+  /** They are no longer in this job: out of the panel and the selection. */
+  function letGo(appId: string): void {
+    untick(appId)
+    // Whatever was being written about them went with them.
+    noteDrafts.current = NO_DRAFTS
+    if (openId === appId) closeCandidate()
+  }
+
+  /** Move to job, from the panel's ··· menu. Undo puts them back in the stage they were in. */
+  function changeJob({ id: appId, name }: CandidateTarget, to: TargetJob): void {
+    leaveJob.mutate(
+      { kind: 'move', appId, toJobId: to.id },
+      {
+        onSuccess: () => {
+          letGo(appId)
+          done(`${firstName(name)} moved to ${to.title}`, () =>
+            leaveJob.mutate(
+              { kind: 'moveBack', appId, toJobId: to.id },
+              {
+                onSuccess: () => done(`${firstName(name)} moved back to ${job.data?.title ?? ''}`),
+                onError: reportError,
+              },
+            ),
+          )
+        },
+        onError: reportError,
+      },
+    )
+  }
+
+  /** Copy to job: they stay here, and Undo takes the copy out of the other job. */
+  function copyCandidate({ id: appId, name }: CandidateTarget, to: TargetJob): void {
+    copyToJob.mutate(
+      { appId, toJobId: to.id },
+      {
+        onSuccess: (copyId) =>
+          done(`${firstName(name)} copied to ${to.title}`, () =>
+            removeCopy.mutate(
+              { copyId, toJobId: to.id },
+              {
+                onSuccess: () => done(`${firstName(name)} removed from ${to.title}`),
+                onError: reportError,
+              },
+            ),
+          ),
+        onError: reportError,
+      },
+    )
+  }
+
+  function deleteCandidate({ id: appId, name }: CandidateTarget): void {
+    leaveJob.mutate(
+      { kind: 'delete', appId },
+      {
+        onSuccess: () => {
+          setDeleting(null)
+          letGo(appId)
+          done(`${firstName(name)} deleted`, () =>
+            leaveJob.mutate(
+              { kind: 'restore', appId },
+              { onSuccess: () => done(`${firstName(name)} restored`), onError: reportError },
+            ),
+          )
+        },
+        onError: reportError,
+      },
+    )
+  }
+
   /** Downloads the candidate's resume, the first PDF they uploaded (candidate-files). */
   function downloadCv(appId: string): void {
     void queryClient
@@ -1310,8 +1395,22 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
             starred={stars.ids.has(openId)}
             onToggleStar={stars.ready ? toggleStar : undefined}
             onDownloadCv={downloadCv}
+            // A note being written about them asks first.
+            onChangeJob={(target, to) => leaveNotes(() => changeJob(target, to))}
+            onAddStage={canDecide ? () => setAddingStage(true) : undefined}
+            onCopyToJob={copyCandidate}
+            onDelete={setDeleting}
           />
         </PanelFrame>
+      ) : null}
+      {deleting ? (
+        <DeleteCandidateDialog
+          name={deleting.name}
+          canDisqualify={disqualifyPlan(deleting.status, deleting.canDecide) !== null}
+          pending={leaveJob.isPending}
+          onClose={() => setDeleting(null)}
+          onConfirm={() => deleteCandidate(deleting)}
+        />
       ) : null}
       {leaving ? (
         <DiscardNoteDialog
@@ -1494,7 +1593,8 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
             createStage.mutate(name, {
               onSuccess: (stage) => {
                 setAddingStage(false)
-                setTab(stage.id)
+                // From a candidate's panel, the list behind it stays where it was.
+                if (!panelOpen) setTab(stage.id)
                 done(`${stage.name} stage added`)
               },
               onError: reportError,

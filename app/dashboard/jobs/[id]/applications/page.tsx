@@ -1,18 +1,32 @@
 'use client'
 
 import { useParams, useSearchParams } from 'next/navigation'
-import { Suspense } from 'react'
+import { Suspense, useEffect } from 'react'
 
 import { ApplicationsView } from '@/components/applications/applications-view'
+import { CANDIDATE_PARAM, withoutCandidate } from '@/lib/applications/candidate-link'
 import { backToJobs } from '@/lib/jobs/return-to-jobs'
-import { fromShortId } from '@/lib/short-id'
+import { fromShortId, idFromAddress } from '@/lib/short-id'
 
 /** The applicants of one job. */
 function JobApplicationsPage() {
   const { id } = useParams<{ id: string }>()
   // Opened from the jobs page (?from=jobs): the top bar links back there.
-  const backHref = backToJobs(useSearchParams())
-  return <ApplicationsView jobId={fromShortId(id)} backHref={backHref} />
+  const params = useSearchParams()
+  const backHref = backToJobs(params)
+  const shared = params.get(CANDIDATE_PARAM)
+  // The link is spent once it has opened them, so a reload or Back after
+  // closing the panel doesn't open them again.
+  useEffect(() => {
+    if (shared) window.history.replaceState(null, '', withoutCandidate(window.location.href))
+  }, [shared])
+  return (
+    <ApplicationsView
+      jobId={fromShortId(id)}
+      backHref={backHref}
+      openAppId={idFromAddress(shared)}
+    />
+  )
 }
 
 /** `useSearchParams` needs a Suspense boundary to keep the route statically renderable. */

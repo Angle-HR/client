@@ -101,6 +101,15 @@ interface ApiApplicationDetail extends ApiApplicationSummary {
    * nowhere to keep any, so Add more info doesn't show.
    */
   contact_info?: ApiContactInfo[]
+  /**
+   * Whether this person may change the candidate's name, email and phone, move
+   * or copy them to another job, or delete them. Not in the API yet, only in the local
+   * mock (with `PATCH .../applications/{id}`, `POST .../job`, `DELETE` and
+   * their undos): without them the panel's menu has those rows disabled.
+   */
+  can_edit?: boolean
+  can_change_job?: boolean
+  can_delete?: boolean
 }
 
 /** What the filters of the list take. `status` may be repeated. */
