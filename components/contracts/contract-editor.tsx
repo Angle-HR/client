@@ -45,7 +45,7 @@ import {
 } from '@/lib/contracts/contract'
 import { allSigned, contractBanner, type BannerAction } from '@/lib/contracts/contract-banner'
 import { contractPreviewPath, leaveNote } from '@/lib/contracts/paths'
-import { documentFrom, type ContractTemplate } from '@/lib/contracts/templates'
+import { documentFrom, templateBody, type ContractTemplate } from '@/lib/contracts/templates'
 import { useContractEdits, type ContractEdits } from '@/lib/contracts/use-contract-edits'
 import { withdrawAndTell, withdrawnToast, type Withdrawal } from '@/lib/contracts/withdraw'
 import { downloadFrom } from '@/lib/download'
@@ -374,6 +374,7 @@ function Editor({
       .then(
         (kept) => {
           setUpload(null)
+          setTemplateSaved(false)
           update({
             document: { source: 'upload', templateId: '', body: '', file: kept, fields: [] },
           })
@@ -387,6 +388,7 @@ function Editor({
 
   function pickTemplate(template: ContractTemplate): void {
     const { details } = contract
+    setTemplateSaved(false)
     update({
       document: documentFrom(template, {
         full_name: candidateName,
@@ -633,6 +635,7 @@ function Editor({
     names,
     company,
     highlighted,
+    onPaper: document?.source === 'upload',
     // Out of the way of where it's going.
     onHeld: () => narrow && setPanel(false),
     onChange: (next: ContractField[], key) =>
@@ -696,7 +699,7 @@ function Editor({
         <div className="flex min-h-0 flex-1 flex-col rounded-lg-12 bg-bg-primary">
           <div className="flex min-h-[42px] shrink-0 flex-wrap items-center gap-x-[12px] gap-y-[4px] py-[6px] pr-[10px] pl-[18px]">
             {/* Not in Figma: on one row this side takes the spare room. On two, the buttons
-                fill theirs, and the panel’s button stays at the right edge. */}
+                fill theirs, and More and the panel’s button stay at the right edge. */}
             <div className="flex min-w-0 grow-[9999] items-center gap-[4px]">
               <h1 className="shrink-0 text-body-s font-medium text-text-primary">New Contract</h1>
               <span aria-hidden="true" className="text-caption-m text-text-tertiary">
@@ -753,7 +756,7 @@ function Editor({
                   ))}
                 </AvatarStack>
               </button>
-              <div className="contents flex-wrap items-center gap-[6px] sm:flex">
+              <div className="contents flex-wrap items-center gap-[6px] sm:flex sm:-mr-[6px]">
                 <Button
                   variant="primary"
                   accent="blue"
@@ -788,6 +791,8 @@ function Editor({
                     Preview
                   </Button>
                 )}
+              </div>
+              <div className="ml-auto flex shrink-0 items-center gap-[6px] sm:gap-[12px]">
                 <IconButton
                   ref={more.button}
                   variant="tertiary"
@@ -798,8 +803,6 @@ function Editor({
                   icon={<DashboardIcon name="ellipsis-horizontal-solid" size={14} />}
                   onClick={more.toggle}
                 />
-              </div>
-              <div className="ml-auto flex shrink-0 items-center gap-[12px]">
                 <span
                   aria-hidden="true"
                   className="hidden h-[22px] w-px bg-border-transparent-light sm:block"
@@ -954,7 +957,7 @@ function Editor({
             collaboratorIds={contract.collaboratorIds}
             templates={templates}
             templateId={document?.templateId ?? ''}
-            canSaveTemplate={document?.source === 'template'}
+            canSaveTemplate={document !== null}
             onToggleCollaborator={toggleCollaborator}
             onInviteNew={() => setDialog({ kind: 'invite' })}
             onPickTemplate={pickTemplate}
@@ -1067,26 +1070,24 @@ function Editor({
           onClose={() => setDialog(null)}
         />
       ) : null}
-      {dialog?.kind === 'save-template' ? (
+      {dialog?.kind === 'save-template' && document ? (
         <SaveContractTemplateDialog
           suggested={edits.name}
+          isFile={document.source === 'upload'}
           saving={saveTemplate.isPending}
           error={saveTemplate.error ? apiMessage(saveTemplate.error) : undefined}
           onSave={(name, visibility) =>
-            saveTemplate.mutate(
-              { name, body: document?.body ?? '', visibility },
-              {
-                onSuccess: () => {
-                  setDialog(null)
-                  setTemplateSaved(true)
-                  show({
-                    kind: 'done',
-                    message: 'Template saved',
-                    detail: `Saved as “${name}”. Find it in Templates.`,
-                  })
-                },
+            saveTemplate.mutate(templateBody(document, name, visibility), {
+              onSuccess: () => {
+                setDialog(null)
+                setTemplateSaved(true)
+                show({
+                  kind: 'done',
+                  message: 'Template saved',
+                  detail: `Saved as “${name}”. Find it in Templates.`,
+                })
               },
-            )
+            })
           }
           onClose={() => setDialog(null)}
         />

@@ -96,8 +96,8 @@ function ContractSetup({
             <DashboardIcon name="document-text-solid" size={14} />
           </span>
           <span className="min-w-0 flex-1 truncate text-body-s font-medium text-text-primary">
-            {document.file?.filename ??
-              templates.find((template) => template.id === document.templateId)?.name ??
+            {templates.find((template) => template.id === document.templateId)?.name ??
+              document.file?.filename ??
               'Template'}
           </span>
           <IconButton
@@ -195,8 +195,7 @@ function ContractSetup({
           padded={false}
           mainText="Save as template"
           checked={templateSaved}
-          // A template is words: a file has none to save.
-          disabled={document?.source !== 'template' || templateSaved}
+          disabled={document === null || templateSaved}
           onChange={onSaveTemplate}
         />
       </div>

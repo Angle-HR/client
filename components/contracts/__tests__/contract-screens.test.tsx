@@ -140,6 +140,33 @@ describe('the contract page', () => {
     expect(handles('f2')).toHaveLength(0)
   })
 
+  it('saves an uploaded file as a template, with where its fields are', async () => {
+    const file = { id: 'file1', filename: 'Contract.pdf', url: '/contract.pdf' }
+    contract = {
+      ...contract,
+      document: { source: 'upload', body: '', file, fields: [...DOCUMENT.fields] },
+    }
+    show(<ContractEditor jobId="job1" appId="a1" />)
+    await press('More actions')
+    fireEvent.click(await screen.findByText('Save as template'))
+    await press('Save template', await screen.findByRole('dialog'))
+    await waitFor(() => expect(sent('post', TEMPLATES)).toBeDefined())
+    expect(sentJson(sent('post', TEMPLATES)!)).toMatchObject({
+      name: 'Designer',
+      file_id: 'file1',
+      fields: DOCUMENT.fields,
+    })
+  })
+
+  it('puts the caret in the signers’ field from anywhere in its box', async () => {
+    show(<ContractEditor jobId="job1" appId="a1" />)
+    await press('Request signatures')
+    const field = await screen.findByLabelText('Email address')
+    field.blur()
+    fireEvent.mouseDown(field.parentElement!)
+    expect(field).toHaveFocus()
+  })
+
   it('leaves an untouched draft without asking', async () => {
     show(<ContractEditor jobId="job1" appId="a1" />)
     await press('Close the contract')

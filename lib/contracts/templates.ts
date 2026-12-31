@@ -1,6 +1,6 @@
-import { CONTRACT_TYPES } from './contract'
+import { CONTRACT_TYPES, toContractFile } from './contract'
 
-import type { ContractDocument, ContractField } from './contract'
+import type { ApiContractDocument, ContractDocument, ContractField, ContractFile } from './contract'
 
 /** Contract templates: the API's offer templates (name and body), with what Figma's list shows (11311:255464). */
 
@@ -19,6 +19,18 @@ interface ApiContractTemplate {
   owner_name?: string
   visibility?: string
   fields?: ContractField[]
+  /** One saved from an uploaded file, which has no words of its own. */
+  file?: ApiContractDocument['file']
+}
+
+/** What a contract is saved as. */
+interface ContractTemplateBody {
+  name: string
+  body: string
+  visibility: 'me' | 'everyone'
+  /** For an uploaded file: it, and where its fields are. Not in the API yet, so only sent for one. */
+  file_id?: string
+  fields?: ContractField[]
 }
 
 interface ContractTemplate {
@@ -34,6 +46,7 @@ interface ContractTemplate {
   lastUsedAt: string
   uses: number
   fields: ContractField[]
+  file: ContractFile | null
 }
 
 type TemplateSort = 'most' | 'recent' | 'created' | 'name'
@@ -59,6 +72,7 @@ function toContractTemplate(row: ApiContractTemplate): ContractTemplate {
     lastUsedAt: row.last_used_at ?? '',
     uses: row.uses ?? 0,
     fields: row.fields ?? [],
+    file: row.file ? toContractFile(row.file) : null,
   }
 }
 
@@ -98,19 +112,29 @@ function recentTemplates(
   ).slice(0, count)
 }
 
+function templateBody(
+  document: ContractDocument,
+  name: string,
+  visibility: ContractTemplateBody['visibility'],
+): ContractTemplateBody {
+  return document.file
+    ? { name, body: '', visibility, file_id: document.file.id, fields: document.fields }
+    : { name, body: document.body, visibility }
+}
+
 /** The template's words with this offer's: `{{full_name}}` and the like. An unknown one stays to be seen. */
 function documentFrom(
   template: ContractTemplate,
   values: Readonly<Record<string, string>>,
 ): ContractDocument {
   return {
-    source: 'template',
+    source: template.file ? 'upload' : 'template',
     templateId: template.id,
     body: template.body.replace(
       /\{\{\s*([a-z_]+)\s*\}\}/g,
       (whole, key: string) => values[key] || whole,
     ),
-    file: null,
+    file: template.file,
     fields: template.fields.map((field) => ({ ...field })),
   }
 }
@@ -121,6 +145,7 @@ export {
   recentTemplates,
   searchTemplates,
   sortTemplates,
+  templateBody,
   toContractTemplate,
 }
-export type { ApiContractTemplate, ContractTemplate, TemplateSort }
+export type { ApiContractTemplate, ContractTemplate, ContractTemplateBody, TemplateSort }

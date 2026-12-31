@@ -114,7 +114,11 @@ import type {
   ContractRef,
   FieldValues,
 } from './contracts/contract'
-import type { ApiContractTemplate, ContractTemplate } from './contracts/templates'
+import type {
+  ApiContractTemplate,
+  ContractTemplate,
+  ContractTemplateBody,
+} from './contracts/templates'
 import type {
   ApiApplicationForm,
   ApiApplicationFormBody,
@@ -1096,11 +1100,7 @@ const requests = {
     return (data.data ?? []).map(toContractTemplate)
   },
 
-  saveContractTemplate: async (body: {
-    name: string
-    body: string
-    visibility: 'me' | 'everyone'
-  }): Promise<ContractTemplate> => {
+  saveContractTemplate: async (body: ContractTemplateBody): Promise<ContractTemplate> => {
     const { data } = await apiClient.post<ApiResponse<ApiContractTemplate>>(
       ENDPOINTS.hiring.offerTemplates(),
       body,

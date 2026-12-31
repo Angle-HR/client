@@ -16,6 +16,7 @@ import {
 } from '@/lib/contracts/contract'
 import { contractBanner } from '@/lib/contracts/contract-banner'
 import { fieldsLeft, fieldsToFill, newField, PAGE_WIDTH } from '@/lib/contracts/fields'
+import { documentFrom, templateBody, toContractTemplate } from '@/lib/contracts/templates'
 import { useContractEdits } from '@/lib/contracts/use-contract-edits'
 import { withdrawnToast } from '@/lib/contracts/withdraw'
 
@@ -140,6 +141,30 @@ describe('a contract from the server', () => {
       fields: [newField('candidate', 'date', { part: 0, x: 1, y: 2 }, 'd')],
     })!
     expect(toContractDocument(fromContractDocument(document))).toEqual(document)
+  })
+
+  it('makes a new contract from a template saved from a file', () => {
+    const file = { id: 'f', filename: 'a.pdf', url: '/f' }
+    const fields = [newField('company', 'signature', { part: 0, x: 1, y: 2 }, 's')]
+    const uploaded = toContractDocument({ source: 'upload', file, fields })!
+    expect(templateBody(uploaded, 'Mine', 'me')).toEqual({
+      name: 'Mine',
+      body: '',
+      visibility: 'me',
+      file_id: 'f',
+      fields,
+    })
+    const made = documentFrom(toContractTemplate({ id: 't', name: 'Mine', file, fields }), {})
+    expect(made).toEqual({ ...uploaded, templateId: 't' })
+  })
+
+  it('sends words alone for a template of words, which is all the API takes', () => {
+    const words = toContractDocument({ source: 'template', body: '# Hi', fields: [] })!
+    expect(templateBody(words, 'Mine', 'me')).toEqual({
+      name: 'Mine',
+      body: '# Hi',
+      visibility: 'me',
+    })
   })
 
   it('keeps headings and paragraphs through an edit', () => {

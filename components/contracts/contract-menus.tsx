@@ -207,7 +207,7 @@ interface MoreMenuProps {
   collaboratorIds: ReadonlyArray<string>
   templates: ReadonlyArray<ContractTemplate>
   templateId: string
-  /** From a template, so its words can become one. */
+  /** There's a contract to save as one. */
   canSaveTemplate: boolean
   onToggleCollaborator: (person: JobManager) => void
   onInviteNew: () => void

@@ -220,12 +220,15 @@ function ChooseTemplateDialog({
 /** Save as template (Figma 11311:255464): its name and who can use it. */
 function SaveContractTemplateDialog({
   suggested,
+  isFile,
   saving,
   error,
   onSave,
   onClose,
 }: {
   suggested: string
+  /** An uploaded file, not words. */
+  isFile: boolean
   saving: boolean
   error?: string
   onSave: (name: string, visibility: 'me' | 'everyone') => void
@@ -278,7 +281,10 @@ function SaveContractTemplateDialog({
         />
       </fieldset>
       <p className="text-body-xs leading-19_2 text-text-tertiary">
-        ** Saves the body only. Subject and signature aren’t saved.
+        {/* Figma has only the second, which isn't so for a file. */}
+        {isFile
+          ? '** Saves the file and where its fields are. Anything written in the file is saved too.'
+          : '** Saves the body only. Subject and signature aren’t saved.'}
       </p>
       {error ? (
         <p role="alert" className="text-body-s text-text-error">
