@@ -673,6 +673,42 @@ const routes = [
   ['GET', '/jobs/:id/publish-check', () => ok({ blocking: [], warnings: [], gates: [] })],
   ['GET', '/jobs/:id/stages', ({ id }) => ok(stagesOf(id))],
   ['GET', '/jobs/:id/applications', ({ id }, q) => ok(applicationPage(id, q))],
+  // The chosen candidates as a file. The API also writes it to the audit log.
+  [
+    'POST',
+    '/jobs/:id/applications/export',
+    ({ id }, _q, body) => {
+      if (!db.hiringMe.permissions.includes('job.export'))
+        return fail(403, 'FORBIDDEN', 'you cannot export candidates')
+      const rows = (body.application_ids ?? []).flatMap((appId) => {
+        const app = appOf(id, appId)
+        if (!app) return []
+        return {
+          name: app.name,
+          email: app.email,
+          stage: db.stages.find((s) => s.id === app.stage_id)?.name ?? '',
+          country: app.country,
+          submitted_at: app.submitted_at,
+        }
+      })
+      if (rows.length === 0) return fail(404, 'NOT_FOUND', 'not found')
+      if (body.format === 'json') return ok(rows)
+      const cell = (value) => {
+        const safe = /^\s*[=+\-@]/.test(value) ? `'${value}` : value
+        return /[",\r\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe
+      }
+      const lines = rows.map((row) =>
+        [row.name, row.email, row.stage, row.country, row.submitted_at.slice(0, 10)]
+          .map(cell)
+          .join(','),
+      )
+      return {
+        status: 200,
+        type: 'text/csv; charset=utf-8',
+        raw: ['Name,Email,Stage,Country,Applied on', ...lines, ''].join('\n'),
+      }
+    },
+  ],
   [
     'POST',
     '/jobs/:id/applications/bulk/stage',

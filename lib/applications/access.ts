@@ -40,9 +40,8 @@ function canDecideApplications(access: DecisionAccess): boolean {
 const EXPORT_PERMISSION = 'job.export'
 
 /**
- * Whether the signed-in person may save candidates to a file. The server has no
- * candidate export or rule for one yet, so this follows its rule for exporting
- * jobs: a file of names and emails shouldn't be open to more people than that.
+ * Whether the signed-in person may save candidates to a file. The server checks
+ * it again, and records every export.
  */
 function canExportCandidates(permissions: ReadonlyArray<string> | undefined): boolean {
   return permissions?.includes(EXPORT_PERMISSION) ?? false

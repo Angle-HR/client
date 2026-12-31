@@ -70,6 +70,7 @@ const ENDPOINTS = {
     applicationStage: (id: string, appId: string) =>
       `/jobs/${seg(id)}/applications/${seg(appId)}/stage`,
     bulkStage: (id: string) => `/jobs/${seg(id)}/applications/bulk/stage`,
+    applicationsExport: (id: string) => `/jobs/${seg(id)}/applications/export`,
     applicationNotes: (id: string, appId: string) =>
       `/jobs/${seg(id)}/applications/${seg(appId)}/notes`,
     applicationNote: (id: string, appId: string, noteId: string) =>
