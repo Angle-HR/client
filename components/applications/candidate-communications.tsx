@@ -5,13 +5,14 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type ComponentProps,
   type ReactElement,
   type ReactNode,
 } from 'react'
 
 import { EmailComposer, type KeptEmail } from '@/components/applications/email-composer'
 import { EventsPane, type EventTask } from '@/components/applications/events/events-pane'
-import { ForwardDialog } from '@/components/applications/forward-dialog'
+import { ForwardComposer, type ForwardDraft } from '@/components/applications/forward-composer'
 import { SignatureView } from '@/components/applications/signatures/signature-view'
 import { WithdrawDialog } from '@/components/contracts/withdraw-dialog'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
@@ -74,6 +75,8 @@ interface EmailDraft {
   poppedOut?: boolean
 }
 
+type Forwards = Readonly<Record<string, ForwardDraft>>
+
 type RestoredDraft = Required<Pick<EmailDraft, 'kept'>> & EmailDraft
 
 interface CandidateCommunicationsProps {
@@ -88,6 +91,9 @@ interface CandidateCommunicationsProps {
   canOffer: boolean
   /** Emails can go on to teammates. */
   canForward?: boolean
+  /** The emails being forwarded, by id, which the panel keeps while other tabs show. */
+  forwards?: Forwards
+  onForwards?: (change: (current: Forwards) => Forwards) => void
   initialTab?: CommsTab
   /** The email to open first, from the Activity log. */
   openMessageId?: string
@@ -240,6 +246,15 @@ const STATUS_FOR = {
   off: { kind: 'neutral', icon: 'x-circle-solid' },
 } as const
 
+/** Who on the team sent an email. */
+function useSender(message: Message) {
+  const me = useHiringMe()
+  const people = usePeople()
+  const mine = message.senderId === '' || message.senderId === me.data?.user_id
+  const senderId = mine ? (me.data?.user_id ?? '') : message.senderId
+  return { mine, senderId, sender: people.data?.find((person) => person.id === senderId) }
+}
+
 /**
  * One email in a thread (Figma: Email, 10102:668017). Closed it is the
  * header; open it shows the message, its files and what to do next. The
@@ -254,6 +269,7 @@ function EmailItem({
   canAct,
   replying,
   onReply,
+  forwarding,
   onForward,
   onSchedule,
   onCancel,
@@ -266,17 +282,22 @@ function EmailItem({
   canAct: boolean
   replying: boolean
   onReply: () => void
+  forwarding: boolean
   /** Left out when it can't be forwarded. */
   onForward?: () => void
   onSchedule: () => void
   onCancel: () => void
   cancelling: boolean
 }): ReactElement {
-  const me = useHiringMe()
-  const people = usePeople()
-  const mine = message.senderId === '' || message.senderId === me.data?.user_id
-  const senderId = mine ? (me.data?.user_id ?? '') : message.senderId
-  const sender = people.data?.find((person) => person.id === senderId)
+  const { mine, senderId, sender } = useSender(message)
+  // Closed with the bin, its button takes focus back.
+  const forwardButton = useRef<HTMLButtonElement>(null)
+  const wasForwarding = useRef(forwarding)
+  useEffect(() => {
+    if (wasForwarding.current && !forwarding && document.activeElement === document.body)
+      forwardButton.current?.focus({ preventScroll: true })
+    wasForwarding.current = forwarding
+  }, [forwarding])
   const label = mine ? 'You' : sender?.name || 'Someone on your team'
   // The avatar is the person, as in Figma and the composer's From: their
   // photo, else their initials in their tint ("You" would draw a Y).
@@ -390,12 +411,13 @@ function EmailItem({
               {onForward ? (
                 // Figma spells it "Foward". Its arrow comes after the word.
                 <TextButton
+                  ref={forwardButton}
                   size="md"
                   bold
                   wrapped
                   underline="never"
                   iconRight={<DashboardIcon name="arrow-right-solid" size={10} />}
-                  aria-haspopup="dialog"
+                  disabled={forwarding}
                   onClick={onForward}
                 >
                   Forward
@@ -445,6 +467,8 @@ function EmailsPane({
   draft,
   withCcAndBcc,
   canForward = false,
+  forwards = {},
+  onForwards,
   onCompose,
   onCloseDraft,
   onSent,
@@ -490,7 +514,6 @@ function EmailsPane({
     }
   }
   const [isOpen, setOpen] = useOpenEmails(openMessageId)
-  const [forwarding, setForwarding] = useState<Message | null>(null)
 
   const writingNew = draft !== null && draft.replyTo === undefined
   // A thread read while a new email waits, minimised, at the bottom: an open
@@ -599,6 +622,23 @@ function EmailsPane({
     threads.find((thread) => draft?.kept && thread.subject === draft.replyTo) ??
     threads[0]
   const onNewMail = writingNew && !reading
+
+  function setForward(id: string, next: ForwardDraft | null): void {
+    onForwards?.((current) => {
+      const changed = { ...current }
+      if (next) changed[id] = next
+      else delete changed[id]
+      return changed
+    })
+  }
+
+  /** The bin, with the reply's Undo, when something was written. */
+  function discardForward(id: string): void {
+    const kept = forwards[id]
+    setForward(id, null)
+    if (kept && (kept.to.length > 0 || kept.note.trim()))
+      onToast({ kind: 'done', message: 'Draft deleted', onUndo: () => setForward(id, kept) })
+  }
 
   /** Back to the new email, in its own place in the tab (the user's call, 30 Dec). */
   function reopen(): void {
@@ -735,7 +775,26 @@ function EmailsPane({
               className="flex flex-col gap-[10px]"
             >
               {selected.messages.map((message) => (
-                <EmailRow key={message.id}>
+                <EmailRow
+                  key={message.id}
+                  below={
+                    canForward && forwards[message.id] ? (
+                      <ForwardingItem
+                        jobId={jobId}
+                        appId={appId}
+                        message={message}
+                        candidateName={candidateName}
+                        draft={forwards[message.id]!}
+                        onChange={(next) => setForward(message.id, next)}
+                        onDone={(text) => {
+                          setForward(message.id, null)
+                          onNotify(text)
+                        }}
+                        onDiscard={() => discardForward(message.id)}
+                      />
+                    ) : null
+                  }
+                >
                   <EmailItem
                     message={message}
                     open={isOpen(selected, message.id)}
@@ -744,10 +803,11 @@ function EmailsPane({
                     canAct={canAct}
                     replying={draft?.replyTo === selected.subject}
                     onReply={() => onCompose(selected.subject)}
+                    forwarding={forwards[message.id] !== undefined}
                     // One still to go, or that never went, isn't an email to pass on.
                     onForward={
                       canForward && message.status === 'sent'
-                        ? () => setForwarding(message)
+                        ? () => setForward(message.id, { to: [], note: '' })
                         : undefined
                     }
                     onSchedule={() => onTask({ kind: 'form', mode: 'create' })}
@@ -786,31 +846,41 @@ function EmailsPane({
           </div>
         ) : null}
       </div>
-      {forwarding ? (
-        <ForwardDialog
-          jobId={jobId}
-          appId={appId}
-          message={forwarding}
-          candidateName={candidateName}
-          onDone={(text) => {
-            setForwarding(null)
-            onNotify(text)
-          }}
-          onClose={() => setForwarding(null)}
-        />
-      ) : null}
     </div>
   )
 }
 
+function ForwardingItem(props: Omit<ComponentProps<typeof ForwardComposer>, 'from'>): ReactElement {
+  const { mine, sender } = useSender(props.message)
+  return (
+    <li>
+      <ForwardComposer
+        {...props}
+        from={{
+          name: sender?.name || (mine ? 'You' : 'Someone on your team'),
+          email: sender?.email,
+        }}
+      />
+    </li>
+  )
+}
+
 /** A hairline above each email, as Figma's thread has (10670:731052). */
-function EmailRow({ children }: { children: ReactNode }): ReactElement {
+function EmailRow({
+  below,
+  children,
+}: {
+  /** The email being forwarded, under the one it passes on. */
+  below?: ReactNode
+  children: ReactNode
+}): ReactElement {
   return (
     <>
       <li aria-hidden="true" className="flex">
         <Divider width="hairline" />
       </li>
       {children}
+      {below}
     </>
   )
 }
@@ -990,4 +1060,4 @@ function OffersPane({
 }
 
 export { CandidateCommunications }
-export type { CandidateCommunicationsProps, CommsTab, EmailDraft, RestoredDraft }
+export type { CandidateCommunicationsProps, CommsTab, EmailDraft, Forwards, RestoredDraft }

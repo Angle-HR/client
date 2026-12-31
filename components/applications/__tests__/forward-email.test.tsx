@@ -1,8 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { useState, type ComponentProps, type ReactElement } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { CandidateCommunications } from '@/components/applications/candidate-communications'
+import {
+  CandidateCommunications,
+  type Forwards,
+} from '@/components/applications/candidate-communications'
 import { fakeFetch, json, sentJson } from '@/lib/__tests__/fake-fetch'
 
 import type { FakeRequest } from '@/lib/__tests__/fake-fetch'
@@ -14,11 +18,13 @@ let calls: FakeRequest[] = []
 let status = 'sent'
 let answer = 200
 const onNotify = vi.fn()
+const onToast = vi.fn()
 
 beforeEach(() => {
   status = 'sent'
   answer = 200
   onNotify.mockClear()
+  onToast.mockClear()
   vi.stubGlobal(
     'ResizeObserver',
     class {
@@ -49,12 +55,18 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+/** The panel, which keeps what is being forwarded. */
+function Panel(props: ComponentProps<typeof CandidateCommunications>): ReactElement {
+  const [forwards, setForwards] = useState<Forwards>({})
+  return <CandidateCommunications {...props} forwards={forwards} onForwards={setForwards} />
+}
+
 async function show(canForward = true, options?: RenderOptions) {
   render(
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
-      <CandidateCommunications
+      <Panel
         jobId="j1"
         appId="a1"
         candidateName="Anna Bell"
@@ -72,7 +84,7 @@ async function show(canForward = true, options?: RenderOptions) {
         onTask={vi.fn()}
         onContract={vi.fn()}
         onNotify={onNotify}
-        onToast={vi.fn()}
+        onToast={onToast}
         onError={vi.fn()}
       />
     </QueryClientProvider>,
@@ -86,8 +98,8 @@ const forwards = () => calls.filter((call) => call.url.endsWith('/forward'))
 async function open() {
   await show()
   fireEvent.click(button('Forward')!)
-  const dialog = await screen.findByRole('dialog', { name: 'Forward email' })
-  const to = within(dialog).getByRole('combobox', { name: 'Forward to recipients' })
+  const card = await screen.findByRole('region', { name: 'Forward email' })
+  const to = within(card).getByRole('combobox', { name: 'Forward to recipients' })
   // Typing suggests teammates, once the team has loaded.
   fireEvent.change(to, { target: { value: 'gr' } })
   await screen.findByRole('option', { name: /Grace Kim/ })
@@ -98,7 +110,7 @@ async function open() {
   }
   return {
     type,
-    send: () => fireEvent.click(within(dialog).getByRole('button', { name: 'Forward' })),
+    send: () => fireEvent.click(within(card).getByRole('button', { name: 'Send' })),
   }
 }
 
@@ -106,12 +118,33 @@ describe('forwarding an email', () => {
   it('sends teammates the email, with a message', async () => {
     const { type, send } = await open()
     type('grace kim')
-    fireEvent.change(screen.getByLabelText('Message (optional)'), { target: { value: ' Look ' } })
+    fireEvent.change(screen.getByRole('textbox', { name: 'Message' }), {
+      target: { value: ' Look ' },
+    })
     send()
     await waitFor(() => expect(onNotify).toHaveBeenCalledWith('Email forwarded to Grace Kim'))
     expect(forwards()[0]!.url).toBe('/jobs/j1/applications/a1/emails/m1/forward')
     expect(sentJson(forwards()[0]!)).toEqual({ user_ids: ['u2'], note: 'Look' })
+    expect(screen.queryByRole('region', { name: 'Forward email' })).toBeNull()
+  })
+
+  it('is in the thread, over the email it passes on', async () => {
+    await open()
     expect(screen.queryByRole('dialog')).toBeNull()
+    const quoted = screen.getByRole('group', { name: 'Forwarded message' })
+    expect(quoted).toHaveTextContent('From: Jerry Ol <jerry@open.hr>')
+    expect(quoted).toHaveTextContent('Subject: Hello')
+    expect(quoted).toHaveTextContent('To: Anna Bell')
+    expect(quoted).toHaveTextContent('Hi Anna')
+  })
+
+  it('brings back what was written when the bin is undone', async () => {
+    const { type } = await open()
+    type('grace kim')
+    fireEvent.click(button('Delete draft')!)
+    expect(screen.queryByRole('region', { name: 'Forward email' })).toBeNull()
+    act(() => onToast.mock.calls[0]![0].onUndo())
+    expect(screen.getByRole('region', { name: 'Forward email' })).toHaveTextContent('Grace Kim')
   })
 
   it('goes to no one outside the team', async () => {
@@ -135,7 +168,7 @@ describe('forwarding an email', () => {
     button('Forward')!.focus()
     fireEvent.click(button('Forward')!)
     expect(await screen.findByRole('combobox', { name: 'Forward to recipients' })).toHaveFocus()
-    fireEvent.click(button('Cancel')!)
+    fireEvent.click(button('Delete draft')!)
     await waitFor(() => expect(button('Forward')).toHaveFocus())
   })
 
