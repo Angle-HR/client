@@ -50,6 +50,8 @@ interface Applicant {
   experience: string
   company: string
   links: ApplicantLink[]
+  /** Not in the API yet: where their latest offer is (draft, sent, …). Empty without one. */
+  offerStatus?: string
 }
 
 type ApplicantLinkKind = 'website' | 'linkedin' | 'github' | 'x'
@@ -117,6 +119,7 @@ interface ApplicantDetail extends Applicant {
   canEdit: boolean
   canChangeJob: boolean
   canDelete: boolean
+  canForward: boolean
 }
 
 function toStatus(status: string | undefined): ApplicationStatus {
@@ -144,6 +147,7 @@ function toApplicant(row: ApiApplicationSummary): Applicant {
     experience: row.experience?.trim() ?? '',
     company: row.company?.trim() ?? '',
     links: toLinks(row.links),
+    offerStatus: row.offer_status || undefined,
   }
 }
 
@@ -193,6 +197,7 @@ function toApplicantDetail(row: ApiApplicationDetail): ApplicantDetail {
     contactInfo: toContactInfo(row.contact_info),
     canEdit: row.can_edit ?? false,
     canChangeJob: row.can_change_job ?? false,
+    canForward: row.can_forward ?? false,
     canDelete: row.can_delete ?? false,
   }
 }

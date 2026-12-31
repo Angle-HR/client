@@ -305,6 +305,20 @@ function activityLines(sources: LogSources): LogLine[] {
     const body = written('Message', message?.body)
 
     if (invites.has(id) && !failed) return null
+    if (item.type === 'message_forwarded') {
+      // Not in Figma's table, nor in the API yet.
+      const names = Array.isArray(item.data.to_names) ? item.data.to_names.map(text) : []
+      return {
+        ...line,
+        icon: { name: 'arrow-right-outline' },
+        words: [
+          plain('forwarded'),
+          subject,
+          ...(names.length ? [plain('to'), strong(names.join(', '))] : []),
+        ],
+        details: written('Message', text(item.data.note)),
+      }
+    }
     if (item.type === 'message_cancelled') {
       // Not in Figma's table; it has the cross for a cancelled event.
       return {
@@ -527,6 +541,7 @@ function activityLines(sources: LogSources): LogLine[] {
       case 'message_queued':
       case 'message_sent':
       case 'message_cancelled':
+      case 'message_forwarded':
         return email(item)
       case 'interview_scheduled':
       case 'interview_updated':

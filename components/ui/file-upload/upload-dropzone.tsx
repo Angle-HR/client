@@ -32,6 +32,8 @@ interface UploadDropzoneProps {
    * `narrow` stretches only while the nearest `@container` is a phone's width.
    */
   fill?: boolean | 'narrow'
+  /** Large: replaces "or drag and drop here", with Attach reading Upload. */
+  mainText?: string
   /** Large: Attach as a Secondary button (Figma's "Live on the website"). */
   live?: boolean
   /**
@@ -89,6 +91,7 @@ function UploadDropzone({
   tiles,
   formats,
   maxSizeMb,
+  mainText,
   error,
   errorMessage,
   controlLabel,
@@ -220,6 +223,9 @@ function UploadDropzone({
       <FileDropzoneText
         state={error ? 'error' : 'rest'}
         live={live}
+        {...(mainText
+          ? { mainText, buttonLabel: 'Upload', buttonIcon: 'arrow-up-circle-solid' }
+          : {})}
         {...(replacing ? { buttonLabel: 'Replace', buttonIcon: 'arrow-path-solid' } : {})}
         formats={formats}
         maxSizeMb={maxSizeMb}

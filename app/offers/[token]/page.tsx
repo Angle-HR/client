@@ -16,9 +16,5 @@ export const metadata: Metadata = {
 /** An offer by the token in its email link. Outside the dashboard, so no sign-in. */
 export default async function OfferPage({ params }: OfferPageProps): Promise<React.ReactElement> {
   const { token } = await params
-  return (
-    <main className="mx-auto w-full max-w-[720px] px-[16px] py-[32px]">
-      <PublicOfferPage token={token} />
-    </main>
-  )
+  return <PublicOfferPage token={token} />
 }
