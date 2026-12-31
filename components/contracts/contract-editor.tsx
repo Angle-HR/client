@@ -31,6 +31,7 @@ import { InviteModal } from '@/components/jobs/create/permission-modals'
 import { JobToast, type JobToastState } from '@/components/jobs/job-toast'
 import { PersonAvatar } from '@/components/jobs/person-avatar'
 import { AvatarStack, Button, IconButton, Skeleton, Stepper, TextButton } from '@/components/ui'
+import { CANDIDATE_PARAM } from '@/lib/applications/candidate-link'
 import {
   CONTRACT_TYPES,
   companySigner,
@@ -72,6 +73,9 @@ import type { JobManager } from '@/lib/jobs/types'
 const SAVE_AFTER_MS = 600
 
 const candidatesPath = (jobId: string): string => `/dashboard/jobs/${toShortId(jobId)}/applications`
+/** The same page with the candidate open on it. */
+const candidatePath = (jobId: string, appId: string): string =>
+  `${candidatesPath(jobId)}?${CANDIDATE_PARAM}=${toShortId(appId)}`
 
 /** The width under which the fields go over the contract. */
 const NARROW = 760
@@ -93,7 +97,7 @@ function ContractEditor({ jobId, appId }: { jobId: string; appId: string }): Rea
         <p className="text-body-s text-text-secondary">
           {failed ? 'We couldn’t open this contract.' : 'This candidate has no contract yet.'}
         </p>
-        <TextButton size="md" href={`${candidatesPath(jobId)}?candidate=${toShortId(appId)}`}>
+        <TextButton size="md" href={candidatePath(jobId, appId)}>
           Back to the candidate
         </TextButton>
       </div>
@@ -140,7 +144,8 @@ const sameDocument = (a: ContractEdits['document'], b: ContractEdits['document']
 
 /** What is open over the page. */
 type Dialog =
-  | { kind: 'close' }
+  /** `to` is where they were going. */
+  | { kind: 'close'; to: string }
   | { kind: 'discard' }
   | { kind: 'send-unsigned' }
   | { kind: 'send-waiting' }
@@ -433,14 +438,16 @@ function Editor({
       })
   }
 
-  // Leaving the page.
-  const back = (): void => router.push(candidatesPath(jobId))
+  // Closing goes back to the candidate (the user's call, 31 Dec); the trail and
+  // sending go to the job's candidates, as in Figma.
+  const list = candidatesPath(jobId)
+  const candidate = candidatePath(jobId, appId)
   const touched =
     settingUp || edits.name !== opened.name || !sameDocument(edits.document, opened.document)
 
-  function close(): void {
-    if (isDraft && touched) setDialog({ kind: 'close' })
-    else back()
+  function close(to: string): void {
+    if (isDraft && touched) setDialog({ kind: 'close', to })
+    else router.push(to)
   }
 
   /** The draft again after it was thrown away: a new one with the same things in it. */
@@ -452,20 +459,20 @@ function Editor({
   const refreshList = (): Promise<void> =>
     queryClient.invalidateQueries({ queryKey: queryKeys.applications(jobId) })
 
-  async function discard(): Promise<void> {
+  async function discard(to: string): Promise<void> {
     try {
       await requests.discardContract(ref)
       setSaved(edits)
       // Not in Figma: that it went, and its Undo.
       leaveNote({ jobId, stageId, message: 'Draft discarded', undo: recreate })
       await refreshList()
-      back()
+      router.push(to)
     } catch (cause) {
       fail(cause)
     }
   }
 
-  async function keepDraft(): Promise<void> {
+  async function keepDraft(to: string): Promise<void> {
     try {
       await flush()
       leaveNote({
@@ -476,22 +483,22 @@ function Editor({
           settingUp ? requests.discardContract(ref) : requests.updateContract(ref, bodyOf(start)),
       })
       await refreshList()
-      back()
+      router.push(to)
     } catch (cause) {
       fail(cause)
     }
   }
 
   /** The closing question's Discard: what was done in this visit goes; an older draft stays as it was. */
-  function dropChanges(): void {
+  function dropChanges(to: string): void {
     if (settingUp) {
-      void discard()
+      void discard(to)
       return
     }
     change.mutate(() => requests.updateContract(ref, bodyOf(start)), {
       onSuccess: () => {
         setSaved(edits)
-        back()
+        router.push(to)
       },
       onError: fail,
     })
@@ -514,7 +521,7 @@ function Editor({
               message: 'Offer sent',
               undo: undoId ? () => requests.undoContract(ref, undoId) : undefined,
             })
-            back()
+            router.push(list)
             return
           }
           show({
@@ -666,7 +673,7 @@ function Editor({
             if (!link || event.metaKey || event.ctrlKey || event.shiftKey) return
             event.preventDefault()
             event.stopPropagation()
-            close()
+            close(list)
           }}
         >
           <Stepper
@@ -678,7 +685,7 @@ function Editor({
                 label: job
                   ? `${job.title}${job.applicant_count ? ` (${job.applicant_count})` : ''}`
                   : 'Job',
-                href: candidatesPath(jobId),
+                href: list,
                 completed: true,
               },
               { label: candidateName, completed: true, current: true },
@@ -691,7 +698,7 @@ function Editor({
             size="md"
             aria-label="Close the contract"
             icon={<DashboardIcon name="x-mark-solid" size={14} />}
-            onClick={close}
+            onClick={() => close(candidate)}
           />
         </div>
       </header>
@@ -976,10 +983,10 @@ function Editor({
         <QuestionDialog
           title="Save offer letter as draft?"
           cancel="Discard"
-          onCancel={dropChanges}
+          onCancel={() => dropChanges(dialog.to)}
           confirm="Save draft"
           pending={change.isPending}
-          onConfirm={() => void keepDraft()}
+          onConfirm={() => void keepDraft(dialog.to)}
           onClose={() => setDialog(null)}
         >
           {`The draft stays on ${firstName}’s profile, so you can come back and edit it any time.`}
@@ -991,7 +998,7 @@ function Editor({
           cancel="Keep editing"
           confirm="Discard draft"
           danger
-          onConfirm={() => void discard()}
+          onConfirm={() => void discard(candidate)}
           onClose={() => setDialog(null)}
         >
           Your changes to the offer letter will be lost. The template itself won’t change.

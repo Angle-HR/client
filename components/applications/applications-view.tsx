@@ -210,6 +210,10 @@ function ApplicationsView({
     target: CandidateTarget
     stage: PipelineStage
   } | null>(null)
+  // Opened by the address, as when a contract closes: as full as it was left.
+  useEffect(() => {
+    if (openAppId) queueMicrotask(() => setPanelFull(readPanelView().full))
+  }, [openAppId])
   // Back from a contract's page: their stage's tab, and what was done there (Figma 11311:255349).
   useEffect(() => {
     const left = takeNote(jobId)

@@ -167,11 +167,29 @@ describe('the contract page', () => {
     expect(field).toHaveFocus()
   })
 
-  it('leaves an untouched draft without asking', async () => {
+  it('closes an untouched draft without asking, back to the candidate', async () => {
     show(<ContractEditor jobId="job1" appId="a1" />)
     await press('Close the contract')
-    expect(push).toHaveBeenCalledWith(expect.stringContaining('/dashboard/jobs/job1'))
+    expect(push).toHaveBeenCalledWith('/dashboard/jobs/job1/applications?candidate=a1')
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('goes to the job’s candidates from the trail', async () => {
+    show(<ContractEditor jobId="job1" appId="a1" />)
+    await screen.findByRole('button', { name: 'Close the contract' })
+    const trail = screen.getByRole('navigation', { name: 'Breadcrumb' })
+    fireEvent.click(within(trail).getByRole('link'))
+    expect(push).toHaveBeenCalledWith('/dashboard/jobs/job1/applications')
+  })
+
+  it('goes back to the candidate after saving a draft on the way out', async () => {
+    contract = { ...contract, document: undefined }
+    show(<ContractEditor jobId="job1" appId="a1" />)
+    await press('Close the contract')
+    await press('Save draft', await screen.findByRole('dialog'))
+    await waitFor(() =>
+      expect(push).toHaveBeenCalledWith('/dashboard/jobs/job1/applications?candidate=a1'),
+    )
   })
 
   it('withdraws only once the email is sent, and can be undone', async () => {
