@@ -1,3 +1,4 @@
+import { toContactInfo, type ContactInfo } from './contact-info'
 import { toTag, type Tag } from './pipeline'
 
 import type {
@@ -103,6 +104,8 @@ interface ApplicantDetail extends Applicant {
   /** The code of the reason it was disqualified for. */
   disqualifyReason: string
   tags: Tag[]
+  /** What the team added to the contact details; null when the server can't keep any. */
+  contactInfo: ContactInfo[] | null
 }
 
 function toStatus(status: string | undefined): ApplicationStatus {
@@ -176,6 +179,7 @@ function toApplicantDetail(row: ApiApplicationDetail): ApplicantDetail {
     reviewNote: row.review?.note ?? '',
     disqualifyReason: row.disqualify_reason ?? '',
     tags: (row.tags ?? []).map(toTag),
+    contactInfo: toContactInfo(row.contact_info),
   }
 }
 

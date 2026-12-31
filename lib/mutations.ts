@@ -17,6 +17,7 @@ import type {
   MessageBody,
   OfferBody,
 } from './applications/communications'
+import type { ContactInfo } from './applications/contact-info'
 import type { Availability, BookingLinkBody } from './applications/events'
 import type { MailboxProvider } from './applications/mailbox'
 import type { PublicOffer } from './applications/offers'
@@ -805,6 +806,29 @@ function useSetApplicationTags(jobId: string) {
   })
 }
 
+/**
+ * Changes what the team added to an application's contact details. The change
+ * is made to the list as it is then, so an Undo keeps what was added since.
+ */
+function useChangeContactInfo(jobId: string, appId: string) {
+  const queryClient = useQueryClient()
+  const key = queryKeys.application(jobId, appId)
+  return useMutation({
+    mutationFn: (change: (items: ContactInfo[]) => ContactInfo[]) => {
+      const record = queryClient.getQueryData<ApplicantDetail>(key)
+      return requests.setContactInfo(jobId, appId, change(record?.contactInfo ?? []))
+    },
+    // One at a time, each on top of the last.
+    scope: { id: `contact-info-${appId}` },
+    onSuccess: (contactInfo) => {
+      queryClient.setQueryData<ApplicantDetail>(key, (record) =>
+        record ? { ...record, contactInfo } : record,
+      )
+      void queryClient.invalidateQueries({ queryKey: queryKeys.activity(jobId, appId) })
+    },
+  })
+}
+
 /** Follows or unfollows an application. The star changes at once. */
 function useFollowApplication(jobId: string) {
   const queryClient = useQueryClient()
@@ -1107,6 +1131,7 @@ export {
   useRenameStage,
   useReorderStages,
   useSetApplicationTags,
+  useChangeContactInfo,
   useSendApplicationEmail,
   useCancelBulkEmail,
   useSendBulkEmail,

@@ -30,6 +30,10 @@ interface PhoneFieldProps {
   placeholder?: string
   invalid?: boolean
   required?: boolean
+  /** `off` when it isn't the person's own number. */
+  autoComplete?: string
+  /** For a field with no label of its own. */
+  'aria-label'?: string
   'aria-describedby'?: string
 }
 
@@ -54,6 +58,8 @@ function PhoneField({
   placeholder,
   invalid = false,
   required = false,
+  autoComplete = 'tel-national',
+  'aria-label': ariaLabel,
   'aria-describedby': describedBy,
 }: PhoneFieldProps): ReactElement {
   const [text, setText] = useState(value)
@@ -112,7 +118,8 @@ function PhoneField({
         <GroupInputField
           type="tel"
           inputMode="tel"
-          autoComplete="tel-national"
+          autoComplete={autoComplete}
+          aria-label={ariaLabel}
           placeholder={placeholder}
           aria-invalid={invalid || undefined}
           aria-describedby={describedBy}

@@ -870,6 +870,81 @@ describe('candidates grid view', () => {
   })
 })
 
+describe('grid column menu', () => {
+  async function openColumnMenu(): Promise<void> {
+    renderPage()
+    await screen.findByRole('button', { name: 'Anna Bell' })
+    fireEvent.click(screen.getByRole('button', { name: 'Grid view' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Applied column actions' }))
+  }
+
+  it('is left off a column with nobody in it', async () => {
+    await openColumnMenu()
+    expect(screen.queryByRole('button', { name: 'Shortlisted column actions' })).toBeNull()
+  })
+
+  it('selects everyone in the column, also those on pages not loaded yet', async () => {
+    paged = true
+    await openColumnMenu()
+    expect(screen.queryByRole('article', { name: 'Cara Diaz' })).toBeNull()
+    fireEvent.click(screen.getByRole('option', { name: 'Select all in column' }))
+    const bar = await screen.findByRole('region', { name: 'Selected candidates' })
+    expect(bar).toHaveTextContent('3 selected')
+    expect(screen.getByRole('article', { name: 'Cara Diaz, selected' })).toBeInTheDocument()
+  })
+
+  it('writes to everyone in the column, and ticks them', async () => {
+    paged = true
+    await openColumnMenu()
+    fireEvent.click(screen.getByRole('option', { name: 'Email all in column' }))
+    expect(await screen.findByLabelText('Subject')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Selected candidates' })).toHaveTextContent(
+      '3 selected',
+    )
+    expect(calls.filter((call) => call.method === 'post')).toHaveLength(0)
+  })
+
+  it('offers Export only to someone with the export permission', async () => {
+    await openColumnMenu()
+    expect(screen.getAllByRole('option').map((row) => row.textContent)).toEqual([
+      'Select all in column',
+      'Email all in column',
+    ])
+  })
+
+  it('exports the whole column as a file, once a format is chosen', async () => {
+    paged = true
+    const me = ROUTES['/hiring/me']
+    ROUTES['/hiring/me'] = { user_id: 'u1', permissions: ['job.export'] }
+    const saved: Blob[] = []
+    const { createObjectURL, revokeObjectURL } = URL
+    URL.createObjectURL = (file) => {
+      saved.push(file as Blob)
+      return 'blob:test'
+    }
+    URL.revokeObjectURL = () => {}
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    try {
+      await openColumnMenu()
+      fireEvent.click(screen.getByRole('option', { name: 'Export selection' }))
+      const dialog = await screen.findByRole('dialog', { name: 'Export Candidates' })
+      expect(dialog).toHaveTextContent('3 candidates in Applied')
+      expect(saved).toHaveLength(0)
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Export' }))
+      expect(click).toHaveBeenCalledTimes(1)
+      const lines = ((await saved[0]?.text()) ?? '').split('\n')
+      expect(lines).toHaveLength(4)
+      expect(lines[1]).toContain('Anna Bell,anna@example.com,Applied,2026-12-03')
+      expect(await screen.findByText('Selection exported')).toBeInTheDocument()
+    } finally {
+      ROUTES['/hiring/me'] = me
+      URL.createObjectURL = createObjectURL
+      URL.revokeObjectURL = revokeObjectURL
+      click.mockRestore()
+    }
+  })
+})
+
 describe('stage bar and search while scrolling', () => {
   it('stay pinned under the top bar, on the card background, as the page scrolls', async () => {
     renderPage()

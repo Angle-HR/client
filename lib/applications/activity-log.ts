@@ -471,6 +471,19 @@ function activityLines(sources: LogSources): LogLine[] {
         }
       case 'tags_changed':
         return tags(item)
+      // Not in the API yet, nor Figma's table: what the team added to the contact details.
+      case 'contact_info_changed':
+        return {
+          ...base(item),
+          kind: 'profile',
+          icon: { name: 'identification-outline' },
+          words: [
+            plain(text(item.data.action) || 'changed'),
+            strong(text(item.data.what) || 'contact details'),
+            plain('for'),
+            strong(who),
+          ],
+        }
       case 'message_queued':
       case 'message_sent':
       case 'message_cancelled':

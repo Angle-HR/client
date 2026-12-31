@@ -25,6 +25,7 @@ import {
   type CandidatesView,
 } from '@/components/applications/candidates-toolbar'
 import { DisqualifyDialog } from '@/components/applications/disqualify-dialog'
+import { ExportCandidatesDialog } from '@/components/applications/export-candidates-dialog'
 import { InterviewInviteDialog, MoveBackDialog } from '@/components/applications/move-dialogs'
 import { DiscardNoteDialog } from '@/components/applications/notes/note-dialogs'
 import { OfferPromptDialog } from '@/components/applications/offer-dialog'
@@ -34,9 +35,10 @@ import { NoMatches } from '@/components/dashboard/no-matches'
 import { JobToast, type JobToastState } from '@/components/jobs/job-toast'
 import { Button } from '@/components/ui'
 import { usePresence } from '@/components/ui/shared/use-presence'
-import { canDecideApplications } from '@/lib/applications/access'
+import { canDecideApplications, canExportCandidates } from '@/lib/applications/access'
 import { bodyOf } from '@/lib/applications/communications'
 import { withCatalog } from '@/lib/applications/disqualify-reasons'
+import { exportCandidates } from '@/lib/applications/export'
 import {
   NO_FILTERS,
   activeFilters,
@@ -67,6 +69,7 @@ import {
   type StageTab,
 } from '@/lib/applications/stages'
 import { useStarred } from '@/lib/applications/starred'
+import { download } from '@/lib/download'
 import { apiMessage, colourFor } from '@/lib/jobs/api'
 import { previewJobFrom } from '@/lib/jobs/application-preview'
 import {
@@ -179,6 +182,10 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
   const [openAction, setOpenAction] = useState<'compose' | 'schedule' | 'offer' | undefined>()
   // The ticked candidates being written to, from the selection bar's Email.
   const [emailing, setEmailing] = useState<Applicant[] | null>(null)
+  // A column of the grid being exported.
+  const [exporting, setExporting] = useState<{ stage: PipelineStage; rows: Applicant[] } | null>(
+    null,
+  )
   /** A deleted group email that Undo brought back. */
   const [keptEmail, setKeptEmail] = useState<KeptBulkEmail | undefined>()
   // Moving to Offer asks whether to send the letter now.
@@ -805,26 +812,65 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
     lastChecked.current = next.anchor
   }
 
-  /** Ticks a group of the list, in place of what was ticked. Loads every page first. */
-  async function selectGroup(group: SelectGroup): Promise<void> {
-    if (group === 'none') return clearChecked()
+  /** Everyone in the list, from every page, or null if it changed or didn't load. */
+  async function loadEveryone(): Promise<Applicant[] | null> {
     let { data, hasNextPage: more } = applications
     while (more) {
       const next = await fetchNextPage({ cancelRefetch: false })
-      if (listNow.current !== listShown) return
-      if (next.isError) return reportError(next.error)
+      if (listNow.current !== listShown) return null
+      if (next.isError) {
+        reportError(next.error)
+        return null
+      }
       data = next.data
       more = next.hasNextPage
     }
+    return (data?.pages ?? [])
+      .flatMap((page) => page.items)
+      .filter((row) => passesOnPage(row, filters, stars.ids))
+  }
+
+  /** Ticks everyone in a grid column, on top of what was ticked, as on the jobs board. */
+  async function selectColumn(stage: PipelineStage): Promise<void> {
+    const everyone = await loadEveryone()
+    if (!everyone) return
+    const ids = everyone.filter((row) => row.stageId === stage.id).map((row) => row.id)
+    setChecked((current) => new Set([...current, ...ids]))
+    lastChecked.current = null
+  }
+
+  /**
+   * Writes to everyone in a grid column. They are ticked in place of whoever
+   * was, so the cards show who it goes to and a name taken out is unticked.
+   */
+  async function emailColumn(stage: PipelineStage): Promise<void> {
+    const everyone = await loadEveryone()
+    if (!everyone) return
+    const column = everyone.filter((row) => row.stageId === stage.id)
+    if (column.length === 0) return
+    setChecked(new Set(column.map((row) => row.id)))
+    lastChecked.current = null
+    setEmailing(sortApplicants(column, sort, stages))
+  }
+
+  async function askToExport(stage: PipelineStage): Promise<void> {
+    const everyone = await loadEveryone()
+    if (!everyone) return
+    const column = everyone.filter((row) => row.stageId === stage.id)
+    setExporting({ stage, rows: sortApplicants(column, sort, stages) })
+  }
+
+  /** Ticks a group of the list, in place of what was ticked. Loads every page first. */
+  async function selectGroup(group: SelectGroup): Promise<void> {
+    if (group === 'none') return clearChecked()
+    const everyone = await loadEveryone()
+    if (!everyone) return
     const wanted = (row: Applicant): boolean =>
       group === 'all' ||
       (group === 'new' && row.isNew) ||
       (group === 'starred' && stars.ids.has(row.id)) ||
       (group === 'followed' && row.followed)
-    const ids = (data?.pages ?? [])
-      .flatMap((page) => page.items)
-      .filter((row) => passesOnPage(row, filters, stars.ids) && wanted(row))
-      .map((row) => row.id)
+    const ids = everyone.filter(wanted).map((row) => row.id)
     lastChecked.current = null
     setChecked(new Set(ids))
     setTicked({ group, ids: new Set(ids) })
@@ -1146,6 +1192,13 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
                     checked={checked}
                     onCheck={(id, { range }) => check(boardOrder(rows, gridStages), id, range)}
                     onMove={(row, stage) => pickStage(targetOfRow(row), stage)}
+                    onSelectColumn={(stage) => void selectColumn(stage)}
+                    onEmailColumn={canDecide ? (stage) => void emailColumn(stage) : undefined}
+                    onExportColumn={
+                      canExportCandidates(me.data?.permissions)
+                        ? (stage) => void askToExport(stage)
+                        : undefined
+                    }
                     canDecide={canDecide}
                     stickyTop={pinnedHeight}
                   />
@@ -1415,6 +1468,22 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
           onSent={() => endFollowUp(true)}
           onClose={() => endFollowUp(false)}
           onToast={(next) => setToast({ ...next, id: Date.now() })}
+        />
+      ) : null}
+      {exporting ? (
+        <ExportCandidatesDialog
+          count={exporting.rows.length}
+          stageName={exporting.stage.name}
+          onExport={(format) => {
+            download(
+              `candidates.${format}`,
+              exportCandidates(exporting.rows, stages, format),
+              format === 'csv' ? 'text/csv;charset=utf-8' : 'application/json',
+            )
+            setExporting(null)
+            done('Selection exported')
+          }}
+          onClose={() => setExporting(null)}
         />
       ) : null}
       {addingStage ? (
