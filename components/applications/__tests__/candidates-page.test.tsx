@@ -187,6 +187,7 @@ beforeEach(() => {
     if (url.endsWith('/parsed-resume') && !parsedResume) {
       return json({ error: { code: 'NOT_FOUND' } }, 404)
     }
+    if (url.endsWith('/applications/export')) return new Response('the file')
     // Not in the API yet, so staging has none.
     if (url === '/hiring/signatures') return json({ error: { code: 'NOT_FOUND' } }, 404)
     if (url === '/hiring/mailbox') {
@@ -912,36 +913,56 @@ describe('grid column menu', () => {
     ])
   })
 
-  it('exports the whole column as a file, once a format is chosen', async () => {
-    paged = true
+  describe('Export', () => {
     const me = ROUTES['/hiring/me']
-    ROUTES['/hiring/me'] = { user_id: 'u1', permissions: ['job.export'] }
-    const saved: Blob[] = []
     const { createObjectURL, revokeObjectURL } = URL
-    URL.createObjectURL = (file) => {
-      saved.push(file as Blob)
-      return 'blob:test'
-    }
-    URL.revokeObjectURL = () => {}
-    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
-    try {
+    let saved: Blob[] = []
+    beforeEach(() => {
+      paged = true
+      saved = []
+      ROUTES['/hiring/me'] = { user_id: 'u1', permissions: ['job.export'] }
+      URL.createObjectURL = (file) => {
+        saved.push(file as Blob)
+        return 'blob:test'
+      }
+      URL.revokeObjectURL = () => {}
+      vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    })
+    afterEach(() => {
+      ROUTES['/hiring/me'] = me
+      URL.createObjectURL = createObjectURL
+      URL.revokeObjectURL = revokeObjectURL
+      vi.restoreAllMocks()
+    })
+
+    async function exportColumn(): Promise<void> {
       await openColumnMenu()
       fireEvent.click(screen.getByRole('option', { name: 'Export selection' }))
       const dialog = await screen.findByRole('dialog', { name: 'Export Candidates' })
       expect(dialog).toHaveTextContent('3 candidates in Applied')
-      expect(saved).toHaveLength(0)
+      expect(calls.some((call) => call.url.endsWith('/export'))).toBe(false)
       fireEvent.click(within(dialog).getByRole('button', { name: 'Export' }))
-      expect(click).toHaveBeenCalledTimes(1)
-      const lines = ((await saved[0]?.text()) ?? '').split('\n')
-      expect(lines).toHaveLength(4)
-      expect(lines[1]).toContain('Anna Bell,anna@example.com,Applied,2026-12-03')
-      expect(await screen.findByText('Selection exported')).toBeInTheDocument()
-    } finally {
-      ROUTES['/hiring/me'] = me
-      URL.createObjectURL = createObjectURL
-      URL.revokeObjectURL = revokeObjectURL
-      click.mockRestore()
     }
+
+    it('asks the server for the whole column, and saves the file it makes', async () => {
+      await exportColumn()
+      expect(await screen.findByText('Selection exported')).toBeInTheDocument()
+      const [sent] = calls.filter((call) => call.url === `/jobs/${JOB}/applications/export`)
+      expect(sentJson(sent!)).toEqual({ application_ids: ['a1', 'a2', 'a3'], format: 'csv' })
+      expect(saved).toHaveLength(1)
+      expect(await saved[0]?.text()).toBe('the file')
+      // Without this mark Excel reads the accents in names wrongly.
+      const start = new Uint8Array(await saved[0]!.arrayBuffer()).slice(0, 3)
+      expect([...start]).toEqual([0xef, 0xbb, 0xbf])
+    })
+
+    it('saves nothing when the server refuses, and says why', async () => {
+      fail = /\/export$/
+      await exportColumn()
+      expect(await screen.findByText('Export failed')).toBeInTheDocument()
+      expect(screen.getByText('Server error')).toBeInTheDocument()
+      expect(saved).toHaveLength(0)
+    })
   })
 })
 

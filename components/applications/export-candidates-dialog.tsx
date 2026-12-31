@@ -5,7 +5,7 @@ import { useState, type ReactElement } from 'react'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 import { Button, Modal, ModalActions, RadioButton } from '@/components/ui'
 
-import type { ExportFormat } from '@/lib/applications/export'
+import type { ExportFormat } from '@/components/jobs/job-modals'
 
 interface ExportCandidatesDialogProps {
   count: number
@@ -33,7 +33,7 @@ function ExportCandidatesDialog({
       onClose={onClose}
     >
       <p className="-my-[5px] text-body-s leading-19_5 font-medium text-text-secondary">
-        {`${count} candidate${count === 1 ? '' : 's'} in ${stageName}. Includes names, emails, locations, experience, companies, links and dates applied.`}
+        {`${count} candidate${count === 1 ? '' : 's'} in ${stageName}. Includes names, emails, stage, country and dates applied. We keep a record of who exports.`}
       </p>
       <fieldset className="flex flex-col gap-[10px]">
         <legend className="mb-[10px] flex h-[9px] items-center px-[4px] text-body-s leading-none text-text-primary">

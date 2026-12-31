@@ -1051,6 +1051,26 @@ const requests = {
     return data.data
   },
 
+  /**
+   * The chosen candidates as a file, in this order. The server needs the
+   * `job.export` permission and records who exported whom.
+   */
+  exportApplications: async (
+    jobId: string,
+    ids: string[],
+    format: 'csv' | 'json',
+  ): Promise<string> => {
+    const { data } = await apiClient.post<string>(
+      ENDPOINTS.jobs.applicationsExport(jobId),
+      { application_ids: ids, format },
+      // A file: keep it as the text it is.
+      { responseType: 'text' },
+    )
+    if (format === 'csv') return data
+    // JSON comes in the usual envelope; the file is only the rows.
+    return JSON.stringify((JSON.parse(data) as ApiResponse<unknown>).data, null, 2)
+  },
+
   /** Moves several applications at once. Each answers on its own: some may be refused. */
   bulkMoveStage: async (
     jobId: string,

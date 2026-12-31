@@ -38,7 +38,6 @@ import { usePresence } from '@/components/ui/shared/use-presence'
 import { canDecideApplications, canExportCandidates } from '@/lib/applications/access'
 import { bodyOf } from '@/lib/applications/communications'
 import { withCatalog } from '@/lib/applications/disqualify-reasons'
-import { exportCandidates } from '@/lib/applications/export'
 import {
   NO_FILTERS,
   activeFilters,
@@ -102,6 +101,7 @@ import type { PanelTab } from '@/components/applications/candidate-panel'
 import type { DisqualifyDecision } from '@/components/applications/disqualify-dialog'
 import type { MoveBackDecision } from '@/components/applications/move-dialogs'
 import type { ReengageChoice } from '@/components/applications/reengage-menu'
+import type { ExportFormat } from '@/components/jobs/job-modals'
 import type { Applicant } from '@/lib/applications/api'
 import type { Message, MessageBody } from '@/lib/applications/communications'
 import type { CandidateFilters } from '@/lib/applications/filters'
@@ -853,6 +853,29 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
     setEmailing(sortApplicants(column, sort, stages))
   }
 
+  /** The server makes the file, so it can check who may have it and keep a record. */
+  function exportToFile(ids: string[], format: ExportFormat): void {
+    setToast({ id: Date.now(), kind: 'progress', message: 'Exporting selection' })
+    void requests.exportApplications(jobId, ids, format).then(
+      (file) => {
+        download(
+          `candidates.${format}`,
+          // Excel only reads accents rightly after this mark, and fetch drops one the server sends.
+          format === 'csv' ? `\uFEFF${file}` : file,
+          format === 'csv' ? 'text/csv;charset=utf-8' : 'application/json',
+        )
+        done('Selection exported')
+      },
+      (cause: unknown) =>
+        setToast({
+          id: Date.now(),
+          kind: 'error',
+          message: 'Export failed',
+          detail: apiMessage(cause),
+        }),
+    )
+  }
+
   async function askToExport(stage: PipelineStage): Promise<void> {
     const everyone = await loadEveryone()
     if (!everyone) return
@@ -1475,13 +1498,9 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
           count={exporting.rows.length}
           stageName={exporting.stage.name}
           onExport={(format) => {
-            download(
-              `candidates.${format}`,
-              exportCandidates(exporting.rows, stages, format),
-              format === 'csv' ? 'text/csv;charset=utf-8' : 'application/json',
-            )
+            const ids = exporting.rows.map((row) => row.id)
             setExporting(null)
-            done('Selection exported')
+            exportToFile(ids, format)
           }}
           onClose={() => setExporting(null)}
         />
