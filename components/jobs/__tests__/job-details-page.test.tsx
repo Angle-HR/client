@@ -186,3 +186,20 @@ describe('"Same as company address"', () => {
     expect(country()).toBeEnabled()
   })
 })
+
+describe('the pay rules on the job details step', () => {
+  it('follow the place chosen', async () => {
+    saved = { location_mode: 'specific_area', location_text: 'London, UK' }
+    renderPage()
+    expect(await screen.findByText('UK pay transparency')).toBeTruthy()
+    expect(screen.queryByText('EU Pay Transparency Directive')).toBeNull()
+    expect(screen.queryByLabelText('Show on career page (Required in EU)')).toBeNull()
+    cleanup()
+
+    saved = { location_mode: 'specific_area', location_text: 'Berlin, Germany' }
+    renderPage()
+    expect(await screen.findByText('EU Pay Transparency Directive')).toBeTruthy()
+    expect(screen.queryByText('UK pay transparency')).toBeNull()
+    expect(screen.getByLabelText('Show on career page (Required in EU)')).toBeTruthy()
+  })
+})
