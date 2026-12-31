@@ -9,6 +9,7 @@ import { Floating, toAnchor, underOrOver, type AnchorRect } from '@/components/j
 import { PersonAvatar } from '@/components/jobs/person-avatar'
 import {
   Button,
+  Chip,
   HelperText,
   LabelWrapper,
   ListItemDefault,
@@ -271,20 +272,16 @@ function RequestDialog({
           className={`flex min-h-[80px] cursor-text flex-wrap content-start items-center gap-[4px] rounded-sm-8 border p-[7px] ${problem ? 'border-border-input-error bg-bg-input-focus' : 'border-border-input-placeholder bg-bg-input-placeholder focus-within:border-border-input-focus focus-within:bg-bg-input-focus'}`}
         >
           {picked.map((email) => (
-            <span
+            <Chip
               key={email}
-              className="flex h-[20px] items-center gap-[4px] rounded-xs-4 bg-bg-transparent-light pr-[2px] pl-[6px] text-body-xs font-medium text-text-primary"
-            >
-              {nameOf(email)}
-              <button
-                type="button"
-                aria-label={`Remove ${nameOf(email)}`}
-                className="inline-flex size-[16px] cursor-pointer items-center justify-center rounded-xs-4 text-text-tertiary hover:bg-bg-transparent-medium"
-                onClick={() => setPicked((all) => all.filter((item) => item !== email))}
-              >
-                <DashboardIcon name="x-mark-solid" size={10} />
-              </button>
-            </span>
+              label={nameOf(email)}
+              withIcon={false}
+              removable
+              onRemove={() => {
+                setPicked((all) => all.filter((item) => item !== email))
+                field.current?.focus()
+              }}
+            />
           ))}
           <input
             id="contract-signers"

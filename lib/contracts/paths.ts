@@ -16,7 +16,7 @@ interface ContractOptions {
   view?: boolean
 }
 
-/** Left for the job's candidates page as the contract closes. */
+/** Left for the job's candidates page, or the jobs page, as the contract closes. */
 interface LeavingNote {
   jobId: string
   /** Their stage, whose tab it opens on. */
@@ -32,9 +32,9 @@ function leaveNote(next: LeavingNote): void {
   note = next
 }
 
-/** Reads it, once. */
-function takeNote(jobId: string): LeavingNote | null {
-  if (note?.jobId !== jobId) return null
+/** Reads it, once: a job's own, or on the jobs page any. */
+function takeNote(jobId?: string): LeavingNote | null {
+  if (!note || (jobId !== undefined && note.jobId !== jobId)) return null
   const left = note
   note = null
   return left
