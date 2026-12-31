@@ -13,6 +13,7 @@ import {
 import { EmailComposer, type KeptEmail } from '@/components/applications/email-composer'
 import { EventsPane, type EventTask } from '@/components/applications/events/events-pane'
 import { ForwardComposer, type ForwardDraft } from '@/components/applications/forward-composer'
+import { OfferRow } from '@/components/applications/offer-row'
 import { SignatureView } from '@/components/applications/signatures/signature-view'
 import { WithdrawDialog } from '@/components/contracts/withdraw-dialog'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
@@ -30,7 +31,6 @@ import {
   formatFileSize,
   isLiveOffer,
   messageState,
-  offerEventLabel,
   type EmailThread,
   type Message,
   type Offer,
@@ -50,8 +50,8 @@ import {
   useApplicationEmails,
   useApplicationInterviews,
   useApplicationOffers,
+  useContracts,
   useHiringMe,
-  useOfferAudit,
   usePeople,
 } from '@/lib/queries'
 import { requests } from '@/lib/requests'
@@ -899,9 +899,9 @@ function OffersPane({
   failed,
 }: CandidateCommunicationsProps & { items: Offer[] | undefined; failed: boolean }): ReactElement {
   const withdraw = useContractChange(jobId, appId)
+  // The same offers, with who signs them.
+  const contracts = useContracts(jobId, appId)
   const [withdrawing, setWithdrawing] = useState<string | null>(null)
-  const [auditId, setAuditId] = useState<string | null>(null)
-  const audit = useOfferAudit(jobId, appId, auditId)
 
   async function openSigned(offerId: string): Promise<void> {
     try {
@@ -917,12 +917,7 @@ function OffersPane({
   const hasLive = items.some(isLiveOffer)
   // The one the contract's page opens.
   const current = (items.find(isLiveOffer) ?? items[0])?.id
-  const newOffer =
-    canAct && canOffer && !hasLive ? (
-      <Button variant="secondary" size="sm" className="w-fit" onClick={() => onContract()}>
-        Make an offer
-      </Button>
-    ) : null
+  const mayOffer = canAct && canOffer && !hasLive
 
   if (items.length === 0) {
     return (
@@ -934,93 +929,68 @@ function OffersPane({
             ? 'Send an offer letter to sign online.'
             : 'An offer can be made while the application is open.'
         }
-        action={newOffer ?? undefined}
+        action={
+          mayOffer ? (
+            <Button variant="secondary" size="sm" className="w-fit" onClick={() => onContract()}>
+              Make an offer
+            </Button>
+          ) : undefined
+        }
       />
     )
   }
 
   return (
-    <div className="flex flex-col gap-[12px]">
-      {newOffer}
-      <ul className="flex flex-col gap-[10px]">
-        {items.map((offer) => (
-          <li
-            key={offer.id}
-            className="flex flex-col gap-[8px] rounded-lg-10 p-[12px] outline-[0.5px] -outline-offset-[0.5px] outline-border-transparent-medium"
+    // Laid out as the Events tab is (the user's call, 31 Dec): Figma has no Offers tab.
+    <div className="flex flex-col gap-[10px]">
+      <div className="flex min-h-[34px] flex-wrap items-end justify-between gap-[10px]">
+        <div className="flex flex-col gap-[10px] py-[3px]">
+          <h3 className="text-body-s font-semibold text-trim-cap text-text-primary">Offers</h3>
+          <p className="text-body-xs text-trim-cap text-text-tertiary">
+            See current and past offers
+          </p>
+        </div>
+        {mayOffer ? (
+          <TextButton
+            size="sm"
+            wrapped
+            underline="never"
+            iconLeft={<DashboardIcon name="briefcase-solid" size={10} />}
+            onClick={() => onContract()}
           >
-            <div className="flex items-center justify-between gap-[12px]">
-              <p className="min-w-0 truncate text-body-s font-medium text-text-primary">
-                {offer.title}
-              </p>
-              <span className="shrink-0 text-body-xs text-text-secondary capitalize">
-                {offer.status}
-              </span>
-            </div>
-            <p className="text-caption-m text-text-secondary">
-              {[
-                offer.compensation,
-                offer.startDate ? `starts ${offer.startDate.slice(0, 10)}` : '',
-                offer.signedAt
-                  ? `signed ${formatDateTime(offer.signedAt)} by ${offer.signedName}`
-                  : offer.declinedAt
-                    ? `declined ${formatDateTime(offer.declinedAt)}`
-                    : offer.viewedAt
-                      ? `opened ${formatDateTime(offer.viewedAt)}`
-                      : offer.sentAt
-                        ? `sent ${formatDateTime(offer.sentAt)}`
-                        : '',
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-            </p>
-            {offer.declineReason ? (
-              <p className="text-body-xs text-text-secondary">“{offer.declineReason}”</p>
-            ) : null}
-            <div className="flex flex-wrap gap-[12px]">
-              {canAct && offer.id === current ? (
-                <TextButton size="sm" onClick={() => onContract({ view: true })}>
-                  {contractAction(offer.status) ?? 'View contract'}
-                </TextButton>
-              ) : null}
-              {canAct && isLiveOffer(offer) ? (
-                <TextButton size="sm" onClick={() => onContract({ send: true })}>
-                  {offer.status === 'draft' ? 'Send' : 'Resend'}
-                </TextButton>
-              ) : null}
-              {canAct && isLiveOffer(offer) && offer.status !== 'draft' ? (
-                <TextButton size="sm" onClick={() => setWithdrawing(offer.id)}>
-                  Withdraw
-                </TextButton>
-              ) : null}
-              {offer.status === 'signed' && offer.hasDocument ? (
-                <TextButton size="sm" onClick={() => void openSigned(offer.id)}>
-                  Signed copy
-                </TextButton>
-              ) : null}
-              {offer.status !== 'draft' ? (
-                <TextButton
-                  size="sm"
-                  onClick={() => setAuditId(auditId === offer.id ? null : offer.id)}
-                >
-                  {auditId === offer.id ? 'Hide history' : 'History'}
-                </TextButton>
-              ) : null}
-            </div>
-            {auditId === offer.id ? (
-              <ol className="flex flex-col gap-[6px] border-t border-border-transparent-light pt-[8px]">
-                {(audit.data ?? []).map((event) => (
-                  <li key={event.id} className="text-caption-m text-text-secondary">
-                    {offerEventLabel(event)} · {formatDateTime(event.at)}
-                    {event.ip ? ` · ${event.ip}` : ''}
-                  </li>
-                ))}
-                {audit.isError ? (
-                  <li className="text-caption-m">We couldn&apos;t load the history.</li>
-                ) : null}
-              </ol>
-            ) : null}
-          </li>
-        ))}
+            Make an offer
+          </TextButton>
+        ) : null}
+      </div>
+      <Divider padded />
+      <ul aria-label="Offers" className="flex flex-col gap-[6px] py-[14px]">
+        {items.map((offer) => {
+          const live = canAct && isLiveOffer(offer)
+          const draft = offer.status === 'draft'
+          return (
+            <li key={offer.id}>
+              <OfferRow
+                jobId={jobId}
+                appId={appId}
+                offer={offer}
+                candidateName={candidateName}
+                signers={contracts.data?.find((contract) => contract.id === offer.id)?.signers}
+                contractLabel={contractAction(offer.status) ?? 'View contract'}
+                onContract={
+                  canAct && offer.id === current ? () => onContract({ view: true }) : undefined
+                }
+                onSend={live && draft ? () => onContract({ send: true }) : undefined}
+                onResend={live && !draft ? () => onContract({ send: true }) : undefined}
+                onWithdraw={live && !draft ? () => setWithdrawing(offer.id) : undefined}
+                onSignedCopy={
+                  offer.status === 'signed' && offer.hasDocument
+                    ? () => void openSigned(offer.id)
+                    : undefined
+                }
+              />
+            </li>
+          )
+        })}
       </ul>
       {withdrawing ? (
         <WithdrawDialog
