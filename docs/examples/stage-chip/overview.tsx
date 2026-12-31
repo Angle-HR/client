@@ -9,6 +9,7 @@ export default function StageChipOverview() {
       <StageChip kind="shortlisted" name="Shortlisted" />
       <StageChip kind="interview" name="Interview" />
       <StageChip kind="offer" name="Offer" />
+      <StageChip kind="offer_sent" name="Offer sent" />
       <StageChip kind="hired" name="Hired" />
       <StageChip kind="disqualified" name="Disqualified" />
     </div>

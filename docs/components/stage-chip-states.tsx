@@ -4,10 +4,10 @@ import { STAGE_GLYPH, StageAvatar, StageChip } from '@/components/applications/s
 
 import { StateTable } from './state-table'
 
-import type { StageKind } from '@/lib/applications/pipeline'
+import type { StageChipKind } from '@/lib/applications/stages'
 
-const KINDS = Object.keys(STAGE_GLYPH) as StageKind[]
-const nameOf = (kind: string) => kind.charAt(0).toUpperCase() + kind.slice(1)
+const KINDS = Object.keys(STAGE_GLYPH) as StageChipKind[]
+const nameOf = (kind: string) => kind.charAt(0).toUpperCase() + kind.slice(1).replace('_', ' ')
 
 function StageChipStates() {
   return (
@@ -17,7 +17,8 @@ function StageChipStates() {
         label: kind,
         cells: [
           <StageChip key="chip" kind={kind} name={nameOf(kind)} />,
-          <StageAvatar key="menu" kind={kind} menu />,
+          // An offer that has gone isn't a stage to move to.
+          kind === 'offer_sent' ? '–' : <StageAvatar key="menu" kind={kind} menu />,
           <span key="tint" className="body-l-regular text-text-secondary">
             {nameOf(STAGE_GLYPH[kind].tint)}
           </span>,

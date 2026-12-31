@@ -35,6 +35,7 @@ import {
   firstName,
   moveOptionsFor,
   stageAfter,
+  stageChip,
   type CandidateTarget,
 } from '@/lib/applications/stages'
 import { formatDateTime } from '@/lib/dates'
@@ -654,7 +655,7 @@ function CandidatePanel({
               <div
                 className={`flex h-[44px] min-w-0 items-center px-[2px] py-[10px] ${nameAway && name && index >= 0 ? 'max-[640px]:hidden' : ''}`}
               >
-                <StageChip kind={stage.kind} name={stage.name} />
+                <StageChip {...stageChip(stage, row?.offerStatus)} />
               </div>
             ) : null}
           </div>
