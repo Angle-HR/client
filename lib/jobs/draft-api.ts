@@ -282,5 +282,13 @@ function draftErrorsFrom(error: unknown): { errors: DraftErrors; other: string[]
   return { errors, other }
 }
 
-export { draftErrorsFrom, draftFromView, draftToBody, marketFor, timezoneLabel, withCompanyAddress }
+export {
+  draftErrorsFrom,
+  draftFromView,
+  draftToBody,
+  marketFor,
+  marketsOf,
+  timezoneLabel,
+  withCompanyAddress,
+}
 export type { DraftLookups }

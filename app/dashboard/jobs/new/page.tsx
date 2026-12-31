@@ -392,6 +392,7 @@ function NewJobPage() {
                 draft={draft}
                 errors={errors}
                 onChange={change}
+                companyCountry={companyCountry}
                 ai={{
                   access: aiAccess,
                   onAccessChange: setAiAccess,
