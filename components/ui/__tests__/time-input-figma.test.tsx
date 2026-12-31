@@ -225,7 +225,7 @@ describe('TimeInput behaviour (not in Figma)', () => {
   })
 })
 
-describe('TimeInput without the button (Figma 12174:280559)', () => {
+describe('TimeInput without the button (Figma 12289:174516)', () => {
   const compact = { size: 'sm', withButton: false, hideLabel: true } as const
   const fieldButton = () => screen.getByRole('button', { name: /^From/ })
 

@@ -33,6 +33,8 @@ let deleted: Row[] = []
 let calls: FakeRequest[] = []
 let toasts: Omit<JobToastState, 'id'>[] = []
 let kept: KeptEmail | null | undefined
+/** Whether there is a template to start from. */
+let starters = false
 
 const row = (id: string, name: string, is_default = false): Row => ({
   id,
@@ -43,6 +45,7 @@ const row = (id: string, name: string, is_default = false): Row => ({
 
 beforeEach(() => {
   rows = []
+  starters = false
   deleted = []
   toasts = []
   uploads = []
@@ -68,6 +71,8 @@ beforeEach(() => {
       }
       return json({ data: rows })
     }
+    if (url === '/hiring/email-templates' && starters)
+      return json({ data: [{ id: 't1', name: 'Next steps', subject: 'Next', body: 'Hi' }] })
     if (url === '/hiring/me') return json({ data: { user_id: 'u1', permissions: [] } })
     if (url === '/hiring/people') return json({ data: [{ user_id: 'u1', name: 'Jerry Demo' }] })
     if (url === '/jobs/j1') return json({ data: { id: 'j1', title: 'Designer' } })
@@ -106,6 +111,31 @@ function show(first?: KeptEmail) {
       <Composer first={first} />
     </QueryClientProvider>,
   )
+}
+/** Writes in the message, over its signature. */
+function write(text: string): HTMLElement {
+  const message = screen.getByRole('textbox', { name: 'Message' })
+  message.prepend(text)
+  fireEvent.input(message)
+  return message
+}
+const select = (from: Node, start: number, to: Node, end: number) => {
+  const range = document.createRange()
+  range.setStart(from, start)
+  range.setEnd(to, end)
+  window.getSelection()?.removeAllRanges()
+  window.getSelection()?.addRange(range)
+}
+/** A key the browser would act on: whether it still does. */
+const press = (box: HTMLElement, inputType: string) =>
+  fireEvent(box, new InputEvent('beforeinput', { inputType, bubbles: true, cancelable: true }))
+const sentEmail = async () => {
+  fireEvent.change(screen.getByRole('textbox', { name: 'Subject' }), { target: { value: 'Hi' } })
+  fireEvent.click(button('Send'))
+  return waitFor(() => {
+    const sent = calls.find((call) => call.method === 'post' && call.url.endsWith('/emails'))
+    return sentJson(sent!)
+  })
 }
 const type = (box: HTMLElement, html: string) => {
   box.innerHTML = html
@@ -149,18 +179,11 @@ describe('signatures', () => {
     rows = [row('s1', 'Long'), row('s2', 'Short', true)]
     show()
     expect(await screen.findByText('Short text')).toBeInTheDocument()
-    fireEvent.change(screen.getByRole('textbox', { name: 'Subject' }), { target: { value: 'Hi' } })
-    const message = screen.getByRole('textbox', { name: 'Message' })
-    message.textContent = 'Hello'
-    fireEvent.input(message)
-    fireEvent.click(button('Send'))
-    await waitFor(() => {
-      const sent = calls.find((call) => call.method === 'post' && call.url.endsWith('/emails'))
-      expect(sentJson(sent!)).toEqual({
-        subject: 'Hi',
-        body: 'Hello',
-        signature_html: '<p>Short text</p>',
-      })
+    write('Hello')
+    expect(await sentEmail()).toEqual({
+      subject: 'Hi',
+      body: 'Hello',
+      signature_html: '<p>Short text</p>',
     })
     cleanup()
     show()
@@ -178,17 +201,79 @@ describe('signatures', () => {
   it('has its delete button centred on its top right corner', async () => {
     rows = [row('s1', 'Short', true)]
     show()
-    await screen.findByText('Short text')
-    expect(button('Remove signature')).toHaveClass(
-      'top-0',
-      'right-0',
-      'translate-x-1/2',
-      '-translate-y-1/2',
-    )
+    const box = (await screen.findByText('Short text')).parentElement!
+    const at = { offsetLeft: -8, offsetTop: 32, offsetWidth: 100 }
+    for (const [key, value] of Object.entries(at)) Object.defineProperty(box, key, { value })
+    write('Hello')
+    const bin = button('Remove signature')
+    expect(bin).toHaveClass('-translate-x-1/2', '-translate-y-1/2')
+    expect(bin.style).toMatchObject({ left: '92px', top: '32px' })
+  })
+
+  it('is in the message, and is changed there for this email alone', async () => {
+    rows = [row('s1', 'Short', true)]
+    show()
+    const words = await screen.findByText('Short text')
+    const message = screen.getByRole('textbox', { name: 'Message' })
+    expect(message).toContainElement(words)
+    write('Hello')
+    words.textContent = 'Short words'
+    fireEvent.input(message)
+    expect(await sentEmail()).toEqual({
+      subject: 'Hi',
+      body: 'Hello',
+      signature_html: '<p>Short words</p>',
+    })
+    expect(rows![0]!.html).toBe('<p>Short text</p>')
+  })
+
+  it('goes when its words are deleted, and comes back with an undo', async () => {
+    rows = [row('s1', 'Short', true)]
+    show()
+    const words = await screen.findByText('Short text')
+    const message = write('Hello')
+    const box = words.parentElement!
+    words.remove()
+    fireEvent.input(message)
+    expect(button('Add signature')).toBeInTheDocument()
+    // The browser's undo puts the same words back.
+    box.append(words)
+    fireEvent.input(message)
+    expect(screen.queryByRole('button', { name: 'Add signature' })).toBeNull()
+    expect(message).toContainElement(screen.getByText('Short text'))
+  })
+
+  it('never runs into the message when something is deleted', async () => {
+    rows = [row('s1', 'Short', true)]
+    show()
+    const words = (await screen.findByText('Short text')).firstChild!
+    const message = write('Hello')
+    const hello = message.firstChild!
+    // At the edge between them, nothing is taken out.
+    select(words, 0, words, 0)
+    expect(press(message, 'deleteContentBackward')).toBe(false)
+    select(hello, 5, hello, 5)
+    expect(press(message, 'deleteContentForward')).toBe(false)
+    // Inside either, it is the browser's.
+    select(words, 2, words, 2)
+    expect(press(message, 'deleteContentBackward')).toBe(true)
+    // Bold is for the signature alone.
+    expect(press(message, 'formatBold')).toBe(true)
+    select(hello, 0, hello, 5)
+    expect(press(message, 'formatBold')).toBe(false)
+    // Across the two, each keeps what is left of its own.
+    select(hello, 4, words, 6)
+    expect(press(message, 'deleteContentBackward')).toBe(false)
+    expect(await sentEmail()).toEqual({
+      subject: 'Hi',
+      body: 'Hell',
+      signature_html: '<p>text</p>',
+    })
   })
 
   it('scrolls with the message in a dialog, as part of the email', async () => {
     rows = [row('s1', 'Short', true)]
+    starters = true
     render(
       <QueryClientProvider
         client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
@@ -199,9 +284,19 @@ describe('signatures', () => {
       </QueryClientProvider>,
     )
     const signature = await screen.findByText('Short text')
-    const box = screen.getByRole('textbox', { name: 'Message' }).parentElement!
-    expect(box).toHaveClass('overflow-y-auto')
+    const message = screen.getByRole('textbox', { name: 'Message' })
+    const box = message.closest('.overflow-y-auto')
     expect(box).toContainElement(signature)
+
+    // In the message, with the templates after it.
+    const templates = await screen.findByRole('list', { name: 'Start from a template' })
+    const after = Node.DOCUMENT_POSITION_FOLLOWING
+    expect(message).toContainElement(signature)
+    expect(signature.compareDocumentPosition(templates) & after).toBeTruthy()
+
+    // A click in the empty room under it writes on in the message.
+    fireEvent.mouseDown(box!)
+    expect(message).toHaveFocus()
   })
 
   it('opens Templates held by its bottom edge, so a search keeps it on its button', async () => {

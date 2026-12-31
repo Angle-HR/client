@@ -119,6 +119,8 @@ interface KeptDraft {
   sendAt: SendTime | null
   /** The signature picked: none (null), or whichever is the default (undefined). */
   signature: string | null | undefined
+  /** Its words, where they were changed for this email alone. */
+  signatureWords?: string
 }
 
 interface ComposerFile {
@@ -643,9 +645,8 @@ function ComposerWindow({
   const setBody = (next: string): void => setText({ ...text, body: next })
   const [cc, setCc] = useState<string[]>(kept?.cc ?? [])
   const [bcc, setBcc] = useState<string[]>(kept?.bcc ?? [])
-  // Cc and Bcc wait behind one button until they're wanted (not in Figma, as
-  // Notion Mail does: the user's call, 30 Dec). Open from the start when someone
-  // is copied in already.
+  // Cc and Bcc wait behind one button until they're wanted (Figma 10263:119521,
+  // Show Cc/Bcc button). Open from the start when someone is copied in already.
   const [copying, setCopying] = useState<'no' | 'kept' | 'opened'>(
     cc.length > 0 || bcc.length > 0 ? 'kept' : 'no',
   )
@@ -665,6 +666,8 @@ function ComposerWindow({
   const signatures = useSignatures()
   const signatureActions = useSignatureActions()
   const [picked, setPicked] = useState(kept?.signature)
+  /** The signature as it was changed in this message, which leaves the saved one alone. */
+  const [ownWords, setOwnWords] = useState(kept?.signatureWords)
   /** The one a choice stands for. An email being changed keeps the one it has until another is picked. */
   function chosen(choice: string | null | undefined): { id: string; html: string } | null {
     if (choice !== undefined || signatureHtml === undefined) {
@@ -673,25 +676,54 @@ function ComposerWindow({
     return signatureHtml ? { id: '', html: signatureHtml } : null
   }
   const signature = onSend ? chosen(picked) : null
+  const signatureWords = signature ? (ownWords ?? signature.html) : undefined
   // What "Add signature" puts back: the one just removed, or their default.
   const [removed, setRemoved] = useState<string>()
   const leftOut =
     onSend && !signature ? (chosen(removed) ?? signatureOf(signatures.data, undefined)) : null
-  const signatureArea = useRef<HTMLDivElement>(null)
 
-  // ✕ and "Add signature" take each other's place, so focus goes to the new one.
+  // The bin and "Add signature" take each other's place, so focus goes to the new one.
   const signatureSwitched = useRef(false)
   const hasSignature = signature !== null
   useLayoutEffect(() => {
     if (!signatureSwitched.current) return
     signatureSwitched.current = false
-    signatureArea.current?.querySelector('button')?.focus({ preventScroll: true })
+    messageArea.current
+      ?.querySelector<HTMLElement>('[data-remove-signature], [data-add-signature]')
+      ?.focus({ preventScroll: true })
   }, [hasSignature])
 
   function switchSignature(next: string | null | undefined): void {
     if (next === null) setRemoved(picked ?? undefined)
     setPicked(next)
     signatureSwitched.current = true
+  }
+
+  /** Picked in the dialog, or saved there: as it is saved. */
+  function pickSignature(next: string | undefined): void {
+    setPicked(next)
+    setOwnWords(undefined)
+  }
+
+  /** Changed in the message, deleted from it (null), or back with an undo. */
+  function signatureEdited(html: string | null): void {
+    if (html === null) {
+      setRemoved(picked ?? undefined)
+      setPicked(null)
+      setOwnWords(undefined)
+      return
+    }
+    if (!signature) setPicked(removed)
+    setOwnWords(html)
+  }
+
+  /** The bin, centred on the signature's top right corner, wherever that is now. */
+  function placeBin(): void {
+    const box = messageArea.current?.querySelector<HTMLElement>('[data-signature]:not([hidden])')
+    const bin = messageArea.current?.querySelector<HTMLElement>('[data-remove-signature]')
+    if (!box || !bin) return
+    bin.style.left = `${box.offsetLeft + box.offsetWidth}px`
+    bin.style.top = `${box.offsetTop}px`
   }
   const [saveError, setSaveError] = useState('')
   const [recent, setRecent] = useState<string[]>(() =>
@@ -769,6 +801,8 @@ function ComposerWindow({
     const pickedBefore = picked
     setDialog(null)
     if (!before) setPicked(saved.id)
+    // The one just written, not how it was changed here before.
+    setOwnWords(undefined)
     onToast?.({
       kind: 'done',
       message: 'Signature saved',
@@ -801,8 +835,11 @@ function ComposerWindow({
       body.trim() !== start.body.trim() ||
       cc.length > 0 ||
       bcc.length > 0 ||
-      attached.length > 0
-    onDiscard?.(written ? { text, cc, bcc, sendAt, signature: picked } : null)
+      attached.length > 0 ||
+      ownWords !== undefined
+    onDiscard?.(
+      written ? { text, cc, bcc, sendAt, signature: picked, signatureWords: ownWords } : null,
+    )
   }
 
   function applyTemplate(template: EmailTemplate): void {
@@ -905,10 +942,10 @@ function ComposerWindow({
         cc,
         bcc,
         sendAt: sendAt ?? undefined,
-        signatureHtml: signature?.html,
+        signatureHtml: signatureWords,
       },
       fail,
-      { text, cc, bcc, sendAt, signature: picked },
+      { text, cc, bcc, sendAt, signature: picked, signatureWords: ownWords },
     )
   }
 
@@ -935,6 +972,17 @@ function ComposerWindow({
         : (tools.current?.parentElement?.offsetHeight ?? 0) - (tools.current?.offsetHeight ?? 0)
     messageArea.current?.style.setProperty('--banner', `${taken}px`)
     showMore()
+  })
+
+  // The signature's room (and the 12px over it) is added to the message's, so
+  // the height is the same empty and written in.
+  useLayoutEffect(() => {
+    const height = messageArea.current?.querySelector<HTMLElement>(
+      '[data-signature]:not([hidden])',
+    )?.offsetHeight
+    messageArea.current?.style.setProperty('--signature', height ? `${height + 12}px` : '0px')
+    placeBin()
+    if (inDialog) showMore()
   })
 
   /** Shows the fade while there is more of the message below. */
@@ -1105,59 +1153,74 @@ function ComposerWindow({
 
         <div
           ref={messageArea}
-          // In a dialog the text starts 16px under the subject's line, not
-          // Figma's 32, and scrolls right up to it (the user's call, 30 Dec).
+          // In a dialog the text starts 16px under the subject's line (Figma's
+          // Quick email, 10552:574062) and scrolls right up to it.
           className={`group/message relative w-full px-[10px] pb-[12px] ${inDialog ? '-mt-[20px]' : 'pt-[12px]'}`}
           // Scrolling doesn't bubble, so it is caught on the way down.
           onScrollCapture={inDialog ? showMore : undefined}
           onInput={() => requestAnimationFrame(keepCaretInView)}
           onKeyUp={keepCaretInView}
+          // A picture in it may have come in since, or the window changed width.
+          onPointerOver={placeBin}
+          onFocus={placeBin}
         >
           {/* 200px tall at first (Figma), counting the 12px above and below.
               Not in Figma, which stops it at 270 and scrolls inside: it grows
               with the text and the panel scrolls, as Notion and Gmail do, so
               there's no scroll box inside the scrolling panel. In a dialog it
-              keeps the room Figma gives it and scrolls, its signature with it
-              as part of the email (the user's calls, 30 Dec). That box is as
+              keeps the room Figma gives it, plus its signature's (80px at
+              most), and scrolls (the user's calls, 30 Dec). That box is as
               wide as the composer, so nothing of the signature is cut off. */}
           <div className={inDialog ? 'relative -mx-[10px]' : 'contents'}>
             <div
               ref={scroller}
+              data-rest=""
+              // The empty room in the box is the message too: a click there
+              // writes on after the last words. Not one on the scrollbar.
+              onMouseDown={(event) => {
+                const { clientWidth } = event.currentTarget
+                if (!(event.target instanceof HTMLElement)) return
+                if (event.target.dataset.rest === undefined) return
+                if (clientWidth > 0 && event.nativeEvent.offsetX >= clientWidth) return
+                event.preventDefault()
+                editor.current?.focusEnd()
+              }}
               className={
                 inDialog
-                  ? 'relative flex h-[calc(208px-var(--banner,0px))] flex-col overflow-y-auto px-[10px]'
-                  : 'contents'
+                  ? 'relative flex h-[calc(208px+min(var(--signature,0px),80px)-var(--banner,0px))] cursor-text flex-col overflow-y-auto px-[10px]'
+                  : 'flex min-h-[calc(176px+var(--signature,0px))] cursor-text flex-col'
               }
             >
-              <MessageEditor
-                ref={editor}
-                aria-label="Message"
-                value={body}
-                onChange={setBody}
-                data={data}
-                onTrigger={(trigger, measure) => {
-                  // Any scroll first, so the menu opens where the caret ends up.
-                  keepCaretInView()
-                  setMenu({ kind: 'variables', at: measure(), below: true, slash: trigger === '/' })
-                }}
-                onVariable={(index, at) => setMenu({ kind: 'fallback', at, index })}
-                // The same height empty and written in, so nothing under it moves
-                // as the first letter is typed (the user's call, 30 Dec): in a
-                // dialog, room for the starting templates (one column on a phone).
-                className={`block w-full text-body-s leading-19_5 text-text-primary ${
-                  !inDialog
-                    ? 'min-h-[176px]'
-                    : `min-h-[114px] flex-[1_0_auto] pt-[16px] ${body === '' && starters.length > 0 ? 'max-sm:min-h-[194px]' : ''}`
-                }`}
-              />
-              {body === '' ? (
-                // Figma's empty message: a hint, and the first templates to start from.
-                <div
-                  className={`pointer-events-none absolute inset-x-[10px] flex flex-col gap-[14px] ${inDialog ? 'top-[16px]' : 'top-[12px]'}`}
-                >
+              <div
+                data-rest=""
+                className={`relative grid shrink-0 grid-cols-[minmax(0,1fr)] ${inDialog ? 'pt-[16px]' : ''} ${body !== '' && !signature && !leftOut ? 'grow' : ''}`}
+              >
+                <MessageEditor
+                  ref={editor}
+                  aria-label="Message"
+                  value={body}
+                  onChange={setBody}
+                  data={data}
+                  onTrigger={(trigger, measure) => {
+                    // Any scroll first, so the menu opens where the caret ends up.
+                    keepCaretInView()
+                    setMenu({
+                      kind: 'variables',
+                      at: measure(),
+                      below: true,
+                      slash: trigger === '/',
+                    })
+                  }}
+                  onVariable={(index, at) => setMenu({ kind: 'fallback', at, index })}
+                  signature={signatureWords}
+                  onSignature={signatureEdited}
+                  className="col-start-1 row-start-1 block w-full text-body-s leading-19_5 text-text-primary"
+                />
+                {body === '' ? (
+                  // Figma's empty message: a hint, and the first templates to start from.
                   <p
                     aria-hidden="true"
-                    className="flex flex-wrap items-center gap-[3px] text-body-s leading-19_5 font-medium whitespace-nowrap text-text-light"
+                    className="pointer-events-none col-start-1 row-start-1 mb-[-0.5px] self-start flex flex-wrap items-center gap-[3px] text-body-s leading-19_5 font-medium whitespace-nowrap text-text-light"
                   >
                     Write a message, or type
                     <span className="inline-flex h-[20px] items-center rounded-sm-7 bg-bg-transparent-light px-[3px]">
@@ -1167,71 +1230,67 @@ function ComposerWindow({
                     </span>
                     for templates and variables
                   </p>
-                  {starters.length > 0 ? (
-                    <ul
-                      aria-label="Start from a template"
-                      // Two columns in a dialog, 116px apart (Figma 11311:253122);
-                      // one on a phone, where they don't fit (not in Figma).
-                      className={`pointer-events-auto items-start gap-y-[8px] py-[16px] ${inDialog ? 'grid w-fit max-w-full auto-cols-[minmax(0,max-content)] gap-x-[116px] sm:grid-flow-col sm:grid-rows-[repeat(2,auto)]' : 'flex w-fit flex-col'}`}
-                    >
-                      {starters.map((template) => (
-                        // flex: a plain li's line box made each row 24px, not the chip's 20.
-                        <li key={template.id} className="flex min-w-0">
-                          <Chip
-                            label={template.name}
-                            // Figma: 12px icons in text/Tertiary, lighter than the name.
-                            icon={
-                              <span className="inline-flex text-text-tertiary">
-                                <DashboardIcon name={templateIcon(template)} size={12} />
-                              </span>
-                            }
-                            onClick={() => applyTemplate(template)}
-                          />
-                        </li>
-                      ))}
-                    </ul>
-                  ) : null}
+                ) : null}
+                {signature ? (
+                  // Figma 13162:128242: the signature is in the message, a line
+                  // under its last words. On hover, a delete button centred on its
+                  // top right corner, whatever its size, takes it out of this email.
+                  <IconButton
+                    data-remove-signature=""
+                    variant="secondary"
+                    size="sm"
+                    aria-label="Remove signature"
+                    tooltip="Remove"
+                    onClick={() => switchSignature(null)}
+                    icon={<DashboardIcon name="trash-solid" size={14} />}
+                    className="absolute! -translate-x-1/2 -translate-y-1/2 pointer-fine:opacity-0 pointer-fine:group-has-[[data-signature]:hover]/message:opacity-100 pointer-fine:hover:opacity-100 pointer-fine:focus-visible:opacity-100"
+                  />
+                ) : null}
+              </div>
+              {leftOut ? (
+                // Figma 13162:128393: "Add signature" where it was, which puts it
+                // back. Its room is kept meanwhile, so nothing around it moves.
+                <div
+                  data-signature=""
+                  className="relative -mx-[8px] mt-[12px] w-fit max-w-[calc(100%+6px)] shrink-0 p-[8px]"
+                >
+                  <SignatureView html={ownWords ?? leftOut.html} className="invisible" />
+                  <TextButton
+                    data-add-signature=""
+                    size="md"
+                    wrapped
+                    underline="never"
+                    iconLeft={<DashboardIcon name="plus-outline" size={11} />}
+                    // Whole even over a narrow signature.
+                    className="absolute top-[8px] left-[2px] w-max max-w-none! whitespace-nowrap"
+                    onClick={() => switchSignature(leftOut.id || undefined)}
+                  >
+                    Add signature
+                  </TextButton>
                 </div>
               ) : null}
-              {signature || leftOut ? (
-                // Figma 10670:735001: the signature ends the message. Not in Figma:
-                // a delete button centred on its top right corner on hover, whatever its
-                // size, leaves it out of this email, and "Add signature" in its
-                // place puts it back (the user's call, 30 Dec). Its room is kept
-                // meanwhile, so nothing around it moves. The margin undoes the
-                // padding, which keeps the button off the signature's words.
-                <div
-                  ref={signatureArea}
-                  className={`group/signature relative -mx-[8px] mt-[12px] w-fit shrink-0 ${inDialog ? 'max-w-[calc(100%+6px)]' : '-mb-[8px] max-w-[calc(100%+8px)]'} rounded-sm-7 p-[8px] transition-colors duration-100 ease-figma-out ${signature ? 'focus-within:bg-bg-transparent-light hover:bg-bg-transparent-light hover:ease-figma-in' : ''}`}
+              {body === '' && starters.length > 0 ? (
+                <ul
+                  aria-label="Start from a template"
+                  // One under the other everywhere, as Figma's 10263:119521.
+                  className="flex w-fit max-w-full shrink-0 flex-col items-start gap-y-[8px] pt-[16px] pb-[12px]"
                 >
-                  <SignatureView
-                    html={(signature ?? leftOut)!.html}
-                    className={signature ? '' : 'invisible'}
-                  />
-                  {signature ? (
-                    <IconButton
-                      variant="secondary"
-                      size="sm"
-                      aria-label="Remove signature"
-                      tooltip="Remove"
-                      onClick={() => switchSignature(null)}
-                      icon={<DashboardIcon name="trash-solid" size={14} />}
-                      className="absolute! top-0 right-0 translate-x-1/2 -translate-y-1/2 pointer-fine:opacity-0 pointer-fine:group-hover/signature:opacity-100 pointer-fine:focus-visible:opacity-100"
-                    />
-                  ) : (
-                    <TextButton
-                      size="md"
-                      wrapped
-                      underline="never"
-                      iconLeft={<DashboardIcon name="plus-outline" size={11} />}
-                      // Whole even over a narrow signature.
-                      className="absolute top-[8px] left-[2px] w-max max-w-none! whitespace-nowrap"
-                      onClick={() => switchSignature(leftOut?.id || undefined)}
-                    >
-                      Add signature
-                    </TextButton>
-                  )}
-                </div>
+                  {starters.map((template) => (
+                    // flex: a plain li's line box made each row 24px, not the chip's 20.
+                    <li key={template.id} className="flex min-w-0">
+                      <Chip
+                        label={template.name}
+                        // Figma: 12px icons in text/Tertiary, lighter than the name.
+                        icon={
+                          <span className="inline-flex text-text-tertiary">
+                            <DashboardIcon name={templateIcon(template)} size={12} />
+                          </span>
+                        }
+                        onClick={() => applyTemplate(template)}
+                      />
+                    </li>
+                  ))}
+                </ul>
               ) : null}
             </div>
             {inDialog ? (
@@ -1544,7 +1603,7 @@ function ComposerWindow({
           usedId={signature?.id ?? null}
           actions={signatureActions}
           onUse={(id) => {
-            setPicked(id)
+            pickSignature(id)
             setDialog(null)
           }}
           onSaved={signatureSaved}

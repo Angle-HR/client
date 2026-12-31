@@ -386,7 +386,8 @@ function DescriptionField({
         helperText="Clear and specific wins"
         // Height limits are the designer's: 237px minimum, 500px maximum for
         // the field, so 181px to 444px for the text inside its toolbar and padding.
-        editorHeight={{ min: 181, max: 444 }}
+        // The corner handle can take the field on to 1000px (not in Figma).
+        editorHeight={{ min: 181, max: 444, dragMax: 944 }}
       />
       {run ? <ProgressList run={run} /> : null}
 

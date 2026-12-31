@@ -205,6 +205,27 @@ describe('TextareaField matches Figma (946:25327)', () => {
     expect(editor).toHaveStyle({ minHeight: '181px', maxHeight: '444px' })
   })
 
+  it('with a drag limit of its own it grows to max, and drags on past it', () => {
+    render(
+      <TextareaField
+        aria-label="Notes"
+        richText
+        editorHeight={{ min: 181, max: 444, dragMax: 944 }}
+      />,
+    )
+    const editor = screen.getByRole('textbox')
+    expect(editor).toHaveStyle({ minHeight: '181px', maxHeight: '444px' })
+    const handle = field().querySelector<HTMLElement>('[data-resize-handle]')!
+    Object.assign(handle, { setPointerCapture: () => {}, hasPointerCapture: () => true })
+    vi.spyOn(field(), 'getBoundingClientRect').mockReturnValue({ height: 500 } as DOMRect)
+    vi.spyOn(editor, 'getBoundingClientRect').mockReturnValue({ height: 444 } as DOMRect)
+    fireEvent.pointerDown(handle, { clientY: 400, pointerId: 1 })
+    fireEvent.pointerMove(handle, { clientY: 600, pointerId: 1 })
+    expect((field() as HTMLElement).style.height).toBe('700px')
+    fireEvent.pointerMove(handle, { clientY: 5000, pointerId: 1 })
+    expect((field() as HTMLElement).style.height).toBe('1000px')
+  })
+
   it('outside a modal it keeps the 500px cap', () => {
     render(<TextareaField aria-label="Notes" showToolbar={false} />)
     expect(field()).toHaveClass('max-h-[500px]')

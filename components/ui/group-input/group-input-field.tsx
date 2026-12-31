@@ -31,7 +31,7 @@ interface GroupInputFieldProps extends Omit<
   suffix?: GroupInputFieldSuffix
   /** A 12px (sm) or 14px icon, grey (red with an error). */
   suffixIcon?: ReactNode
-  /** Figma's ✅ Button: a light Icon Button at the field's right edge. */
+  /** Figma's ✅ Button: a light-w-hover Icon Button at the field's right edge. */
   suffixButton?: { icon: ReactNode; 'aria-label': string; onClick?: () => void }
   'aria-invalid'?: boolean | 'true' | 'false'
 }
@@ -164,15 +164,12 @@ const GroupInputField = forwardRef<HTMLInputElement, GroupInputFieldProps>(funct
       {withButton && (
         <span className={`inline-flex shrink-0 items-center ${config.buttonSlot}`}>
           <IconButton
-            variant="light"
+            variant="light-w-hover"
             size={size === 'sm' ? 'sm' : 'md'}
             icon={suffixButton.icon}
             aria-label={suffixButton['aria-label']}
             onClick={suffixButton.onClick}
             disabled={disabled}
-            // Figma binds text/btn-default/light here, not the light Icon
-            // Button's own text/tertiary.
-            className="text-text-btn-default-light!"
           />
         </span>
       )}

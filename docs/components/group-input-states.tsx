@@ -103,7 +103,7 @@ function GroupFieldSuffixes() {
           )
         }),
       }))}
-      caption="The three suffixes. The button is the light Icon Button: 24px in the 25px field, 32px in the others."
+      caption="The three suffixes. The button is the light-w-hover Icon Button: 24px in the 25px field, 32px in the others."
     />
   )
 }
