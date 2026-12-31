@@ -1,12 +1,17 @@
 'use client'
 
+import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useSyncExternalStore } from 'react'
 
+import { useSetAssignees } from '@/lib/mutations'
+import { queryKeys } from '@/lib/query-keys'
+
+import type { ApplicantDetail } from './api'
+
 /**
- * Who's assigned to an application, kept in this browser. The API has no
- * assignees yet, so they aren't shared with the team or other devices; move
- * them to the server once it has them. Stored per application as a list of
- * people's ids, in the order they were added.
+ * Who's assigned to an application. The server keeps them for the team. An
+ * older one sends no list, so there they stay in this browser, stored per
+ * application as a list of people's ids in the order they were added.
  */
 const PREFIX = 'openhr.assigned.'
 const NONE: readonly string[] = []
@@ -60,7 +65,29 @@ interface Assignees {
   setAssigned: (userId: string, assigned: boolean) => void
 }
 
-function useAssignees(appId: string): Assignees {
+/** `saved` is the server's list, if it keeps one; `onError` hears of a change it refused. */
+function useAssignees(
+  jobId: string,
+  appId: string,
+  saved: readonly string[] | undefined,
+  onError?: (cause: unknown) => void,
+): Assignees {
+  const inBrowser = useBrowserAssignees(appId)
+  const queryClient = useQueryClient()
+  const { mutate } = useSetAssignees(jobId)
+  const setAssigned = useCallback(
+    (userId: string, assigned: boolean) => {
+      // As they are now: Undo changes several, one after another.
+      const record = queryClient.getQueryData<ApplicantDetail>(queryKeys.application(jobId, appId))
+      const others = (record?.assigneeIds ?? []).filter((id) => id !== userId)
+      mutate({ appId, userIds: assigned ? [...others, userId] : others }, { onError })
+    },
+    [queryClient, mutate, jobId, appId, onError],
+  )
+  return saved ? { ids: saved, setAssigned } : inBrowser
+}
+
+function useBrowserAssignees(appId: string): Assignees {
   const key = assigneesKey(appId)
   const ids = useSyncExternalStore(
     subscribe,

@@ -604,6 +604,8 @@ interface MoveStageVariables {
   note?: string
   /** False: no email about it. Not in the API yet, as in useDisqualifyApplication. */
   notify?: boolean
+  /** Lets a rejection email still waiting go out, which moving them back would stop. */
+  keep_email?: boolean
 }
 
 /**
@@ -807,6 +809,23 @@ function useSetApplicationTags(jobId: string) {
         return showApplicationChange(queryClient, jobId, appId, { tagIds }, { tags })
       },
       (tags: Tag[]) => ({ tags, tagIds: tags.map((tag) => tag.id) }),
+    ),
+  })
+}
+
+/** Sets who looks after an application, for the whole team. Shows it at once. */
+function useSetAssignees(jobId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ appId, userIds }: { appId: string; userIds: string[] }) =>
+      requests.setAssignees(jobId, appId, userIds),
+    ...optimisticApplication(
+      queryClient,
+      jobId,
+      'assignees',
+      ({ appId, userIds }: { appId: string; userIds: string[] }) =>
+        showApplicationChange(queryClient, jobId, appId, { assigneeIds: userIds }),
+      (assigneeIds: string[]) => ({ assigneeIds }),
     ),
   })
 }
@@ -1209,6 +1228,7 @@ export {
   useRenameStage,
   useReorderStages,
   useSetApplicationTags,
+  useSetAssignees,
   useChangeContactInfo,
   useEditApplication,
   useLeaveJob,

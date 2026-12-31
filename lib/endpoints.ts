@@ -93,6 +93,8 @@ const ENDPOINTS = {
       `/jobs/${seg(id)}/applications/${seg(appId)}/note-attachments/${seg(fileId)}`,
     applicationTags: (id: string, appId: string) =>
       `/jobs/${seg(id)}/applications/${seg(appId)}/tags`,
+    applicationAssignees: (id: string, appId: string) =>
+      `/jobs/${seg(id)}/applications/${seg(appId)}/assignees`,
     applicationContactInfo: (id: string, appId: string) =>
       `/jobs/${seg(id)}/applications/${seg(appId)}/contact-info`,
     applicationFollow: (id: string, appId: string) =>

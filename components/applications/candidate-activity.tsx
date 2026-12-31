@@ -322,6 +322,7 @@ function CandidateActivity({
         interviews: interviews.data ?? [],
         offers: offers.data ?? [],
         notes: notes.data?.notes,
+        people: people.data,
         now,
       }),
     [
@@ -336,6 +337,7 @@ function CandidateActivity({
       interviews.data,
       offers.data,
       notes.data,
+      people.data,
       now,
     ],
   )

@@ -215,7 +215,6 @@ function EventForm({
     const body: InterviewBody = {
       title: title.trim(),
       type,
-      provider,
       starts_at: startsAt,
       timezone: zone,
       duration_minutes: minutes,
@@ -223,8 +222,9 @@ function EventForm({
       location: where,
       notes: description.trim(),
       interviewer_ids: members,
-      guest_emails: guests,
       invite: invitesCandidate,
+      // Servers that can't make call links or ask guests refuse these.
+      ...(full ? { provider, guest_emails: guests } : {}),
     }
     const done = {
       onSuccess: onSaved,

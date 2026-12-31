@@ -178,8 +178,7 @@ interface CandidateOverviewProps {
 /**
  * The Overview tab: the screening answers and the resume on the left, and the
  * contact details, location and work authorisation on the right. Next up is
- * the soonest interview still to come, and isn't there when none is. Assigned
- * keeps its people in this browser, as the API has no assignees.
+ * the soonest interview still to come, and isn't there when none is.
  */
 function CandidateOverview({
   jobId,
@@ -394,10 +393,13 @@ function CandidateOverview({
         <section className="flex flex-col gap-[12px] px-[18px] py-[10px]">
           <h3 className="text-caption-m text-trim-cap text-text-secondary">Assigned</h3>
           <AssignedPeople
+            jobId={jobId}
             appId={detail.id}
+            assigneeIds={detail.assigneeIds}
             candidateName={detail.name}
             canAssign={canAssign}
             onToast={onToast}
+            onError={onError}
             people={(people.data ?? []).flatMap((person) =>
               person.id
                 ? [

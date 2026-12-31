@@ -253,6 +253,31 @@ describe('the event form', () => {
     expect(title.value).toBe('Mine')
   })
 
+  it('sends a call provider and guests only to a server that takes them', async () => {
+    for (const has of [false, true]) {
+      extras = has
+      calls.length = 0
+      toasts = []
+      show({ kind: 'form', mode: 'create' })
+      if (has) await waitFor(() => expect(calls.some((c) => /booking/.test(c.url))).toBe(true))
+      fireEvent.click(await screen.findByRole('button', { name: 'Send invite' }))
+      await waitFor(() => expect(toasts[0]?.message).toBe('Calendar Invite sent'))
+      const sent = sentJson<Record<string, unknown>>(writes('post')[0]!)
+      expect(sent).toMatchObject({ type: 'phone', invite: true })
+      expect('provider' in sent, String(has)).toBe(has)
+      expect('guest_emails' in sent, String(has)).toBe(has)
+      cleanup()
+    }
+  })
+
+  it('leaves the candidate out of an internal meeting’s people', async () => {
+    events = [event('a', { type: 'internal', interviewer_ids: ['u1'] })]
+    show()
+    fireEvent.click(await screen.findByRole('button', { name: 'Event a' }))
+    expect(screen.getByText('Jerry Demo')).toBeInTheDocument()
+    expect(screen.queryByText('Sofia Martinez')).toBeNull()
+  })
+
   it('sends the event once, closes, and says so with Undo', async () => {
     show({ kind: 'form', mode: 'create' })
     await screen.findByLabelText('Title')

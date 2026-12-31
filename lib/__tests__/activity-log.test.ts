@@ -333,6 +333,26 @@ describe('tags and compliance', () => {
     expect(said(edited(undefined))).toBe('Jerry Ol changed details for Sofia')
   })
 
+  it('names the people assigned and taken off, and counts any who have left', () => {
+    const [people] = lines(
+      [
+        {
+          type: 'assignees_changed',
+          ...JERRY,
+          created_at: at(12, 29),
+          data: { added: ['u2', 'gone'], removed: ['u3'] },
+        },
+      ],
+      {
+        people: [
+          { id: 'u2', name: 'Bob Okafor' },
+          { id: 'u3', name: 'Alice Morgan' },
+        ],
+      },
+    )
+    expect(said(people)).toBe('Jerry Ol assigned Bob Okafor, 1 person and unassigned Alice Morgan')
+  })
+
   it('has the consent and the deletion date', () => {
     const log = lines([{ type: 'applied', created_at: at(12, 1) }], {
       application: application({

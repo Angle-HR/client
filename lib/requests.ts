@@ -1048,6 +1048,8 @@ const requests = {
       message?: MessageBody
       /** Not in the API yet: false sends no email at all. */
       notify?: boolean
+      /** Lets a rejection email still waiting go out, which moving them back would stop. */
+      keep_email?: boolean
     },
   ): Promise<ApiApplicationResult & { stage_id?: string }> => {
     const { data } = await apiClient.post<
@@ -1178,6 +1180,15 @@ const requests = {
       { tag_ids: tagIds },
     )
     return (data.data ?? []).map(toTag)
+  },
+
+  /** Replaces who looks after an application with these. Returns their ids. */
+  setAssignees: async (jobId: string, appId: string, userIds: string[]): Promise<string[]> => {
+    const { data } = await apiClient.put<ApiResponse<string[]>>(
+      ENDPOINTS.jobs.applicationAssignees(jobId, appId),
+      { user_ids: userIds },
+    )
+    return data.data ?? []
   },
 
   /** Changes a candidate's name, email and phone. Not in the API yet, down to restoreApplication. */
