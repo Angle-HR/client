@@ -221,6 +221,25 @@ describe('the Disqualify menu', () => {
     expect([at.getDate(), at.getHours(), at.getMinutes()]).toEqual([tomorrow.getDate(), 11, 30])
   })
 
+  it('a press inside the preview leaves it and the menu open, and Save goes back to the menu', async () => {
+    await openMenu()
+    pick('Position filled')
+    await screen.findByText('Early stage disqualification')
+    fireEvent.click(screen.getByRole('button', { name: 'Preview and edit email' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Preview and edit email' })
+    fireEvent.pointerDown(within(dialog).getByRole('textbox', { name: 'Message' }))
+    expect(dialog).toBeInTheDocument()
+    const subject = within(dialog).getByRole('textbox', { name: 'Subject' })
+    fireEvent.pointerDown(subject)
+    fireEvent.change(subject, { target: { value: 'About your application' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+    expect(dialog).not.toBeInTheDocument()
+    // The menu is still there, and sends what was saved.
+    fireEvent.click(confirmButton())
+    await screen.findByText('Sofia Disqualified')
+    expect(moved()).toMatchObject({ message: { subject: 'About your application' } })
+  })
+
   it('the note stops growing at 200px, however far its corner is dragged', async () => {
     const panel = await openMenu()
     pick('Unresponsive')

@@ -218,7 +218,7 @@ interface VariableToken {
   /** As written, e.g. `{{first_name|Applicant}}`. */
   raw: string
   key: string
-  /** Undefined until someone saves one; an empty string leaves it out. */
+  /** Undefined until someone saves one; an empty string leaves it out, unless it `blocks`. */
   fallback?: string
   start: number
   end: number
@@ -258,7 +258,9 @@ function variableStatus(
 ): VariableStatus {
   const def = variableDef(token.key)
   if (valueOf(token, data) !== undefined && def) return 'resolved'
-  if (token.fallback !== undefined) return 'resolved'
+  // Saved empty, it is left out ("Leave empty to omit"), except one the email
+  // can't go without, such as a link: that still needs its value.
+  if (token.fallback !== undefined && (token.fallback.trim() || !def?.blocks)) return 'resolved'
   if (!def) return 'invalid'
   return def.input ? 'input' : 'missing'
 }

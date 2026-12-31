@@ -38,6 +38,10 @@ describe('email variables: Figma 10670:731949', () => {
     // A fallback, even an empty one ("Leave empty to omit"), resolves it.
     expect(variableStatus({ key: 'sender_title', fallback: '' }, DATA)).toBe('resolved')
     expect(variableStatus({ key: 'frist_name', fallback: 'there' }, DATA)).toBe('resolved')
+    // Not one the email can't go without.
+    expect(variableStatus({ key: 'careers_page', fallback: '' }, DATA)).toBe('input')
+    expect(variableStatus({ key: 'careers_page', fallback: ' ' }, DATA)).toBe('input')
+    expect(variableProblems(['{{careers_page|}}'], {})[0]).toMatchObject({ blocks: true })
   })
 
   it('shows the value, then the fallback, then `{key}` as Figma draws it', () => {
