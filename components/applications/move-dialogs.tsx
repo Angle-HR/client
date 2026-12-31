@@ -13,6 +13,7 @@ import {
 } from '@/components/applications/email-composer'
 import { EmailDialog } from '@/components/applications/email-dialog'
 import { STAGE_GLYPH } from '@/components/applications/stage-chip'
+import { WithdrawDialog, useMessage } from '@/components/contracts/withdraw-dialog'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 import { Button, Checkbox, InputSelection, Modal, ModalActions, RadioButton } from '@/components/ui'
 import { WITHDRAW_REASONS, type MoveBackQuestions } from '@/lib/applications/move-checks'
@@ -127,29 +128,12 @@ interface MoveBackDecision {
   cancelEmail?: Message
 }
 
-type Step =
-  | 'restore'
-  | 'restore-email'
-  | 'offer-draft'
-  | 'offer-sent'
-  | 'withdraw'
-  | 'withdraw-email'
-  | 'interview'
+type Step = 'restore' | 'restore-email' | 'offer-draft' | 'offer-sent' | 'withdraw' | 'interview'
 
 /**
  * Not Figma's text: its frame (11565:260681) has the rejection email, under
  * "Interview Invitation". It can be edited before it goes.
  */
-const WITHDRAWAL_EMAIL: EmailText = {
-  subject: 'An update on your offer',
-  body: `Hi {{first_name}},
-
-We're writing to let you know that we have withdrawn the offer we sent you for the {{job_title}} role at {{company_name}}. The link to it no longer works.
-
-Best,
-{{sender_name}}`,
-}
-
 /**
  * Moving someone back: one question at a time about what was already sent
  * (Figma 11747:1029563, 1029619, 1029675, 1029731). Nothing happens until the
@@ -163,6 +147,7 @@ function MoveBackDialog({
   questions,
   onConfirm,
   onToast,
+  onEditOffer,
   onClose,
 }: {
   jobId: string
@@ -173,6 +158,8 @@ function MoveBackDialog({
   questions: MoveBackQuestions
   onConfirm: (decision: MoveBackDecision) => void
   onToast: (toast: Omit<JobToastState, 'id'>) => void
+  /** An offer sent with errors is changed instead of withdrawn. */
+  onEditOffer: () => void
   onClose: () => void
 }): ReactElement | null {
   const { offer, interviews } = questions
@@ -183,20 +170,10 @@ function MoveBackDialog({
     return 'interview'
   })
   const [notify, setNotify] = useState(false)
-  const [reason, setReason] = useState('')
-  const [note, setNote] = useState('')
   const [withdraw, setWithdraw] = useState<MoveBackDecision['withdraw']>()
   // What was written, so Back and forth keeps it.
-  const [draft, setDraft] = useState<EmailText>(
-    restore ? { subject: '', body: '' } : WITHDRAWAL_EMAIL,
-  )
-  const mailbox = useMailbox()
-  const withCcAndBcc = Boolean(mailbox.data?.canEmail)
-  const shared = useSharedVariables(jobId)
-  const data = useMemo(
-    () => ({ ...shared, ...nameVariables(candidateName) }),
-    [shared, candidateName],
-  )
+  const [draft, setDraft] = useState<EmailText>({ subject: '', body: '' })
+  const { data, message, withCcAndBcc } = useMessage(jobId, candidateName)
 
   const title = `Move ${name} back to ${stage.name}`
   const icon = <StageIcon stage={stage} />
@@ -206,15 +183,6 @@ function MoveBackDialog({
     setWithdraw(next)
     if (interviews.length > 0) setStep('interview')
     else onConfirm({ withdraw: next, cancelInterviews: [] })
-  }
-
-  function message(email: EmailDraft): MessageBody {
-    return {
-      ...filledEmail(email, data),
-      signature_html: email.signatureHtml,
-      cc: withCcAndBcc && email.cc.length ? email.cc : undefined,
-      bcc: withCcAndBcc && email.bcc.length ? email.bcc : undefined,
-    }
   }
 
   // Each step is its own dialog (the key), so focus starts in it.
@@ -305,51 +273,14 @@ function MoveBackDialog({
       )
     case 'withdraw':
       return (
-        <Modal
-          key={step}
-          open
-          title="Withdraw contract"
-          icon={<DashboardIcon name="minus-circle-solid" size={14} />}
+        <WithdrawDialog
+          jobId={jobId}
+          candidateName={candidateName}
+          onToast={onToast}
+          onWithdraw={(withdrawal) => offer && afterOffer({ offerId: offer.id, ...withdrawal })}
+          onEdit={onEditOffer}
           onClose={onClose}
-          width={500}
-          gap={24}
-        >
-          <InputSelection
-            label="Reason"
-            placeholder="Select a reason"
-            options={WITHDRAW_REASONS.map((item) => ({ value: item, label: item }))}
-            value={reason}
-            onChange={(next) => setReason(typeof next === 'string' ? next : '')}
-          />
-          <NoteField value={note} onChange={setNote} required={false} />
-          <Actions
-            cancel="Cancel"
-            onCancel={onClose}
-            confirm="Send withdrawal email"
-            disabled={!reason}
-            onConfirm={() => setStep('withdraw-email')}
-          />
-        </Modal>
-      )
-    case 'withdraw-email':
-      return (
-        <EmailDialog title="Contract withdrawal email" reason={reason} onClose={onClose}>
-          <ComposerWindow
-            jobId={jobId}
-            recipients={[candidateName]}
-            data={data}
-            withCcAndBcc={withCcAndBcc}
-            surface="plain"
-            value={draft}
-            onValueChange={setDraft}
-            sendLabel="Send"
-            onBack={() => setStep('withdraw')}
-            onToast={onToast}
-            onSend={(email) =>
-              offer && afterOffer({ offerId: offer.id, reason, note, email: message(email) })
-            }
-          />
-        </EmailDialog>
+        />
       )
     case 'interview': {
       const next = interviews[0]

@@ -31,6 +31,10 @@ interface ImageUploadProps {
   onRemoveImage?: () => void
   accept?: string
   maxSizeMb?: number
+  /** Large: the types named in the box, when it takes fewer than every image. */
+  formats?: readonly string[]
+  /** Large: replaces "or drag and drop here", next to an Upload button (Figma 11311:259062). */
+  mainText?: string
   /** Medium and Large: as File Upload's. */
   fill?: boolean | 'narrow'
   /** Figma's "Live on the website": Large's Attach is a Secondary button. */
@@ -55,6 +59,8 @@ function ImageUpload({
   onRemoveImage,
   accept = 'image/*',
   maxSizeMb,
+  formats = IMAGE_UPLOAD.formats,
+  mainText,
   fill = false,
   live = false,
   required,
@@ -85,7 +91,8 @@ function ImageUpload({
         smallIcon={IMAGE_UPLOAD.icon.small}
         mediumIcon={IMAGE_UPLOAD.icon.medium}
         tiles="image"
-        formats={[...IMAGE_UPLOAD.formats]}
+        formats={[...formats]}
+        mainText={mainText}
         maxSizeMb={maxSizeMb}
         error={error}
         errorMessage={size === 'small' ? undefined : errorText}

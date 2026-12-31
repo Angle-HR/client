@@ -41,6 +41,10 @@ const queryKeys = {
     ['jobs', 'one', jobId, 'applications', 'one', appId, 'booking-links'] as const,
   offers: (jobId: string, appId: string) =>
     ['jobs', 'one', jobId, 'applications', 'one', appId, 'offers'] as const,
+  /** The same offers, as contracts. */
+  contracts: (jobId: string, appId: string) =>
+    ['jobs', 'one', jobId, 'applications', 'one', appId, 'offers', 'contracts'] as const,
+  contractTemplates: ['hiring', 'offer-templates', 'contracts'] as const,
   offerAudit: (jobId: string, appId: string, offerId: string) =>
     ['jobs', 'one', jobId, 'applications', 'one', appId, 'offers', offerId, 'audit'] as const,
   emailTemplates: ['hiring', 'email-templates'] as const,

@@ -12,6 +12,7 @@ import {
 import { EmailComposer, type KeptEmail } from '@/components/applications/email-composer'
 import { EventsPane, type EventTask } from '@/components/applications/events/events-pane'
 import { SignatureView } from '@/components/applications/signatures/signature-view'
+import { WithdrawDialog } from '@/components/contracts/withdraw-dialog'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 import { PersonAvatar } from '@/components/jobs/person-avatar'
 import { Button, Divider, IconButton, SidebarItem, TextButton, TextInput } from '@/components/ui'
@@ -33,12 +34,14 @@ import {
   type Offer,
 } from '@/lib/applications/communications'
 import { keepPanelView, readPanelView, type CommsTab } from '@/lib/applications/panel-view'
+import { contractAction } from '@/lib/applications/stages'
 import { browserZone, formatInterviewStart } from '@/lib/applications/time'
+import { withdrawAndTell, withdrawnToast } from '@/lib/contracts/withdraw'
 import { formatDateTime } from '@/lib/dates'
 import { colourFor } from '@/lib/jobs/api'
 import {
   useCancelApplicationEmail,
-  useOfferActions,
+  useContractChange,
   useSendApplicationEmail,
 } from '@/lib/mutations'
 import {
@@ -52,6 +55,7 @@ import {
 import { requests } from '@/lib/requests'
 
 import type { JobToastState } from '@/components/jobs/job-toast'
+import type { ContractOptions } from '@/lib/contracts/paths'
 
 /** Figma has Emails and Events (10670:730682); Offers is the code's own. */
 const SUB_TABS: ReadonlyArray<{ key: CommsTab; label: string }> = [
@@ -97,7 +101,8 @@ interface CandidateCommunicationsProps {
   /** What is being done in the Events tab, once the panel has checked the calendar. */
   task: EventTask | null
   onTask: (task: EventTask | null) => void
-  onOffer: (draft?: Offer) => void
+  /** Opens the contract's page, or an offer's terms when there is none. */
+  onContract: (options?: ContractOptions) => void
   onNotify: (message: string) => void
   /** The panel's toasts, for the composer's "Template applied · Undo". */
   onToast: (toast: Omit<JobToastState, 'id'>) => void
@@ -773,14 +778,16 @@ function OffersPane({
   appId,
   canAct,
   canOffer,
-  onOffer,
+  onContract,
+  candidateName,
   onNotify,
   onToast,
   onError,
   items,
   failed,
 }: CandidateCommunicationsProps & { items: Offer[] | undefined; failed: boolean }): ReactElement {
-  const { send, withdraw } = useOfferActions(jobId, appId)
+  const withdraw = useContractChange(jobId, appId)
+  const [withdrawing, setWithdrawing] = useState<string | null>(null)
   const [auditId, setAuditId] = useState<string | null>(null)
   const audit = useOfferAudit(jobId, appId, auditId)
 
@@ -796,9 +803,11 @@ function OffersPane({
   if (failed) return <Failed what="the offers" />
   if (!items) return <p className="text-body-s text-text-secondary">Loading…</p>
   const hasLive = items.some(isLiveOffer)
+  // The one the contract's page opens.
+  const current = (items.find(isLiveOffer) ?? items[0])?.id
   const newOffer =
     canAct && canOffer && !hasLive ? (
-      <Button variant="secondary" size="sm" className="w-fit" onClick={() => onOffer()}>
+      <Button variant="secondary" size="sm" className="w-fit" onClick={() => onContract()}>
         Make an offer
       </Button>
     ) : null
@@ -856,59 +865,18 @@ function OffersPane({
               <p className="text-body-xs text-text-secondary">“{offer.declineReason}”</p>
             ) : null}
             <div className="flex flex-wrap gap-[12px]">
-              {canAct && offer.status === 'draft' ? (
-                <>
-                  <TextButton size="sm" onClick={() => onOffer(offer)}>
-                    Edit
-                  </TextButton>
-                  <TextButton
-                    size="sm"
-                    disabled={send.isPending}
-                    onClick={() =>
-                      send.mutate(
-                        { id: offer.id },
-                        {
-                          onSuccess: () =>
-                            onToast({
-                              kind: 'done',
-                              message: 'Offer sent',
-                              // Taken back: the candidate's link stops working.
-                              onUndo: () => void withdraw.mutateAsync(offer.id).catch(onError),
-                            }),
-                          onError,
-                        },
-                      )
-                    }
-                  >
-                    Send
-                  </TextButton>
-                </>
-              ) : null}
-              {canAct && (offer.status === 'sent' || offer.status === 'viewed') ? (
-                <TextButton
-                  size="sm"
-                  disabled={send.isPending}
-                  onClick={() =>
-                    send.mutate(
-                      { id: offer.id },
-                      { onSuccess: () => onNotify('Offer sent again'), onError: onError },
-                    )
-                  }
-                >
-                  Resend
+              {canAct && offer.id === current ? (
+                <TextButton size="sm" onClick={() => onContract({ view: true })}>
+                  {contractAction(offer.status) ?? 'View contract'}
                 </TextButton>
               ) : null}
               {canAct && isLiveOffer(offer) ? (
-                <TextButton
-                  size="sm"
-                  disabled={withdraw.isPending}
-                  onClick={() =>
-                    withdraw.mutate(offer.id, {
-                      onSuccess: () => onNotify('Offer withdrawn'),
-                      onError: onError,
-                    })
-                  }
-                >
+                <TextButton size="sm" onClick={() => onContract({ send: true })}>
+                  {offer.status === 'draft' ? 'Send' : 'Resend'}
+                </TextButton>
+              ) : null}
+              {canAct && isLiveOffer(offer) && offer.status !== 'draft' ? (
+                <TextButton size="sm" onClick={() => setWithdrawing(offer.id)}>
                   Withdraw
                 </TextButton>
               ) : null}
@@ -942,6 +910,39 @@ function OffersPane({
           </li>
         ))}
       </ul>
+      {withdrawing ? (
+        <WithdrawDialog
+          jobId={jobId}
+          candidateName={candidateName}
+          pending={withdraw.isPending}
+          onToast={onToast}
+          onWithdraw={(withdrawal) => {
+            const ref = { jobId, appId, id: withdrawing }
+            let missed = ''
+            withdraw.mutate(
+              async () => {
+                const done = await withdrawAndTell(ref, withdrawal)
+                missed = done.missed
+                return done.contract
+              },
+              {
+                onSuccess: ({ undoId }) => {
+                  setWithdrawing(null)
+                  onToast({
+                    ...withdrawnToast(missed),
+                    onUndo: undoId
+                      ? () => withdraw.mutate(() => requests.undoContract(ref, undoId), { onError })
+                      : undefined,
+                  })
+                },
+                onError,
+              },
+            )
+          }}
+          onEdit={() => onContract({ view: true })}
+          onClose={() => setWithdrawing(null)}
+        />
+      ) : null}
     </div>
   )
 }

@@ -230,6 +230,8 @@ interface ApiJobBody {
 
 /** `GET /jobs/{id}`: one job in full. */
 interface ApiJobView extends ApiJobBody {
+  /** How many have applied. The server only promises it on the list of jobs, so it may be absent. */
+  applicant_count?: number
   id?: string
   job_code?: string
   status?: string

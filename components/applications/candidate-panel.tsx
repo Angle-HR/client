@@ -15,7 +15,6 @@ import { ConnectMailboxDialog } from '@/components/applications/connect-mailbox-
 import { DisqualifyPopover } from '@/components/applications/disqualify-popover'
 import { EditCandidateDialog } from '@/components/applications/edit-candidate-dialog'
 import { MoveToMenu } from '@/components/applications/move-to-menu'
-import { OfferDialog } from '@/components/applications/offer-dialog'
 import { PrintProfile } from '@/components/applications/print-profile'
 import { ReengageMenu, waitingRejection } from '@/components/applications/reengage-menu'
 import { ShortcutsDialog } from '@/components/applications/shortcuts-dialog'
@@ -49,9 +48,9 @@ import type { ReengageChoice } from '@/components/applications/reengage-menu'
 import type { JobToastState } from '@/components/jobs/job-toast'
 import type { LogTarget } from '@/lib/applications/activity-log'
 import type { Applicant } from '@/lib/applications/api'
-import type { Offer } from '@/lib/applications/communications'
 import type { MailboxProvider } from '@/lib/applications/mailbox'
 import type { DisqualifyReason, PipelineStage } from '@/lib/applications/pipeline'
+import type { ContractOptions } from '@/lib/contracts/paths'
 
 /** The tabs as the design draws them. Communications waits for the email flow. */
 const PANEL_TABS: ReadonlyArray<{ key: PanelTab; label: string }> = [
@@ -99,8 +98,8 @@ interface CandidatePanelProps {
   reasons: ReadonlyArray<DisqualifyReason>
   /** The tab to open on. Left out, the one the panel was last left on. */
   initialTab?: PanelTab
-  /** Opens this form at once: from a row's menu, or after choosing to send the offer when moving to Offer. */
-  initialAction?: 'compose' | 'schedule' | 'offer'
+  /** Opens this form at once, from a row's menu. */
+  initialAction?: 'compose' | 'schedule'
   /** Filling the window (PanelFrame), and the button that switches it. */
   full: boolean
   onFullChange: (full: boolean) => void
@@ -135,6 +134,8 @@ interface CandidatePanelProps {
   onChangeJob: (target: CandidateTarget, job: TargetJob) => void
   /** Adds a copy of them to another job, and leaves the panel open. */
   onCopyToJob: (target: CandidateTarget, job: TargetJob) => void
+  /** Opens their contract, or asks for an offer's terms first; `view` opens it even when it's over. */
+  onContract: (target: CandidateTarget, options?: ContractOptions) => void
   /** Asks before deleting them. */
   onDelete: (target: CandidateTarget) => void
   /** Notes being written when it was last closed, brought back by Undo. */
@@ -159,7 +160,6 @@ type PanelDialog =
   | ({ kind: 'compose' } & EmailDraft)
   /** Done in the Events tab (Figma 12289:338106). */
   | { kind: 'schedule'; task: EventTask }
-  | { kind: 'offer'; draft?: Offer }
 
 /**
  * One candidate over the page: the stage, the actions, and the overview. The
@@ -194,6 +194,7 @@ function CandidatePanel({
   onAddStage,
   onChangeJob,
   onCopyToJob,
+  onContract,
   onDelete,
   jobTitle,
   onNotify,
@@ -729,12 +730,8 @@ function CandidatePanel({
                 onCopyToJob={(job) => {
                   if (target) onCopyToJob(target, job)
                 }}
-                onSendOffer={(live) => {
-                  if (!live) return setDialog({ kind: 'offer' })
-                  if (live.status === 'draft') return setDialog({ kind: 'offer', draft: live })
-                  // One is with them already: show it rather than write a second.
-                  keepPanelView({ comms: 'offers' })
-                  selectTab('communications')
+                onSendOffer={() => {
+                  if (target) onContract(target)
                 }}
                 onEdit={() => setEditing(true)}
                 onDelete={() => {
@@ -939,7 +936,9 @@ function CandidatePanel({
                   onToast={toast}
                   task={dialog?.kind === 'schedule' && writerReady ? dialog.task : null}
                   onTask={plan}
-                  onOffer={(draft) => setDialog({ kind: 'offer', draft })}
+                  onContract={(options) => {
+                    if (target) onContract(target, options)
+                  }}
                   onNotify={onNotify}
                   onError={onError}
                 />
@@ -998,20 +997,6 @@ function CandidatePanel({
           jobTitle={jobTitle}
           stageName={stage?.name ?? ''}
           onDone={() => setPrinting(false)}
-        />
-      ) : null}
-      {dialog?.kind === 'offer' ? (
-        <OfferDialog
-          jobId={jobId}
-          appId={appId}
-          candidateName={name}
-          jobTitle={jobTitle}
-          draft={dialog.draft}
-          onClose={() => setDialog(null)}
-          onDone={(message, undo) => {
-            selectTab('communications')
-            toast({ kind: 'done', message, onUndo: () => void undo().catch(onError) })
-          }}
         />
       ) : null}
     </>

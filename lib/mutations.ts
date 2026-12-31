@@ -33,6 +33,7 @@ import type { ApplicationAnswers } from './careers/application'
 import type { ApplicationAttempt } from './careers/attempt'
 import type { CareersJob } from './careers/types'
 import type { ApiRulesBody } from './compliance/api-types'
+import type { Contract, FieldValues } from './contracts/contract'
 import type { ApiJobView } from './jobs/api-types'
 import type { ApiCompanySetup, ApiKybState } from './organization/api-types'
 import type { OnboardingProgressSummary, ProductOnboardingStatusData } from './types'
@@ -74,7 +75,7 @@ function useReviewApplication(jobId: string) {
 function useSignOffer(token: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (body: { full_name: string; consent: boolean }) =>
+    mutationFn: (body: { full_name: string; consent: boolean; values?: FieldValues }) =>
       requests.signPublicOffer(token, body),
     onSuccess: (offer) => queryClient.setQueryData(queryKeys.publicOffer(token), offer),
   })
@@ -84,7 +85,8 @@ function useSignOffer(token: string) {
 function useDeclineOffer(token: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (reason?: string) => requests.declinePublicOffer(token, reason),
+    mutationFn: ({ reason, message }: { reason?: string; message?: string }) =>
+      requests.declinePublicOffer(token, reason, message),
     // A declined offer's link stops answering, so a refetch would say "not available" right after
     // the candidate answered. Keep what they read and mark it declined.
     onSuccess: () =>
@@ -334,32 +336,32 @@ function useBookingActions(jobId: string, appId: string) {
 }
 
 /** Makes, edits, sends and withdraws offers of one application. */
-function useOfferActions(jobId: string, appId: string) {
+/**
+ * Runs one change to a contract and shows its answer at once. The rest of the
+ * application (its emails, activity and stage) is read again.
+ */
+function useContractChange(jobId: string, appId: string) {
+  const queryClient = useQueryClient()
   const refresh = useApplicationRefresh(jobId)
-  const create = useMutation({
-    mutationFn: (body: OfferBody) => requests.createOffer(jobId, appId, body),
-    onSuccess: refresh,
+  return useMutation({
+    mutationFn: (change: () => Promise<Contract>) => change(),
+    onSuccess: (contract) => {
+      queryClient.setQueryData<Contract[]>(queryKeys.contracts(jobId, appId), (all) =>
+        all?.some((item) => item.id === contract.id)
+          ? all.map((item) => (item.id === contract.id ? contract : item))
+          : [contract, ...(all ?? [])],
+      )
+      void refresh()
+    },
   })
-  const update = useMutation({
-    mutationFn: ({
-      id,
-      body,
-    }: {
-      id: string
-      body: Partial<Pick<OfferBody, 'title' | 'body' | 'compensation' | 'start_date'>>
-    }) => requests.updateOffer(jobId, appId, id, body),
-    onSuccess: refresh,
+}
+
+function useSaveContractTemplate() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: requests.saveContractTemplate,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.offerTemplates }),
   })
-  const send = useMutation({
-    mutationFn: ({ id, expiresInDays }: { id: string; expiresInDays?: number }) =>
-      requests.sendOffer(jobId, appId, id, expiresInDays),
-    onSuccess: refresh,
-  })
-  const withdraw = useMutation({
-    mutationFn: (id: string) => requests.withdrawOffer(jobId, appId, id),
-    onSuccess: refresh,
-  })
-  return { create, update, send, withdraw }
 }
 
 /** The company's email templates: save (new or existing) and delete. */
@@ -1224,7 +1226,8 @@ export {
   useDeleteAttachment,
   useInterviewActions,
   useBookingActions,
-  useOfferActions,
+  useContractChange,
+  useSaveContractTemplate,
   useEmailTemplateActions,
   useSignatureActions,
   useOfferTemplateActions,

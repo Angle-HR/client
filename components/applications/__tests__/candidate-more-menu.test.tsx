@@ -8,8 +8,9 @@ import { candidateLink, withoutCandidate } from '@/lib/applications/candidate-li
 
 import type { FakeRequest } from '@/lib/__tests__/fake-fetch'
 
+const push = vi.hoisted(() => vi.fn())
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn(), prefetch: vi.fn() }),
+  useRouter: () => ({ push, replace: vi.fn(), back: vi.fn(), prefetch: vi.fn() }),
   usePathname: () => '/dashboard/jobs/job1',
   useSearchParams: () => new URLSearchParams(),
 }))
@@ -224,17 +225,20 @@ describe('the panel’s ··· menu', () => {
     expect(panel).toBeInTheDocument()
   })
 
-  it('opens a new offer, or the draft they already have', async () => {
+  it('asks for a new offer’s details, or opens the contract they already have', async () => {
     await openMenu()
     await waitFor(() => expect(row('Send offer')).not.toHaveAttribute('aria-disabled', 'true'))
     fireEvent.click(row('Send offer'))
-    expect(await screen.findByDisplayValue('Offer: Designer')).toBeInTheDocument()
+    expect(await screen.findByRole('dialog', { name: 'Offer details' })).toBeInTheDocument()
+    expect(push).not.toHaveBeenCalled()
     cleanup()
     offers = [{ id: 'o1', status: 'draft', title: 'My draft', body: 'Hello' }]
     await openMenu()
     await waitFor(() => expect(row('Send offer')).not.toHaveAttribute('aria-disabled', 'true'))
     fireEvent.click(row('Send offer'))
-    expect(await screen.findByDisplayValue('My draft')).toBeInTheDocument()
+    await waitFor(() =>
+      expect(push).toHaveBeenCalledWith(`/dashboard/jobs/${JOB}/applications/a1/contract`),
+    )
   })
 
   it('edits their details, says what’s wrong, and undoes it', async () => {

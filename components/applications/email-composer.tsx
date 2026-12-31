@@ -1799,6 +1799,7 @@ export {
   useSharedVariables,
 }
 export type {
+  ComposerFile,
   ComposerSurface,
   EmailComposerProps,
   EmailDraft,

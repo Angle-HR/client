@@ -1,6 +1,7 @@
 'use client'
 
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
 
 import { AddStageDialog } from '@/components/applications/add-stage-dialog'
@@ -32,6 +33,7 @@ import { DiscardNoteDialog } from '@/components/applications/notes/note-dialogs'
 import { OfferPromptDialog } from '@/components/applications/offer-dialog'
 import { PANEL_LEAVE_MS, PanelFrame } from '@/components/applications/panel-frame'
 import { FollowUpDialog } from '@/components/applications/reengage-menu'
+import { OfferDetailsDialog } from '@/components/contracts/offer-details-dialog'
 import { NoMatches } from '@/components/dashboard/no-matches'
 import { JobToast, type JobToastState } from '@/components/jobs/job-toast'
 import { Button } from '@/components/ui'
@@ -70,6 +72,8 @@ import {
   type StageTab,
 } from '@/lib/applications/stages'
 import { useStarred } from '@/lib/applications/starred'
+import { currentContract } from '@/lib/contracts/contract'
+import { contractPath, takeNote } from '@/lib/contracts/paths'
 import { download } from '@/lib/download'
 import { apiMessage, colourFor } from '@/lib/jobs/api'
 import { previewJobFrom } from '@/lib/jobs/application-preview'
@@ -113,6 +117,7 @@ import type { Message, MessageBody } from '@/lib/applications/communications'
 import type { CandidateFilters } from '@/lib/applications/filters'
 import type { PipelineStage } from '@/lib/applications/pipeline'
 import type { CandidateSort } from '@/lib/applications/sort'
+import type { ContractOptions } from '@/lib/contracts/paths'
 import type { ApiJobMember } from '@/lib/jobs/api-types'
 import type { JobMemberRole } from '@/lib/requests'
 
@@ -191,7 +196,7 @@ function ApplicationsView({
   }
   const [addingStage, setAddingStage] = useState(false)
   const [filters, setFilters] = useState<CandidateFilters>(NO_FILTERS)
-  const [openAction, setOpenAction] = useState<'compose' | 'schedule' | 'offer' | undefined>()
+  const [openAction, setOpenAction] = useState<'compose' | 'schedule' | undefined>()
   // The ticked candidates being written to, from the selection bar's Email.
   const [emailing, setEmailing] = useState<Applicant[] | null>(null)
   // A column of the grid being exported.
@@ -205,6 +210,29 @@ function ApplicationsView({
     target: CandidateTarget
     stage: PipelineStage
   } | null>(null)
+  // Back from a contract's page: their stage's tab, and what was done there (Figma 11311:255349).
+  useEffect(() => {
+    const left = takeNote(jobId)
+    if (!left) return
+    const refresh = (): Promise<void> =>
+      queryClient.invalidateQueries({ queryKey: queryKeys.applications(jobId) })
+    // After this first draw, so the toast slides in.
+    queueMicrotask(() => {
+      setTab(left.stageId)
+      const { undo } = left
+      setToast({
+        id: Date.now(),
+        kind: 'done',
+        message: left.message,
+        onUndo: undo
+          ? () => void undo().then(refresh, (cause: unknown) => reportError(cause))
+          : undefined,
+      })
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- read once, on the way in
+  }, [jobId])
+  // The offer's terms, asked for before its contract is written.
+  const [offering, setOffering] = useState<CandidateTarget | null>(null)
   // Moving on to Interview asks about an invite; moving back, about what was already sent.
   const [asking, setAsking] = useState<
     | { kind: 'invite'; target: CandidateTarget; stage: PipelineStage }
@@ -337,7 +365,7 @@ function ApplicationsView({
   })
 
   const openCandidate = useCallback(
-    (appId: string, panelTab?: PanelTab, action?: 'compose' | 'schedule' | 'offer') => {
+    (appId: string, panelTab?: PanelTab, action?: 'compose' | 'schedule') => {
       setOpenTab(panelTab)
       setOpenAction(action)
       setRestoredDraft(null)
@@ -348,6 +376,7 @@ function ApplicationsView({
     [],
   )
   const queryClient = useQueryClient()
+  const router = useRouter()
   const closeCandidate = useCallback(() => {
     setPanelOpen(false)
     // Reading a record opens it on the server, so its row is no longer New.
@@ -560,14 +589,48 @@ function ApplicationsView({
     }
     const moved = `${name} moved to ${stage.name}`
     const onUndo = undoOf(target, stage, was)
+    if (stage.kind === 'offer' && then !== 'offer') {
+      // Figma 11311:255309: their tab, and a last chance to send it.
+      setTab(stage.id)
+      setToast({
+        id: Date.now(),
+        kind: 'done',
+        message: moved,
+        detail: `Offer not sent yet. Send it now, or any time from ${name}’s profile.`,
+        onUndo,
+        action: { label: 'Cancel', onClick: () => undefined },
+        primaryAction: { label: 'Send offer', onClick: () => void openContract(target) },
+      })
+      return { onUndo }
+    }
     setToast({
       id: Date.now(),
       kind: missed.length > 0 ? 'error' : 'done',
       message: missed.length > 0 ? `${moved}, but ${missed.join(' and ')}` : moved,
       onUndo,
     })
-    if (then) openCandidate(appId, 'communications', then)
+    if (then === 'offer') void openContract(target)
+    else if (then) openCandidate(appId, 'communications', then)
     return { onUndo }
+  }
+
+  /** Their contract's page; with none open yet, the offer's terms come first (Figma 11311:255043). */
+  async function openContract(
+    target: CandidateTarget,
+    { send = false, view = false }: ContractOptions = {},
+  ): Promise<void> {
+    try {
+      const contracts = await queryClient.fetchQuery({
+        queryKey: queryKeys.contracts(jobId, target.id),
+        queryFn: () => requests.getContracts(jobId, target.id),
+      })
+      const current = currentContract(contracts)
+      if (current && (view || !['declined', 'withdrawn', 'expired'].includes(current.status)))
+        router.push(`${contractPath(jobId, target.id)}${send ? '?send=1' : ''}`)
+      else setOffering(target)
+    } catch (cause) {
+      reportError(cause)
+    }
   }
 
   /**
@@ -1329,6 +1392,7 @@ function ApplicationsView({
                   onOpen={openCandidate}
                   onPick={(row, stage) => pickStage(targetOfRow(row), stage)}
                   onAddStage={canDecide ? () => setAddingStage(true) : undefined}
+                  onContract={(row) => void openContract(targetOfRow(row))}
                   onToggleFollow={(row) => void toggleFollow(row.id, !row.followed)}
                   onDownloadCv={(row) => downloadCv(row.id)}
                   canDecide={canDecide}
@@ -1422,6 +1486,7 @@ function ApplicationsView({
             onChangeJob={(target, to) => leaveNotes(() => changeJob(target, to))}
             onAddStage={canDecide ? () => setAddingStage(true) : undefined}
             onCopyToJob={copyCandidate}
+            onContract={(target, options) => leaveNotes(() => void openContract(target, options))}
             onDelete={setDeleting}
           />
         </PanelFrame>
@@ -1556,6 +1621,16 @@ function ApplicationsView({
           onSend={() => void moveTo(offerTarget.target, offerTarget.stage, { then: 'offer' })}
         />
       ) : null}
+      {offering ? (
+        <OfferDetailsDialog
+          jobId={jobId}
+          appId={offering.id}
+          candidateName={offering.name}
+          appliedAt={rows.find((row) => row.id === offering.id)?.submittedAt ?? ''}
+          onClose={() => setOffering(null)}
+          onCreated={() => router.push(contractPath(jobId, offering.id))}
+        />
+      ) : null}
       {asking?.kind === 'invite' ? (
         <InterviewInviteDialog
           name={firstName(asking.target.name)}
@@ -1577,6 +1652,7 @@ function ApplicationsView({
           questions={asking.questions}
           onConfirm={(decision) => void moveTo(asking.target, asking.stage, { decision })}
           onToast={(next) => setToast({ ...next, id: Date.now() })}
+          onEditOffer={() => void openContract(asking.target)}
           onClose={() => setAsking(null)}
         />
       ) : null}

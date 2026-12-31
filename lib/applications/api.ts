@@ -50,6 +50,8 @@ interface Applicant {
   experience: string
   company: string
   links: ApplicantLink[]
+  /** Not in the API yet: where their latest offer is (draft, sent, …). Empty without one. */
+  offerStatus?: string
 }
 
 type ApplicantLinkKind = 'website' | 'linkedin' | 'github' | 'x'
@@ -144,6 +146,7 @@ function toApplicant(row: ApiApplicationSummary): Applicant {
     experience: row.experience?.trim() ?? '',
     company: row.company?.trim() ?? '',
     links: toLinks(row.links),
+    offerStatus: row.offer_status || undefined,
   }
 }
 

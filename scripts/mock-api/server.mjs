@@ -21,6 +21,7 @@ import { createServer } from 'node:http'
 
 import { hash, seeded } from './applications.mjs'
 import { makeCandidateDetail, makeParsedResume, makeResumePdf } from './candidate-detail.mjs'
+import { contractRoutes, contractTemplates, seedContract } from './contracts.mjs'
 import * as seed from './data.mjs'
 import { refuseJobWrite } from './revisions.mjs'
 import {
@@ -64,6 +65,7 @@ const db = structuredClone({
   applicantSettings: seed.applicantSettings,
   emailTemplates: seed.emailTemplates,
   emailSettings: seed.emailSettings,
+  offerTemplates: contractTemplates([seed.hiringMe.user_id, 'Jerry Demo']),
   /** Not in the API yet: the person's email signatures. Empty until they make one. */
   signatures: [],
   deletedSignatures: [],
@@ -1208,11 +1210,16 @@ function candidateRoutes() {
       'POST',
       '/jobs/:id/applications/:appId/offers',
       withExtras((x, app, _p, body) => {
-        if (x.offers.some((o) => ['draft', 'sent', 'viewed'].includes(o.status)))
+        if (x.offers.some((o) => ['draft', 'sent', 'viewed', 'failed'].includes(o.status)))
           return fail(409, 'CONFLICT', 'the application already has a live offer')
         const offer = {
           id: `${app.id}-offer-${randomUUID().slice(0, 8)}`,
           ...offerFields(body),
+          // Not in the API yet: the contract (contracts.mjs).
+          document: body.document ?? null,
+          details: body.details,
+          signers: [],
+          collaborator_ids: [],
           status: 'draft',
           expires_at: '',
           created_at: now(),
@@ -1220,17 +1227,6 @@ function candidateRoutes() {
         x.offers.unshift(offer)
         if (body.send) sendOffer(x, offer, body)
         return ok(offer)
-      }),
-    ],
-    [
-      'PATCH',
-      '/jobs/:id/applications/:appId/offers/:offerId',
-      withExtras((x, _app, { offerId }, body) => {
-        const offer = x.offers.find((o) => o.id === offerId)
-        if (!offer) return fail(404, 'NOT_FOUND', 'offer not found')
-        if (offer.status !== 'draft')
-          return fail(409, 'CONFLICT', 'only a draft offer can be edited')
-        return ok(Object.assign(offer, offerFields({ ...offer, ...body })))
       }),
     ],
     [
@@ -1251,22 +1247,24 @@ function candidateRoutes() {
         )
       }),
     ],
-    [
-      'POST',
-      '/jobs/:id/applications/:appId/offers/:offerId/:action',
-      withExtras((x, _app, { offerId, action }, body) => {
-        const offer = x.offers.find((o) => o.id === offerId)
-        if (!offer) return fail(404, 'NOT_FOUND', 'offer not found')
-        if (action === 'send') return ok(sendOffer(x, offer, body))
-        if (action !== 'withdraw') return null
-        // The API refuses a signed one; here it can be withdrawn, for moving someone back from Hired.
-        if (!['draft', 'sent', 'viewed', 'signed'].includes(offer.status))
-          return fail(409, 'CONFLICT', 'the offer is closed')
-        offer.status = 'withdrawn'
-        offer.withdrawn_at = now()
-        return ok({})
-      }),
-    ],
+    ...contractRoutes({
+      db,
+      ok,
+      fail,
+      withExtras,
+      logEvent,
+      queueEmail,
+      candidateOf(offerId) {
+        const appId = offerId.split('-offer-')[0]
+        const jobId = Object.keys(db.applications).find((id) => appOf(id, appId))
+        const app = jobId && appOf(jobId, appId)
+        return app ? { app, x: extrasOf(jobId, app) } : null
+      },
+      moveToHired(app) {
+        const hired = db.stages.find((stage) => stage.key === 'hired')
+        Object.assign(app, { stage_id: hired.id, status: 'hired', decided_at: now() })
+      },
+    }),
     // Not in the API yet: the CV as a parser reads it, for the Parsed view.
     [
       'GET',
@@ -1411,6 +1409,21 @@ function extrasOf(jobId, app) {
       interview.job_title = job?.title
       interview.job_code = job?.job_code
     }
+    db.extras[app.id].offers.forEach((offer) =>
+      seedContract(offer, {
+        app,
+        company: db.hiringMe.company_name,
+        address: db.hiringMe.company_address,
+        // Two contracts a job, so the next job starts two states further on.
+        n:
+          2 * db.jobs.findIndex((other) => other.id === jobId) +
+          appsOf(jobId)
+            .filter((other) => other.stage_id === app.stage_id)
+            .indexOf(app),
+        people: db.people,
+        jobTitle: job?.title ?? offer.title,
+      }),
+    )
   }
   return db.extras[app.id]
 }
@@ -1508,7 +1521,13 @@ function applicationPage(jobId, q) {
   const stage_counts = {}
   for (const a of all) stage_counts[a.stage_id] = (stage_counts[a.stage_id] ?? 0) + 1
   return {
-    items: page.map(summary),
+    items: page.map((app) => {
+      const kind = db.stages.find((stage) => stage.id === app.stage_id)?.key
+      // Not in the API yet: where the candidate's offer is, for the list and its menu.
+      return kind === 'offer' || db.extras[app.id]
+        ? { ...summary(app), offer_status: extrasOf(jobId, app).offers[0]?.status ?? '' }
+        : summary(app)
+    }),
     counts,
     stage_counts,
     next_cursor: start + limit < rows.length ? String(start + limit) : '',

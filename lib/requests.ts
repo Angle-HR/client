@@ -20,6 +20,8 @@ import { toParsedResume } from './applications/resume'
 import { toSignature } from './applications/signatures'
 import { toApplicationBody, toCareersJobPage, toCareersPage, toUploadBody } from './careers/api'
 import { newRequest, repeatOf } from './careers/attempt'
+import { toContract, toContractFile } from './contracts/contract'
+import { toContractTemplate } from './contracts/templates'
 import { ENDPOINTS } from './endpoints'
 import { countsByStatus, jobListParams, toJob, toManager, toTemplate } from './jobs/api'
 import { currentRevision, forgetRevisions, recordRevision } from './jobs/revisions'
@@ -103,6 +105,16 @@ import type {
   ApiRulesView,
   ApiShareKit,
 } from './compliance/api-types'
+import type {
+  ApiContract,
+  ApiContractDocument,
+  Contract,
+  ContractBody,
+  ContractFile,
+  ContractRef,
+  FieldValues,
+} from './contracts/contract'
+import type { ApiContractTemplate, ContractTemplate } from './contracts/templates'
 import type {
   ApiApplicationForm,
   ApiApplicationFormBody,
@@ -882,41 +894,6 @@ const requests = {
     return (data.data ?? []).map(toOffer)
   },
 
-  createOffer: async (jobId: string, appId: string, body: OfferBody): Promise<Offer> => {
-    const { data } = await apiClient.post<ApiResponse<ApiOffer>>(
-      ENDPOINTS.jobs.applicationOffers(jobId, appId),
-      body,
-    )
-    return toOffer(data.data)
-  },
-
-  updateOffer: async (
-    jobId: string,
-    appId: string,
-    offerId: string,
-    body: Partial<Pick<OfferBody, 'title' | 'body' | 'compensation' | 'start_date'>>,
-  ): Promise<Offer> => {
-    const { data } = await apiClient.patch<ApiResponse<ApiOffer>>(
-      ENDPOINTS.jobs.applicationOffer(jobId, appId, offerId),
-      body,
-    )
-    return toOffer(data.data)
-  },
-
-  /** Sends a draft, or sends a sent offer again with a new expiry. */
-  sendOffer: async (
-    jobId: string,
-    appId: string,
-    offerId: string,
-    expiresInDays?: number,
-  ): Promise<Offer> => {
-    const { data } = await apiClient.post<ApiResponse<ApiOffer>>(
-      `${ENDPOINTS.jobs.applicationOffer(jobId, appId, offerId)}/send`,
-      { expires_in_days: expiresInDays },
-    )
-    return toOffer(data.data)
-  },
-
   withdrawOffer: async (jobId: string, appId: string, offerId: string): Promise<void> => {
     await apiClient.post(`${ENDPOINTS.jobs.applicationOffer(jobId, appId, offerId)}/withdraw`)
   },
@@ -961,6 +938,163 @@ const requests = {
     await apiClient.delete(ENDPOINTS.hiring.offerTemplate(id))
   },
 
+  /**
+   * Contracts: the offers above with their document, fields and signers. Not in
+   * the API yet beyond the offer itself (lib/contracts/contract.ts), down to
+   * undoContract.
+   */
+  getContracts: async (jobId: string, appId: string): Promise<Contract[]> => {
+    const { data } = await apiClient.get<ApiResponse<ApiContract[]>>(
+      ENDPOINTS.jobs.applicationOffers(jobId, appId),
+    )
+    return (data.data ?? []).map(toContract)
+  },
+
+  createContract: async (jobId: string, appId: string, body: ContractBody): Promise<Contract> => {
+    const { data } = await apiClient.post<ApiResponse<ApiContract>>(
+      ENDPOINTS.jobs.applicationOffers(jobId, appId),
+      { body: '', ...body },
+    )
+    return toContract(data.data)
+  },
+
+  updateContract: async (
+    { jobId, appId, id }: ContractRef,
+    body: ContractBody,
+  ): Promise<Contract> => {
+    const { data } = await apiClient.patch<ApiResponse<ApiContract>>(
+      ENDPOINTS.jobs.applicationOffer(jobId, appId, id),
+      body,
+    )
+    return toContract(data.data)
+  },
+
+  discardContract: async ({ jobId, appId, id }: ContractRef): Promise<void> => {
+    await apiClient.delete(ENDPOINTS.jobs.applicationOffer(jobId, appId, id))
+  },
+
+  uploadContractFile: async (
+    { jobId, appId, id }: ContractRef,
+    file: File,
+    options: { onUploadProgress?: (percent: number) => void; signal?: AbortSignal } = {},
+  ): Promise<ContractFile> => {
+    const form = new FormData()
+    form.append('file', file)
+    const { data } = await apiClient.post<ApiResponse<NonNullable<ApiContractDocument['file']>>>(
+      `${ENDPOINTS.jobs.applicationOffer(jobId, appId, id)}/file`,
+      form,
+      options,
+    )
+    return toContractFile(data.data)
+  },
+
+  sendContract: async (
+    { jobId, appId, id }: ContractRef,
+    body: { email?: MessageBody; expires_in_days?: number },
+  ): Promise<Contract> => {
+    const { data } = await apiClient.post<ApiResponse<ApiContract>>(
+      `${ENDPOINTS.jobs.applicationOffer(jobId, appId, id)}/send`,
+      body,
+    )
+    return toContract(data.data)
+  },
+
+  withdrawContract: async (
+    { jobId, appId, id }: ContractRef,
+    body: { reason: string; note?: string },
+  ): Promise<Contract> => {
+    const { data } = await apiClient.post<ApiResponse<ApiContract>>(
+      `${ENDPOINTS.jobs.applicationOffer(jobId, appId, id)}/withdraw`,
+      body,
+    )
+    return toContract(data.data)
+  },
+
+  /** Back to the version the candidate was sent. */
+  revertContract: async ({ jobId, appId, id }: ContractRef): Promise<Contract> => {
+    const { data } = await apiClient.post<ApiResponse<ApiContract>>(
+      `${ENDPOINTS.jobs.applicationOffer(jobId, appId, id)}/revert`,
+    )
+    return toContract(data.data)
+  },
+
+  /** Asks teammates to sign, by name or email address. */
+  requestSignatures: async (
+    { jobId, appId, id }: ContractRef,
+    people: ReadonlyArray<string>,
+  ): Promise<Contract> => {
+    const { data } = await apiClient.post<ApiResponse<ApiContract>>(
+      `${ENDPOINTS.jobs.applicationOffer(jobId, appId, id)}/signers`,
+      { people },
+    )
+    return toContract(data.data)
+  },
+
+  /** Gives a signer another address and sends them the invitation again. */
+  updateSigner: async (
+    { jobId, appId, id }: ContractRef,
+    signerId: string,
+    email: string,
+  ): Promise<Contract> => {
+    const { data } = await apiClient.patch<ApiResponse<ApiContract>>(
+      `${ENDPOINTS.jobs.applicationOffer(jobId, appId, id)}/signers/${encodeURIComponent(signerId)}`,
+      { email },
+    )
+    return toContract(data.data)
+  },
+
+  /** Takes one signer off, or without one, cancels the whole request. */
+  removeSigners: async (
+    { jobId, appId, id }: ContractRef,
+    signerId?: string,
+  ): Promise<Contract> => {
+    const { data } = await apiClient.delete<ApiResponse<ApiContract>>(
+      `${ENDPOINTS.jobs.applicationOffer(jobId, appId, id)}/signers${
+        signerId ? `/${encodeURIComponent(signerId)}` : ''
+      }`,
+    )
+    return toContract(data.data)
+  },
+
+  /** Reminds one signer, or everyone who hasn't signed. */
+  remindSigners: async (
+    { jobId, appId, id }: ContractRef,
+    signerId?: string,
+  ): Promise<Contract> => {
+    const { data } = await apiClient.post<ApiResponse<ApiContract>>(
+      `${ENDPOINTS.jobs.applicationOffer(jobId, appId, id)}/reminders`,
+      signerId ? { signer_ids: [signerId] } : {},
+    )
+    return toContract(data.data)
+  },
+
+  undoContract: async ({ jobId, appId, id }: ContractRef, undoId: string): Promise<Contract> => {
+    const { data } = await apiClient.post<ApiResponse<ApiContract>>(
+      `${ENDPOINTS.jobs.applicationOffer(jobId, appId, id)}/undo`,
+      { undo_id: undoId },
+    )
+    return toContract(data.data)
+  },
+
+  getContractTemplates: async (): Promise<ContractTemplate[]> => {
+    const { data } = await apiClient.get<ApiResponse<ApiContractTemplate[]>>(
+      ENDPOINTS.hiring.offerTemplates(),
+    )
+    return (data.data ?? []).map(toContractTemplate)
+  },
+
+  saveContractTemplate: async (body: {
+    name: string
+    body: string
+    visibility: 'me' | 'everyone'
+  }): Promise<ContractTemplate> => {
+    const { data } = await apiClient.post<ApiResponse<ApiContractTemplate>>(
+      ENDPOINTS.hiring.offerTemplates(),
+      body,
+    )
+    return toContractTemplate(data.data)
+  },
+
   /** An offer by the token in its link. Opening it is recorded as a view. */
   getPublicOffer: async (token: string): Promise<PublicOffer | null> => {
     try {
@@ -977,7 +1111,8 @@ const requests = {
   /** Signs with a typed full name and the consent. The date is the server's. */
   signPublicOffer: async (
     token: string,
-    body: { full_name: string; consent: boolean },
+    // `values` is not in the API yet: what went in the contract's fields.
+    body: { full_name: string; consent: boolean; values?: FieldValues },
   ): Promise<PublicOffer> => {
     const { data } = await apiClient.post<ApiResponse<ApiPublicOffer>>(
       ENDPOINTS.public.offerSign(token),
@@ -986,8 +1121,9 @@ const requests = {
     return toPublicOffer(data.data)
   },
 
-  declinePublicOffer: async (token: string, reason?: string): Promise<void> => {
-    await apiClient.post(ENDPOINTS.public.offerDecline(token), { reason })
+  /** `message` is not in the API yet. */
+  declinePublicOffer: async (token: string, reason?: string, message?: string): Promise<void> => {
+    await apiClient.post(ENDPOINTS.public.offerDecline(token), { reason, message })
   },
 
   /** A link to the signed PDF. It works for five minutes. */

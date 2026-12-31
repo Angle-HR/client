@@ -15,6 +15,8 @@ const ROUTE_WORDS = new Set([
   'apply',
   'company',
   'compliance',
+  'contract',
+  'contract-preview',
   'dashboard',
   'docs',
   'forgot-password',

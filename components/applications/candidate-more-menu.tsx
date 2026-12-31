@@ -13,7 +13,6 @@ import {
   FloatingInputSearch,
   FloatingInputSection,
 } from '@/components/ui/floating-input'
-import { isLiveOffer, type Offer } from '@/lib/applications/communications'
 import { useApplicationOffers, useJobs } from '@/lib/queries'
 
 /** The job a candidate is moved to. */
@@ -37,7 +36,7 @@ interface CandidateMoreMenuProps {
   onMoveToJob: (job: TargetJob) => void
   onCopyToJob: (job: TargetJob) => void
   /** `live` is an offer they already have, or its draft. */
-  onSendOffer: (live: Offer | undefined) => void
+  onSendOffer: () => void
   onEdit: () => void
   onDelete: () => void
 }
@@ -70,7 +69,6 @@ function CandidateMoreMenu({
   const [list, setList] = useState<'actions' | 'move' | 'copy'>('actions')
   const open = anchor !== null
   // A second offer can't be sent while one is out, so it waits until that's known.
-  const offers = useApplicationOffers(jobId, appId, open && canOffer)
 
   function choose(action: () => void): void {
     close()
@@ -144,8 +142,8 @@ function CandidateMoreMenu({
                 <Row
                   icon="document-text-solid"
                   label="Send offer"
-                  disabled={!canOffer || !offers.data}
-                  onClick={() => choose(() => onSendOffer(offers.data?.find(isLiveOffer)))}
+                  disabled={!canOffer}
+                  onClick={() => choose(onSendOffer)}
                 />
                 <Row
                   icon="pencil-solid"

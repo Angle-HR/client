@@ -34,6 +34,8 @@ interface ApiApplicationSummary {
   experience?: string
   company?: string
   links?: Array<{ type?: string; url?: string }>
+  /** Not in the API yet: where their latest offer is. */
+  offer_status?: string
 }
 
 /** `GET /jobs/{id}/applications`: one page, newest first. `counts` are for the whole job. */

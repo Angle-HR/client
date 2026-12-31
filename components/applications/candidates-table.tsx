@@ -21,7 +21,7 @@ import {
 } from '@/components/ui'
 import { useLinkedScroll } from '@/components/ui/shared/use-linked-scroll'
 import { HoverTooltip } from '@/components/ui/tooltip'
-import { findStage } from '@/lib/applications/stages'
+import { findStage, stageText } from '@/lib/applications/stages'
 import { formatDate } from '@/lib/dates'
 import { marketName } from '@/lib/markets'
 import { selectClick } from '@/lib/selection'
@@ -65,6 +65,8 @@ interface CandidatesTableProps {
   onPick: (row: Applicant, stage: PipelineStage) => void
   /** Opens the add-a-stage form from a row's Move to stage; left out when the person cannot manage stages. */
   onAddStage?: () => void
+  /** Opens their contract's page. */
+  onContract?: (row: Applicant) => void
   onToggleFollow: (row: Applicant) => void
   onDownloadCv: (row: Applicant) => void
   /** Whether the signed-in person may move or disqualify this job's applications. */
@@ -112,6 +114,7 @@ function CandidatesTable({
   onOpen,
   onPick,
   onAddStage,
+  onContract,
   onToggleFollow,
   onDownloadCv,
   canDecide,
@@ -323,7 +326,9 @@ function CandidatesTable({
                     ) : null}
                   </TableLeadCell>
                   <div role="cell" className="flex w-[124px] shrink-0 items-center px-[10px]">
-                    {stage ? <StageChip kind={stage.kind} name={stage.name} /> : null}
+                    {stage ? (
+                      <StageChip kind={stage.kind} name={stageText(stage, row.offerStatus)} />
+                    ) : null}
                   </div>
                   <div role="cell" className={`w-[110px] shrink-0 px-[12px] ${cellText}`}>
                     {formatDate(row.submittedAt)}
@@ -350,6 +355,7 @@ function CandidatesTable({
                       row={row}
                       stages={stages}
                       onView={() => onOpen(row.id)}
+                      onContract={onContract && (() => onContract(row))}
                       onPick={(stage) => onPick(row, stage)}
                       onAddStage={onAddStage}
                       onAddNote={() => onOpen(row.id, 'notes')}
