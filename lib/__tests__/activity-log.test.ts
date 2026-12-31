@@ -317,6 +317,22 @@ describe('tags and compliance', () => {
     expect(said(tags)).toBe('Jerry Ol added the tag Senior and removed the tags A, B')
   })
 
+  it('says what was changed about a candidate, from what to what', () => {
+    const edited = (changes: unknown): LogLine | undefined =>
+      lines([{ type: 'candidate_edited', ...JERRY, created_at: at(12, 29), data: { changes } }])[0]
+    const line = edited([
+      { field: 'email', from: 'sofa@example.com', to: 'sofia@example.com' },
+      { field: 'phone', from: '', to: '+447700900123' },
+      { field: 'shoe_size', from: '4', to: '5' },
+    ])
+    expect(said(line)).toBe('Jerry Ol changed email, phone number for Sofia')
+    expect(detail(line)).toEqual({
+      Email: 'sofa@example.com → sofia@example.com',
+      'Phone number': 'None → +447700900123',
+    })
+    expect(said(edited(undefined))).toBe('Jerry Ol changed details for Sofia')
+  })
+
   it('has the consent and the deletion date', () => {
     const log = lines([{ type: 'applied', created_at: at(12, 1) }], {
       application: application({

@@ -187,6 +187,7 @@ beforeEach(() => {
     if (url.endsWith('/parsed-resume') && !parsedResume) {
       return json({ error: { code: 'NOT_FOUND' } }, 404)
     }
+    if (url.endsWith('/applications/export')) return new Response('the file')
     // Not in the API yet, so staging has none.
     if (url === '/hiring/signatures') return json({ error: { code: 'NOT_FOUND' } }, 404)
     if (url === '/hiring/mailbox') {
@@ -870,6 +871,101 @@ describe('candidates grid view', () => {
   })
 })
 
+describe('grid column menu', () => {
+  async function openColumnMenu(): Promise<void> {
+    renderPage()
+    await screen.findByRole('button', { name: 'Anna Bell' })
+    fireEvent.click(screen.getByRole('button', { name: 'Grid view' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Applied column actions' }))
+  }
+
+  it('is left off a column with nobody in it', async () => {
+    await openColumnMenu()
+    expect(screen.queryByRole('button', { name: 'Shortlisted column actions' })).toBeNull()
+  })
+
+  it('selects everyone in the column, also those on pages not loaded yet', async () => {
+    paged = true
+    await openColumnMenu()
+    expect(screen.queryByRole('article', { name: 'Cara Diaz' })).toBeNull()
+    fireEvent.click(screen.getByRole('option', { name: 'Select all in column' }))
+    const bar = await screen.findByRole('region', { name: 'Selected candidates' })
+    expect(bar).toHaveTextContent('3 selected')
+    expect(screen.getByRole('article', { name: 'Cara Diaz, selected' })).toBeInTheDocument()
+  })
+
+  it('writes to everyone in the column, and ticks them', async () => {
+    paged = true
+    await openColumnMenu()
+    fireEvent.click(screen.getByRole('option', { name: 'Email all in column' }))
+    expect(await screen.findByLabelText('Subject')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Selected candidates' })).toHaveTextContent(
+      '3 selected',
+    )
+    expect(calls.filter((call) => call.method === 'post')).toHaveLength(0)
+  })
+
+  it('offers Export only to someone with the export permission', async () => {
+    await openColumnMenu()
+    expect(screen.getAllByRole('option').map((row) => row.textContent)).toEqual([
+      'Select all in column',
+      'Email all in column',
+    ])
+  })
+
+  describe('Export', () => {
+    const me = ROUTES['/hiring/me']
+    const { createObjectURL, revokeObjectURL } = URL
+    let saved: Blob[] = []
+    beforeEach(() => {
+      paged = true
+      saved = []
+      ROUTES['/hiring/me'] = { user_id: 'u1', permissions: ['job.export'] }
+      URL.createObjectURL = (file) => {
+        saved.push(file as Blob)
+        return 'blob:test'
+      }
+      URL.revokeObjectURL = () => {}
+      vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    })
+    afterEach(() => {
+      ROUTES['/hiring/me'] = me
+      URL.createObjectURL = createObjectURL
+      URL.revokeObjectURL = revokeObjectURL
+      vi.restoreAllMocks()
+    })
+
+    async function exportColumn(): Promise<void> {
+      await openColumnMenu()
+      fireEvent.click(screen.getByRole('option', { name: 'Export selection' }))
+      const dialog = await screen.findByRole('dialog', { name: 'Export Candidates' })
+      expect(dialog).toHaveTextContent('3 candidates in Applied')
+      expect(calls.some((call) => call.url.endsWith('/export'))).toBe(false)
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Export' }))
+    }
+
+    it('asks the server for the whole column, and saves the file it makes', async () => {
+      await exportColumn()
+      expect(await screen.findByText('Selection exported')).toBeInTheDocument()
+      const [sent] = calls.filter((call) => call.url === `/jobs/${JOB}/applications/export`)
+      expect(sentJson(sent!)).toEqual({ application_ids: ['a1', 'a2', 'a3'], format: 'csv' })
+      expect(saved).toHaveLength(1)
+      expect(await saved[0]?.text()).toBe('the file')
+      // Without this mark Excel reads the accents in names wrongly.
+      const start = new Uint8Array(await saved[0]!.arrayBuffer()).slice(0, 3)
+      expect([...start]).toEqual([0xef, 0xbb, 0xbf])
+    })
+
+    it('saves nothing when the server refuses, and says why', async () => {
+      fail = /\/export$/
+      await exportColumn()
+      expect(await screen.findByText('Export failed')).toBeInTheDocument()
+      expect(screen.getByText('Server error')).toBeInTheDocument()
+      expect(saved).toHaveLength(0)
+    })
+  })
+})
+
 describe('stage bar and search while scrolling', () => {
   it('stay pinned under the top bar, on the card background, as the page scrolls', async () => {
     renderPage()
@@ -1396,7 +1492,15 @@ describe('the Emails tab (Figma 10670:730604)', () => {
     const chip = message.querySelector<HTMLElement>('[data-token="{{booking_link}}"]')!
     expect(chip).toHaveAttribute('data-status', 'input')
     fireEvent.click(chip)
-    const popover = await screen.findByRole('dialog', { name: 'Add input for booking_link' })
+    let popover = await screen.findByRole('dialog', { name: 'Add input for booking_link' })
+    await waitFor(() => expect(within(popover).getByRole('textbox')).toHaveFocus())
+    // Saved empty, it is still missing, and typing goes on in the message.
+    fireEvent.click(within(popover).getByRole('button', { name: 'Save' }))
+    expect(message).toHaveFocus()
+    expect(send).toBeDisabled()
+
+    fireEvent.click(message.querySelector('[data-status="input"]')!)
+    popover = await screen.findByRole('dialog', { name: 'Add input for booking_link' })
     fireEvent.change(within(popover).getByRole('textbox', { name: 'Add input' }), {
       target: { value: 'https://cal.com/anna' },
     })

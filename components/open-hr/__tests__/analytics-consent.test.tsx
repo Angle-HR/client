@@ -206,7 +206,12 @@ describe('analytics everywhere else', () => {
         !file.includes('__tests__') &&
         /third-parties|googletagmanager|gtag\(/.test(readFileSync(file, 'utf8')),
     )
-    expect(users.sort()).toEqual(['components/open-hr/analytics.tsx', 'lib/analytics.ts'])
+    expect(users.sort()).toEqual([
+      'components/open-hr/analytics.tsx',
+      'lib/analytics.ts',
+      // Loads nothing: it lists what the marketing pages may load.
+      'lib/security-policy.ts',
+    ])
     // And only the marketing layout renders it.
     const layouts = files.filter(
       (file) =>

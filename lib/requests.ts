@@ -11,6 +11,7 @@ import {
   toOfferEvent,
   toOfferTemplate,
 } from './applications/communications'
+import { toContactInfo, type ContactInfo } from './applications/contact-info'
 import { toAvailability, toBookingLink, toSentLink } from './applications/events'
 import { toMailbox } from './applications/mailbox'
 import { toPublicOffer } from './applications/offers'
@@ -23,11 +24,17 @@ import { ENDPOINTS } from './endpoints'
 import { countsByStatus, jobListParams, toJob, toManager, toTemplate } from './jobs/api'
 import { currentRevision, forgetRevisions, recordRevision } from './jobs/revisions'
 
-import type { Applicant, ApplicantDetail, ApplicationStatus } from './applications/api'
+import type {
+  Applicant,
+  ApplicantDetail,
+  ApplicationStatus,
+  CandidateFields,
+} from './applications/api'
 import type {
   ApiApplicationDetail,
   ApiApplicationPage,
   ApiApplicationResult,
+  ApiContactInfo,
   ApiFileLink,
   ApplicationDecision,
   ApplicationListQuery,
@@ -1049,6 +1056,26 @@ const requests = {
     return data.data
   },
 
+  /**
+   * The chosen candidates as a file, in this order. The server needs the
+   * `job.export` permission and records who exported whom.
+   */
+  exportApplications: async (
+    jobId: string,
+    ids: string[],
+    format: 'csv' | 'json',
+  ): Promise<string> => {
+    const { data } = await apiClient.post<string>(
+      ENDPOINTS.jobs.applicationsExport(jobId),
+      { application_ids: ids, format },
+      // A file: keep it as the text it is.
+      { responseType: 'text' },
+    )
+    if (format === 'csv') return data
+    // JSON comes in the usual envelope; the file is only the rows.
+    return JSON.stringify((JSON.parse(data) as ApiResponse<unknown>).data, null, 2)
+  },
+
   /** Moves several applications at once. Each answers on its own: some may be refused. */
   bulkMoveStage: async (
     jobId: string,
@@ -1151,6 +1178,59 @@ const requests = {
       { tag_ids: tagIds },
     )
     return (data.data ?? []).map(toTag)
+  },
+
+  /** Changes a candidate's name, email and phone. Not in the API yet, down to restoreApplication. */
+  editApplication: async (
+    jobId: string,
+    appId: string,
+    fields: CandidateFields,
+  ): Promise<ApplicantDetail> => {
+    const { data } = await apiClient.patch<ApiResponse<ApiApplicationDetail>>(
+      ENDPOINTS.jobs.application(jobId, appId),
+      fields,
+    )
+    return toApplicantDetail(data.data)
+  },
+
+  /** Moves an application to another job, into its first stage. */
+  changeApplicationJob: async (jobId: string, appId: string, toJobId: string): Promise<void> => {
+    await apiClient.post(ENDPOINTS.jobs.applicationJob(jobId, appId), { job_id: toJobId })
+  },
+
+  /** Adds a copy of an application to another job's first stage. Answers with the copy's id. */
+  copyApplication: async (jobId: string, appId: string, toJobId: string): Promise<string> => {
+    const { data } = await apiClient.post<ApiResponse<{ id: string }>>(
+      ENDPOINTS.jobs.applicationCopy(jobId, appId),
+      { job_id: toJobId },
+    )
+    return data.data.id
+  },
+
+  /** Undo of that move, asked of the job they are in now: back as they were. */
+  undoApplicationJob: async (jobId: string, appId: string): Promise<void> => {
+    await apiClient.delete(ENDPOINTS.jobs.applicationJob(jobId, appId))
+  },
+
+  deleteApplication: async (jobId: string, appId: string): Promise<void> => {
+    await apiClient.delete(ENDPOINTS.jobs.application(jobId, appId))
+  },
+
+  restoreApplication: async (jobId: string, appId: string): Promise<void> => {
+    await apiClient.post(ENDPOINTS.jobs.applicationRestore(jobId, appId), {})
+  },
+
+  /** Replaces what the team added to the contact details. Not in the API yet. */
+  setContactInfo: async (
+    jobId: string,
+    appId: string,
+    items: ReadonlyArray<ContactInfo>,
+  ): Promise<ContactInfo[]> => {
+    const { data } = await apiClient.put<ApiResponse<ApiContactInfo[]>>(
+      ENDPOINTS.jobs.applicationContactInfo(jobId, appId),
+      { contact_info: items.map(({ id, kind, value }) => ({ id, type: kind, value })) },
+    )
+    return toContactInfo(data.data ?? []) ?? []
   },
 
   followApplication: async (jobId: string, appId: string, follow: boolean): Promise<void> => {

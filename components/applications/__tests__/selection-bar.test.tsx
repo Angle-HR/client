@@ -6,7 +6,7 @@ import { buttonClasses } from '@/components/ui/button/button-classes'
 
 import { BulkBar } from '../bulk-bar'
 import { CandidatesTable } from '../candidates-table'
-import { MoveToMenu } from '../move-to-menu'
+import { MoveToMenu, STAGE_ROWS } from '../move-to-menu'
 
 import type { Applicant } from '@/lib/applications/api'
 import type { PipelineStage } from '@/lib/applications/pipeline'
@@ -377,12 +377,12 @@ describe('Move to stage list, as in Figma 11747:1028505', () => {
     return screen.getByRole('listbox', { name: 'Move to stage' })
   }
 
-  it('is 190px wide, with a small header and Back', () => {
+  it('has no header or Back, and 28px rows as the row menu does (the user’s call, 31 Dec)', () => {
     const list = openMenu()
     const panel = list.closest('[data-floating-panel]') as HTMLElement
-    expect(panel.style.width).toBe('190px')
-    expect(within(panel).getByText('Move to stage')).toHaveClass('text-body-xs')
-    expect(within(panel).getByRole('button', { name: 'Back' })).toBeInTheDocument()
+    expect(panel.style.width).toBe(`${STAGE_ROWS.width}px`)
+    expect(within(panel).queryByRole('button', { name: 'Back' })).toBeNull()
+    for (const row of within(list).getAllByRole('option')) expect(row).toHaveClass('h-[28px]!')
   })
 
   it('lists the stages in a section with a line under it, then Add new stage', () => {
@@ -400,7 +400,7 @@ describe('Move to stage list, as in Figma 11747:1028505', () => {
     expect(within(add!).getByRole('option')).toHaveTextContent('Add new stage')
   })
 
-  it('draws each stage as a 24px row with its 14px avatar; Interview is the calendar', () => {
+  it('draws each stage with its 14px avatar; Interview is the calendar', () => {
     const list = openMenu()
     for (const [name, icon] of [
       ['Shortlisted', 'bolt-solid'],
@@ -410,7 +410,6 @@ describe('Move to stage list, as in Figma 11747:1028505', () => {
       ['Disqualified', 'minus-circle-solid'],
     ] as const) {
       const row = within(list).getByRole('option', { name })
-      expect(row).toHaveClass('h-[24px]')
       const slot = row.querySelector('[data-list-item-icon]') as HTMLElement
       expect(slot.style.width).toBe('14px')
       expect(slot.style.height).toBe('14px')
@@ -418,11 +417,11 @@ describe('Move to stage list, as in Figma 11747:1028505', () => {
     }
   })
 
-  it('draws Add new stage with the 13px plus, and greys it out when it can’t be used', () => {
+  it('draws Add new stage with a 14px plus, in line with the stages, and greys it out when it can’t be used', () => {
     const list = openMenu()
     const add = within(list).getByRole('option', { name: 'Add new stage' })
     const slot = add.querySelector('[data-list-item-icon]') as HTMLElement
-    expect(classesOf(slot)).toContain('size-[13px]')
+    expect(classesOf(slot)).toContain('size-[14px]')
     expect(slot.innerHTML).toContain('/dashboard/icons/plus-solid.svg')
     expect(add).toHaveAttribute('aria-disabled', 'true')
   })

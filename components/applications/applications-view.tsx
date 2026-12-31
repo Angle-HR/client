@@ -24,7 +24,9 @@ import {
   CandidatesToolbar,
   type CandidatesView,
 } from '@/components/applications/candidates-toolbar'
+import { DeleteCandidateDialog } from '@/components/applications/delete-candidate-dialog'
 import { DisqualifyDialog } from '@/components/applications/disqualify-dialog'
+import { ExportCandidatesDialog } from '@/components/applications/export-candidates-dialog'
 import { InterviewInviteDialog, MoveBackDialog } from '@/components/applications/move-dialogs'
 import { DiscardNoteDialog } from '@/components/applications/notes/note-dialogs'
 import { OfferPromptDialog } from '@/components/applications/offer-dialog'
@@ -34,7 +36,7 @@ import { NoMatches } from '@/components/dashboard/no-matches'
 import { JobToast, type JobToastState } from '@/components/jobs/job-toast'
 import { Button } from '@/components/ui'
 import { usePresence } from '@/components/ui/shared/use-presence'
-import { canDecideApplications } from '@/lib/applications/access'
+import { canDecideApplications, canExportCandidates } from '@/lib/applications/access'
 import { bodyOf } from '@/lib/applications/communications'
 import { withCatalog } from '@/lib/applications/disqualify-reasons'
 import {
@@ -58,6 +60,7 @@ import { keepPanelView, readPanelView } from '@/lib/applications/panel-view'
 import { DEFAULT_SORT, sortApplicants, sortsOnPage } from '@/lib/applications/sort'
 import {
   ALL_TAB,
+  disqualifyPlan,
   findStage,
   firstName,
   stageForTab,
@@ -67,6 +70,7 @@ import {
   type StageTab,
 } from '@/lib/applications/stages'
 import { useStarred } from '@/lib/applications/starred'
+import { download } from '@/lib/download'
 import { apiMessage, colourFor } from '@/lib/jobs/api'
 import { previewJobFrom } from '@/lib/jobs/application-preview'
 import {
@@ -75,6 +79,9 @@ import {
   useCreateStage,
   useDisqualifyApplication,
   useFollowApplication,
+  useLeaveJob,
+  useCopyToJob,
+  useRemoveCopy,
   useMoveApplicationStage,
 } from '@/lib/mutations'
 import {
@@ -95,10 +102,12 @@ import { useSettledValue } from '@/lib/use-settled-value'
 
 import type { SelectGroup } from '@/components/applications/bulk-bar'
 import type { RestoredDraft } from '@/components/applications/candidate-communications'
+import type { TargetJob } from '@/components/applications/candidate-more-menu'
 import type { PanelTab } from '@/components/applications/candidate-panel'
 import type { DisqualifyDecision } from '@/components/applications/disqualify-dialog'
 import type { MoveBackDecision } from '@/components/applications/move-dialogs'
 import type { ReengageChoice } from '@/components/applications/reengage-menu'
+import type { ExportFormat } from '@/components/jobs/job-modals'
 import type { Applicant } from '@/lib/applications/api'
 import type { Message, MessageBody } from '@/lib/applications/communications'
 import type { CandidateFilters } from '@/lib/applications/filters'
@@ -111,6 +120,8 @@ interface ApplicationsViewProps {
   jobId: string
   /** The jobs page this was opened from, for the top bar's "Jobs" link. */
   backHref?: string | null
+  /** The candidate a shared link asks for: the page starts with them open. */
+  openAppId?: string | null
 }
 
 /** What Undo needs to disqualify someone again as they were. */
@@ -139,7 +150,11 @@ function targetOfRow(row: Applicant): CandidateTarget {
  * The candidates of one job, in the designer's table: the job's stage tabs,
  * the search, bulk moves, and a side panel per candidate.
  */
-function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElement {
+function ApplicationsView({
+  jobId,
+  backHref,
+  openAppId = null,
+}: ApplicationsViewProps): ReactElement {
   const [tab, setTab] = useState<StageTab>('all')
   const [search, setSearch] = useState('')
   const [sort, setSort] = useState<CandidateSort>(DEFAULT_SORT)
@@ -156,9 +171,9 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
     observer.observe(node)
     return () => observer.disconnect()
   }, [])
-  const [openId, setOpenId] = useState<string | null>(null)
+  const [openId, setOpenId] = useState<string | null>(openAppId)
   // Closed at once; the panel stays mounted while it slides out (PanelFrame).
-  const [panelOpen, setPanelOpen] = useState(false)
+  const [panelOpen, setPanelOpen] = useState(openAppId !== null)
   const [panelFull, setPanelFull] = useState(false)
   const panelMounted = usePresence(panelOpen, PANEL_LEAVE_MS)
   const [openTab, setOpenTab] = useState<PanelTab | undefined>()
@@ -179,6 +194,10 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
   const [openAction, setOpenAction] = useState<'compose' | 'schedule' | 'offer' | undefined>()
   // The ticked candidates being written to, from the selection bar's Email.
   const [emailing, setEmailing] = useState<Applicant[] | null>(null)
+  // A column of the grid being exported.
+  const [exporting, setExporting] = useState<{ stage: PipelineStage; rows: Applicant[] } | null>(
+    null,
+  )
   /** A deleted group email that Undo brought back. */
   const [keptEmail, setKeptEmail] = useState<KeptBulkEmail | undefined>()
   // Moving to Offer asks whether to send the letter now.
@@ -372,6 +391,10 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
   const follow = useFollowApplication(jobId)
   const cancelBulk = useCancelBulkEmail(jobId)
   const createStage = useCreateStage(jobId)
+  const leaveJob = useLeaveJob(jobId)
+  const copyToJob = useCopyToJob(jobId)
+  const removeCopy = useRemoveCopy()
+  const [deleting, setDeleting] = useState<CandidateTarget | null>(null)
   // Disqualify asks for a reason: for one candidate, or for every ticked one.
   const [disqualifyTarget, setDisqualifyTarget] = useState<CandidateTarget | Applicant[] | null>(
     null,
@@ -805,26 +828,88 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
     lastChecked.current = next.anchor
   }
 
-  /** Ticks a group of the list, in place of what was ticked. Loads every page first. */
-  async function selectGroup(group: SelectGroup): Promise<void> {
-    if (group === 'none') return clearChecked()
+  /** Everyone in the list, from every page, or null if it changed or didn't load. */
+  async function loadEveryone(): Promise<Applicant[] | null> {
     let { data, hasNextPage: more } = applications
     while (more) {
       const next = await fetchNextPage({ cancelRefetch: false })
-      if (listNow.current !== listShown) return
-      if (next.isError) return reportError(next.error)
+      if (listNow.current !== listShown) return null
+      if (next.isError) {
+        reportError(next.error)
+        return null
+      }
       data = next.data
       more = next.hasNextPage
     }
+    return (data?.pages ?? [])
+      .flatMap((page) => page.items)
+      .filter((row) => passesOnPage(row, filters, stars.ids))
+  }
+
+  /** Ticks everyone in a grid column, on top of what was ticked, as on the jobs board. */
+  async function selectColumn(stage: PipelineStage): Promise<void> {
+    const everyone = await loadEveryone()
+    if (!everyone) return
+    const ids = everyone.filter((row) => row.stageId === stage.id).map((row) => row.id)
+    setChecked((current) => new Set([...current, ...ids]))
+    lastChecked.current = null
+  }
+
+  /**
+   * Writes to everyone in a grid column. They are ticked in place of whoever
+   * was, so the cards show who it goes to and a name taken out is unticked.
+   */
+  async function emailColumn(stage: PipelineStage): Promise<void> {
+    const everyone = await loadEveryone()
+    if (!everyone) return
+    const column = everyone.filter((row) => row.stageId === stage.id)
+    if (column.length === 0) return
+    setChecked(new Set(column.map((row) => row.id)))
+    lastChecked.current = null
+    setEmailing(sortApplicants(column, sort, stages))
+  }
+
+  /** The server makes the file, so it can check who may have it and keep a record. */
+  function exportToFile(ids: string[], format: ExportFormat): void {
+    setToast({ id: Date.now(), kind: 'progress', message: 'Exporting selection' })
+    void requests.exportApplications(jobId, ids, format).then(
+      (file) => {
+        download(
+          `candidates.${format}`,
+          // Excel only reads accents rightly after this mark, and fetch drops one the server sends.
+          format === 'csv' ? `\uFEFF${file}` : file,
+          format === 'csv' ? 'text/csv;charset=utf-8' : 'application/json',
+        )
+        done('Selection exported')
+      },
+      (cause: unknown) =>
+        setToast({
+          id: Date.now(),
+          kind: 'error',
+          message: 'Export failed',
+          detail: apiMessage(cause),
+        }),
+    )
+  }
+
+  async function askToExport(stage: PipelineStage): Promise<void> {
+    const everyone = await loadEveryone()
+    if (!everyone) return
+    const column = everyone.filter((row) => row.stageId === stage.id)
+    setExporting({ stage, rows: sortApplicants(column, sort, stages) })
+  }
+
+  /** Ticks a group of the list, in place of what was ticked. Loads every page first. */
+  async function selectGroup(group: SelectGroup): Promise<void> {
+    if (group === 'none') return clearChecked()
+    const everyone = await loadEveryone()
+    if (!everyone) return
     const wanted = (row: Applicant): boolean =>
       group === 'all' ||
       (group === 'new' && row.isNew) ||
       (group === 'starred' && stars.ids.has(row.id)) ||
       (group === 'followed' && row.followed)
-    const ids = (data?.pages ?? [])
-      .flatMap((page) => page.items)
-      .filter((row) => passesOnPage(row, filters, stars.ids) && wanted(row))
-      .map((row) => row.id)
+    const ids = everyone.filter(wanted).map((row) => row.id)
     lastChecked.current = null
     setChecked(new Set(ids))
     setTicked({ group, ids: new Set(ids) })
@@ -935,6 +1020,75 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
       },
       onError: reportError,
     })
+  }
+
+  /** They are no longer in this job: out of the panel and the selection. */
+  function letGo(appId: string): void {
+    untick(appId)
+    // Whatever was being written about them went with them.
+    noteDrafts.current = NO_DRAFTS
+    if (openId === appId) closeCandidate()
+  }
+
+  /** Move to job, from the panel's ··· menu. Undo puts them back in the stage they were in. */
+  function changeJob({ id: appId, name }: CandidateTarget, to: TargetJob): void {
+    leaveJob.mutate(
+      { kind: 'move', appId, toJobId: to.id },
+      {
+        onSuccess: () => {
+          letGo(appId)
+          done(`${firstName(name)} moved to ${to.title}`, () =>
+            leaveJob.mutate(
+              { kind: 'moveBack', appId, toJobId: to.id },
+              {
+                onSuccess: () => done(`${firstName(name)} moved back to ${job.data?.title ?? ''}`),
+                onError: reportError,
+              },
+            ),
+          )
+        },
+        onError: reportError,
+      },
+    )
+  }
+
+  /** Copy to job: they stay here, and Undo takes the copy out of the other job. */
+  function copyCandidate({ id: appId, name }: CandidateTarget, to: TargetJob): void {
+    copyToJob.mutate(
+      { appId, toJobId: to.id },
+      {
+        onSuccess: (copyId) =>
+          done(`${firstName(name)} copied to ${to.title}`, () =>
+            removeCopy.mutate(
+              { copyId, toJobId: to.id },
+              {
+                onSuccess: () => done(`${firstName(name)} removed from ${to.title}`),
+                onError: reportError,
+              },
+            ),
+          ),
+        onError: reportError,
+      },
+    )
+  }
+
+  function deleteCandidate({ id: appId, name }: CandidateTarget): void {
+    leaveJob.mutate(
+      { kind: 'delete', appId },
+      {
+        onSuccess: () => {
+          setDeleting(null)
+          letGo(appId)
+          done(`${firstName(name)} deleted`, () =>
+            leaveJob.mutate(
+              { kind: 'restore', appId },
+              { onSuccess: () => done(`${firstName(name)} restored`), onError: reportError },
+            ),
+          )
+        },
+        onError: reportError,
+      },
+    )
   }
 
   /** Downloads the candidate's resume, the first PDF they uploaded (candidate-files). */
@@ -1146,6 +1300,13 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
                     checked={checked}
                     onCheck={(id, { range }) => check(boardOrder(rows, gridStages), id, range)}
                     onMove={(row, stage) => pickStage(targetOfRow(row), stage)}
+                    onSelectColumn={(stage) => void selectColumn(stage)}
+                    onEmailColumn={canDecide ? (stage) => void emailColumn(stage) : undefined}
+                    onExportColumn={
+                      canExportCandidates(me.data?.permissions)
+                        ? (stage) => void askToExport(stage)
+                        : undefined
+                    }
                     canDecide={canDecide}
                     stickyTop={pinnedHeight}
                   />
@@ -1257,8 +1418,22 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
             starred={stars.ids.has(openId)}
             onToggleStar={stars.ready ? toggleStar : undefined}
             onDownloadCv={downloadCv}
+            // A note being written about them asks first.
+            onChangeJob={(target, to) => leaveNotes(() => changeJob(target, to))}
+            onAddStage={canDecide ? () => setAddingStage(true) : undefined}
+            onCopyToJob={copyCandidate}
+            onDelete={setDeleting}
           />
         </PanelFrame>
+      ) : null}
+      {deleting ? (
+        <DeleteCandidateDialog
+          name={deleting.name}
+          canDisqualify={disqualifyPlan(deleting.status, deleting.canDecide) !== null}
+          pending={leaveJob.isPending}
+          onClose={() => setDeleting(null)}
+          onConfirm={() => deleteCandidate(deleting)}
+        />
       ) : null}
       {leaving ? (
         <DiscardNoteDialog
@@ -1417,6 +1592,18 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
           onToast={(next) => setToast({ ...next, id: Date.now() })}
         />
       ) : null}
+      {exporting ? (
+        <ExportCandidatesDialog
+          count={exporting.rows.length}
+          stageName={exporting.stage.name}
+          onExport={(format) => {
+            const ids = exporting.rows.map((row) => row.id)
+            setExporting(null)
+            exportToFile(ids, format)
+          }}
+          onClose={() => setExporting(null)}
+        />
+      ) : null}
       {addingStage ? (
         <AddStageDialog
           pending={createStage.isPending}
@@ -1425,7 +1612,8 @@ function ApplicationsView({ jobId, backHref }: ApplicationsViewProps): ReactElem
             createStage.mutate(name, {
               onSuccess: (stage) => {
                 setAddingStage(false)
-                setTab(stage.id)
+                // From a candidate's panel, the list behind it stays where it was.
+                if (!panelOpen) setTab(stage.id)
                 done(`${stage.name} stage added`)
               },
               onError: reportError,

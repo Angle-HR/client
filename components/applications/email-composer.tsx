@@ -863,7 +863,8 @@ function ComposerWindow({
   }
 
   function closeMenu(): void {
-    if (menu?.kind === 'variables' && menu.below) editor.current?.focus()
+    const inText = menu?.kind === 'fallback' || (menu?.kind === 'variables' && menu.below)
+    if (inText) editor.current?.focus()
     editor.current?.clearTrigger()
     setMenu(null)
   }
@@ -879,11 +880,13 @@ function ComposerWindow({
 
   function saveFallback(index: number, fallback: string): void {
     editor.current?.setFallback(index, fallback)
+    editor.current?.focus()
     setMenu(null)
   }
 
   function removeVariable(index: number): void {
     editor.current?.removeVariable(index)
+    editor.current?.focus()
     setMenu(null)
   }
 

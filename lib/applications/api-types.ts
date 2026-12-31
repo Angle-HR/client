@@ -72,6 +72,13 @@ interface ApiApplicationReview {
   opened_by_me?: boolean
 }
 
+/** A phone number, email or link the team added. `type` is a ContactKind. */
+interface ApiContactInfo {
+  id?: string
+  type?: string
+  value?: string
+}
+
 /** `GET /jobs/{id}/applications/{app_id}`. Opening an application is recorded. */
 interface ApiApplicationDetail extends ApiApplicationSummary {
   job_id?: string
@@ -88,6 +95,21 @@ interface ApiApplicationDetail extends ApiApplicationSummary {
   retention_until?: string
   disqualify_reason?: string
   tags?: Array<{ id?: string; name?: string; color?: string }>
+  /**
+   * What the team added to the contact details. Not in the API yet, only in the
+   * local mock (with `PUT .../contact-info`, the whole list): without it there's
+   * nowhere to keep any, so Add more info doesn't show.
+   */
+  contact_info?: ApiContactInfo[]
+  /**
+   * Whether this person may change the candidate's name, email and phone, move
+   * or copy them to another job, or delete them. Not in the API yet, only in the local
+   * mock (with `PATCH .../applications/{id}`, `POST .../job`, `DELETE` and
+   * their undos): without them the panel's menu has those rows disabled.
+   */
+  can_edit?: boolean
+  can_change_job?: boolean
+  can_delete?: boolean
 }
 
 /** What the filters of the list take. `status` may be repeated. */
@@ -127,6 +149,7 @@ export type {
   ApiApplicationReview,
   ApiApplicationStatus,
   ApiApplicationSummary,
+  ApiContactInfo,
   ApiFileLink,
   ApplicationDecision,
   ApplicationListQuery,

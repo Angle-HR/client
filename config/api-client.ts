@@ -244,7 +244,8 @@ async function sendRequest<T>({
     })
   }
 
-  const data = parseBody(text, responseType)
+  // An error is JSON even where the answer would be a file.
+  const data = parseBody(text, response.ok ? responseType : 'json')
   if (!response.ok) {
     throw new ApiError(`Request failed with status code ${response.status}`, {
       method: upper,

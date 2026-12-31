@@ -362,6 +362,21 @@ describe('hiring requests', () => {
     )
   })
 
+  it('asks for candidates as a file, and keeps only the rows of a JSON one', async () => {
+    const post = vi
+      .spyOn(apiClient, 'post')
+      .mockResolvedValueOnce(answer('Name\nAda\n'))
+      .mockResolvedValueOnce(answer('{"data":[{"name":"Ada"}],"meta":{}}'))
+    expect(await requests.exportApplications('j1', ['a', 'b'], 'csv')).toBe('Name\nAda\n')
+    expect(post).toHaveBeenCalledWith(
+      '/jobs/j1/applications/export',
+      { application_ids: ['a', 'b'], format: 'csv' },
+      { responseType: 'text' },
+    )
+    const rows: unknown = JSON.parse(await requests.exportApplications('j1', ['a'], 'json'))
+    expect(rows).toEqual([{ name: 'Ada' }])
+  })
+
   it('renames and pins a template', async () => {
     const patch = vi.spyOn(apiClient, 'patch').mockResolvedValue(answer({}))
     await requests.updateTemplate('t_1', { pinned: true })

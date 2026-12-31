@@ -1,3 +1,4 @@
+import { toContactInfo, type ContactInfo } from './contact-info'
 import { toTag, type Tag } from './pipeline'
 
 import type {
@@ -91,6 +92,13 @@ interface ApplicantFile {
   sizeBytes: number
 }
 
+/** What an edit of a candidate changes. `phone` is empty when there's none. */
+interface CandidateFields {
+  name: string
+  email: string
+  phone: string
+}
+
 interface ApplicantDetail extends Applicant {
   answers: ApplicantAnswer[]
   files: ApplicantFile[]
@@ -103,6 +111,12 @@ interface ApplicantDetail extends Applicant {
   /** The code of the reason it was disqualified for. */
   disqualifyReason: string
   tags: Tag[]
+  /** What the team added to the contact details; null when the server can't keep any. */
+  contactInfo: ContactInfo[] | null
+  /** Not in the API yet, down to canDelete: false until the server can do each. */
+  canEdit: boolean
+  canChangeJob: boolean
+  canDelete: boolean
 }
 
 function toStatus(status: string | undefined): ApplicationStatus {
@@ -176,6 +190,10 @@ function toApplicantDetail(row: ApiApplicationDetail): ApplicantDetail {
     reviewNote: row.review?.note ?? '',
     disqualifyReason: row.disqualify_reason ?? '',
     tags: (row.tags ?? []).map(toTag),
+    contactInfo: toContactInfo(row.contact_info),
+    canEdit: row.can_edit ?? false,
+    canChangeJob: row.can_change_job ?? false,
+    canDelete: row.can_delete ?? false,
   }
 }
 
@@ -209,6 +227,7 @@ export {
 }
 export type {
   Applicant,
+  CandidateFields,
   ApplicantAnswer,
   ApplicantDetail,
   ApplicantFile,

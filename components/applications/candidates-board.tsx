@@ -1,11 +1,14 @@
 'use client'
 
-import { useId, useRef } from 'react'
+import { useId, useRef, useState } from 'react'
 
 import { CandidateLinks } from '@/components/applications/candidate-links'
 import { formatDate } from '@/components/applications/candidates-table'
 import { StageAvatar } from '@/components/applications/stage-chip'
+import { DashboardIcon } from '@/components/dashboard/nav-config'
 import { BoardDropOverlay, useBoardDrag } from '@/components/jobs/board-drag'
+import { toAnchor, type AnchorRect } from '@/components/jobs/floating'
+import { ColumnMenu } from '@/components/jobs/job-menus'
 import { dotted } from '@/components/jobs/job-status'
 import { CARD_SURFACE, ChipGlyph } from '@/components/jobs/jobs-board'
 import { Chip, Tag } from '@/components/ui'
@@ -44,6 +47,12 @@ interface CandidatesBoardProps {
   onCheck?: (id: string, options: { range: boolean }) => void
   /** A card dropped on another stage. */
   onMove: (row: Applicant, stage: PipelineStage) => void
+  /** Ticks everyone in a column. With it, each column has the jobs board's ⋯ menu. */
+  onSelectColumn?: (stage: PipelineStage) => void
+  /** Writes to everyone in a column. Left out when the signed-in person may not email them. */
+  onEmailColumn?: (stage: PipelineStage) => void
+  /** Left out when the signed-in person may not export candidates. */
+  onExportColumn?: (stage: PipelineStage) => void
   /** Whether the signed-in person may move this job's candidates. */
   canDecide: boolean
   /** How far down the page's scroll area the column titles pin: under its pinned toolbar. */
@@ -187,6 +196,9 @@ interface StageHeaderProps {
   count: number
   active: boolean
   drop: ColumnDrop
+  onSelectAll?: () => void
+  onEmail?: () => void
+  onExport?: () => void
 }
 
 /**
@@ -195,14 +207,24 @@ interface StageHeaderProps {
  * column, so it can stay pinned while the cards scroll (see CandidatesBoard).
  * Its 8px top, sides and the 10px under it are the column's own padding and gap.
  */
-function StageHeader({ id, stage, count, active, drop }: StageHeaderProps) {
+function StageHeader({
+  id,
+  stage,
+  count,
+  active,
+  drop,
+  onSelectAll,
+  onEmail,
+  onExport,
+}: StageHeaderProps) {
+  const [menu, setMenu] = useState<AnchorRect | null>(null)
   return (
     <div
       id={id}
       {...drop}
       className={`w-[334px] shrink-0 rounded-t-xs-4 px-[8px] pt-[8px] pb-[10px] transition-colors ${tint(active)}`}
     >
-      <div className="flex h-[32px] items-center gap-[4px] pr-[2px] pl-[10px]">
+      <div className="flex h-[32px] items-center justify-between gap-[4px] pr-[2px] pl-[10px]">
         <span className="inline-flex min-w-0 items-center gap-[3px]">
           <span className="inline-flex min-w-0 items-center gap-[6px]">
             <StageAvatar kind={stage.kind} />
@@ -215,6 +237,31 @@ function StageHeader({ id, stage, count, active, drop }: StageHeaderProps) {
             {count}
           </span>
         </span>
+        {/* Not in Figma: the jobs column's button and menu (the user's call, 31 Dec),
+            with Email all, which only candidates have.
+            An empty column has nobody to select or export. */}
+        {onSelectAll && count > 0 ? (
+          <button
+            type="button"
+            aria-label={`${stage.name} column actions`}
+            aria-haspopup="menu"
+            aria-expanded={menu !== null}
+            onClick={(event) => setMenu(toAnchor(event.currentTarget.getBoundingClientRect()))}
+            className={`inline-flex shrink-0 items-center justify-center rounded-xs-4 p-[6px] transition-colors hover:bg-bg-transparent-light hover:text-text-primary ${menu ? 'bg-bg-transparent-light text-text-primary' : 'text-text-secondary'}`}
+          >
+            <DashboardIcon name="ellipsis-horizontal-solid" size={10} />
+          </button>
+        ) : null}
+        {menu && onSelectAll ? (
+          <ColumnMenu
+            label={`${stage.name} column actions`}
+            anchor={menu}
+            onSelectAll={onSelectAll}
+            onEmail={onEmail}
+            onExport={onExport}
+            onClose={() => setMenu(null)}
+          />
+        ) : null}
       </div>
     </div>
   )
@@ -301,6 +348,9 @@ function CandidatesBoard({
   checked = NO_CHECKS,
   onCheck,
   onMove,
+  onSelectColumn,
+  onEmailColumn,
+  onExportColumn,
   canDecide,
   stickyTop = 0,
 }: CandidatesBoardProps) {
@@ -359,6 +409,9 @@ function CandidatesBoard({
               count={rows.filter((row) => row.stageId === stage.id).length}
               active={isActive(stage)}
               drop={board.columnProps(stage.id)}
+              onSelectAll={onSelectColumn && (() => onSelectColumn(stage))}
+              onEmail={onEmailColumn && (() => onEmailColumn(stage))}
+              onExport={onExportColumn && (() => onExportColumn(stage))}
             />
           ))}
         </div>

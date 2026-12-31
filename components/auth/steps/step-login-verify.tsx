@@ -12,7 +12,7 @@ import {
   type OTPInputState,
 } from '@/components/ui'
 import { codeWaitMessage } from '@/lib/api-error'
-import { useCountdown } from '@/lib/use-countdown'
+import { countdownText, useCountdown } from '@/lib/use-countdown'
 
 const OTP_LENGTH = 6
 
@@ -137,7 +137,7 @@ function StepLoginVerify({
               ? undefined
               : expired
                 ? 'Verification timed out. Request a new code.'
-                : `Expires in ${secondsLeft} Secs`
+                : `Expires in ${countdownText(secondsLeft)}`
           }
           helperState={expired ? 'info' : 'neutral'}
           errorText={shownError}
@@ -162,7 +162,7 @@ function StepLoginVerify({
             onClick={() => void handleResend()}
           >
             {resendCooldown > 0 ? (
-              `Resend in ${resendCooldown}s`
+              `Resend in ${resendCooldown < 60 ? `${resendCooldown}s` : countdownText(resendCooldown)}`
             ) : (
               <>
                 Request a new code <TextArrow />

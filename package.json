@@ -10,7 +10,7 @@
   "scripts": {
     "dev": "node scripts/copy-flags.mjs && node scripts/build-docs.mjs && next dev",
     "dev:mock": "node scripts/mock-api/dev.mjs",
-    "build": "node scripts/copy-flags.mjs && node scripts/build-docs.mjs && next build",
+    "build": "node scripts/copy-flags.mjs && node scripts/build-docs.mjs && next build && node scripts/page-script-hashes.mjs",
     "copy-flags": "node scripts/copy-flags.mjs",
     "start": "next start",
     "lint": "eslint . --cache --cache-location node_modules/.cache/eslint/",
