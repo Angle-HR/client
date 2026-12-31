@@ -14,7 +14,7 @@ import {
 import { createPortal } from 'react-dom'
 
 import { FieldBox, FieldGhost, fieldText } from '@/components/contracts/field-box'
-import { FIELD, keepOnPage, newField } from '@/lib/contracts/fields'
+import { keepOnPage, newField } from '@/lib/contracts/fields'
 
 import type { ContractField, FieldKind, FieldParty } from '@/lib/contracts/contract'
 
@@ -27,6 +27,26 @@ const NUDGE: Record<string, readonly [number, number]> = {
   ArrowDown: [0, 1],
 }
 
+/** How big the document is drawn: smaller than its 800px where there's no room. */
+function scaleOf(page: HTMLElement | null): number {
+  const drawn = page?.getBoundingClientRect().width ?? 0
+  return page?.offsetWidth && drawn ? drawn / page.offsetWidth : 1
+}
+
+/**
+ * A name's field is as wide as the name, so it isn't cut off (not in Figma,
+ * where the names are short). Figma's width is the least it gets.
+ */
+function fitText(field: ContractField, text: string, page: HTMLElement | null): ContractField {
+  if (field.kind !== 'full_name' && field.kind !== 'company') return field
+  const pen = document.createElement('canvas').getContext('2d')
+  if (!pen || !page) return field
+  pen.font = `500 13px ${getComputedStyle(page).fontFamily}`
+  // Its line, padding, icon and gap.
+  const width = Math.ceil(pen.measureText(text).width) + 30
+  return keepOnPage({ ...field, width: Math.max(field.width, width) })
+}
+
 /** Where on the document a point of the window is: the last part that starts above it. */
 function placeOnPage(
   page: HTMLElement,
@@ -37,11 +57,12 @@ function placeOnPage(
   const above = parts.filter((part) => part.getBoundingClientRect().top <= top)
   const part = above.at(-1) ?? parts[0]
   if (!part) return { part: 0, x: 0, y: 0 }
+  const scale = scaleOf(page)
   return {
     part: Number(part.dataset.part),
-    x: Math.round(left - page.getBoundingClientRect().left),
+    x: Math.round((left - page.getBoundingClientRect().left) / scale),
     // Over the first part there's only the page's margin.
-    y: Math.round(top - part.getBoundingClientRect().top),
+    y: Math.round((top - part.getBoundingClientRect().top) / scale),
   }
 }
 
@@ -90,7 +111,9 @@ interface FieldEditing {
   /** Puts one in the middle of what is on screen. */
   add: (party: FieldParty, kind: FieldKind) => void
   letGo: () => void
-  /** The field on its way from the panel. */
+  /** Whose and which is on its way from the panel. */
+  held: { party: FieldParty; kind: FieldKind } | null
+  /** The field itself, under the pointer. */
   ghost: ReactElement | null
 }
 
@@ -106,6 +129,7 @@ function useFieldEditing({
   names,
   company,
   highlighted,
+  onHeld,
   onChange,
 }: {
   page: RefObject<HTMLDivElement | null>
@@ -113,11 +137,18 @@ function useFieldEditing({
   names: Record<FieldParty, string>
   company: string
   highlighted: boolean
+  /** One has left the panel. */
+  onHeld: () => void
   /** `key` joins a run of small steps into one, for Undo. */
   onChange: (fields: ContractField[], key?: string) => void
 }): FieldEditing {
   const [chosenId, setChosenId] = useState<string | null>(null)
-  const [held, setHeld] = useState<{ field: ContractField; x: number; y: number } | null>(null)
+  const [held, setHeld] = useState<{
+    field: ContractField
+    x: number
+    y: number
+    scale: number
+  } | null>(null)
   const ghostRef = useRef<HTMLDivElement>(null)
   const stop = useRef<(() => void) | null>(null)
   useEffect(() => () => stop.current?.(), [])
@@ -142,6 +173,7 @@ function useFieldEditing({
     const start = box.getBoundingClientRect()
     const grab = { x: event.clientX - start.left, y: event.clientY - start.top }
     const from = { x: event.clientX, y: event.clientY }
+    const scale = scaleOf(page.current)
     let moved = false
     let shift = { x: 0, y: 0 }
     stop.current = followPointer(
@@ -155,7 +187,7 @@ function useFieldEditing({
           x: next.clientX - grab.x - (now.left - shift.x),
           y: next.clientY - grab.y - (now.top - shift.y),
         }
-        box.style.transform = `translate(${shift.x}px, ${shift.y}px)`
+        box.style.transform = `translate(${shift.x / scale}px, ${shift.y / scale}px)`
       },
       (_next, dropped) => {
         const now = box.getBoundingClientRect()
@@ -172,16 +204,11 @@ function useFieldEditing({
     if (!box) return
     setChosenId(field.id)
     const from = { x: event.clientX, y: event.clientY }
+    const scale = scaleOf(page.current)
     const sized = (next: PointerEvent): ContractField => {
-      const width = field.width + next.clientX - from.x
-      const height = field.height + next.clientY - from.y
-      // A checkbox stays square.
-      const side = Math.max(width, height)
-      return keepOnPage({
-        ...field,
-        width: field.kind === 'checkbox' ? side : width,
-        height: field.kind === 'checkbox' ? side : height,
-      })
+      const width = field.width + (next.clientX - from.x) / scale
+      const height = field.height + (next.clientY - from.y) / scale
+      return keepOnPage({ ...field, width, height })
     }
     stop.current = followPointer(
       event,
@@ -215,23 +242,32 @@ function useFieldEditing({
     save({ ...field, x: field.x + step[0] * by, y: field.y + step[1] * by }, `move-${field.id}`)
   }
 
+  function made(party: FieldParty, kind: FieldKind): ContractField {
+    const field = newField(party, kind, { part: 0, x: 0, y: 0 }, crypto.randomUUID())
+    return fitText(field, fieldText(field, names, company), page.current)
+  }
+
   function add(party: FieldParty, kind: FieldKind): void {
     if (!page.current) return
+    const field = made(party, kind)
     const box = page.current.getBoundingClientRect()
-    const { width, height } = FIELD[kind]
+    const scale = scaleOf(page.current)
+    const width = field.width * scale
+    const height = field.height * scale
     const top = Math.max(box.top + 40, Math.min(window.innerHeight / 2, box.bottom - 60))
     const at = placeOnPage(page.current, box.left + (box.width - width) / 2, top - height / 2)
-    put(newField(party, kind, at, crypto.randomUUID()))
+    put(keepOnPage({ ...field, ...at }))
   }
 
   function pickUp(event: ReactPointerEvent<HTMLElement>, party: FieldParty, kind: FieldKind): void {
     if (event.button !== 0) return
     const from = { x: event.clientX, y: event.clientY }
-    const field = newField(party, kind, { part: 0, x: 0, y: 0 }, crypto.randomUUID())
+    const field = made(party, kind)
+    const scale = scaleOf(page.current)
     let moved = false
     const corner = (next: PointerEvent) => ({
-      x: next.clientX - Math.min(field.width / 2, 20),
-      y: next.clientY - field.height / 2,
+      x: next.clientX - Math.min(field.width / 2, 20) * scale,
+      y: next.clientY - (field.height / 2) * scale,
     })
     stop.current = followPointer(
       event,
@@ -239,11 +275,13 @@ function useFieldEditing({
         if (!moved) {
           if (Math.hypot(next.clientX - from.x, next.clientY - from.y) < DRAG_FROM) return
           moved = true
-          setHeld({ field, ...corner(next) })
+          setHeld({ field, scale, ...corner(next) })
+          onHeld()
           return
         }
         const { x, y } = corner(next)
-        if (ghostRef.current) ghostRef.current.style.transform = `translate(${x}px, ${y}px)`
+        if (ghostRef.current)
+          ghostRef.current.style.transform = `translate(${x}px, ${y}px) scale(${scale})`
       },
       (next, dropped) => {
         setHeld(null)
@@ -276,13 +314,14 @@ function useFieldEditing({
         onDelete={() => onChange(fields.filter((item) => item.id !== field.id))}
       />
     ),
+    held: held && { party: held.field.party, kind: held.field.kind },
     ghost: held
       ? createPortal(
           <div
             ref={ghostRef}
             aria-hidden="true"
-            style={{ transform: `translate(${held.x}px, ${held.y}px)` }}
-            className="pointer-events-none fixed top-0 left-0 z-50 cursor-grabbing"
+            style={{ transform: `translate(${held.x}px, ${held.y}px) scale(${held.scale})` }}
+            className="pointer-events-none fixed top-0 left-0 z-50 origin-top-left"
           >
             <FieldGhost field={held.field} text={fieldText(held.field, names, company)} />
           </div>,

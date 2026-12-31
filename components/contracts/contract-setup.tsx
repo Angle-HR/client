@@ -74,7 +74,7 @@ function ContractSetup({
   return (
     <section
       aria-labelledby={title}
-      className="flex w-[800px] max-w-full flex-col gap-[28px] rounded-lg-10 border border-border-transparent-light bg-bg-secondary p-[43px]"
+      className="flex w-full max-w-[800px] flex-col gap-[28px] rounded-lg-10 border border-border-transparent-light bg-bg-secondary p-[clamp(16px,5cqw,43px)]"
     >
       <h2 id={title} className="text-body-s font-medium text-text-primary">
         Contract setup

@@ -35,7 +35,7 @@ function autoText({ field, names, company, signedOn }: AnswerFieldProps): string
   return dayText(signedOn)
 }
 
-/** What is missing, beside the field (Figma 11311:258346). */
+/** What is missing, on a tab over the field (Figma's Error state, 11179:128449). A checkbox's words aren't in Figma. */
 const MISSING: Partial<Record<ContractField['kind'], string>> = {
   signature: 'Add a signature',
   text: 'Enter a Text',
@@ -58,7 +58,7 @@ function AnswerField(props: AnswerFieldProps): ReactElement | null {
       <span
         data-field={field.id}
         style={place}
-        className="absolute flex items-center truncate text-body-s font-medium text-text-primary"
+        className="absolute flex items-center text-body-s font-medium whitespace-nowrap text-text-primary"
       >
         {autoText(props)}
       </span>
@@ -68,8 +68,7 @@ function AnswerField(props: AnswerFieldProps): ReactElement | null {
   const tab = missing ? (
     <span
       id={`${field.id}-missing`}
-      // Figma hangs it over the field's top edge, where it hides the contract's own label.
-      className="absolute top-0 left-full ml-[6px] flex h-full items-center text-caption-s font-medium whitespace-nowrap text-text-error"
+      className={`absolute bottom-full left-0 z-10 flex h-[15px] items-center rounded-t-[5px] bg-bg-danger px-[4px] text-caption-s font-medium whitespace-nowrap text-text-primary ${field.kind === 'signature' || field.kind === 'checkbox' ? 'rounded-br-[5px]' : ''}`}
     >
       {MISSING[field.kind]}
     </span>
@@ -78,7 +77,7 @@ function AnswerField(props: AnswerFieldProps): ReactElement | null {
   const edge = missing
     ? 'border-border-red-accent bg-bg-secondary'
     : value
-      ? 'border-border-document-rest-company bg-bg-secondary'
+      ? 'border-border-document-rest-company bg-bg-secondary hover:border-border-blue-accent'
       : 'border-border-blue-accent bg-bg-secondary'
 
   if (field.kind === 'signature') {
@@ -99,7 +98,7 @@ function AnswerField(props: AnswerFieldProps): ReactElement | null {
           aria-label="Change your signature"
           style={at}
           onClick={onSign}
-          className="absolute cursor-pointer border border-border-document-rest-company hover:border-border-blue-accent"
+          className="absolute cursor-pointer rounded-xs-2 border border-border-document-rest-company hover:border-border-blue-accent"
         >
           {drawn}
         </button>
@@ -131,7 +130,7 @@ function AnswerField(props: AnswerFieldProps): ReactElement | null {
       <span
         data-field={field.id}
         style={place}
-        className={`absolute flex items-center justify-center rounded-xs-4 ${value && !onChange ? '' : `border ${value ? 'border-transparent' : edge}`}`}
+        className={`group/box absolute flex items-center justify-center rounded-xs-4 ${value && !onChange ? '' : `border ${value ? 'border-transparent' : edge}`}`}
       >
         {tab}
         {onChange ? (
@@ -144,11 +143,17 @@ function AnswerField(props: AnswerFieldProps): ReactElement | null {
             className="absolute inset-0 cursor-pointer opacity-0"
           />
         ) : null}
-        {value === 'true' ? (
-          <span className="pointer-events-none inline-flex text-text-primary">
-            <DashboardIcon name="check-solid" size={16} />
-          </span>
-        ) : null}
+        <span
+          className={`pointer-events-none flex size-[20px] items-center justify-center rounded-sm-8 ${onChange && !value ? 'group-hover/box:bg-bg-selection-controls-hover-rest' : ''}`}
+        >
+          {value === 'true' ? (
+            <span className="flex size-[14px] items-center justify-center rounded-[5px] bg-bg-selection-controls-selected text-text-btn-blue-primary">
+              <DashboardIcon name="check-solid" size={12} />
+            </span>
+          ) : (
+            <span className="size-[14px] rounded-[5px] border border-border-selection-controls-rest" />
+          )}
+        </span>
       </span>
     )
   }
@@ -172,10 +177,9 @@ function AnswerField(props: AnswerFieldProps): ReactElement | null {
         aria-label={label}
         aria-invalid={missing}
         aria-describedby={described}
-        placeholder="Text"
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className={`size-full rounded-xs-2 border dark:[color-scheme:dark] px-[6px] text-body-s font-medium text-text-primary outline-none placeholder:text-text-tertiary focus:border-border-blue-accent ${edge}`}
+        className={`size-full rounded-xs-2 border px-[8px] dark:[color-scheme:dark] text-body-s font-medium text-text-primary outline-none placeholder:text-text-tertiary focus:border-border-blue-accent ${edge}`}
       />
     </span>
   )

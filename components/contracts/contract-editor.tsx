@@ -19,6 +19,7 @@ import { useFieldEditing } from '@/components/contracts/field-editing'
 import { FieldsPanel } from '@/components/contracts/fields-panel'
 import { OfferMailDialog } from '@/components/contracts/offer-mail-dialog'
 import { QuestionDialog } from '@/components/contracts/question-dialog'
+import { ScaledPage } from '@/components/contracts/scaled-page'
 import { SignatureDialog } from '@/components/contracts/signature-dialogs'
 import {
   ChooseTemplateDialog,
@@ -71,6 +72,9 @@ import type { JobManager } from '@/lib/jobs/types'
 const SAVE_AFTER_MS = 600
 
 const candidatesPath = (jobId: string): string => `/dashboard/jobs/${toShortId(jobId)}/applications`
+
+/** The width under which the fields go over the contract. */
+const NARROW = 760
 
 /** A candidate's contract: set it up, put fields on it, have it signed and send it (Figma 11311:255839 on). */
 function ContractEditor({ jobId, appId }: { jobId: string; appId: string }): ReactElement {
@@ -204,8 +208,25 @@ function Editor({
       ? { id: 1, kind: 'error', message: 'Contract delivery failed' }
       : null,
   )
-  // Open while it's being made; Figma has it closed once it has gone out.
-  const [panel, setPanel] = useState(opened.status === 'draft')
+  // Open once there's a contract to put fields on (the user's call, 31 Dec;
+  // Figma has it open from the start), and closed once it has gone out.
+  const [panel, setPanel] = useState(opened.status === 'draft' && opened.document !== null)
+  // Not in Figma: with no room for both, the panel goes over the contract.
+  const [narrow, setNarrow] = useState(false)
+  const body = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!body.current || typeof ResizeObserver === 'undefined') return
+    let was = false
+    const observer = new ResizeObserver(([entry]) => {
+      const is = (entry?.contentRect.width ?? NARROW) < NARROW
+      if (is === was) return
+      was = is
+      setNarrow(is)
+      if (is) setPanel(false)
+    })
+    observer.observe(body.current)
+    return () => observer.disconnect()
+  }, [])
   const [highlighted, setHighlighted] = useState(false)
   // Everyone from the company has signed: it's shown as signed until Edit is pressed.
   const [reopened, setReopened] = useState(false)
@@ -221,6 +242,11 @@ function Editor({
   const firstName = nameVariables(candidateName).first_name ?? candidateName
   const { document } = edits
   const ready = document !== null
+  const [wasReady, setWasReady] = useState(ready)
+  if (ready !== wasReady) {
+    setWasReady(ready)
+    setPanel(ready && !narrow)
+  }
   const isDraft = contract.status === 'draft'
   const closed = CLOSED.includes(contract.status)
   const signedByAll = allSigned(contract)
@@ -607,6 +633,8 @@ function Editor({
     names,
     company,
     highlighted,
+    // Out of the way of where it's going.
+    onHeld: () => narrow && setPanel(false),
     onChange: (next: ContractField[], key) =>
       document && update({ document: { ...document, fields: next } }, key),
   })
@@ -666,14 +694,16 @@ function Editor({
       </header>
       <div className="flex min-h-0 flex-1 flex-col p-[2px]">
         <div className="flex min-h-0 flex-1 flex-col rounded-lg-12 bg-bg-primary">
-          <div className="flex min-h-[42px] shrink-0 flex-wrap items-center justify-between gap-x-[12px] gap-y-[4px] pr-[10px] pl-[18px]">
+          <div className="flex min-h-[42px] shrink-0 flex-wrap items-center justify-between gap-x-[12px] gap-y-[4px] py-[6px] pr-[10px] pl-[18px]">
             <div className="flex min-w-0 items-center gap-[4px]">
-              <h1 className="truncate text-body-s font-medium text-text-primary">New Contract</h1>
+              <h1 className="shrink-0 text-body-s font-medium text-text-primary">New Contract</h1>
               <span aria-hidden="true" className="text-caption-m text-text-tertiary">
                 ⋅
               </span>
-              <p className="mr-[10px] shrink-0 text-caption-m text-text-tertiary">
-                All edits will be auto-saved
+              <p className="mr-[10px] min-w-0 truncate text-caption-m text-text-tertiary">
+                {/* Not in Figma: the short one is for phones, where the other is cut off. */}
+                <span className="sm:hidden">Auto-saved</span>
+                <span className="max-sm:hidden">All edits will be auto-saved</span>
               </p>
               <div className="flex shrink-0 gap-[6px]">
                 <IconButton
@@ -696,7 +726,8 @@ function Editor({
                 />
               </div>
             </div>
-            <div className="flex shrink-0 items-center gap-[12px]">
+            {/* Not in Figma: on a phone the buttons wrap as one run, not group by group. */}
+            <div className="flex min-w-0 flex-wrap items-center gap-[6px] sm:gap-x-[12px]">
               <button
                 ref={team.button}
                 type="button"
@@ -720,7 +751,7 @@ function Editor({
                   ))}
                 </AvatarStack>
               </button>
-              <div className="flex items-center gap-[6px]">
+              <div className="contents flex-wrap items-center gap-[6px] sm:flex">
                 <Button
                   variant="primary"
                   accent="blue"
@@ -766,12 +797,15 @@ function Editor({
                   onClick={more.toggle}
                 />
               </div>
-              <span aria-hidden="true" className="h-[22px] w-px bg-border-transparent-light" />
+              <span
+                aria-hidden="true"
+                className="hidden h-[22px] w-px bg-border-transparent-light sm:block"
+              />
               <IconButton
                 variant="tertiary"
                 size="md"
                 aria-label={panel ? 'Hide the fields' : 'Show the fields'}
-                aria-pressed={panel}
+                aria-expanded={panel && !reading}
                 disabled={reading}
                 icon={<DashboardIcon name="sidebar-right-outline" size={14} />}
                 onClick={() => setPanel(!panel)}
@@ -780,14 +814,15 @@ function Editor({
           </div>
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg-10 bg-bg-secondary">
             {banner ? <BannerRow banner={banner} onAction={onBanner} /> : null}
-            <div className="flex min-h-0 flex-1">
+            <div ref={body} className="relative flex min-h-0 flex-1 overflow-hidden">
               <div
-                className="min-w-0 flex-1 overflow-auto"
+                className="@container min-w-0 flex-1 overflow-auto"
                 onPointerDown={(event) => {
                   if (!(event.target as Element).closest('[data-field]')) editing.letGo()
                 }}
               >
-                <div className="mx-auto flex w-max flex-col items-center gap-[32px] p-[32px] min-[1200px]:p-[78px]">
+                {/* Figma's 78px round the 800px page, less of it as the room goes. */}
+                <div className="flex w-full flex-col items-center gap-[32px] p-[clamp(16px,(100cqw-800px)/2,78px)]">
                   {settingUp ? (
                     <ContractSetup
                       document={document}
@@ -815,34 +850,36 @@ function Editor({
                     />
                   ) : null}
                   {document ? (
-                    <ContractDocumentView
-                      ref={page}
-                      document={document}
-                      title={edits.name}
-                      onBodyChange={
-                        reading
-                          ? undefined
-                          : (body) => update({ document: { ...document, body } }, 'body')
-                      }
-                      renderField={
-                        reading
-                          ? (field) => (
-                              <AnswerField
-                                key={field.id}
-                                field={field}
-                                value={answers[field.id] ?? ''}
-                                names={names}
-                                company={company}
-                                signedOn={
-                                  field.party === 'candidate'
-                                    ? contract.signedAt
-                                    : (signer?.signedAt ?? '')
-                                }
-                              />
-                            )
-                          : editing.renderField
-                      }
-                    />
+                    <ScaledPage min={0.6}>
+                      <ContractDocumentView
+                        ref={page}
+                        document={document}
+                        title={edits.name}
+                        onBodyChange={
+                          reading
+                            ? undefined
+                            : (body) => update({ document: { ...document, body } }, 'body')
+                        }
+                        renderField={
+                          reading
+                            ? (field) => (
+                                <AnswerField
+                                  key={field.id}
+                                  field={field}
+                                  value={answers[field.id] ?? ''}
+                                  names={names}
+                                  company={company}
+                                  signedOn={
+                                    field.party === 'candidate'
+                                      ? contract.signedAt
+                                      : (signer?.signedAt ?? '')
+                                  }
+                                />
+                              )
+                            : editing.renderField
+                        }
+                      />
+                    </ScaledPage>
                   ) : null}
                   {/* No help page yet. */}
                   <TextButton
@@ -855,9 +892,17 @@ function Editor({
                   </TextButton>
                 </div>
               </div>
-              {panel && !reading ? (
-                <FieldsPanel disabled={!ready} onPickUp={editing.pickUp} onAdd={editing.add} />
-              ) : null}
+              <FieldsPanel
+                open={panel && !reading}
+                over={narrow}
+                disabled={!ready}
+                held={editing.held}
+                onPickUp={editing.pickUp}
+                onAdd={(party, kind) => {
+                  editing.add(party, kind)
+                  if (narrow) setPanel(false)
+                }}
+              />
             </div>
           </div>
         </div>

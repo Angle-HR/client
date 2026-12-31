@@ -18,6 +18,7 @@ vi.mock('next/navigation', () => ({
 }))
 
 const OFFERS = '/jobs/job1/applications/a1/offers'
+const TEMPLATES = '/hiring/offer-templates'
 const DOCUMENT = {
   source: 'template',
   template_id: 't1',
@@ -56,6 +57,8 @@ function reply({ url, method }: FakeRequest): unknown {
       job_title: 'Designer',
       document: plain ? undefined : DOCUMENT,
     }
+  if (url === TEMPLATES)
+    return [{ id: 't1', name: 'Permanent', body: DOCUMENT.body, visibility: 'company' }]
   return method === 'get' ? [] : {}
 }
 
@@ -100,6 +103,41 @@ describe('the contract page', () => {
     await press('Send anyway', question)
     expect(await screen.findByRole('dialog', { name: 'Offer Mail' })).toBeInTheDocument()
     expect(sent('post', `${OFFERS}/o1/send`)).toBeUndefined()
+  })
+
+  it('keeps the fields away until there is a contract to put them on', async () => {
+    contract = { ...contract, document: undefined }
+    show(<ContractEditor jobId="job1" appId="a1" />)
+    const toggle = await screen.findByRole('button', { name: 'Show the fields' })
+    const panel = () => document.querySelector('[data-open]')!
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(panel()).toHaveAttribute('inert')
+    fireEvent.click(screen.getByRole('radio', { name: 'Use a template' }))
+    fireEvent.click(screen.getByRole('combobox', { name: /Select a template/ }))
+    fireEvent.click(await screen.findByRole('option', { name: /Permanent/ }))
+    expect(await screen.findByRole('button', { name: 'Hide the fields' })).toBeInTheDocument()
+    expect(panel()).not.toHaveAttribute('inert')
+    fireEvent.click(screen.getByRole('button', { name: 'Hide the fields' }))
+    expect(panel()).toHaveAttribute('inert')
+  })
+
+  it('draws a checkbox in its field, and no handle to resize it', async () => {
+    contract = {
+      ...contract,
+      document: {
+        ...DOCUMENT,
+        fields: [
+          ...DOCUMENT.fields,
+          { ...DOCUMENT.fields[0], id: 'f2', kind: 'checkbox', width: 26 },
+        ],
+      },
+    }
+    show(<ContractEditor jobId="job1" appId="a1" />)
+    await screen.findByRole('button', { name: 'Candidate checkbox field' })
+    const handles = (id: string) =>
+      document.querySelectorAll(`[data-field="${id}"] .cursor-nwse-resize`)
+    expect(handles('f1')).toHaveLength(1)
+    expect(handles('f2')).toHaveLength(0)
   })
 
   it('leaves an untouched draft without asking', async () => {

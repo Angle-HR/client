@@ -9,6 +9,7 @@ import { AnswerField } from '@/components/contracts/answer-field'
 import { ContractDocumentView } from '@/components/contracts/contract-document'
 import { MenuUnder } from '@/components/contracts/contract-menus'
 import { QuestionDialog, Sentence } from '@/components/contracts/question-dialog'
+import { ScaledPage } from '@/components/contracts/scaled-page'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 import { JobToast, type JobToastState } from '@/components/jobs/job-toast'
 import {
@@ -400,26 +401,6 @@ function StatusRow({
   )
 }
 
-/** Not in Figma, which is only drawn on desktop: a narrow screen gets the whole page, smaller. */
-function ScaledPage({ children }: { children: ReactNode }): ReactElement {
-  const box = useRef<HTMLDivElement>(null)
-  const [scale, setScale] = useState(1)
-  useEffect(() => {
-    const node = box.current
-    if (!node || typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(([entry]) => {
-      if (entry) setScale(Math.min(1, entry.contentRect.width / PAGE_WIDTH))
-    })
-    observer.observe(node)
-    return () => observer.disconnect()
-  }, [])
-  return (
-    <div ref={box} className="flex w-full justify-center">
-      <div style={{ zoom: scale }}>{children}</div>
-    </div>
-  )
-}
-
 /** Submit contract (Figma 11311:258744). */
 function SubmitDialog({
   offer,
@@ -598,4 +579,4 @@ function DownloadSigned({ token }: { token: string }): ReactElement {
   )
 }
 
-export { DownloadSigned, FinishedPage, ScaledPage, SigningFrame, SigningPage }
+export { DownloadSigned, FinishedPage, SigningFrame, SigningPage }
