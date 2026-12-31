@@ -98,12 +98,14 @@ function DisqualifyPopover({
   })
 
   return (
-    <div ref={wrapper} className="relative flex">
+    // On a phone the form hangs from the panel's row of buttons, not from this one.
+    <div ref={wrapper} className="relative flex max-[640px]:static">
       <Button
         ref={trigger}
         variant="secondary"
         accent="red"
         size="sm"
+        className="max-[640px]:w-full"
         aria-haspopup="dialog"
         aria-expanded={open}
         disabled={disabled}
@@ -260,7 +262,10 @@ function DisqualifyForm({
 
   return (
     <div
-      className={`absolute top-full right-0 z-20 mt-[4px] flex w-[330px] origin-top-right flex-col gap-[24px] rounded-lg-10 bg-bg-secondary p-[10px] shadow-md outline-[0.5px] -outline-offset-[0.5px] outline-border-transparent-medium ${MENU_ENTER} ${MENU_KEY_INSTANT}`}
+      // Not in Figma: on a phone it's as wide as the row of buttons over it, up to
+      // 400px, and on a short one it scrolls, so its last button is never off
+      // the screen.
+      className={`absolute top-full right-0 z-20 mt-[4px] flex w-[330px] max-[640px]:right-[10px] max-[640px]:left-[10px] max-[640px]:mt-0 max-[640px]:w-auto max-[640px]:max-w-[400px] max-[640px]:[@media(max-height:620px)]:max-h-[calc(100dvh-135px)] max-[640px]:[@media(max-height:620px)]:overflow-y-auto origin-top-right max-[640px]:origin-top-left flex-col gap-[24px] rounded-lg-10 bg-bg-secondary p-[10px] shadow-md outline-[0.5px] -outline-offset-[0.5px] outline-border-transparent-medium ${MENU_ENTER} ${MENU_KEY_INSTANT}`}
     >
       <div className="flex flex-col gap-[20px]">
         {/* Figma: List Item/Radio selection without its radio, and Change in a 60px column. */}
@@ -470,7 +475,8 @@ function ReasonPicker({
     <FloatingInput
       width={246}
       maxHeight={311}
-      className={`absolute top-full right-0 z-20 mt-[4px] origin-top-right ${MENU_ENTER} ${MENU_KEY_INSTANT}`}
+      // Not in Figma: on a phone it lines up with Disqualify, the row's left button.
+      className={`absolute top-full right-0 z-20 mt-[4px] origin-top-right max-[640px]:right-auto max-[640px]:left-[10px] max-[640px]:mt-0 max-[640px]:origin-top-left ${MENU_ENTER} ${MENU_KEY_INSTANT}`}
       listProps={{ 'aria-label': 'Reason for disqualifying' }}
       search={
         <FloatingInputSearch

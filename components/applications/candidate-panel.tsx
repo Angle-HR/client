@@ -604,10 +604,12 @@ function CandidatePanel({
         {/* Figma 10670:729537: 44px with no line under it. The arrows 2px apart
             in 10px of padding, the stage chip 2px on; the actions 20px from the
             right, 18px before Disqualify and Move to, which are 8px apart. */}
-        {/* On a phone the actions don't fit beside the arrows: the bar scrolls
-            sideways rather than drawing them over the arrows (break-ui, 29 Dec). */}
-        <div className="flex h-[44px] shrink-0 items-center justify-between max-[560px]:overflow-x-auto max-[560px]:overscroll-x-contain max-[560px]:[scrollbar-width:none]">
-          <div className="flex min-w-0 items-center max-[560px]:shrink-0">
+        {/* Not in Figma, which is drawn for desktop: on a phone the actions don't
+            fit beside the arrows, so Disqualify and Move to share a second row.
+            Nothing here may scroll or clip: Disqualify's form opens inside the
+            bar, and a sideways scroller cut it off (31 Dec). */}
+        <div className="flex h-[44px] shrink-0 items-center justify-between max-[640px]:h-auto max-[640px]:flex-wrap">
+          <div className="flex min-w-0 items-center max-[640px]:flex-1">
             <div className="flex items-center gap-[2px] p-[10px]">
               <IconButton
                 variant="secondary"
@@ -646,13 +648,17 @@ function CandidatePanel({
               </p>
             ) : null}
             {stage ? (
-              <div className="flex h-[44px] min-w-0 items-center px-[2px] py-[10px]">
+              // On a phone there's room for one: the name takes the chip's place,
+              // as the line above still says the stage.
+              <div
+                className={`flex h-[44px] min-w-0 items-center px-[2px] py-[10px] ${nameAway && name && index >= 0 ? 'max-[640px]:hidden' : ''}`}
+              >
                 <StageChip kind={stage.kind} name={stage.name} />
               </div>
             ) : null}
           </div>
-          <div className="flex shrink-0 items-center gap-[18px] px-[20px] py-[6px]">
-            <div className="flex items-center">
+          <div className="flex shrink-0 items-center gap-[18px] px-[20px] py-[6px] max-[640px]:contents">
+            <div className="flex items-center max-[640px]:shrink-0 max-[640px]:pr-[10px]">
               {/* Figma's tooltips (Show Tooltip) name each action. */}
               <IconButton
                 variant="tertiary"
@@ -736,7 +742,7 @@ function CandidatePanel({
                 }}
               />
             </div>
-            <div className="flex items-center gap-[8px]">
+            <div className="flex items-center gap-[8px] max-[640px]:relative max-[640px]:w-full max-[640px]:px-[10px] max-[640px]:pb-[8px] max-[640px]:*:flex-1">
               {/* Not in the API yet: a rejected status is final there, so it answers
                 with an error, which is shown (canReopen in lib/applications/stages). */}
               {status === 'rejected' ? (
