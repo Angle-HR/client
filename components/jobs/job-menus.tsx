@@ -378,11 +378,14 @@ interface ColumnMenuProps {
   label: string
   anchor: AnchorRect
   onSelectAll: () => void
-  onExport: () => void
+  /** Email everyone in the column: only candidates have it. */
+  onEmail?: () => void
+  /** Left out for someone who can't export. */
+  onExport?: () => void
   onClose: () => void
 }
 
-function ColumnMenu({ label, anchor, onSelectAll, onExport, onClose }: ColumnMenuProps) {
+function ColumnMenu({ label, anchor, onSelectAll, onEmail, onExport, onClose }: ColumnMenuProps) {
   return (
     <FloatingMenu
       label={label}
@@ -406,14 +409,26 @@ function ColumnMenu({ label, anchor, onSelectAll, onExport, onClose }: ColumnMen
             onSelectAll()
           }}
         />
-        <MenuRow
-          icon="arrow-up-tray-solid"
-          label="Export selection"
-          onClick={() => {
-            onClose()
-            onExport()
-          }}
-        />
+        {onEmail ? (
+          <MenuRow
+            icon="envelope-solid"
+            label="Email all in column"
+            onClick={() => {
+              onClose()
+              onEmail()
+            }}
+          />
+        ) : null}
+        {onExport ? (
+          <MenuRow
+            icon="arrow-up-tray-solid"
+            label="Export selection"
+            onClick={() => {
+              onClose()
+              onExport()
+            }}
+          />
+        ) : null}
       </FloatingInputSection>
     </FloatingMenu>
   )
