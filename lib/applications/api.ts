@@ -119,6 +119,7 @@ interface ApplicantDetail extends Applicant {
   canEdit: boolean
   canChangeJob: boolean
   canDelete: boolean
+  canForward: boolean
 }
 
 function toStatus(status: string | undefined): ApplicationStatus {
@@ -196,6 +197,7 @@ function toApplicantDetail(row: ApiApplicationDetail): ApplicantDetail {
     contactInfo: toContactInfo(row.contact_info),
     canEdit: row.can_edit ?? false,
     canChangeJob: row.can_change_job ?? false,
+    canForward: row.can_forward ?? false,
     canDelete: row.can_delete ?? false,
   }
 }

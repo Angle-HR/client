@@ -201,6 +201,22 @@ function useCancelApplicationEmail(jobId: string, appId: string) {
   })
 }
 
+/** Forwards an email to teammates. Reloads the timeline, which says who got it. */
+function useForwardApplicationEmail(jobId: string, appId: string) {
+  const refresh = useApplicationRefresh(jobId)
+  return useMutation({
+    mutationFn: ({
+      messageId,
+      ...body
+    }: {
+      messageId: string
+      user_ids: string[]
+      note?: string
+    }) => requests.forwardApplicationEmail(jobId, appId, messageId, body),
+    onSuccess: refresh,
+  })
+}
+
 /** What went wrong with changing a scheduled email, in words the composer shows. */
 const EMAIL_GONE = 'It may have gone already, so it wasn’t changed.'
 
@@ -1221,6 +1237,7 @@ export {
   useSendBulkEmail,
   usePreviewApplicationEmail,
   useCancelApplicationEmail,
+  useForwardApplicationEmail,
   useEditScheduledEmail,
   useUploadAttachment,
   useDeleteAttachment,

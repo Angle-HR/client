@@ -103,6 +103,8 @@ const ENDPOINTS = {
       `/jobs/${seg(id)}/applications/${seg(appId)}/emails`,
     applicationEmail: (id: string, appId: string, messageId: string) =>
       `/jobs/${seg(id)}/applications/${seg(appId)}/emails/${seg(messageId)}`,
+    applicationEmailForward: (id: string, appId: string, messageId: string) =>
+      `/jobs/${seg(id)}/applications/${seg(appId)}/emails/${seg(messageId)}/forward`,
     applicationEmailPreview: (id: string, appId: string) =>
       `/jobs/${seg(id)}/applications/${seg(appId)}/emails/preview`,
     applicationAttachments: (id: string, appId: string) =>

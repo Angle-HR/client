@@ -51,6 +51,8 @@ function AddressField({
   people,
   taken,
   autoFocus = false,
+  teamOnly = false,
+  onInvalid,
   onChange,
 }: {
   label: string
@@ -60,6 +62,10 @@ function AddressField({
   /** Everyone already on the email, who isn't suggested again. */
   taken: ReadonlyArray<string>
   autoFocus?: boolean
+  /** Takes a teammate's name or address, and no one else's. */
+  teamOnly?: boolean
+  /** Whether what was typed was refused. */
+  onInvalid?: (invalid: boolean) => void
   onChange: (next: string[]) => void
 }): ReactElement {
   const id = useId()
@@ -68,7 +74,11 @@ function AddressField({
   const [draft, setDraft] = useState('')
   // Red only once they try to add it (Enter, comma or leaving the field) and
   // it isn't an address; typing again clears it (the user's call, 30 Dec).
-  const [invalid, setInvalid] = useState(false)
+  const [invalid, setRefused] = useState(false)
+  function setInvalid(refused: boolean): void {
+    setRefused(refused)
+    onInvalid?.(refused)
+  }
   const [at, setAt] = useState<AnchorRect | null>(null)
   const [active, setActive] = useState(0)
 
@@ -99,7 +109,15 @@ function AddressField({
     setAt(null)
     const value = draft.trim().replace(/,$/, '')
     if (!value) return
-    if (EMAIL.test(value)) add(value)
+    const typed = value.toLowerCase()
+    const mates = teamOnly
+      ? people.filter(
+          ({ name, email }) =>
+            email && (name.toLowerCase() === typed || email.toLowerCase() === typed),
+        )
+      : []
+    // Two teammates with one name: they pick from the list, or type the address.
+    if (teamOnly ? mates.length === 1 : EMAIL.test(value)) add(mates[0]?.email ?? value)
     else setInvalid(true)
   }
 

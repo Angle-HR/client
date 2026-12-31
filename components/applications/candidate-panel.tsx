@@ -919,6 +919,7 @@ function CandidatePanel({
                   jobTitle={jobTitle}
                   canAct={canDecide}
                   canOffer={status === 'in_review'}
+                  canForward={canDecide && Boolean(detail?.canForward)}
                   openMessageId={focus?.messageId}
                   draft={dialog?.kind === 'compose' && writerReady ? dialog : null}
                   withCcAndBcc={Boolean(mailbox.data?.canEmail)}

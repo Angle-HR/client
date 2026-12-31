@@ -11,6 +11,7 @@ import {
 
 import { EmailComposer, type KeptEmail } from '@/components/applications/email-composer'
 import { EventsPane, type EventTask } from '@/components/applications/events/events-pane'
+import { ForwardDialog } from '@/components/applications/forward-dialog'
 import { SignatureView } from '@/components/applications/signatures/signature-view'
 import { WithdrawDialog } from '@/components/contracts/withdraw-dialog'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
@@ -85,6 +86,8 @@ interface CandidateCommunicationsProps {
   canAct: boolean
   /** The application is still open, so an offer can be made. */
   canOffer: boolean
+  /** Emails can go on to teammates. */
+  canForward?: boolean
   initialTab?: CommsTab
   /** The email to open first, from the Activity log. */
   openMessageId?: string
@@ -251,6 +254,7 @@ function EmailItem({
   canAct,
   replying,
   onReply,
+  onForward,
   onSchedule,
   onCancel,
   cancelling,
@@ -262,6 +266,8 @@ function EmailItem({
   canAct: boolean
   replying: boolean
   onReply: () => void
+  /** Left out when it can't be forwarded. */
+  onForward?: () => void
   onSchedule: () => void
   onCancel: () => void
   cancelling: boolean
@@ -368,8 +374,8 @@ function EmailItem({
             ) : null}
           </div>
           {canAct ? (
-            // Figma also has Forward and Add to Task, which the API can't do yet.
-            <div className="flex flex-wrap items-start gap-[7px] pt-[10px]">
+            // Figma (10102:668017) also has Add to Task, which the API can't do yet.
+            <div className="flex flex-wrap items-center gap-[7px] pt-[10px]">
               <TextButton
                 size="md"
                 bold
@@ -381,6 +387,20 @@ function EmailItem({
               >
                 Reply
               </TextButton>
+              {onForward ? (
+                // Figma spells it "Foward". Its arrow comes after the word.
+                <TextButton
+                  size="md"
+                  bold
+                  wrapped
+                  underline="never"
+                  iconRight={<DashboardIcon name="arrow-right-solid" size={10} />}
+                  aria-haspopup="dialog"
+                  onClick={onForward}
+                >
+                  Forward
+                </TextButton>
+              ) : null}
               <Divider orientation="vertical" />
               <TextButton
                 size="md"
@@ -424,10 +444,12 @@ function EmailsPane({
   canAct,
   draft,
   withCcAndBcc,
+  canForward = false,
   onCompose,
   onCloseDraft,
   onSent,
   onTask,
+  onNotify,
   onToast,
   onError,
   openMessageId,
@@ -468,6 +490,7 @@ function EmailsPane({
     }
   }
   const [isOpen, setOpen] = useOpenEmails(openMessageId)
+  const [forwarding, setForwarding] = useState<Message | null>(null)
 
   const writingNew = draft !== null && draft.replyTo === undefined
   // A thread read while a new email waits, minimised, at the bottom: an open
@@ -721,6 +744,12 @@ function EmailsPane({
                     canAct={canAct}
                     replying={draft?.replyTo === selected.subject}
                     onReply={() => onCompose(selected.subject)}
+                    // One still to go, or that never went, isn't an email to pass on.
+                    onForward={
+                      canForward && message.status === 'sent'
+                        ? () => setForwarding(message)
+                        : undefined
+                    }
                     onSchedule={() => onTask({ kind: 'form', mode: 'create' })}
                     cancelling={cancel.isPending}
                     onCancel={() => stop(message)}
@@ -757,6 +786,19 @@ function EmailsPane({
           </div>
         ) : null}
       </div>
+      {forwarding ? (
+        <ForwardDialog
+          jobId={jobId}
+          appId={appId}
+          message={forwarding}
+          candidateName={candidateName}
+          onDone={(text) => {
+            setForwarding(null)
+            onNotify(text)
+          }}
+          onClose={() => setForwarding(null)}
+        />
+      ) : null}
     </div>
   )
 }

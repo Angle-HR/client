@@ -606,6 +606,19 @@ const requests = {
     await apiClient.delete(ENDPOINTS.jobs.applicationEmail(jobId, appId, messageId))
   },
 
+  /**
+   * Not in the API yet: sends teammates a copy of an email. The server writes
+   * it from the saved message, so nothing in it can be changed on the way.
+   */
+  forwardApplicationEmail: async (
+    jobId: string,
+    appId: string,
+    messageId: string,
+    body: { user_ids: string[]; note?: string },
+  ): Promise<void> => {
+    await apiClient.post(ENDPOINTS.jobs.applicationEmailForward(jobId, appId, messageId), body)
+  },
+
   /** Files uploaded to the application and not yet sent. */
   getApplicationAttachments: async (jobId: string, appId: string): Promise<Attachment[]> => {
     const { data } = await apiClient.get<ApiResponse<ApiAttachment[]>>(

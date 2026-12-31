@@ -1063,6 +1063,26 @@ function candidateRoutes() {
         return ok(mail)
       }),
     ],
+    // Not in the API yet: a copy of a sent email, to teammates only.
+    [
+      'POST',
+      '/jobs/:id/applications/:appId/emails/:messageId/forward',
+      withExtras((x, _app, { messageId }, body) => {
+        const mail = x.emails.find((item) => item.id === messageId)
+        if (!mail) return fail(404, 'NOT_FOUND', 'message not found')
+        if (mail.status !== 'sent') return fail(409, 'CONFLICT', 'it has not been sent')
+        const ids = body.user_ids ?? []
+        const to = db.people.filter((person) => ids.includes(person.user_id))
+        if (!ids.length || to.length !== ids.length)
+          return fail(422, 'VALIDATION_FAILED', 'choose people on the team')
+        logEvent(x, 'message_forwarded', {
+          message_id: messageId,
+          to_names: to.map((person) => person.name),
+          note: String(body.note ?? ''),
+        })
+        return ok({})
+      }),
+    ],
     // Files uploaded for an email that hasn't gone yet.
     [
       'GET',
@@ -1554,6 +1574,7 @@ function applicationDetail(jobId, app) {
     // Not in the API yet.
     can_edit: true,
     can_change_job: true,
+    can_forward: true,
     can_delete: true,
     // Kept a year from the decision.
     retention_until: decidedAt
