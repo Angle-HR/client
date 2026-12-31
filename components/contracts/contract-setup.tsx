@@ -17,7 +17,7 @@ import { recentTemplates } from '@/lib/contracts/templates'
 import type { ContractDocument } from '@/lib/contracts/contract'
 import type { ContractTemplate } from '@/lib/contracts/templates'
 
-const MAX_MB = 50
+const MAX_MB = 10
 const TYPES = '.docx,.dotx,.pdf'
 
 interface ContractSetupProps {
@@ -123,7 +123,7 @@ function ContractSetup({
           <div role="radiogroup" aria-labelledby={title} className="flex flex-wrap gap-[32px]">
             <RadioButton
               name="contract-source"
-              label="Upload a PDF"
+              label="Upload a PDF or Word file"
               checked={source === 'upload'}
               disabled={upload !== null && !upload.failed}
               onChange={() => setSource('upload')}
