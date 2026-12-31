@@ -364,6 +364,15 @@ function FallbackPopover({
   const title = def?.input ? 'Add input' : 'Add fallback'
   const icon = def ? groupOf(def.group).icon.replace(/-solid$/, '-outline') : 'code-bracket-outline'
 
+  // It is hidden while it's being placed, and can't take focus then: without
+  // the next frame's try, the words went into the field that had it before.
+  const field = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    field.current?.focus({ preventScroll: true })
+    const frame = requestAnimationFrame(() => field.current?.focus({ preventScroll: true }))
+    return () => cancelAnimationFrame(frame)
+  }, [])
+
   return (
     <div
       role="dialog"
@@ -384,11 +393,11 @@ function FallbackPopover({
           {title}
         </label>
         <FloatingInputSearch
+          ref={field}
           id={`fallback-${variableKey}`}
           prefixIconName={icon}
           placeholder="…"
           aria-label={title}
-          autoFocus
           value={value}
           onChange={(event) => setValue(event.target.value)}
         />

@@ -108,7 +108,12 @@ function Modal({
 
   // Escape closes it, once any menu opened inside it has closed (a menu
   // opened later takes Escape first). The overlay takes the presses outside.
-  useDismiss(open && dismissible, { outsidePress: false, onDismiss: onClose })
+  // A press in it isn't outside the menu it was opened from, which stays open.
+  useDismiss(open && dismissible, {
+    inside: [layerRef],
+    outsidePress: false,
+    onDismiss: onClose,
+  })
 
   if (!open || typeof document === 'undefined') return null
 

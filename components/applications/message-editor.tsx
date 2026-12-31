@@ -660,6 +660,8 @@ function MessageEditor({
           if (!chip || !root) return
           const index = [...root.querySelectorAll('[data-token]')].indexOf(chip)
           setHover(null)
+          // Typing goes on after it once its box has closed.
+          placeAfter(chip)
           onVariable(index, rectOf(chip))
         }}
         onPointerOver={(event) => {

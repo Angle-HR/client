@@ -1492,7 +1492,15 @@ describe('the Emails tab (Figma 10670:730604)', () => {
     const chip = message.querySelector<HTMLElement>('[data-token="{{booking_link}}"]')!
     expect(chip).toHaveAttribute('data-status', 'input')
     fireEvent.click(chip)
-    const popover = await screen.findByRole('dialog', { name: 'Add input for booking_link' })
+    let popover = await screen.findByRole('dialog', { name: 'Add input for booking_link' })
+    await waitFor(() => expect(within(popover).getByRole('textbox')).toHaveFocus())
+    // Saved empty, it is still missing, and typing goes on in the message.
+    fireEvent.click(within(popover).getByRole('button', { name: 'Save' }))
+    expect(message).toHaveFocus()
+    expect(send).toBeDisabled()
+
+    fireEvent.click(message.querySelector('[data-status="input"]')!)
+    popover = await screen.findByRole('dialog', { name: 'Add input for booking_link' })
     fireEvent.change(within(popover).getByRole('textbox', { name: 'Add input' }), {
       target: { value: 'https://cal.com/anna' },
     })
