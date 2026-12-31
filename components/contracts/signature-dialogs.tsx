@@ -262,7 +262,13 @@ function RequestDialog({
         <LabelWrapper label="Email address" htmlFor="contract-signers" />
         <div
           ref={box}
-          className={`flex min-h-[80px] flex-wrap content-start items-center gap-[4px] rounded-sm-8 border p-[7px] ${problem ? 'border-border-input-error bg-bg-input-focus' : 'border-border-input-placeholder bg-bg-input-placeholder focus-within:border-border-input-focus focus-within:bg-bg-input-focus'}`}
+          // The empty room under the line is the field too.
+          onMouseDown={(event) => {
+            if (event.target !== event.currentTarget) return
+            event.preventDefault()
+            field.current?.focus()
+          }}
+          className={`flex min-h-[80px] cursor-text flex-wrap content-start items-center gap-[4px] rounded-sm-8 border p-[7px] ${problem ? 'border-border-input-error bg-bg-input-focus' : 'border-border-input-placeholder bg-bg-input-placeholder focus-within:border-border-input-focus focus-within:bg-bg-input-focus'}`}
         >
           {picked.map((email) => (
             <span

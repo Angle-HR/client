@@ -191,7 +191,8 @@ function PdfSheets({
   return (
     <div className="flex flex-col gap-[8px]">
       {Array.from({ length: pdf.numPages }, (_, page) => (
-        <div key={page} data-part={page} className={SHEET}>
+        // A PDF's page is white in dark mode too, so what's on it keeps the light colours. Not in Figma.
+        <div key={page} data-part={page} data-theme="light" className={SHEET}>
           <PdfPage pdf={pdf} number={page + 1} label={`${title}, page ${page + 1}`} />
           <div className="absolute top-0 left-0">{children(page, page === pdf.numPages - 1)}</div>
         </div>

@@ -76,11 +76,17 @@ function contractAction(offerStatus: string | undefined): string | null {
   return OPEN_CONTRACT[offerStatus ?? ''] ?? null
 }
 
-/** The stage as a row shows it: Offer says when the offer is with them (Figma 11311:255406). */
-function stageText(stage: PipelineStage, offerStatus: string | undefined): string {
+/** What a stage chip can draw: a kind of stage, or an offer that has gone. */
+type StageChipKind = StageKind | 'offer_sent'
+
+/** The stage as a chip shows it: Offer says when the offer is with them (Figma 10867:403942). */
+function stageChip(
+  stage: PipelineStage,
+  offerStatus: string | undefined,
+): { kind: StageChipKind; name: string } {
   return stage.kind === 'offer' && (offerStatus === 'sent' || offerStatus === 'viewed')
-    ? `${stage.name} sent`
-    : stage.name
+    ? { kind: 'offer_sent', name: `${stage.name} sent` }
+    : { kind: stage.kind, name: stage.name }
 }
 
 interface CandidateTarget {
@@ -188,7 +194,7 @@ function firstName(name: string): string {
 
 export {
   contractAction,
-  stageText,
+  stageChip,
   ALL_TAB,
   canMove,
   canReopen,
@@ -203,4 +209,4 @@ export {
   stageOfKind,
   stageTabs,
 }
-export type { CandidateTarget, DisqualifyPlan, MoveOption, StageTab, StageTabItem }
+export type { StageChipKind, CandidateTarget, DisqualifyPlan, MoveOption, StageTab, StageTabItem }

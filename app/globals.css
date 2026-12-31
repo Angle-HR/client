@@ -4,13 +4,14 @@
 /* `dark:` follows the app's theme choice: Dark mode, or System theme on a
    device set to dark. Tailwind's own `dark:` reads only the device, so it would
    ignore a chosen Light mode. Same rule as the dark tokens in
-   styles/design-system/tokens.css. */
+   styles/design-system/tokens.css. A part marked data-theme="light" (a PDF's
+   page) stays light. */
 @custom-variant dark {
-  &:where([data-theme="dark"], [data-theme="dark"] *) {
+  &:where([data-theme="dark"], [data-theme="dark"] *):not(:where([data-theme="light"], [data-theme="light"] *)) {
     @slot;
   }
   @media (prefers-color-scheme: dark) {
-    &:where(:root:not([data-theme="light"]), :root:not([data-theme="light"]) *) {
+    &:where(:root:not([data-theme="light"]), :root:not([data-theme="light"]) *):not(:where([data-theme="light"], [data-theme="light"] *)) {
       @slot;
     }
   }

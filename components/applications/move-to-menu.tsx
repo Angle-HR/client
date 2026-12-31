@@ -95,7 +95,6 @@ function MoveToMenu({
           size="sm"
           wrapped
           underline="never"
-          // A chevron, not the filled triangle the Primary button has (the user's call, 20 Dec).
           iconRight={<DashboardIcon name="chevron-down-solid" size={10} />}
           aria-haspopup="listbox"
           aria-expanded={open}
@@ -113,7 +112,7 @@ function MoveToMenu({
           aria-haspopup="listbox"
           aria-expanded={open}
           disabled={disabled}
-          iconSuffix={<DashboardIcon name="chev-down-solid" size={14} />}
+          iconSuffix={<DashboardIcon name="chevron-down-solid" size={14} />}
           onClick={toggle}
         >
           Move to

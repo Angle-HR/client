@@ -140,11 +140,56 @@ describe('the contract page', () => {
     expect(handles('f2')).toHaveLength(0)
   })
 
-  it('leaves an untouched draft without asking', async () => {
+  it('saves an uploaded file as a template, with where its fields are', async () => {
+    const file = { id: 'file1', filename: 'Contract.pdf', url: '/contract.pdf' }
+    contract = {
+      ...contract,
+      document: { source: 'upload', body: '', file, fields: [...DOCUMENT.fields] },
+    }
+    show(<ContractEditor jobId="job1" appId="a1" />)
+    await press('More actions')
+    fireEvent.click(await screen.findByText('Save as template'))
+    await press('Save template', await screen.findByRole('dialog'))
+    await waitFor(() => expect(sent('post', TEMPLATES)).toBeDefined())
+    expect(sentJson(sent('post', TEMPLATES)!)).toMatchObject({
+      name: 'Designer',
+      file_id: 'file1',
+      fields: DOCUMENT.fields,
+    })
+  })
+
+  it('puts the caret in the signers’ field from anywhere in its box', async () => {
+    show(<ContractEditor jobId="job1" appId="a1" />)
+    await press('Request signatures')
+    const field = await screen.findByLabelText('Email address')
+    field.blur()
+    fireEvent.mouseDown(field.parentElement!)
+    expect(field).toHaveFocus()
+  })
+
+  it('closes an untouched draft without asking, back to the candidate', async () => {
     show(<ContractEditor jobId="job1" appId="a1" />)
     await press('Close the contract')
-    expect(push).toHaveBeenCalledWith(expect.stringContaining('/dashboard/jobs/job1'))
+    expect(push).toHaveBeenCalledWith('/dashboard/jobs/job1/applications?candidate=a1')
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('goes to the job’s candidates from the trail', async () => {
+    show(<ContractEditor jobId="job1" appId="a1" />)
+    await screen.findByRole('button', { name: 'Close the contract' })
+    const trail = screen.getByRole('navigation', { name: 'Breadcrumb' })
+    fireEvent.click(within(trail).getByRole('link'))
+    expect(push).toHaveBeenCalledWith('/dashboard/jobs/job1/applications')
+  })
+
+  it('goes back to the candidate after saving a draft on the way out', async () => {
+    contract = { ...contract, document: undefined }
+    show(<ContractEditor jobId="job1" appId="a1" />)
+    await press('Close the contract')
+    await press('Save draft', await screen.findByRole('dialog'))
+    await waitFor(() =>
+      expect(push).toHaveBeenCalledWith('/dashboard/jobs/job1/applications?candidate=a1'),
+    )
   })
 
   it('withdraws only once the email is sent, and can be undone', async () => {
