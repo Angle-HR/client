@@ -224,6 +224,73 @@ describe('which errors are sent', () => {
   })
 })
 
+describe('what the security policy blocks', () => {
+  function block(blockedURI: string, sourceFile = OUR_FILE, rule = 'connect-src'): void {
+    document.dispatchEvent(
+      Object.assign(new Event('securitypolicyviolation'), {
+        blockedURI,
+        sourceFile,
+        effectiveDirective: rule,
+        lineNumber: 10,
+        columnNumber: 5,
+      }),
+    )
+  }
+  let listeners: [string, EventListener][] = []
+  beforeEach(() => {
+    const add = document.addEventListener.bind(document)
+    vi.spyOn(document, 'addEventListener').mockImplementation(
+      (type: string, listener: unknown, options?: unknown) => {
+        listeners.push([type, listener as EventListener])
+        add(type, listener as EventListener, options as AddEventListenerOptions)
+      },
+    )
+  })
+  afterEach(() => {
+    vi.restoreAllMocks()
+    for (const [type, listener] of listeners) document.removeEventListener(type, listener)
+    listeners = []
+  })
+  const messages = () =>
+    events().map((event) => (event.exception as { values: { value: string }[] }).values[0]!.value)
+
+  it('is reported by rule and site name, without the rest of the address', async () => {
+    ;(await load()).startErrorReporting()
+    block('https://files.example.test/secret-folder/ada.pdf?signature=secret')
+    await settle()
+    expect(messages()).toEqual(['connect-src does not allow files.example.test'])
+    expect(sent[0]!.body).not.toMatch(/secret|ada/)
+  })
+
+  it('names the kind of script when there is no address', async () => {
+    ;(await load()).startErrorReporting()
+    block('inline', 'https://app.example.test/offers/secret-offer-token', 'script-src-elem')
+    await settle()
+    expect(messages()).toEqual(['script-src-elem does not allow inline'])
+    expect(sent[0]!.body).not.toContain('secret')
+  })
+
+  it('leaves out browser extensions', async () => {
+    ;(await load()).startErrorReporting()
+    block('chrome-extension://abc/i.js')
+    block('https://other.example.test', 'moz-extension://abc/i.js')
+    await settle()
+    expect(sent).toHaveLength(0)
+  })
+
+  it('is reported once per kind and three times at most, leaving room for errors', async () => {
+    const { reportError, startErrorReporting } = await load()
+    startErrorReporting()
+    for (let i = 0; i < 5; i++) block('https://same.example.test/x')
+    for (const site of ['a', 'b', 'c', 'd']) block(`https://${site}.example.test/`)
+    await settle()
+    expect(messages()).toHaveLength(3)
+    await reportError(crash('broken'))
+    await settle()
+    expect(messages()).toContain('broken')
+  })
+})
+
 it('only error-sender loads the Sentry package', () => {
   const found: string[] = []
   const walk = (folder: string): void => {
