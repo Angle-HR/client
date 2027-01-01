@@ -72,7 +72,7 @@ interface NavGroup {
 const SHOW_UNBUILT_NAV = process.env.NEXT_PUBLIC_SHOW_UNBUILT_NAV === 'true'
 
 /** The routes that have a page; every other entry is hidden by default. */
-const BUILT_NAV_KEYS: ReadonlySet<string> = new Set(['jobs'])
+const BUILT_NAV_KEYS: ReadonlySet<string> = new Set(['jobs', 'candidates'])
 
 function visibleNav(link: NavLink): boolean {
   return SHOW_UNBUILT_NAV || BUILT_NAV_KEYS.has(link.key)
