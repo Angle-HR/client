@@ -32,6 +32,7 @@ import { JobToast, type JobToastState } from '@/components/jobs/job-toast'
 import { PersonAvatar } from '@/components/jobs/person-avatar'
 import { AvatarStack, Button, IconButton, Skeleton, Stepper, TextButton } from '@/components/ui'
 import { CANDIDATE_PARAM } from '@/lib/applications/candidate-link'
+import { backToCandidates } from '@/lib/candidates/links'
 import {
   CONTRACT_TYPES,
   companySigner,
@@ -441,7 +442,9 @@ function Editor({
   // Closing goes back to the candidate (the user's call, 31 Dec); the trail and
   // sending go to the job's candidates, as in Figma.
   const list = candidatesPath(jobId)
-  const candidate = candidatePath(jobId, appId)
+  // Opened over the Candidates page, both closing and sending go back to it.
+  const opener = typeof window === 'undefined' ? null : backToCandidates(window.location.search)
+  const candidate = opener ?? candidatePath(jobId, appId)
   const touched =
     settingUp || edits.name !== opened.name || !sameDocument(edits.document, opened.document)
 
@@ -521,7 +524,7 @@ function Editor({
               message: 'Offer sent',
               undo: undoId ? () => requests.undoContract(ref, undoId) : undefined,
             })
-            router.push(list)
+            router.push(opener ?? list)
             return
           }
           show({

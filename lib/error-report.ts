@@ -13,6 +13,7 @@ const ROUTE_WORDS = new Set([
   'applications',
   'application',
   'apply',
+  'candidates',
   'company',
   'compliance',
   'contract',

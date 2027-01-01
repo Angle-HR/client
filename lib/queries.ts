@@ -9,6 +9,7 @@ import { queryKeys } from './query-keys'
 import { requests } from './requests'
 
 import type { ApplicationListQuery } from './applications/api-types'
+import type { CandidateListView } from './candidates/view'
 import type { JobListQuery } from './jobs/api-types'
 
 /** The public careers page of one company. Skipped until there is a slug. */
@@ -140,6 +141,27 @@ function useApplications(jobId: string, query: ApplicationListQuery = {}, enable
     getNextPageParam: (page) => page.nextCursor,
     enabled: Boolean(jobId) && enabled,
     placeholderData: keepPreviousData,
+  })
+}
+
+/**
+ * Everyone who has applied, a page at a time. Asked again whenever the page
+ * opens, since a move made on someone's profile can put them in another tab;
+ * what was loaded shows meanwhile, and is kept half an hour so Back finds it.
+ *
+ * `held` is for while a profile is open over it: the list keeps its order, so
+ * the arrows go on from someone who was just moved.
+ */
+function useCandidates(view: CandidateListView, held = false) {
+  return useInfiniteQuery({
+    queryKey: queryKeys.candidateList(view),
+    queryFn: ({ pageParam }) => requests.getCandidates(view, pageParam),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (page) => page.nextCursor,
+    placeholderData: keepPreviousData,
+    refetchOnMount: 'always',
+    ...(held && { refetchOnWindowFocus: false, refetchOnReconnect: false }),
+    gcTime: 30 * 60 * 1000,
   })
 }
 
@@ -356,6 +378,16 @@ function useApplication(jobId: string, appId: string | null) {
   })
 }
 
+/** What else the same person applied for. Skipped while it isn't wanted. */
+function useOtherApplications(jobId: string, appId: string, wanted = true) {
+  return useQuery({
+    queryKey: queryKeys.otherApplications(jobId, appId),
+    queryFn: () => requests.getOtherApplications(jobId, appId),
+    enabled: wanted,
+    refetchOnWindowFocus: false,
+  })
+}
+
 /** The compliance gates of one job. Skipped until there is an id. */
 function useComplianceGates(id: string | null) {
   return useQuery({
@@ -491,7 +523,9 @@ export {
   useScreeningRules,
   useShareKit,
   useApplications,
+  useCandidates,
   useApplication,
+  useOtherApplications,
   useApplicationFileLink,
   useStages,
   useApplicationEmails,

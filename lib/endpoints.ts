@@ -58,6 +58,8 @@ const ENDPOINTS = {
     dismissDuplicates: (id: string) => `/jobs/${seg(id)}/duplicates/dismiss`,
     applications: (id: string) => `/jobs/${seg(id)}/applications`,
     application: (id: string, appId: string) => `/jobs/${seg(id)}/applications/${seg(appId)}`,
+    otherApplications: (id: string, appId: string) =>
+      `/jobs/${seg(id)}/applications/${seg(appId)}/others`,
     /** Not in the API yet, down to applicationRestore (mock only). */
     applicationJob: (id: string, appId: string) =>
       `/jobs/${seg(id)}/applications/${seg(appId)}/job`,
@@ -153,6 +155,8 @@ const ENDPOINTS = {
   },
   hiring: {
     me: () => '/hiring/me',
+    /** Everyone who has applied to a job the person can see. */
+    candidates: () => '/hiring/candidates',
     settings: () => '/hiring/settings',
     applicantSettings: () => '/hiring/applicant-settings',
     tags: () => '/hiring/tags',
