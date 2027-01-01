@@ -13,6 +13,7 @@ import {
 } from '@/components/applications/bulk-email-composer'
 import { findResume, openApplicationFile } from '@/components/applications/candidate-files'
 import { CandidatePanel } from '@/components/applications/candidate-panel'
+import { CandidateRowMenu, type PointerMenu } from '@/components/applications/candidate-row-menu'
 import { CandidatesBoard, boardOrder } from '@/components/applications/candidates-board'
 import {
   CandidatesTopBar,
@@ -39,6 +40,7 @@ import { JobToast, type JobToastState } from '@/components/jobs/job-toast'
 import { Button } from '@/components/ui'
 import { usePresence } from '@/components/ui/shared/use-presence'
 import { canDecideApplications, canExportCandidates } from '@/lib/applications/access'
+import { NO_APPLICANT } from '@/lib/applications/api'
 import { applicantsHref } from '@/lib/applications/candidate-link'
 import { bodyOf } from '@/lib/applications/communications'
 import { withCatalog } from '@/lib/applications/disqualify-reasons'
@@ -134,6 +136,16 @@ interface ApplicationsViewProps {
   over?: OverList | null
 }
 
+/** The ··· menu of someone in that list, at the pointer. */
+interface ListMenu extends Omit<PointerMenu, 'onClose'> {
+  /** New for every opening. */
+  id: number
+  appId: string
+  name: string
+  email: string
+  open: boolean
+}
+
 interface OverList {
   walk: ListWalk
   full: boolean
@@ -145,6 +157,13 @@ interface OverList {
   /** Opens another profile. `sameRow` is another application of the person who is open. */
   onGo: (to: ApplicationRef, sameRow?: boolean) => void
   onClose: () => void
+  /** The last menu opened on someone in this job. Kept once closed, for what was picked in it. */
+  menu: ListMenu | null
+  onMenuClose: () => void
+  /** They were deleted, or moved to another job. */
+  onGone: (appId: string) => void
+  /** The page shows them, so they stay in one stack whichever job they're from. */
+  onToast: (toast: JobToastState | null) => void
 }
 
 /** What Undo needs to disqualify someone again as they were. */
@@ -277,7 +296,8 @@ function ApplicationsView({
     onUndo: (() => void) | undefined
   } | null>(null)
   const mailbox = useMailbox()
-  const [toast, setToast] = useState<JobToastState | null>(null)
+  const [toast, setOwnToast] = useState<JobToastState | null>(null)
+  const setToast = over?.onToast ?? setOwnToast
 
   const job = useJob(jobId)
   const members = useJobMembers(jobId)
@@ -312,6 +332,13 @@ function ApplicationsView({
     if (loadingRest && !isFetching) void fetchNextPage()
   }, [loadingRest, isFetching, fetchNextPage])
 
+  // Who the menu is on. Found in the list, not by opening them: that would mark them as read.
+  const menu = over?.menu ?? null
+  const found = useApplications(jobId, { q: menu?.email ?? '' }, menu !== null)
+  const menuRow = found.data?.pages
+    .flatMap((page) => page.items)
+    .find((row) => row.id === menu?.appId)
+
   const counts = summary.data?.pages[0]?.counts ?? {}
   const stageCounts = summary.data?.pages[0]?.stageCounts ?? {}
   const total = Object.values(counts).reduce((sum, count) => sum + count, 0)
@@ -342,11 +369,11 @@ function ApplicationsView({
   const listNow = useRef(listShown)
   useEffect(() => {
     listNow.current = listShown
-    for (const page of applications.data?.pages ?? [])
+    for (const page of [...(applications.data?.pages ?? []), ...(found.data?.pages ?? [])])
       for (const row of page.items) known.current.set(row.id, row)
-  }, [applications.data, listShown])
+  }, [applications.data, found.data, listShown])
 
-  const dismissToast = useCallback(() => setToast(null), [])
+  const dismissToast = useCallback(() => setToast(null), [setToast])
   const reportError = useCallback(
     (cause: unknown) =>
       setToast({
@@ -354,7 +381,7 @@ function ApplicationsView({
         kind: 'error',
         message: apiMessage(cause, 'That did not go through. Try again.'),
       }),
-    [],
+    [setToast],
   )
   // Reviewers are the job's team. A change shows at once and is saved in the
   // background; a failure puts the old team back and says so.
@@ -1145,6 +1172,7 @@ function ApplicationsView({
   /** They are no longer in this job: out of the panel and the selection. */
   function letGo(appId: string): void {
     untick(appId)
+    over?.onGone(appId)
     // Whatever was being written about them went with them.
     noteDrafts.current = NO_DRAFTS
     if (openId === appId) closeCandidate()
@@ -1219,7 +1247,9 @@ function ApplicationsView({
         queryFn: () => requests.getApplication(jobId, appId),
       })
       .then(async (detail) => {
-        const name = firstName(rows.find((row) => row.id === appId)?.name ?? '')
+        const name = firstName(
+          (known.current.get(appId) ?? rows.find((row) => row.id === appId))?.name ?? '',
+        )
         const resume = findResume(detail.files)
         if (!resume) {
           // Not in Figma: without this the click did nothing.
@@ -1500,6 +1530,26 @@ function ApplicationsView({
         </>
       )}
 
+      {over && menu?.open ? (
+        <CandidateRowMenu
+          key={menu.id}
+          pointer={{ ...menu, onClose: over.onMenuClose }}
+          loading={!menuRow || !stageList.data}
+          row={menuRow ?? { ...NO_APPLICANT, id: menu.appId, name: menu.name, email: menu.email }}
+          stages={stages}
+          onView={() => openCandidate(menu.appId)}
+          onContract={menuRow && (() => void openContract(targetOfRow(menuRow)))}
+          onPick={(stage) => menuRow && pickStage(targetOfRow(menuRow), stage)}
+          onAddStage={canDecide ? () => setAddingStage(true) : undefined}
+          onAddNote={() => openCandidate(menu.appId, 'notes')}
+          onCompose={() => openCandidate(menu.appId, 'communications', 'compose')}
+          onSchedule={() => openCandidate(menu.appId, 'communications', 'schedule')}
+          onToggleFollow={() => menuRow && void toggleFollow(menuRow.id, !menuRow.followed)}
+          onDownloadCv={() => downloadCv(menu.appId)}
+          canDecide={canDecide && menuRow !== undefined && stageList.data !== undefined}
+          isAdmin={isAdmin}
+        />
+      ) : null}
       {panelMounted && openId && !over?.away ? (
         <PanelFrame
           open={panelOpen}
@@ -1707,7 +1757,7 @@ function ApplicationsView({
           jobId={jobId}
           appId={offering.id}
           candidateName={offering.name}
-          appliedAt={rows.find((row) => row.id === offering.id)?.submittedAt ?? ''}
+          appliedAt={[...rows, menuRow].find((row) => row?.id === offering.id)?.submittedAt ?? ''}
           onClose={() => setOffering(null)}
           onCreated={() => router.push(toContract(offering.id))}
         />
@@ -1778,10 +1828,10 @@ function ApplicationsView({
           }
         />
       ) : null}
-      <JobToast toast={toast} onDismiss={dismissToast} />
+      {over ? null : <JobToast toast={toast} onDismiss={dismissToast} />}
     </div>
   )
 }
 
 export { ApplicationsView }
-export type { ApplicationsViewProps, OverList }
+export type { ApplicationsViewProps, ListMenu, OverList }

@@ -1,7 +1,7 @@
 /**
  * GET /hiring/candidates: everyone who has applied to any job, one row each,
  * by the server's rules (internal/hiring/appstore/candidate_list.go). The same
- * email address is the same person.
+ * email address is the same person. The mock's person may decide on every job.
  */
 const GROUP = { hired: 'hired', rejected: 'disqualified', withdrawn: 'disqualified' }
 const RANK = { active: 0, hired: 1, disqualified: 2 }
@@ -52,6 +52,7 @@ function candidatePage(db, q) {
   const text = (q.get('q') ?? '').trim().toLowerCase()
   const wantedStages = q.getAll('stage').map((name) => name.toLowerCase())
   const has = (key, value) => q.getAll(key).length === 0 || q.getAll(key).includes(value)
+  const opened = q.get('opened')
   const from = q.get('applied_from') ? Date.parse(q.get('applied_from')) : 0
   // Every filter has to match the same application.
   const matches = ({ app, job, stage }) =>
@@ -59,6 +60,10 @@ function candidatePage(db, q) {
     has('source', app.source) &&
     (wantedStages.length === 0 || wantedStages.includes(stage.toLowerCase())) &&
     Date.parse(app.submitted_at) >= from &&
+    (!opened || (opened === 'true') === (app.opened ?? false)) &&
+    (q.get('followed') !== 'true' || app.followed) &&
+    (!q.has('tag') || q.getAll('tag').some((id) => (app.tag_ids ?? []).includes(id))) &&
+    has('application', app.id) &&
     (app.name.toLowerCase().includes(text) || app.email.toLowerCase().includes(text))
 
   const counts = { active: 0, interview: 0, hired: 0, disqualified: 0, all: people.size }
@@ -108,6 +113,9 @@ function candidatePage(db, q) {
       submitted_at: app.submitted_at,
       other_applications: others.length,
       other_jobs: [...new Set(others)].map(({ title }) => title),
+      opened: app.opened ?? false,
+      followed: app.followed ?? false,
+      can_decide: true,
     })),
     next_cursor: next,
     ...(start === 0

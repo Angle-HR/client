@@ -527,10 +527,14 @@ const requests = {
   },
 
   /** Everyone who has applied, a page at a time. The counts and filter options come with the first. */
-  getCandidates: async (view: CandidateListView, cursor?: string): Promise<CandidatePage> => {
+  getCandidates: async (
+    view: CandidateListView,
+    cursor?: string,
+    starred?: ReadonlyArray<string>,
+  ): Promise<CandidatePage> => {
     const { data } = await apiClient.get<ApiResponse<ApiCandidatePage>>(
       ENDPOINTS.hiring.candidates(),
-      { params: candidateListParams(view, new Date(), cursor) },
+      { params: candidateListParams(view, new Date(), cursor, starred) },
     )
     return toCandidatePage(data.data)
   },

@@ -4,6 +4,7 @@ import { useIsMutating, useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'next/navigation'
 import {
   Suspense,
+  useCallback,
   useEffect,
   useEffectEvent,
   useLayoutEffect,
@@ -12,7 +13,8 @@ import {
   useState,
 } from 'react'
 
-import { ApplicationsView } from '@/components/applications/applications-view'
+import { ApplicationsView, type ListMenu } from '@/components/applications/applications-view'
+import { CandidateRowMenu } from '@/components/applications/candidate-row-menu'
 import {
   CandidatesFilter,
   CandidatesFilterChips,
@@ -20,12 +22,16 @@ import {
 } from '@/components/candidates/list-filters'
 import { PeopleTable } from '@/components/candidates/people-table'
 import { useListWalk } from '@/components/candidates/use-list-walk'
+import { useSelection } from '@/components/candidates/use-selection'
 import { DashboardErrorState } from '@/components/dashboard/dashboard-states'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 import { ListMessage } from '@/components/dashboard/no-matches'
+import { JobToast, type JobToastState } from '@/components/jobs/job-toast'
 import { JobsLoading } from '@/components/jobs/jobs-loading'
 import { Button, Tabs, TextInput } from '@/components/ui'
 import { isUnauthorized } from '@/lib/api-error'
+import { NO_APPLICANT } from '@/lib/applications/api'
+import { useStarred } from '@/lib/applications/starred'
 import { peopleOf } from '@/lib/candidates/api'
 import {
   candidatesHref,
@@ -46,9 +52,12 @@ import {
   withTab,
   type CandidateListView,
 } from '@/lib/candidates/view'
-import { useCandidates } from '@/lib/queries'
+import { apiMessage } from '@/lib/jobs/api'
+import { useCandidates, useHiringMe, useTags } from '@/lib/queries'
 import { queryKeys } from '@/lib/query-keys'
 import { useSettledValue } from '@/lib/use-settled-value'
+
+import type { CandidateRow } from '@/lib/candidates/api'
 
 const EMPTY_TAB = {
   active: 'No candidates in progress',
@@ -60,6 +69,10 @@ const EMPTY_TAB = {
 
 /** How far above the end of the list the next page is asked for. */
 const LOAD_AHEAD = '400px'
+
+/** The jobs kept open on the page, the latest last. */
+const withJob = (jobs: string[], job: string): string[] =>
+  [...jobs.filter((kept) => kept !== job), job].slice(-3)
 
 /** Everyone who has applied to any job the person can see. */
 function CandidatesPage() {
@@ -104,7 +117,9 @@ function CandidatesPage() {
   // Whose profile is open over the list. The address holds that too, so a link
   // or a reload opens it, and Back closes it.
   const open = readOpened(address)
-  const candidates = useCandidates(view, open !== null)
+  const stars = useStarred(useHiringMe().data?.user_id)
+  const tags = useTags().data
+  const candidates = useCandidates(view, open !== null, stars.ids)
   const { data, isPlaceholderData, hasNextPage, isFetching, isFetchNextPageError, fetchNextPage } =
     candidates
   const rows = useMemo(() => peopleOf(data?.pages), [data])
@@ -173,19 +188,19 @@ function CandidatesPage() {
   )
   const [wasOpen, setWasOpen] = useState(open !== null)
   const [full, setFull] = useState(false)
-  // A profile belongs to its job. The one before stays, closed, when the next is
-  // another job's: its toast and Undo are still wanted.
+  // A profile belongs to its job, and so does a row's menu. The jobs before stay,
+  // closed: their Undo is still wanted.
   const [profiles, setProfiles] = useState<{ current: string; jobs: string[]; still: boolean }>({
     current: '',
     jobs: [],
     still: false,
   })
   const openJob = open?.jobId
-  if (openJob && openJob !== profiles.current) {
-    const { current, jobs } = profiles
+  if (openJob && (openJob !== profiles.current || !profiles.jobs.includes(openJob))) {
+    const { jobs } = profiles
     setProfiles({
       current: openJob,
-      jobs: jobs.includes(openJob) ? jobs : [current, openJob].filter(Boolean),
+      jobs: withJob(jobs, openJob),
       still: wasOpen,
     })
   }
@@ -207,6 +222,33 @@ function CandidatesPage() {
     if (isOneBack(href)) window.history.back()
     else window.history.replaceState(null, '', href)
   }
+  const [menu, setMenu] = useState<(ListMenu & { jobId: string; group: boolean }) | null>(null)
+  const [toast, setToast] = useState<JobToastState | null>(null)
+  const dismissToast = useCallback(() => setToast(null), [])
+  const closeMenu = (): void => setMenu((last) => last && { ...last, open: false })
+
+  /** Everyone in the list, from every page, or null if it changed or didn't load. */
+  async function loadEveryone(): Promise<CandidateRow[] | null> {
+    // Another list is still on its way, and these are the last one's rows.
+    if (isPlaceholderData) return null
+    let [pages, more] = [data?.pages, hasNextPage]
+    while (more) {
+      const next = await fetchNextPage({ cancelRefetch: false })
+      if (shownQuery.current !== query) return null
+      if (next.isError) {
+        setToast({
+          id: Date.now(),
+          kind: 'error',
+          message: apiMessage(next.error, 'That did not go through. Try again.'),
+        })
+        return null
+      }
+      pages = next.data?.pages
+      more = next.hasNextPage
+    }
+    return peopleOf(pages)
+  }
+  const selection = useSelection({ rows, loadEveryone, stars, onToast: setToast })
   // What was changed on a profile, or undone after, shows once it's closed.
   const saving = useIsMutating() > 0
   const changed = useRef(false)
@@ -228,7 +270,7 @@ function CandidatesPage() {
   const filterProps = {
     tab: view.tab,
     value: view,
-    options: first?.options,
+    options: first?.options && { ...first.options, tags: tags ?? [] },
     onChange: (filters: Partial<CandidateListView>) => show({ ...view, ...filters }),
   }
 
@@ -311,12 +353,36 @@ function CandidatesPage() {
           onScroll={(event) => {
             top.current = event.currentTarget.scrollTop
           }}
-          className="relative min-h-0 flex-1 overflow-auto overscroll-none"
+          className="@container relative min-h-0 flex-1 overflow-auto overscroll-none"
         >
           <PeopleTable
             rows={rows}
             hrefFor={(to) => candidatesHref(view, to)}
             onOpen={(to, row) => openProfile(to, row.applicationId)}
+            menuId={menu?.open ? menu.appId : null}
+            currentId={open && (open.at ?? open.applicationId)}
+            checked={selection.checked}
+            starred={stars.ids}
+            onCheck={selection.check}
+            onCheckAll={selection.checkAll}
+            selection={selection.bar}
+            onMenu={({ applicationId, jobId, name, email }, at) => {
+              // Its own button closes it again.
+              if (at.button && menu?.open && menu.appId === applicationId) return closeMenu()
+              const group =
+                selection.menuGroup !== undefined && selection.checked.has(applicationId)
+              if (!group) setProfiles((kept) => ({ ...kept, jobs: withJob(kept.jobs, jobId) }))
+              setMenu({
+                ...at,
+                id: Date.now(),
+                jobId,
+                appId: applicationId,
+                name,
+                email,
+                open: true,
+                group,
+              })
+            }}
           />
           <div ref={end} />
           {hasNextPage ? (
@@ -348,9 +414,33 @@ function CandidatesPage() {
             onGo: (to, sameRow) =>
               openProfile(to, sameRow && open ? (open.at ?? open.applicationId) : null),
             onClose: closeProfile,
+            menu: menu?.jobId === jobId && !menu.group ? menu : null,
+            onMenuClose: closeMenu,
+            onGone: selection.letGo,
+            onToast: setToast,
           }}
         />
       ))}
+      {menu?.open && menu.group && selection.menuGroup ? (
+        // On a ticked row: for everyone ticked, whatever job they're in.
+        <CandidateRowMenu
+          key={menu.id}
+          pointer={{ ...menu, onClose: closeMenu }}
+          row={{ ...NO_APPLICANT, id: menu.appId, name: menu.name, email: menu.email }}
+          stages={[]}
+          group={selection.menuGroup}
+          canDecide={selection.canDecide}
+          onView={closeMenu}
+          onPick={closeMenu}
+          onAddNote={closeMenu}
+          onCompose={closeMenu}
+          onSchedule={closeMenu}
+          onToggleFollow={closeMenu}
+          onDownloadCv={closeMenu}
+        />
+      ) : null}
+      {selection.windows}
+      <JobToast toast={toast} onDismiss={dismissToast} />
     </div>
   )
 }

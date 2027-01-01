@@ -18,6 +18,8 @@ import { candidateListParams } from '@/lib/candidates/view'
 import { requests } from '@/lib/requests'
 import { candidatePage, otherApplications } from '@/scripts/mock-api/candidates.mjs'
 
+import type { StageKind, Tag } from '@/lib/applications/pipeline'
+
 // The profile itself is tested in list-walk.test.tsx.
 vi.mock('@/components/applications/applications-view', () => ({
   ApplicationsView: ({ jobId, openAppId }: { jobId: string; openAppId?: string | null }) =>
@@ -25,6 +27,7 @@ vi.mock('@/components/applications/applications-view', () => ({
 }))
 const listeners = new Set<() => void>()
 vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn() }),
   useSearchParams: () =>
     new URLSearchParams(
       useSyncExternalStore(
@@ -37,14 +40,16 @@ vi.mock('next/navigation', () => ({
     ),
 }))
 
-const STAGES = [
-  ['applied', 'Applied'],
-  ['shortlisted', 'Shortlisted'],
-  ['interview', 'Interview'],
-  ['offer', 'Offer'],
-  ['hired', 'Hired'],
-  ['disqualified', 'Disqualified'],
-].map(([key, name]) => ({ id: key, key, name }))
+const STAGES = (
+  [
+    ['applied', 'Applied'],
+    ['shortlisted', 'Shortlisted'],
+    ['interview', 'Interview'],
+    ['offer', 'Offer'],
+    ['hired', 'Hired'],
+    ['disqualified', 'Disqualified'],
+  ] as Array<[string, string]>
+).map(([key, name]) => ({ id: key, key, name }))
 const JOBS = [
   { id: 'research', title: 'UX Researcher' },
   { id: 'design', title: 'Product Designer' },
@@ -56,13 +61,16 @@ const app = (
   name: string,
   stage: string,
   days: number,
-  { source = 'direct', withdrawn = false, country = '' } = {},
+  { source = 'direct', withdrawn = false, country = '', opened = true, tags = [] as string[] } = {},
 ) => ({
   id,
   name,
   email: `${name.split(' ')[0]?.toLowerCase()}@example.test`,
   source,
   country,
+  opened,
+  followed: false,
+  tag_ids: tags,
   stage_id: stage,
   status: withdrawn ? 'withdrawn' : (status[stage] ?? 'in_review'),
   submitted_at: new Date(Date.now() - days * 86_400_000).toISOString(),
@@ -88,6 +96,10 @@ const everyone = (): Record<string, App[]> => ({
   ],
 })
 
+/** Takes a moment, as the network does: the page reads the list again once a save is over. */
+const answer = <T,>(value: T): Promise<T> =>
+  new Promise((resolve) => setTimeout(() => resolve(value), 5))
+
 beforeEach(() => {
   applications = everyone()
   const replace = window.history.replaceState.bind(window.history)
@@ -100,16 +112,62 @@ beforeEach(() => {
     push(...args)
     listeners.forEach((notify) => notify())
   })
-  vi.spyOn(requests, 'getCandidates').mockImplementation((view, cursor) =>
+  vi.spyOn(requests, 'getCandidates').mockImplementation((view, cursor, starred) =>
     Promise.resolve(
       toCandidatePage(
         candidatePage(
           { jobs: JOBS, stages: STAGES, applications },
-          candidateListParams(view, new Date(), cursor),
+          candidateListParams(view, new Date(), cursor, starred),
         ) as ApiCandidatePage,
       ),
     ),
   )
+  vi.spyOn(requests, 'getHiringMe').mockResolvedValue({ user_id: 'u1' })
+  vi.spyOn(requests, 'getTags').mockResolvedValue([
+    { id: 'urgent', name: 'Urgent', color: 'red' },
+  ] as Tag[])
+  // Each job has stages of its own, and "Phone call" is only one job's.
+  vi.spyOn(requests, 'getStages').mockImplementation((jobId) =>
+    Promise.resolve([
+      ...STAGES.map(({ key, name }, position) => ({
+        id: `${jobId}:${key}`,
+        key,
+        name,
+        kind: key as StageKind,
+        position,
+        count: 0,
+        final: key === 'hired' || key === 'disqualified',
+      })),
+      ...(jobId === 'data'
+        ? [
+            {
+              id: 'data:call',
+              key: 'call',
+              name: 'Phone call',
+              kind: 'custom' as StageKind,
+              position: 9,
+              count: 0,
+              final: false,
+            },
+          ]
+        : []),
+    ]),
+  )
+  vi.spyOn(requests, 'bulkMoveStage').mockImplementation((jobId, { application_ids, stage_id }) => {
+    const to = stage_id.replace(`${jobId}:`, '')
+    return answer(
+      application_ids.map((applicationId) => {
+        const moving = applications[jobId]?.find((one) => one.id === applicationId)
+        if (moving) Object.assign(moving, { stage_id: to, status: status[to] ?? 'in_review' })
+        return { applicationId, ok: moving !== undefined, reason: undefined }
+      }),
+    ) as never
+  })
+  vi.spyOn(requests, 'followApplication').mockImplementation((jobId, appId, follow) => {
+    const one = applications[jobId]?.find(({ id }) => id === appId)
+    if (one) one.followed = follow
+    return answer(undefined) as never
+  })
   vi.spyOn(requests, 'getOtherApplications').mockImplementation((jobId, appId) => {
     const shown = applications[jobId]?.find((one) => one.id === appId)
     const found = otherApplications({ jobs: JOBS, stages: STAGES, applications }, shown)
@@ -134,7 +192,7 @@ const open = async (query = ''): Promise<void> => {
   )
   await waitFor(() => expect(screen.queryByLabelText('Loading candidates')).toBeNull())
 }
-/** Each row as "Name | Job | Stage | Applied". */
+/** Each row as "Name | Job | Stage | Applied | Location", without its ··· button. */
 const rows = (): string[] =>
   screen
     .queryAllByRole('row')
@@ -142,6 +200,7 @@ const rows = (): string[] =>
     .map((row) =>
       within(row)
         .getAllByRole('cell')
+        .slice(0, 5)
         .map((cell) => {
           const copy = cell.cloneNode(true) as HTMLElement
           copy.querySelectorAll('.sr-only').forEach((node) => node.remove())
@@ -209,7 +268,16 @@ describe('the tabs', () => {
       }).items
       const { unmount } = render(
         <QueryClientProvider client={new QueryClient()}>
-          <PeopleTable rows={person ? [person] : []} hrefFor={() => '/'} onOpen={() => undefined} />
+          <PeopleTable
+            rows={person ? [person] : []}
+            hrefFor={() => '/'}
+            onOpen={() => undefined}
+            onMenu={() => undefined}
+            checked={new Set()}
+            starred={new Set()}
+            onCheck={() => undefined}
+            onCheckAll={() => undefined}
+          />
         </QueryClientProvider>,
       )
       fireEvent.pointerEnter(screen.getByText(`+${count}`).parentElement as HTMLElement)
@@ -447,4 +515,221 @@ it('says when the list cannot be loaded', async () => {
   await open()
   expect(screen.queryByRole('table')).toBeNull()
   expect(screen.getByRole('button', { name: /again|retry/i })).toBeTruthy()
+})
+
+const pick = (name: string): HTMLElement => screen.getByRole('checkbox', { name: `Select ${name}` })
+const picked = (): string[] =>
+  screen
+    .getAllByRole<HTMLInputElement>('checkbox', { name: /^Select (?!all)/ })
+    .filter((box) => box.checked)
+    .map((box) => box.getAttribute('aria-label')?.replace('Select ', '') ?? '')
+const bar = () => screen.queryByRole('region', { name: 'Selected candidates' })
+const press = (name: string | RegExp): void =>
+  void fireEvent.click(within(bar() as HTMLElement).getByRole('button', { name }))
+const stageOf = (jobId: string, id: string) =>
+  applications[jobId]?.find((one) => one.id === id)?.stage_id
+
+describe('ticking people', () => {
+  afterEach(() => window.localStorage.clear())
+
+  it('ticks one, a run with Shift, and everyone from the header', async () => {
+    await open('?tab=all')
+    const names = rows().map((row) => row.split(' | ')[0] ?? '')
+    expect(bar()).toBeNull()
+    fireEvent.click(pick(names[0]!))
+    expect(within(bar()!).getByText('1 selected')).toBeTruthy()
+    fireEvent.click(screen.getAllByRole('row')[3]!, { shiftKey: true })
+    expect(picked()).toEqual(names.slice(0, 3))
+    fireEvent.click(screen.getAllByRole('row')[2]!, { metaKey: true })
+    expect(picked()).toEqual([names[0], names[2]])
+    // Neither opened a profile.
+    expect(screen.queryByRole('dialog')).toBeNull()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select all candidates' }))
+    expect(picked()).toEqual(names)
+    press('Clear selection')
+    expect(bar()).toBeNull()
+  })
+
+  it('keeps them ticked while the list is searched', async () => {
+    await open()
+    fireEvent.click(pick('Priya Shah'))
+    search('lena')
+    await waitFor(() => expect(rows()).toHaveLength(1))
+    expect(within(bar()!).getByText('1 selected')).toBeTruthy()
+  })
+
+  it('moves people of different jobs to the stages they share, with one Undo', async () => {
+    await open()
+    fireEvent.click(pick('Priya Shah'))
+    fireEvent.click(pick('Lena Vogt'))
+    await waitFor(() =>
+      expect(
+        within(bar()!)
+          .getByRole('button', { name: /^Move to/ })
+          .hasAttribute('disabled'),
+      ).toBe(false),
+    )
+    press(/^Move to/)
+    // Only one of the two jobs has it.
+    expect(screen.queryByRole('option', { name: /Phone call/ })).toBeNull()
+    fireEvent.click(option(/^Interview/))
+    expect(await screen.findByText('2 candidates moved to Interview')).toBeTruthy()
+    expect([stageOf('research', 'priya-r'), stageOf('data', 'lena-x')]).toEqual([
+      'interview',
+      'interview',
+    ])
+    expect(bar()).toBeNull()
+    await waitFor(() => expect(rows().every((row) => row.includes('Interview'))).toBe(true))
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(await screen.findByText('2 candidates moved back')).toBeTruthy()
+    expect([stageOf('research', 'priya-r'), stageOf('data', 'lena-x')]).toEqual([
+      'applied',
+      'offer',
+    ])
+  })
+
+  it('says who stayed when one job refuses', async () => {
+    const move = vi.mocked(requests.bulkMoveStage)
+    const through = move.getMockImplementation()!
+    move.mockImplementation((jobId, body) =>
+      jobId === 'data' ? Promise.reject(new Error('no')) : through(jobId, body),
+    )
+    await open()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select all candidates' }))
+    await waitFor(() =>
+      expect(
+        within(bar()!)
+          .getByRole('button', { name: /^Move to/ })
+          .hasAttribute('disabled'),
+      ).toBe(false),
+    )
+    press(/^Move to/)
+    fireEvent.click(option(/^Shortlisted/))
+    expect(await screen.findByText('1 of 2 candidates couldn’t be moved')).toBeTruthy()
+    expect(stageOf('data', 'lena-x')).toBe('offer')
+  })
+
+  it('follows everyone ticked, each in their own job, and undoes it', async () => {
+    await open()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select all candidates' }))
+    press('More actions')
+    fireEvent.click(option('Follow'))
+    expect(await screen.findByText('Following 2 candidates')).toBeTruthy()
+    expect(vi.mocked(requests.followApplication).mock.calls).toEqual([
+      ['research', 'priya-r', true],
+      ['data', 'lena-x', true],
+    ])
+    await waitFor(() => expect(screen.getAllByRole('img', { name: 'Following' })).toHaveLength(2))
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    await waitFor(() => expect(screen.queryByRole('img', { name: 'Following' })).toBeNull())
+  })
+
+  it('writes to each about their own job', async () => {
+    vi.spyOn(requests, 'getEmailTemplates').mockResolvedValue([
+      {
+        id: 't1',
+        name: 'Next steps',
+        subject: '{{job_title}}: next steps',
+        body: 'Hi {{first_name}}, about {{job_title}}.',
+      },
+    ] as never)
+    const post = vi
+      .spyOn(requests, 'sendApplicationEmail')
+      .mockImplementation((_, id) => Promise.resolve({ id: `m-${id}` }) as never)
+    await open()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select all candidates' }))
+    await waitFor(() =>
+      expect(within(bar()!).getByRole('button', { name: 'Email' }).hasAttribute('disabled')).toBe(
+        false,
+      ),
+    )
+    press('Email')
+    fireEvent.click(await screen.findByRole('button', { name: /Templates/ }))
+    fireEvent.click(await screen.findByRole('option', { name: /Next steps/ }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Send 2 emails' }))
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(2))
+    expect(post.mock.calls.map(([job, id, { subject, body }]) => [job, id, subject, body])).toEqual(
+      [
+        ['research', 'priya-r', 'UX Researcher: next steps', 'Hi Priya, about UX Researcher.'],
+        ['data', 'lena-x', 'Data Analyst: next steps', 'Hi Lena, about Data Analyst.'],
+      ],
+    )
+  })
+
+  it('disqualifies them in every job from one dialog', async () => {
+    await open()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select all candidates' }))
+    await waitFor(() =>
+      expect(
+        within(bar()!).getByRole('button', { name: 'Disqualify' }).hasAttribute('disabled'),
+      ).toBe(false),
+    )
+    press('Disqualify')
+    fireEvent.click(await screen.findByLabelText('Disqualify candidate'))
+    fireEvent.click(await screen.findByRole('option', { name: 'Unresponsive' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Don’t notify' }))
+    const dialog = screen.getByRole('dialog')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Disqualify' }))
+    expect(await screen.findByText('2 candidates moved to Disqualified')).toBeTruthy()
+    expect([stageOf('research', 'priya-r'), stageOf('data', 'lena-x')]).toEqual([
+      'disqualified',
+      'disqualified',
+    ])
+  })
+})
+
+describe('a row’s menu', () => {
+  it('keeps the row highlighted while it is open', async () => {
+    await open()
+    const row = screen.getAllByRole('row')[1]!
+    const more = within(row).getByRole('button', { name: 'More actions for Priya Shah' })
+    expect(more.getAttribute('aria-expanded')).toBe('false')
+    fireEvent.contextMenu(row)
+    // The row's fill follows this (TableRow).
+    expect(more.getAttribute('aria-expanded')).toBe('true')
+  })
+
+  it('acts on everyone ticked from a ticked row', async () => {
+    await open()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select all candidates' }))
+    fireEvent.contextMenu(screen.getAllByRole('row')[1]!)
+    fireEvent.click(await screen.findByRole('option', { name: /^Follow/ }))
+    expect(await screen.findByText('Following 2 candidates')).toBeTruthy()
+  })
+})
+
+describe('the filters that are on or off', () => {
+  afterEach(() => window.localStorage.clear())
+
+  it('finds new, reviewed, followed and tagged applicants', async () => {
+    const [priya] = applications.research ?? []
+    Object.assign(priya!, { opened: false, followed: true, tag_ids: ['urgent'] })
+    for (const [query, name] of [
+      ['only=unopened', 'Priya'],
+      ['only=reviewed', 'Lena'],
+      ['only=followed', 'Priya'],
+      ['tag=urgent', 'Priya'],
+    ]) {
+      await open(`?${query}`)
+      // Priya's other applications are reviewed, and in progress too.
+      expect(rows().some((row) => row.startsWith(name!))).toBe(true)
+      expect(rows().some((row) => row.startsWith(name === 'Priya' ? 'Lena' : 'Nobody'))).toBe(false)
+      cleanup()
+    }
+  })
+
+  it('shows one as a chip, and takes it off', async () => {
+    await open()
+    fireEvent.click(screen.getByRole('button', { name: 'Filter' }))
+    fireEvent.click(option('Following'))
+    await waitFor(() => expect(window.location.search).toContain('only=followed'))
+    await waitFor(() => expect(rows()).toEqual([]))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Following filter' }))
+    await waitFor(() => expect(rows()).toHaveLength(2))
+  })
+
+  it('finds nobody under Starred until someone is starred', async () => {
+    await open('?only=starred')
+    expect(rows()).toEqual([])
+  })
 })

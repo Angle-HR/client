@@ -12,8 +12,9 @@ import {
   type RefObject,
 } from 'react'
 
-import { belowRight } from '@/components/applications/filter-menu'
+import { TOGGLES, belowRight } from '@/components/applications/filter-menu'
 import { StageAvatar } from '@/components/applications/stage-chip'
+import { TAG_UI_COLOR } from '@/components/applications/tag-pill'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 import {
   FLYOUT_AIM_MS,
@@ -47,17 +48,20 @@ import {
   SORTS,
   filterCount,
   hasStageFilter,
+  toggled,
   type CandidateListFilters,
   type CandidateListSort,
   type CandidateListView,
   type CandidateTab,
+  type ListToggle,
 } from '@/lib/candidates/view'
 
 import type { AnchorRect } from '@/components/jobs/floating'
+import type { Tag } from '@/lib/applications/pipeline'
 import type { StageChipKind } from '@/lib/applications/stages'
 import type { CandidateOptions } from '@/lib/candidates/api'
 
-type Field = 'jobs' | 'stages' | 'sources' | 'applied'
+type Field = 'jobs' | 'stages' | 'sources' | 'applied' | 'tags'
 
 const FIELDS: Record<Field, { label: string; icon: string; width: number }> = {
   // Job titles are long: the jobs filter's 220px list. The rest use its 178px one (8440:566839).
@@ -65,8 +69,16 @@ const FIELDS: Record<Field, { label: string; icon: string; width: number }> = {
   stages: { label: 'Stage', icon: 'queue-list-solid', width: 178 },
   sources: { label: 'Source', icon: 'globe-alt-solid', width: 178 },
   applied: { label: 'Applied date', icon: 'calendar-solid', width: 178 },
+  tags: { label: 'Tag', icon: 'tag-solid', width: 178 },
 }
 const FIELD_ORDER = Object.keys(FIELDS) as Field[]
+/** As on a job's candidates page, but for With links: the list of everyone doesn't have them. */
+const ONLY = TOGGLES.filter(
+  (toggle): toggle is Extract<(typeof TOGGLES)[number], { key: ListToggle }> =>
+    toggle.key !== 'withLinks',
+)
+/** What the long lists are searched for. */
+const SEARCHED: Partial<Record<Field, string>> = { jobs: 'jobs', tags: 'tags' }
 const FIELD_ROW = 'candidates-filter-'
 const MENU_WIDTH = 220
 const EDGE = 8
@@ -75,24 +87,26 @@ interface Option {
   value: string
   label: string
   stage?: StageChipKind
+  tag?: Tag['color']
 }
+
+/** What the candidates have, and the company's tags. */
+type ListOptions = CandidateOptions & { tags: ReadonlyArray<Tag> }
 
 interface FilterProps {
   tab: CandidateTab
   value: CandidateListFilters
-  options: CandidateOptions | undefined
+  options: ListOptions | undefined
   onChange: (value: CandidateListFilters) => void
 }
 
 /** A field's choices. The In progress tab only offers the stages someone active can be in. */
-function optionsOf(
-  field: Field,
-  tab: CandidateTab,
-  options: CandidateOptions | undefined,
-): Option[] {
+function optionsOf(field: Field, tab: CandidateTab, options: ListOptions | undefined): Option[] {
   if (field === 'applied') return RANGES.map(({ value, label }) => ({ value, label }))
   if (!options) return []
   if (field === 'jobs') return options.jobs.map((job) => ({ value: job.id, label: job.title }))
+  if (field === 'tags')
+    return options.tags.map((tag) => ({ value: tag.id, label: tag.name, tag: tag.color }))
   if (field === 'stages')
     return options.stages
       .filter((stage) => tab === 'all' || stage.active)
@@ -139,7 +153,7 @@ interface ValuesListProps {
   autoFocusSearch?: boolean
 }
 
-/** One field's choices: ticks for Job, Stage and Source, one pick for Applied date. */
+/** One field's choices: ticks for Job, Stage, Source and Tag, one pick for Applied date. */
 function ValuesList({
   field,
   options,
@@ -151,6 +165,7 @@ function ValuesList({
 }: ValuesListProps): ReactElement {
   const [query, setQuery] = useState('')
   const { label, width } = FIELDS[field]
+  const searched = SEARCHED[field]
   const term = query.trim().toLowerCase()
   const shown = options.filter((option) => option.label.toLowerCase().includes(term))
   return (
@@ -164,12 +179,12 @@ function ValuesList({
       }
       autoFocusSearch={autoFocusSearch}
       search={
-        field === 'jobs' ? (
+        searched ? (
           <FloatingInputSearch
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search jobs"
-            aria-label="Search jobs"
+            placeholder={`Search ${searched}`}
+            aria-label={`Search ${searched}`}
           />
         ) : undefined
       }
@@ -190,6 +205,12 @@ function ValuesList({
           ) : (
             <ListItemMultiSelect
               key={option.value}
+              {...(option.tag && {
+                type: 'tag' as const,
+                tagLabel: option.label,
+                tagColor: TAG_UI_COLOR[option.tag],
+                tagRemovable: false,
+              })}
               withIcon={option.stage !== undefined}
               icon={option.stage ? <StageAvatar kind={option.stage} /> : undefined}
               mainText={option.label}
@@ -207,7 +228,13 @@ function ValuesList({
         {shown.length === 0 ? (
           <ListItemDefault
             withIcon={false}
-            mainText={options.length === 0 ? 'Nothing to pick yet' : 'No jobs found'}
+            mainText={
+              options.length > 0
+                ? `No ${searched} found`
+                : field === 'tags'
+                  ? 'No tags yet'
+                  : 'Nothing to pick yet'
+            }
             disabled
           />
         ) : null}
@@ -395,6 +422,15 @@ function FilterPanel({
                 />
               )
             })}
+            {ONLY.map((toggle) => (
+              <ListItemSelected
+                key={toggle.key}
+                icon={<DashboardIcon name={toggle.icon} size={14} />}
+                mainText={toggle.label}
+                selected={value.only.includes(toggle.key)}
+                onClick={() => onChange({ ...value, only: toggled(value.only, toggle.key) })}
+              />
+            ))}
           </FloatingInputSection>
           {active ? (
             <FloatingInputSection>
@@ -586,6 +622,22 @@ function CandidatesFilterChips({
             </FilteringItem>
           )
         })}
+        {ONLY.filter(({ key }) => value.only.includes(key)).map((toggle) => (
+          <FilteringItem
+            key={toggle.key}
+            aria-label={`${toggle.label} filter`}
+            removeLabel={`Remove ${toggle.label} filter`}
+            onRemove={() => onChange({ ...value, only: toggled(value.only, toggle.key) })}
+          >
+            <FilterSelection
+              kind="icon"
+              hoverable={false}
+              visual={<DashboardIcon name={toggle.icon} size={14} />}
+            >
+              {toggle.label}
+            </FilterSelection>
+          </FilteringItem>
+        ))}
       </div>
       <button
         type="button"
@@ -603,7 +655,7 @@ function CandidatesFilterChips({
             left: clampLeft(open.anchor.left, size.width),
           })}
           onClose={close}
-          focusFirstItem={open.field !== 'jobs'}
+          focusFirstItem={!SEARCHED[open.field]}
         >
           <ValuesList
             autoFocusSearch
