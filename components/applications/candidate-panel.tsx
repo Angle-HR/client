@@ -19,6 +19,7 @@ import { PrintProfile } from '@/components/applications/print-profile'
 import { ReengageMenu, waitingRejection } from '@/components/applications/reengage-menu'
 import { ShortcutsDialog } from '@/components/applications/shortcuts-dialog'
 import { StageChip } from '@/components/applications/stage-chip'
+import { ApplicationSwitcher } from '@/components/candidates/other-applications'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 import { Avatar, Button, Divider, IconButton, Tabs, TextButton, getInitials } from '@/components/ui'
 import { useDismiss } from '@/components/ui/shared/use-dismiss'
@@ -55,6 +56,7 @@ import type { LogTarget } from '@/lib/applications/activity-log'
 import type { Applicant } from '@/lib/applications/api'
 import type { MailboxProvider } from '@/lib/applications/mailbox'
 import type { DisqualifyReason, PipelineStage } from '@/lib/applications/pipeline'
+import type { PersonApplication } from '@/lib/candidates/api'
 import type { ContractOptions } from '@/lib/contracts/paths'
 
 /** The tabs as the design draws them. Communications waits for the email flow. */
@@ -151,6 +153,8 @@ interface CandidatePanelProps {
   onRestoreDraft?: (draft: RestoredDraft) => void
   /** Told what is being written, so leaving can ask first. */
   onNoteDrafts?: (drafts: NoteDrafts) => void
+  /** Opens one of their applications to another job, in place of this one. */
+  onOpenApplication?: (application: PersonApplication) => void
   /** The job's title, for an offer's heading. */
   jobTitle: string
   /** Says something went well: a toast. */
@@ -201,6 +205,7 @@ function CandidatePanel({
   onCopyToJob,
   onContract,
   onDelete,
+  onOpenApplication,
   jobTitle,
   onNotify,
   onToast,
@@ -836,6 +841,16 @@ function CandidatePanel({
                       {followed ? 'Unfollow' : 'Follow'}
                     </TextButton>
                   </div>
+                  {/* Not in Figma: which of their applications this is, and a way to the others. */}
+                  {onOpenApplication ? (
+                    <ApplicationSwitcher
+                      jobId={jobId}
+                      appId={appId}
+                      jobTitle={jobTitle}
+                      stage={stage ? stageChip(stage, row?.offerStatus) : null}
+                      onOpen={onOpenApplication}
+                    />
+                  ) : null}
                   {appliedAt ? (
                     <p className="flex items-center gap-[4px] text-caption-m text-text-secondary">
                       <DashboardIcon name="clock-outline" size={10} />

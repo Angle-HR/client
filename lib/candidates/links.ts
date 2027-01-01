@@ -3,7 +3,10 @@ import { toShortId } from '@/lib/short-id'
 
 import { readView, viewHref, viewQuery, type CandidateListView } from './view'
 
-import type { CandidateRow } from './api'
+import type { PersonApplication } from './api'
+
+/** Which application, and the job it's for. */
+type ApplicationRef = Pick<PersonApplication, 'jobId' | 'applicationId'>
 
 /** Opens the candidate in full view, not as the side panel. Spent with CANDIDATE_PARAM. */
 const FULL_PARAM = 'full'
@@ -14,10 +17,7 @@ const FULL_PARAM = 'full'
  * is their job's applicants page with them open. It carries the list's query,
  * for the link back.
  */
-function profileHref(
-  row: Pick<CandidateRow, 'jobId' | 'applicationId'>,
-  view: CandidateListView,
-): string {
+function profileHref(row: ApplicationRef, view: CandidateListView): string {
   const params = new URLSearchParams({
     [CANDIDATE_PARAM]: toShortId(row.applicationId),
     [FULL_PARAM]: '1',
@@ -25,6 +25,18 @@ function profileHref(
   })
   const list = viewQuery(view)
   if (list) params.set('list', list)
+  return `/dashboard/jobs/${toShortId(row.jobId)}/applications?${params.toString()}`
+}
+
+/**
+ * The same person's application to another job, from the one that's open. `query`
+ * is the page's own, so the top bar's link still goes back where it did.
+ */
+function otherApplicationHref(row: ApplicationRef, query: string, full: boolean): string {
+  const params = new URLSearchParams(query)
+  params.set(CANDIDATE_PARAM, toShortId(row.applicationId))
+  if (full) params.set(FULL_PARAM, '1')
+  else params.delete(FULL_PARAM)
   return `/dashboard/jobs/${toShortId(row.jobId)}/applications?${params.toString()}`
 }
 
@@ -41,4 +53,5 @@ function backToCandidates(params: { get: (key: string) => string | null }): stri
 const isProfilePath = (pathname: string): boolean =>
   /^\/dashboard\/jobs\/[^/]+\/applications$/.test(pathname)
 
-export { FULL_PARAM, backToCandidates, isProfilePath, profileHref }
+export { FULL_PARAM, backToCandidates, isProfilePath, otherApplicationHref, profileHref }
+export type { ApplicationRef }

@@ -1,14 +1,15 @@
 /**
  * GET /hiring/candidates: everyone who has applied to any job, one row each,
- * by the server's rules (internal/hiring/appstore/candidates.go). The same
+ * by the server's rules (internal/hiring/appstore/candidate_list.go). The same
  * email address is the same person.
  */
 const GROUP = { hired: 'hired', rejected: 'disqualified', withdrawn: 'disqualified' }
 const RANK = { active: 0, hired: 1, disqualified: 2 }
 const newest = (a, b) => b.app.submitted_at.localeCompare(a.app.submitted_at)
 
-function candidatePage({ jobs, stages, applications }, q) {
-  const all = jobs.flatMap((job) =>
+/** Every application, with its job, person and stage. */
+function everyone({ jobs, stages, applications }) {
+  return jobs.flatMap((job) =>
     (applications[job.id] ?? []).map((app) => {
       const stage = stages.find((item) => item.id === app.stage_id)
       const withdrawn = app.status === 'withdrawn'
@@ -22,6 +23,27 @@ function candidatePage({ jobs, stages, applications }, q) {
       }
     }),
   )
+}
+
+/** GET /jobs/:id/applications/:appId/others: the same person's other ones, open first, then newest. */
+function otherApplications(db, app) {
+  return everyone(db)
+    .filter((entry) => entry.person === app.email.toLowerCase() && entry.app.id !== app.id)
+    .sort((a, b) => RANK[a.group] - RANK[b.group] || newest(a, b))
+    .map(({ app: other, job, stage, kind }) => ({
+      application_id: other.id,
+      job_id: job.id,
+      job_code: job.code ?? '',
+      job_title: job.title,
+      stage,
+      stage_kind: kind,
+      submitted_at: other.submitted_at,
+    }))
+}
+
+function candidatePage(db, q) {
+  const { jobs, stages, applications } = db
+  const all = everyone(db)
   const people = new Map()
   for (const entry of all) people.set(entry.person, [...(people.get(entry.person) ?? []), entry])
   const tabOf = (entries) => entries.map(({ group }) => group).sort((a, b) => RANK[a] - RANK[b])[0]
@@ -39,17 +61,20 @@ function candidatePage({ jobs, stages, applications }, q) {
     Date.parse(app.submitted_at) >= from &&
     (app.name.toLowerCase().includes(text) || app.email.toLowerCase().includes(text))
 
-  const counts = { active: 0, hired: 0, disqualified: 0, all: people.size }
+  const counts = { active: 0, interview: 0, hired: 0, disqualified: 0, all: people.size }
   const rows = []
   let anywhere = false
   for (const entries of people.values()) {
     const place = tabOf(entries)
     counts[place] += 1
+    if (entries.some(({ kind }) => kind === 'interview')) counts.interview += 1
     const matching = entries.filter(matches)
     if (matching.length > 0) anywhere = true
-    if (tab !== 'all' && tab !== place) continue
+    if (tab !== 'all' && tab !== 'interview' && tab !== place) continue
     const [shown] = matching
-      .filter(({ group }) => tab === 'all' || tab === 'disqualified' || group === tab)
+      .filter(({ group, kind }) =>
+        tab === 'interview' ? kind === tab : ['all', 'disqualified', group].includes(tab),
+      )
       .sort((a, b) => (tab === 'all' ? RANK[a.group] - RANK[b.group] : 0) || newest(a, b))
     if (!shown) continue
     const others = entries.filter((entry) => entry !== shown).sort(newest)
@@ -73,6 +98,7 @@ function candidatePage({ jobs, stages, applications }, q) {
     items: rows.slice(start, start + limit).map(({ app, job, stage, kind, others }) => ({
       name: app.name,
       email: app.email,
+      country: app.country,
       application_id: app.id,
       job_id: job.id,
       job_code: job.code ?? '',
@@ -103,4 +129,4 @@ function candidatePage({ jobs, stages, applications }, q) {
   }
 }
 
-export { candidatePage }
+export { candidatePage, otherApplications }

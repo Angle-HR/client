@@ -18,7 +18,7 @@ import { toPublicOffer } from './applications/offers'
 import { toActivity, toNote, toReason, toStage, toTag } from './applications/pipeline'
 import { toParsedResume } from './applications/resume'
 import { toSignature } from './applications/signatures'
-import { toCandidatePage } from './candidates/api'
+import { toCandidatePage, toPersonApplication } from './candidates/api'
 import { candidateListParams } from './candidates/view'
 import { toApplicationBody, toCareersJobPage, toCareersPage, toUploadBody } from './careers/api'
 import { newRequest, repeatOf } from './careers/attempt'
@@ -90,7 +90,12 @@ import type {
 } from './applications/pipeline'
 import type { ApiParsedResume, ParsedResume } from './applications/resume'
 import type { ApiSignature, Signature, SignatureBody } from './applications/signatures'
-import type { ApiCandidatePage, CandidatePage } from './candidates/api'
+import type {
+  ApiCandidatePage,
+  ApiPersonApplication,
+  CandidatePage,
+  PersonApplication,
+} from './candidates/api'
 import type { CandidateListView } from './candidates/view'
 import type {
   ApiApplicationReceipt,
@@ -536,6 +541,14 @@ const requests = {
       ENDPOINTS.jobs.application(jobId, appId),
     )
     return toApplicantDetail(data.data)
+  },
+
+  /** The same person's applications to other jobs the signed-in person can see. */
+  getOtherApplications: async (jobId: string, appId: string): Promise<PersonApplication[]> => {
+    const { data } = await apiClient.get<ApiResponse<ApiPersonApplication[] | null>>(
+      ENDPOINTS.jobs.otherApplications(jobId, appId),
+    )
+    return (data.data ?? []).map(toPersonApplication)
   },
 
   /** A link to one of an application's files. It works for five minutes. */

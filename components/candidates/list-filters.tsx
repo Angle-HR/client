@@ -84,7 +84,7 @@ interface FilterProps {
   onChange: (value: CandidateListFilters) => void
 }
 
-/** A field's choices. The Active tab only offers the stages someone active can be in. */
+/** A field's choices. The In progress tab only offers the stages someone active can be in. */
 function optionsOf(
   field: Field,
   tab: CandidateTab,

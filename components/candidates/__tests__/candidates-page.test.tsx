@@ -6,11 +6,17 @@ import { useSyncExternalStore } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import CandidatesRoute from '@/app/dashboard/candidates/page'
-import { toCandidatePage, type ApiCandidatePage } from '@/lib/candidates/api'
+import { PeopleTable } from '@/components/candidates/people-table'
+import {
+  toCandidatePage,
+  toPersonApplication,
+  type ApiCandidatePage,
+  type ApiPersonApplication,
+} from '@/lib/candidates/api'
 import { keepListPosition } from '@/lib/candidates/list-position'
 import { candidateListParams } from '@/lib/candidates/view'
 import { requests } from '@/lib/requests'
-import { candidatePage } from '@/scripts/mock-api/candidates.mjs'
+import { candidatePage, otherApplications } from '@/scripts/mock-api/candidates.mjs'
 
 const push = vi.hoisted(() => vi.fn())
 const listeners = new Set<() => void>()
@@ -47,12 +53,13 @@ const app = (
   name: string,
   stage: string,
   days: number,
-  { source = 'direct', withdrawn = false } = {},
+  { source = 'direct', withdrawn = false, country = '' } = {},
 ) => ({
   id,
   name,
   email: `${name.split(' ')[0]?.toLowerCase()}@example.test`,
   source,
+  country,
   stage_id: stage,
   status: withdrawn ? 'withdrawn' : (status[stage] ?? 'in_review'),
   submitted_at: new Date(Date.now() - days * 86_400_000).toISOString(),
@@ -62,7 +69,7 @@ type App = ReturnType<typeof app>
 let applications: Record<string, App[]>
 const everyone = (): Record<string, App[]> => ({
   research: [
-    app('priya-r', 'Priya Shah', 'applied', 1, { source: 'linkedin' }),
+    app('priya-r', 'Priya Shah', 'applied', 1, { source: 'linkedin', country: 'GB' }),
     app('omar-r', 'Omar Aziz', 'hired', 12),
     app('lena-r', 'Lena Vogt', 'disqualified', 3),
   ],
@@ -95,6 +102,11 @@ beforeEach(() => {
       ),
     ),
   )
+  vi.spyOn(requests, 'getOtherApplications').mockImplementation((jobId, appId) => {
+    const shown = applications[jobId]?.find((one) => one.id === appId)
+    const found = otherApplications({ jobs: JOBS, stages: STAGES, applications }, shown)
+    return Promise.resolve((found as ApiPersonApplication[]).map(toPersonApplication))
+  })
 })
 afterEach(() => {
   cleanup()
@@ -145,41 +157,89 @@ const search = (text: string): void =>
   })
 
 describe('the tabs', () => {
-  it('opens on Active, with each person once', async () => {
+  it('opens on In progress, with each person once', async () => {
     await open()
-    expect(tab(/Active/).getAttribute('aria-selected')).toBe('true')
-    // Lena is disqualified from one job and still in another: Active only.
+    expect(tab(/In progress/).getAttribute('aria-selected')).toBe('true')
+    // Lena is disqualified from one job and still in another: In progress only.
     expect(rows()).toEqual([
-      'Priya Shah | UX Researcher+2 | Applied | Yesterday',
-      'Lena Vogt | Data Analyst+1 | Offer | 9 days ago',
+      'Priya Shah | UX Researcher+2 | Applied | Yesterday | United Kingdom',
+      'Lena Vogt | Data Analyst+1 | Offer | 9 days ago | —',
     ])
+  })
+
+  it('shows the country of the application in the row', async () => {
+    await open()
+    expect(screen.getByRole('columnheader', { name: 'Location' })).toBeTruthy()
+    const priya = screen.getByRole('link', { name: 'Priya Shah' }).closest('[role=row]')
+    expect(within(priya as HTMLElement).getByText('United Kingdom')).toBeTruthy()
   })
 
   it('names the other jobs on "+2"', async () => {
     await open()
-    expect(screen.getByText('Also applied for Data Analyst, Product Designer')).toBeTruthy()
+    const more = screen.getByRole('button', { name: '2 other applications from Priya Shah' })
+    fireEvent.pointerEnter(more.parentElement as HTMLElement)
+    const lines = [...document.querySelectorAll('[data-hover-tooltip] .block')]
+    expect(lines.map((line) => line.textContent)).toEqual(['Data Analyst', 'Product Designer'])
+  })
+
+  it('lists the other jobs one to a line, and counts those past the fifth', async () => {
+    const row = { name: 'Priya Shah', email: 'p@example.test', job_id: 'x', job_title: 'Chef' }
+    const jobs = (count: number) => Array.from({ length: count }, (_, i) => `Job ${i + 1}`)
+    const tip = (count: number): Array<string | null> => {
+      const [person] = toCandidatePage({
+        items: [
+          {
+            ...row,
+            application_id: 'x',
+            stage: 'Applied',
+            stage_kind: 'applied',
+            submitted_at: '',
+            other_applications: count,
+            other_jobs: jobs(count),
+          },
+        ],
+        matches_in_other_tabs: false,
+      }).items
+      const { unmount } = render(
+        <QueryClientProvider client={new QueryClient()}>
+          <PeopleTable rows={person ? [person] : []} hrefFor={() => '/'} />
+        </QueryClientProvider>,
+      )
+      fireEvent.pointerEnter(screen.getByText(`+${count}`).parentElement as HTMLElement)
+      const lines = [...document.querySelectorAll('[data-hover-tooltip] .block')]
+      unmount()
+      return lines.map((line) => line.textContent)
+    }
+    expect(tip(2)).toEqual(jobs(2))
+    expect(tip(6)).toEqual(jobs(6))
+    expect(tip(9)).toEqual([...jobs(5), 'and 4 more'])
   })
 
   it('counts people, and keeps the counts while searching', async () => {
     await open()
     const counts = (): Array<string | null> =>
       screen.getAllByRole('tab').map((item) => item.textContent)
-    expect(counts()).toEqual(['Active·2', 'Hired·1', 'Disqualified·2', 'All·5'])
+    expect(counts()).toEqual(['In progress·2', 'Interview·1', 'Hired·1', 'Disqualified·2', 'All·5'])
     search('priya')
     await waitFor(() => expect(rows()).toHaveLength(1))
-    expect(counts()).toEqual(['Active·2', 'Hired·1', 'Disqualified·2', 'All·5'])
+    expect(counts()).toEqual(['In progress·2', 'Interview·1', 'Hired·1', 'Disqualified·2', 'All·5'])
+  })
+
+  it('lists those in an interview stage, on that application', async () => {
+    await open('?tab=interview')
+    expect(rows()).toEqual(['Priya Shah | Product Designer+2 | Interview | 5 days ago | —'])
   })
 
   it('shows the hired application, not a newer one', async () => {
     await open('?tab=hired')
-    expect(rows()).toEqual(['Omar Aziz | UX Researcher+1 | Hired | 12 days ago'])
+    expect(rows()).toEqual(['Omar Aziz | UX Researcher+1 | Hired | 12 days ago | —'])
   })
 
   it('puts the withdrawn with the disqualified', async () => {
     await open('?tab=disqualified')
     expect(rows()).toEqual([
-      'Bea Lund | Product Designer | Disqualified | 4 days ago',
-      'Tom Reid | Data Analyst | Withdrawn | 6 days ago',
+      'Bea Lund | Product Designer | Disqualified | 4 days ago | —',
+      'Tom Reid | Data Analyst | Withdrawn | 6 days ago | —',
     ])
   })
 
@@ -196,7 +256,7 @@ describe('search, filters and sort', () => {
     await open()
     filterBy('Job', 'Product Designer')
     await waitFor(() =>
-      expect(rows()).toEqual(['Priya Shah | Product Designer+2 | Interview | 5 days ago']),
+      expect(rows()).toEqual(['Priya Shah | Product Designer+2 | Interview | 5 days ago | —']),
     )
   })
 
@@ -207,7 +267,7 @@ describe('search, filters and sort', () => {
     expect(screen.getByText('No candidates found')).toBeTruthy()
   })
 
-  it('offers the active stages on Active, all on All and none elsewhere', async () => {
+  it('offers the active stages on In progress, all on All and none elsewhere', async () => {
     await open()
     const stages = (): Array<string | null> => {
       fireEvent.click(screen.getByRole('button', { name: 'Filter' }))
@@ -272,7 +332,7 @@ describe('an empty list', () => {
     applications = { data: everyone().data?.slice(0, 1) ?? [] }
     await open()
     expect(within(screen.getByRole('status')).queryByRole('button')).toBeNull()
-    expect(screen.getByText('No active candidates')).toBeTruthy()
+    expect(screen.getByText('No candidates in progress')).toBeTruthy()
   })
 
   it('offers the All tab when the match is there', async () => {
@@ -300,8 +360,36 @@ describe('opening someone', () => {
     const link = screen.getByRole('link', { name: 'Priya Shah' })
     const href = link.getAttribute('href') ?? ''
     expect(href).toMatch(/^\/dashboard\/jobs\/design\/applications\?candidate=priya-d&full=1/)
-    fireEvent.click(screen.getByText('Interview'))
+    fireEvent.click(screen.getByText('Interview', { selector: '[role=cell] *' }))
     expect(push).toHaveBeenCalledWith(href)
+  })
+
+  it('opens any of their applications from "+2", open ones first', async () => {
+    await open()
+    fireEvent.click(screen.getByRole('button', { name: '2 other applications from Priya Shah' }))
+    await screen.findByText('Applied for 3 jobs')
+    // The row's own click opens the application it shows.
+    expect(push).not.toHaveBeenCalled()
+    expect(screen.getAllByRole('option').map((item) => item.textContent)).toEqual([
+      'UX ResearcherApplied',
+      'Product DesignerInterview',
+      'Data AnalystDisqualified',
+    ])
+    fireEvent.click(option(/Product Designer/))
+    expect(push).toHaveBeenCalledTimes(1)
+    expect(push.mock.calls[0]?.[0]).toMatch(
+      /^\/dashboard\/jobs\/design\/.*candidate=priya-d&full=1/,
+    )
+    expect(screen.queryByRole('listbox', { name: 'Applications' })).toBeNull()
+  })
+
+  it('asks again when the other applications cannot be loaded', async () => {
+    const ask = vi.spyOn(requests, 'getOtherApplications').mockRejectedValue(new Error('down'))
+    await open()
+    fireEvent.click(screen.getByRole('button', { name: '1 other application from Lena Vogt' }))
+    fireEvent.click(await screen.findByText(/Couldn.t load the others/))
+    await waitFor(() => expect(ask).toHaveBeenCalledTimes(2))
+    expect(push).not.toHaveBeenCalled()
   })
 
   it('comes back to the same place, loading as many people as before', async () => {

@@ -374,6 +374,16 @@ function useApplication(jobId: string, appId: string | null) {
   })
 }
 
+/** What else the same person applied for. Skipped while it isn't wanted. */
+function useOtherApplications(jobId: string, appId: string, wanted = true) {
+  return useQuery({
+    queryKey: queryKeys.otherApplications(jobId, appId),
+    queryFn: () => requests.getOtherApplications(jobId, appId),
+    enabled: wanted,
+    refetchOnWindowFocus: false,
+  })
+}
+
 /** The compliance gates of one job. Skipped until there is an id. */
 function useComplianceGates(id: string | null) {
   return useQuery({
@@ -511,6 +521,7 @@ export {
   useApplications,
   useCandidates,
   useApplication,
+  useOtherApplications,
   useApplicationFileLink,
   useStages,
   useApplicationEmails,

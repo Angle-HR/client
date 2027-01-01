@@ -45,9 +45,9 @@ const pinnedLayout = {
   jobs: 'min-w-[1040px] max-sm:min-w-[959px] [--table-lead-width:round(down,50%_-_243px,1px)] max-sm:[--table-lead-width:180px]',
   templates:
     'min-w-[988px] max-sm:min-w-[907px] [--table-lead-width:round(down,50%_-_217px,1px)] max-sm:[--table-lead-width:180px]',
-  // Not in Figma: everyone who has applied. The name takes a third and the job the rest.
+  // Not in Figma: everyone who has applied. The name takes about a quarter and the job the rest.
   people:
-    'min-w-[760px] max-sm:min-w-[666px] [--table-lead-width:max(245px,round(down,32%,1px))] max-sm:[--table-lead-width:180px]',
+    'min-w-[892px] max-sm:min-w-[798px] [--table-lead-width:max(245px,round(down,28%,1px))] max-sm:[--table-lead-width:180px]',
 } as const
 
 /** The nearest box around `el` that scrolls sideways. */

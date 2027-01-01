@@ -72,6 +72,7 @@ import {
   type StageTab,
 } from '@/lib/applications/stages'
 import { useStarred } from '@/lib/applications/starred'
+import { otherApplicationHref } from '@/lib/candidates/links'
 import { currentContract } from '@/lib/contracts/contract'
 import { contractPath, takeNote } from '@/lib/contracts/paths'
 import { download } from '@/lib/download'
@@ -1489,6 +1490,16 @@ function ApplicationsView({
             onNotify={done}
             onToast={(next) => setToast({ ...next, id: Date.now() })}
             onOpen={(id) => leaveNotes(() => openCandidate(id))}
+            // In place of this one in the history, so Back still leaves the profile.
+            onOpenApplication={(application) =>
+              leaveNotes(() => {
+                if (application.jobId === jobId) openCandidate(application.applicationId)
+                else
+                  router.replace(
+                    otherApplicationHref(application, window.location.search, panelFull),
+                  )
+              })
+            }
             onClose={() => leaveNotes(closeCandidate)}
             onError={reportError}
             pending={saving}

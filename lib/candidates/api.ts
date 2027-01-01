@@ -1,9 +1,13 @@
+import { marketName } from '@/lib/markets'
+
 import type { StageChipKind } from '@/lib/applications/stages'
 
 /** GET /hiring/candidates, as the server sends it. */
 interface ApiCandidate {
   name: string
   email: string
+  /** ISO 3166-1 alpha-2, as given in the application shown. */
+  country?: string
   application_id: string
   job_id: string
   job_code?: string
@@ -16,8 +20,27 @@ interface ApiCandidate {
   other_jobs?: string[] | null
 }
 
+/** GET /jobs/{id}/applications/{appId}/others, one of them. */
+interface ApiPersonApplication {
+  application_id: string
+  job_id: string
+  job_title: string
+  stage: string
+  stage_kind: string
+}
+
+/** One of a person's applications. */
+interface PersonApplication {
+  applicationId: string
+  jobId: string
+  jobTitle: string
+  stage: { name: string; kind: StageChipKind } | null
+}
+
 interface ApiCandidateCounts {
   active: number
+  /** Counted in `active` too. */
+  interview: number
   hired: number
   disqualified: number
   all: number
@@ -45,6 +68,8 @@ interface CandidateRow {
   jobTitle: string
   stage: { name: string; kind: StageChipKind } | null
   submittedAt: string
+  /** The country's name, '' when it isn't known. All the application form asks for. */
+  location: string
   otherApplications: number
   /** The titles of the jobs those are for, each once. */
   otherJobs: string[]
@@ -90,8 +115,18 @@ function toCandidateRow(row: ApiCandidate): CandidateRow {
     jobTitle: row.job_title.trim(),
     stage: row.stage ? { name: row.stage, kind: chipKind(row.stage_kind) } : null,
     submittedAt: row.submitted_at,
+    location: row.country ? marketName(row.country) : '',
     otherApplications: row.other_applications,
     otherJobs: (row.other_jobs ?? []).map((title) => title.trim() || 'Untitled job'),
+  }
+}
+
+function toPersonApplication(row: ApiPersonApplication): PersonApplication {
+  return {
+    applicationId: row.application_id,
+    jobId: row.job_id,
+    jobTitle: row.job_title.trim() || 'Untitled job',
+    stage: row.stage ? { name: row.stage, kind: chipKind(row.stage_kind) } : null,
   }
 }
 
@@ -117,5 +152,12 @@ function toCandidatePage(page: ApiCandidatePage): CandidatePage {
   }
 }
 
-export { toCandidatePage }
-export type { ApiCandidatePage, CandidateOptions, CandidatePage, CandidateRow }
+export { toCandidatePage, toPersonApplication }
+export type {
+  ApiCandidatePage,
+  ApiPersonApplication,
+  CandidateOptions,
+  CandidatePage,
+  CandidateRow,
+  PersonApplication,
+}

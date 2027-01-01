@@ -40,7 +40,8 @@ import { useCandidates } from '@/lib/queries'
 import { useSettledValue } from '@/lib/use-settled-value'
 
 const EMPTY_TAB = {
-  active: 'No active candidates',
+  active: 'No candidates in progress',
+  interview: 'No candidates in interviews',
   hired: 'No hired candidates',
   disqualified: 'No disqualified candidates',
   all: 'No candidates yet',

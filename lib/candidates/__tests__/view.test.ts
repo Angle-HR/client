@@ -31,7 +31,7 @@ const FULL: CandidateListView = {
 afterEach(() => window.sessionStorage.clear())
 
 describe('the view in the address', () => {
-  it('opens on Active, newest first, with nothing in the address', () => {
+  it('opens on In progress, newest first, with nothing in the address', () => {
     const view = readView('')
     expect(view).toEqual({
       tab: 'active',
@@ -163,6 +163,7 @@ it('names a missing name by email, and shows Withdrawn with the disqualified', (
     name: 'a@example.test',
     // Left out by a server that doesn't name them.
     otherJobs: [],
+    location: '',
     stage: { name: 'Withdrawn', kind: 'disqualified' },
   })
   expect(page.options?.stages).toEqual([{ name: 'Task', kind: 'custom', active: true }])

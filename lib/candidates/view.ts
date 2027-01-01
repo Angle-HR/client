@@ -5,7 +5,7 @@ import { fromShortId, toShortId } from '@/lib/short-id'
  * page's address holds all of it, so going back brings the same list back.
  */
 
-type CandidateTab = 'active' | 'hired' | 'disqualified' | 'all'
+type CandidateTab = 'active' | 'interview' | 'hired' | 'disqualified' | 'all'
 type AppliedRange = 'today' | '7d' | '30d'
 type CandidateListSort = 'newest' | 'oldest' | 'name'
 
@@ -27,7 +27,9 @@ interface CandidateListView extends CandidateListFilters {
 const CANDIDATES_PATH = '/dashboard/candidates'
 
 const TABS: ReadonlyArray<{ key: CandidateTab; label: string }> = [
-  { key: 'active', label: 'Active' },
+  { key: 'active', label: 'In progress' },
+  // The part of In progress that is in an interview stage.
+  { key: 'interview', label: 'Interview' },
   { key: 'hired', label: 'Hired' },
   { key: 'disqualified', label: 'Disqualified' },
   { key: 'all', label: 'All' },

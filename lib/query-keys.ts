@@ -20,6 +20,8 @@ const queryKeys = {
     ['jobs', 'one', jobId, 'applications', 'list', query] as const,
   application: (jobId: string, appId: string) =>
     ['jobs', 'one', jobId, 'applications', 'one', appId] as const,
+  otherApplications: (jobId: string, appId: string) =>
+    ['jobs', 'one', jobId, 'applications', 'one', appId, 'others'] as const,
   applicationFile: (jobId: string, appId: string, fileId: string) =>
     ['jobs', 'one', jobId, 'applications', 'one', appId, 'file', fileId] as const,
   parsedResume: (jobId: string, appId: string) =>
