@@ -106,10 +106,7 @@ function JobPageView({ slug, company, job, preview = false }: JobPageViewProps):
     { label: 'Team', value: job.team },
     // Not in the design's meta column; the API returns them, so they follow in the same style.
     { label: 'Pay', value: job.pay },
-    // Left off the Application form tab (the user's call, 29 Dec).
-    { label: 'Seniority', value: tab === 'application' ? undefined : job.seniority },
-    { label: 'Experience', value: tab === 'application' ? undefined : job.experience },
-    { label: 'Skills', value: job.skills?.join(', ') },
+    // Seniority, Experience and Skills are left out of this column (the user's call, 1 Jan).
   ].filter((row): row is { label: string; value: string } => Boolean(row.value))
 
   return (

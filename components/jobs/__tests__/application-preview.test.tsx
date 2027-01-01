@@ -64,15 +64,13 @@ describe('the phone beside the application form (Figma 9270:378222)', () => {
   it('not in Figma: shows on Overview what was filled in on Job details', () => {
     show('overview')
     expect(screen.getByRole('heading', { name: 'Lead' })).toBeTruthy()
-    // Experience is empty, so its row is left out.
+    // Seniority, Experience and Skills are left out, as on the job page.
     expect([...document.querySelectorAll('dt')].map((row) => row.textContent)).toEqual([
       'Location',
       'Employment type',
       'Department',
       'Workplace type',
       'Pay',
-      'Seniority',
-      'Skills',
     ])
     expect(screen.getByText('GBP 40,000 - 50,000 per year')).toBeTruthy()
     expect(screen.getByText('Lead the team')).toBeTruthy()

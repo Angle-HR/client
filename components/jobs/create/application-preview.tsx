@@ -42,9 +42,7 @@ const SUMMARY_ROWS: readonly DetailRow[] = [
 const OVERVIEW_ROWS: readonly DetailRow[] = [
   { label: 'Workplace type', value: (job) => job.workplace },
   { label: 'Pay', value: (job) => job.pay },
-  { label: 'Seniority', value: (job) => job.seniority },
-  { label: 'Experience', value: (job) => job.experience },
-  { label: 'Skills', value: (job) => job.skills },
+  // Seniority, Experience and Skills are left out, as on the job page (the user's call, 1 Jan).
 ]
 
 /**

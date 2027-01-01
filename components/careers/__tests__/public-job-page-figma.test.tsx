@@ -120,18 +120,21 @@ it('is wider with bigger text from 1600px (not in Figma)', () => {
   expect(text).toHaveClass('text-[14px]', 'min-[100rem]:text-[16px]', 'min-[100rem]:leading-[24px]')
 })
 
-it('the form tab leaves Seniority and Experience out of the details', () => {
+it('leaves Seniority, Experience and Skills out of the details', () => {
   render(
     <JobPageView
       slug="acme"
       company={{ name: 'Northwind Studio', about: '' }}
-      job={{ ...JOB, seniority: 'Senior', experience: '5 to 10 years' }}
+      job={{ ...JOB, seniority: 'Senior', experience: '5 to 10 years', skills: ['User research'] }}
     />,
   )
-  expect(screen.getByText('Seniority')).toBeInTheDocument()
-  expect(screen.getByText('Experience')).toBeInTheDocument()
-  fireEvent.click(screen.getAllByRole('button', { name: 'Apply for the role' })[0]!)
-  expect(screen.queryByText('Seniority')).toBeNull()
-  expect(screen.queryByText('Experience')).toBeNull()
   expect(screen.getByText('Team')).toBeInTheDocument()
+  for (const tab of ['overview', 'form']) {
+    if (tab === 'form')
+      fireEvent.click(screen.getAllByRole('button', { name: 'Apply for the role' })[0]!)
+    expect(screen.queryByText('Seniority')).toBeNull()
+    expect(screen.queryByText('Experience')).toBeNull()
+    expect(screen.queryByText('Skills')).toBeNull()
+    expect(screen.queryByText('User research')).toBeNull()
+  }
 })
