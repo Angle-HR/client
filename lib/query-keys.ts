@@ -30,6 +30,9 @@ const queryKeys = {
     ['jobs', 'one', jobId, 'applications', 'one', appId, 'notes'] as const,
   activity: (jobId: string, appId: string) =>
     ['jobs', 'one', jobId, 'applications', 'one', appId, 'activity'] as const,
+  /** Everyone who has applied to any job, whatever the search and filters. */
+  candidates: ['hiring', 'candidates'] as const,
+  candidateList: (query: object) => ['hiring', 'candidates', query] as const,
   tags: ['hiring', 'tags'] as const,
   emails: (jobId: string, appId: string) =>
     ['jobs', 'one', jobId, 'applications', 'one', appId, 'emails'] as const,

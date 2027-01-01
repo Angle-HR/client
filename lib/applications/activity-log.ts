@@ -711,5 +711,5 @@ function groupLines(lines: LogLine[], now: Date): LogGroup[] {
   return groups
 }
 
-export { LOG_FILTERS, activityLines, filterLines, groupLines }
+export { LOG_FILTERS, activityLines, filterLines, groupLines, sourceLabel }
 export type { LogFilter, LogGroup, LogLine, LogSources, LogTarget }

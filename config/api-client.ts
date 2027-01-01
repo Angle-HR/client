@@ -26,7 +26,8 @@ type ParamValue = string | number | boolean | Date | null | undefined
 type Params = Record<string, ParamValue | ParamValue[]>
 
 interface RequestOptions {
-  params?: Params
+  /** `URLSearchParams` for a key that repeats: an array is written axios's way, `key[]`. */
+  params?: Params | URLSearchParams
   headers?: Record<string, string>
   /** `text` keeps the body as the text it is, e.g. a CSV export. */
   responseType?: 'json' | 'text'
@@ -122,8 +123,9 @@ function paramText(value: Exclude<ParamValue, null | undefined>): string {
   return value instanceof Date ? value.toISOString() : String(value)
 }
 
-function queryString(params: Params | undefined): string {
+function queryString(params: Params | URLSearchParams | undefined): string {
   if (!params) return ''
+  if (params instanceof URLSearchParams) return params.toString()
   const pairs: string[] = []
   for (const [key, value] of Object.entries(params)) {
     if (value === null || value === undefined) continue
@@ -142,7 +144,11 @@ function queryString(params: Params | undefined): string {
 const ABSOLUTE_URL = /^([a-z][a-z\d+\-.]*:)?\/\//i
 
 /** The base URL and path joined as axios joined them, with the params added. */
-function buildUrl(baseURL: string | undefined, url: string, params?: Params): string {
+function buildUrl(
+  baseURL: string | undefined,
+  url: string,
+  params?: Params | URLSearchParams,
+): string {
   let full =
     baseURL && !ABSOLUTE_URL.test(url)
       ? url

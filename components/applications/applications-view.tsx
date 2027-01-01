@@ -123,10 +123,13 @@ import type { JobMemberRole } from '@/lib/requests'
 
 interface ApplicationsViewProps {
   jobId: string
-  /** The jobs page this was opened from, for the top bar's "Jobs" link. */
+  /** The page this was opened from, for the top bar's link back, and what the link reads. */
   backHref?: string | null
+  backLabel?: string
   /** The candidate a shared link asks for: the page starts with them open. */
   openAppId?: string | null
+  /** They open filling the window, whatever the panel was last (from the Candidates page). */
+  openFull?: boolean
 }
 
 /** What Undo needs to disqualify someone again as they were. */
@@ -158,7 +161,9 @@ function targetOfRow(row: Applicant): CandidateTarget {
 function ApplicationsView({
   jobId,
   backHref,
+  backLabel,
   openAppId = null,
+  openFull = false,
 }: ApplicationsViewProps): ReactElement {
   const [tab, setTab] = useState<StageTab>('all')
   const [search, setSearch] = useState('')
@@ -179,7 +184,7 @@ function ApplicationsView({
   const [openId, setOpenId] = useState<string | null>(openAppId)
   // Closed at once; the panel stays mounted while it slides out (PanelFrame).
   const [panelOpen, setPanelOpen] = useState(openAppId !== null)
-  const [panelFull, setPanelFull] = useState(false)
+  const [panelFull, setPanelFull] = useState(openFull)
   const panelMounted = usePresence(panelOpen, PANEL_LEAVE_MS)
   const [openTab, setOpenTab] = useState<PanelTab | undefined>()
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set())
@@ -212,8 +217,8 @@ function ApplicationsView({
   } | null>(null)
   // Opened by the address, as when a contract closes: as full as it was left.
   useEffect(() => {
-    if (openAppId) queueMicrotask(() => setPanelFull(readPanelView().full))
-  }, [openAppId])
+    if (openAppId && !openFull) queueMicrotask(() => setPanelFull(readPanelView().full))
+  }, [openAppId, openFull])
   // Back from a contract's page: their stage's tab, and what was done there (Figma 11311:255349).
   useEffect(() => {
     const left = takeNote(jobId)
@@ -1271,7 +1276,12 @@ function ApplicationsView({
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
-      <CandidatesTopBar title={view?.title ?? ''} total={total} backHref={backHref} />
+      <CandidatesTopBar
+        title={view?.title ?? ''}
+        total={total}
+        backHref={backHref}
+        backLabel={backLabel}
+      />
       {/* `relative` keeps the rows' sr-only labels (absolutely placed) inside this
           scroller. Without it they stretch the page behind the list, which then
           scrolls on into a blank gap. No bounce at the ends (overscroll-none):

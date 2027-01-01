@@ -9,6 +9,7 @@ import { queryKeys } from './query-keys'
 import { requests } from './requests'
 
 import type { ApplicationListQuery } from './applications/api-types'
+import type { CandidateListView } from './candidates/view'
 import type { JobListQuery } from './jobs/api-types'
 
 /** The public careers page of one company. Skipped until there is a slug. */
@@ -140,6 +141,23 @@ function useApplications(jobId: string, query: ApplicationListQuery = {}, enable
     getNextPageParam: (page) => page.nextCursor,
     enabled: Boolean(jobId) && enabled,
     placeholderData: keepPreviousData,
+  })
+}
+
+/**
+ * Everyone who has applied, a page at a time. Asked again whenever the page
+ * opens, since a move made on someone's profile can put them in another tab;
+ * what was loaded shows meanwhile, and is kept half an hour so Back finds it.
+ */
+function useCandidates(view: CandidateListView) {
+  return useInfiniteQuery({
+    queryKey: queryKeys.candidateList(view),
+    queryFn: ({ pageParam }) => requests.getCandidates(view, pageParam),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (page) => page.nextCursor,
+    placeholderData: keepPreviousData,
+    refetchOnMount: 'always',
+    gcTime: 30 * 60 * 1000,
   })
 }
 
@@ -491,6 +509,7 @@ export {
   useScreeningRules,
   useShareKit,
   useApplications,
+  useCandidates,
   useApplication,
   useApplicationFileLink,
   useStages,

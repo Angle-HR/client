@@ -37,10 +37,17 @@ interface CandidatesTopBarProps {
    * has the plain "Candidates"; the user's call, 20 Dec).
    */
   backHref?: string | null
+  /** What that link reads: the page it goes back to. */
+  backLabel?: string
 }
 
 /** The top bar: "Candidates › Marketing Specialist (32)" and the add action, which has no flow yet. */
-function CandidatesTopBar({ title, total, backHref }: CandidatesTopBarProps): ReactElement {
+function CandidatesTopBar({
+  title,
+  total,
+  backHref,
+  backLabel = 'Jobs',
+}: CandidatesTopBarProps): ReactElement {
   return (
     <header className="flex h-[44px] shrink-0 items-center justify-between gap-[10px] border-b-[0.5px] border-border-transparent-medium pr-[10px]">
       {/* Figma's StepperItem trail, as in the job creation flow (10670:729527). */}
@@ -49,7 +56,7 @@ function CandidatesTopBar({ title, total, backHref }: CandidatesTopBarProps): Re
         currentAs="page"
         steps={[
           backHref
-            ? { label: 'Jobs', href: backHref, completed: true }
+            ? { label: backLabel, href: backHref, completed: true }
             : { label: 'Candidates', completed: true },
           { label: `${title} (${total})`, completed: true, current: true },
         ]}

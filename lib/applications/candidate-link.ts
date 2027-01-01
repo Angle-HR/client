@@ -13,6 +13,8 @@ function candidateLink(origin: string, jobId: string, appId: string): string {
 function withoutCandidate(href: string): string {
   const url = new URL(href)
   url.searchParams.delete(CANDIDATE_PARAM)
+  // Only about how they open, so it goes with them (lib/candidates/links).
+  url.searchParams.delete('full')
   return url.href
 }
 

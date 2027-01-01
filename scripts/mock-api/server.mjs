@@ -21,6 +21,7 @@ import { createServer } from 'node:http'
 
 import { hash, seeded } from './applications.mjs'
 import { makeCandidateDetail, makeParsedResume, makeResumePdf } from './candidate-detail.mjs'
+import { candidatePage } from './candidates.mjs'
 import { contractRoutes, contractTemplates, seedContract } from './contracts.mjs'
 import * as seed from './data.mjs'
 import { refuseJobWrite } from './revisions.mjs'
@@ -130,6 +131,7 @@ const routes = [
 
   ['GET', '/hiring/me', () => ok(db.hiringMe)],
   ['GET', '/hiring/people', () => ok(db.people)],
+  ['GET', '/hiring/candidates', (_p, q) => ok(candidatePage(db, q))],
   ['GET', '/hiring/departments', () => ok(db.departments)],
   ['GET', '/hiring/catalog', () => ok(db.catalog)],
   [

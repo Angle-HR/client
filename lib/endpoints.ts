@@ -153,6 +153,8 @@ const ENDPOINTS = {
   },
   hiring: {
     me: () => '/hiring/me',
+    /** Everyone who has applied to a job the person can see. */
+    candidates: () => '/hiring/candidates',
     settings: () => '/hiring/settings',
     applicantSettings: () => '/hiring/applicant-settings',
     tags: () => '/hiring/tags',

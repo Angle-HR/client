@@ -18,6 +18,8 @@ import { toPublicOffer } from './applications/offers'
 import { toActivity, toNote, toReason, toStage, toTag } from './applications/pipeline'
 import { toParsedResume } from './applications/resume'
 import { toSignature } from './applications/signatures'
+import { toCandidatePage } from './candidates/api'
+import { candidateListParams } from './candidates/view'
 import { toApplicationBody, toCareersJobPage, toCareersPage, toUploadBody } from './careers/api'
 import { newRequest, repeatOf } from './careers/attempt'
 import { toContract, toContractFile } from './contracts/contract'
@@ -88,6 +90,8 @@ import type {
 } from './applications/pipeline'
 import type { ApiParsedResume, ParsedResume } from './applications/resume'
 import type { ApiSignature, Signature, SignatureBody } from './applications/signatures'
+import type { ApiCandidatePage, CandidatePage } from './candidates/api'
+import type { CandidateListView } from './candidates/view'
 import type {
   ApiApplicationReceipt,
   ApiPublicCompanyData,
@@ -515,6 +519,15 @@ const requests = {
       stageCounts: data.data.stage_counts ?? {},
       nextCursor: data.data.next_cursor || undefined,
     }
+  },
+
+  /** Everyone who has applied, a page at a time. The counts and filter options come with the first. */
+  getCandidates: async (view: CandidateListView, cursor?: string): Promise<CandidatePage> => {
+    const { data } = await apiClient.get<ApiResponse<ApiCandidatePage>>(
+      ENDPOINTS.hiring.candidates(),
+      { params: candidateListParams(view, new Date(), cursor) },
+    )
+    return toCandidatePage(data.data)
   },
 
   /** One application with its answers. Reading it records that this person opened it. */
