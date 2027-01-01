@@ -376,5 +376,5 @@ function CandidatesTable({
   )
 }
 
-export { CandidatesTable, formatDate }
+export { CandidatesTable, RowMark, formatDate }
 export type { CandidatesTableProps }

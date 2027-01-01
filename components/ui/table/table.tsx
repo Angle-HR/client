@@ -45,6 +45,10 @@ const pinnedLayout = {
   jobs: 'min-w-[1040px] max-sm:min-w-[959px] [--table-lead-width:round(down,50%_-_243px,1px)] max-sm:[--table-lead-width:180px]',
   templates:
     'min-w-[988px] max-sm:min-w-[907px] [--table-lead-width:round(down,50%_-_217px,1px)] max-sm:[--table-lead-width:180px]',
+  // Not in Figma: everyone who has applied, with a 32px ··· at the end. The name
+  // takes about a quarter and the job the rest.
+  people:
+    'min-w-[926px] max-sm:min-w-[832px] [--table-lead-width:max(245px,round(down,28%,1px))] max-sm:[--table-lead-width:180px]',
 } as const
 
 /** The nearest box around `el` that scrolls sideways. */
@@ -527,8 +531,8 @@ function TableTitle({ children, onClick, width = 'fill' }: TableTitleProps) {
 }
 
 interface TableCellProps {
-  /** Fixed width in px. Without it the cell hugs its content. */
-  width?: number
+  /** Fixed width in px, or any CSS width. Without it the cell hugs its content. */
+  width?: number | string
   /** Takes the free width with its content at the end: the cell after a `lead`-width first one. */
   fill?: boolean
   /** `span` inside a row rendered as a button (no cell role). */

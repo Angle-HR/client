@@ -133,7 +133,11 @@ describe('emailing several candidates', () => {
     await waitFor(() =>
       expect(onSent).toHaveBeenCalledWith({
         time: expect.stringMatching(/^Mon .* at 09:00$/),
-        emails: ['a1', 'a2', 'a3'].map((appId) => ({ appId, messageId: `m-${appId}` })),
+        emails: ['a1', 'a2', 'a3'].map((appId) => ({
+          appId,
+          jobId: 'j1',
+          messageId: `m-${appId}`,
+        })),
         // As it was written, with its variables.
         kept: expect.objectContaining({ text: expect.objectContaining({ body: TEMPLATE.body }) }),
       }),

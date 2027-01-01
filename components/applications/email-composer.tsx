@@ -525,6 +525,35 @@ function useSharedVariables(jobId: string): VariableData {
   )
 }
 
+/** Someone a group email goes to. The job's title where they are in different jobs. */
+interface GroupMember {
+  name: string
+  jobTitle?: string
+}
+
+/**
+ * A group's variables: each one's own, and what stands for all of them in the
+ * text and in the subject. A job title only does when it's everyone's.
+ */
+function groupVariables(
+  shared: VariableData,
+  people: ReadonlyArray<GroupMember>,
+): { own: VariableData[]; common: VariableData; labels: VariableData } {
+  const own = people.map(({ name, jobTitle }) => ({
+    ...shared,
+    ...(jobTitle === undefined ? {} : { job_title: jobTitle }),
+    ...nameVariables(name),
+  }))
+  const title = own[0]?.job_title
+  const mixed = own.some((data) => data.job_title !== title)
+  const common = { ...shared, job_title: mixed ? undefined : title }
+  return {
+    own,
+    common,
+    labels: { ...common, ...NAME_LABELS, ...(mixed ? { job_title: 'Job title' } : {}) },
+  }
+}
+
 /** What is wrong with the text for anyone it goes to, whatever stops it first. */
 function textProblems(text: EmailText, checks: ReadonlyArray<VariableData>): VariableProblem[] {
   return checks
@@ -1790,9 +1819,9 @@ function EmailComposer({
 export {
   ComposerWindow,
   EmailComposer,
-  NAME_LABELS,
   RecipientRow,
   filledEmail,
+  groupVariables,
   nameVariables,
   templateIcon,
   textBlocked,

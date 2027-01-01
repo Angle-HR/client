@@ -223,8 +223,30 @@ function applicationListParams(
   return params
 }
 
+/** Someone whose row isn't loaded, for their menu. */
+const NO_APPLICANT: Applicant = {
+  id: '',
+  name: '',
+  email: '',
+  country: '',
+  source: '',
+  status: 'received',
+  flagCount: 0,
+  hasFiles: false,
+  isNew: false,
+  submittedAt: '',
+  stageId: '',
+  followed: false,
+  noteCount: 0,
+  tagIds: [],
+  experience: '',
+  company: '',
+  links: [],
+}
+
 export {
   APPLICATION_STATUSES,
+  NO_APPLICANT,
   STATUS_TARGETS,
   applicationListParams,
   answerText,

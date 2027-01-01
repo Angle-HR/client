@@ -20,6 +20,8 @@ const queryKeys = {
     ['jobs', 'one', jobId, 'applications', 'list', query] as const,
   application: (jobId: string, appId: string) =>
     ['jobs', 'one', jobId, 'applications', 'one', appId] as const,
+  otherApplications: (jobId: string, appId: string) =>
+    ['jobs', 'one', jobId, 'applications', 'one', appId, 'others'] as const,
   applicationFile: (jobId: string, appId: string, fileId: string) =>
     ['jobs', 'one', jobId, 'applications', 'one', appId, 'file', fileId] as const,
   parsedResume: (jobId: string, appId: string) =>
@@ -30,6 +32,9 @@ const queryKeys = {
     ['jobs', 'one', jobId, 'applications', 'one', appId, 'notes'] as const,
   activity: (jobId: string, appId: string) =>
     ['jobs', 'one', jobId, 'applications', 'one', appId, 'activity'] as const,
+  /** Everyone who has applied to any job, whatever the search and filters. */
+  candidates: ['hiring', 'candidates'] as const,
+  candidateList: (query: object) => ['hiring', 'candidates', query] as const,
   tags: ['hiring', 'tags'] as const,
   emails: (jobId: string, appId: string) =>
     ['jobs', 'one', jobId, 'applications', 'one', appId, 'emails'] as const,

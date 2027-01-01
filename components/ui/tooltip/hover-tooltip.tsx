@@ -13,6 +13,8 @@ interface HoverTooltipProps {
   subText?: ReactNode
   /** Always under the thing, for the page's top bar, as Figma 9270:377328 has it. */
   below?: boolean
+  /** Not shown, as while the thing's own menu is open. */
+  off?: boolean
   children: ReactNode
   className?: string
 }
@@ -63,6 +65,7 @@ function HoverTooltip({
   label,
   subText,
   below = false,
+  off = false,
   children,
   className = '',
 }: HoverTooltipProps) {
@@ -87,11 +90,21 @@ function HoverTooltip({
   }
   const hide = () => setAt(null)
 
-  // Its width is only known once it's drawn; moved before it's painted.
+  // Its size is only known once it's drawn; moved before it's painted.
   useLayoutEffect(() => {
     if (!at || at.place === 'left' || !ref.current || !tip.current) return
-    const width = tip.current.offsetWidth
+    const { offsetWidth: width, offsetHeight: height } = tip.current
     const rect = ref.current.getBoundingClientRect()
+    // A tall one, such as a list, needs more room than `show` asked for. It stays
+    // above where the window has no room under the thing either.
+    if (
+      at.place === 'above' &&
+      rect.top - GAP - height < roomTop(ref.current) &&
+      rect.bottom + GAP + height <= window.innerHeight - EDGE
+    ) {
+      setAt({ ...at, top: rect.bottom + GAP, place: 'below' })
+      return
+    }
     if (at.x + width / 2 <= window.innerWidth - EDGE || rect.left - GAP - width < EDGE) return
     setAt({ x: rect.left - GAP, top: rect.top + rect.height / 2, place: 'left' })
   }, [at])
@@ -126,7 +139,7 @@ function HoverTooltip({
       >
         {children}
       </span>
-      {at && typeof document !== 'undefined'
+      {at && !off && typeof document !== 'undefined'
         ? createPortal(
             <span
               ref={tip}

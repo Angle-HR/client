@@ -4,9 +4,8 @@ import { useEffect, useRef, useState, type ReactElement } from 'react'
 
 import {
   ComposerWindow,
-  NAME_LABELS,
   filledEmail,
-  nameVariables,
+  groupVariables,
   useSharedVariables,
 } from '@/components/applications/email-composer'
 import { sendTimeLabel } from '@/lib/applications/send-later'
@@ -14,7 +13,15 @@ import { useSendBulkEmail } from '@/lib/mutations'
 
 import type { KeptDraft } from '@/components/applications/email-composer'
 import type { JobToastState } from '@/components/jobs/job-toast'
-import type { Applicant } from '@/lib/applications/api'
+
+/** A candidate it goes to. `jobId` and `jobTitle` where they are in different jobs. */
+interface BulkRecipient {
+  id: string
+  name: string
+  email: string
+  jobId?: string
+  jobTitle?: string
+}
 
 /** A deleted group email, with the files picked for it. */
 interface KeptBulkEmail extends KeptDraft {
@@ -25,22 +32,22 @@ interface KeptBulkEmail extends KeptDraft {
 interface ScheduledBulkEmail {
   /** When it goes ("Thu 31 Dec at 09:00"). */
   time: string
-  emails: ReadonlyArray<{ appId: string; messageId: string }>
+  emails: ReadonlyArray<{ appId: string; jobId?: string; messageId: string }>
   kept: KeptBulkEmail
 }
 
-interface BulkEmailComposerProps {
+interface BulkEmailComposerProps<Recipient extends BulkRecipient> {
   jobId: string
-  recipients: ReadonlyArray<Applicant>
+  recipients: ReadonlyArray<Recipient>
   /** The ✕ on a name: they are left out, and unticked. */
-  onRemove: (row: Applicant) => void
+  onRemove: (row: Recipient) => void
   /** The bin. Told what was written, so Undo can bring it back as `kept`. */
   onDiscard: (kept: KeptBulkEmail | null) => void
   kept?: KeptBulkEmail
   /** Every email went, or will at the time picked: then it is told what was scheduled. */
   onSent: (scheduled?: ScheduledBulkEmail) => void
   /** Some didn't go: only these are left to send to. */
-  onPartlySent: (left: ReadonlyArray<Applicant>) => void
+  onPartlySent: (left: ReadonlyArray<Recipient>) => void
   onToast: (toast: Omit<JobToastState, 'id'>) => void
 }
 
@@ -56,7 +63,7 @@ interface BulkEmailComposerProps {
  * left, so nobody is sent it twice. Interview variables differ per person and
  * aren't loaded here, so they ask for a value.
  */
-function BulkEmailComposer({
+function BulkEmailComposer<Recipient extends BulkRecipient>({
   jobId,
   recipients,
   onRemove,
@@ -65,7 +72,7 @@ function BulkEmailComposer({
   onSent,
   onPartlySent,
   onToast,
-}: BulkEmailComposerProps): ReactElement {
+}: BulkEmailComposerProps<Recipient>): ReactElement {
   const dock = useRef<HTMLDivElement>(null)
   const shared = useSharedVariables(jobId)
   const send = useSendBulkEmail(jobId)
@@ -79,7 +86,7 @@ function BulkEmailComposer({
     dock.current?.querySelector<HTMLElement>('input[aria-label="Subject"]')?.focus()
   }, [])
 
-  const dataFor = (row: Applicant) => ({ ...shared, ...nameVariables(row.name) })
+  const { own, common, labels } = groupVariables(shared, recipients)
 
   return (
     // Inside the page's card, never over the sidebar: 544px, or the card's
@@ -96,9 +103,9 @@ function BulkEmailComposer({
         jobId={jobId}
         recipients={recipients.map((row) => row.name || row.email)}
         onRemoveRecipient={(index) => onRemove(recipients[index]!)}
-        data={recipients.length > 1 ? { ...shared, ...NAME_LABELS } : dataFor(recipients[0]!)}
-        subjectData={shared}
-        checks={recipients.map(dataFor)}
+        data={recipients.length > 1 ? labels : own[0]!}
+        subjectData={common}
+        checks={own}
         surface="card"
         poppedOut
         onMinimise={setMinimised}
@@ -124,10 +131,11 @@ function BulkEmailComposer({
         onSend={(draft, fail, written) =>
           send.mutate(
             {
-              emails: recipients.map((row) => ({
+              emails: recipients.map((row, index) => ({
                 appId: row.id,
+                jobId: row.jobId,
                 body: {
-                  ...filledEmail(draft, dataFor(row)),
+                  ...filledEmail(draft, own[index]!),
                   schedule_at: draft.sendAt?.at,
                   signature_html: draft.signatureHtml,
                 },
@@ -161,4 +169,4 @@ function BulkEmailComposer({
 }
 
 export { BulkEmailComposer }
-export type { BulkEmailComposerProps, KeptBulkEmail, ScheduledBulkEmail }
+export type { BulkEmailComposerProps, BulkRecipient, KeptBulkEmail, ScheduledBulkEmail }

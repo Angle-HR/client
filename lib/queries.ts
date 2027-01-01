@@ -1,6 +1,6 @@
 'use client'
 
-import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useInfiniteQuery, useQueries, useQuery } from '@tanstack/react-query'
 
 import { applicationListParams } from './applications/api'
 import { toJobPermissions } from './jobs/permissions'
@@ -9,6 +9,8 @@ import { queryKeys } from './query-keys'
 import { requests } from './requests'
 
 import type { ApplicationListQuery } from './applications/api-types'
+import type { PipelineStage } from './applications/pipeline'
+import type { CandidateListView } from './candidates/view'
 import type { JobListQuery } from './jobs/api-types'
 
 /** The public careers page of one company. Skipped until there is a slug. */
@@ -140,6 +142,29 @@ function useApplications(jobId: string, query: ApplicationListQuery = {}, enable
     getNextPageParam: (page) => page.nextCursor,
     enabled: Boolean(jobId) && enabled,
     placeholderData: keepPreviousData,
+  })
+}
+
+/**
+ * Everyone who has applied, a page at a time. Asked again whenever the page
+ * opens, since a move made on someone's profile can put them in another tab;
+ * what was loaded shows meanwhile, and is kept half an hour so Back finds it.
+ *
+ * `held` is for while a profile is open over it: the list keeps its order, so
+ * the arrows go on from someone who was just moved.
+ */
+function useCandidates(view: CandidateListView, held = false, starred?: ReadonlySet<string>) {
+  // Stars live in the browser, so the server is told which ones to look for.
+  const only = view.only.includes('starred') ? [...(starred ?? [])] : undefined
+  return useInfiniteQuery({
+    queryKey: queryKeys.candidateList({ ...view, starred: only }),
+    queryFn: ({ pageParam }) => requests.getCandidates(view, pageParam, only),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (page) => page.nextCursor,
+    placeholderData: keepPreviousData,
+    refetchOnMount: 'always',
+    ...(held && { refetchOnWindowFocus: false, refetchOnReconnect: false }),
+    gcTime: 30 * 60 * 1000,
   })
 }
 
@@ -298,6 +323,22 @@ function useStages(jobId: string) {
   })
 }
 
+/** The same for several jobs, by job. One that hasn't loaded isn't in it. */
+function useStagesOfJobs(jobIds: ReadonlyArray<string>): ReadonlyMap<string, PipelineStage[]> {
+  const loaded = useQueries({
+    queries: jobIds.map((jobId) => ({
+      queryKey: queryKeys.stages(jobId),
+      queryFn: () => requests.getStages(jobId),
+    })),
+  })
+  return new Map(
+    jobIds.flatMap((jobId, index) => {
+      const stages = loaded[index]?.data
+      return stages ? [[jobId, stages] as const] : []
+    }),
+  )
+}
+
 /** An application's notes. Skipped until one is picked or the tab is open. */
 function useApplicationNotes(jobId: string, appId: string | null, enabled = true) {
   return useQuery({
@@ -352,6 +393,16 @@ function useApplication(jobId: string, appId: string | null) {
     queryKey: queryKeys.application(jobId, appId ?? ''),
     queryFn: () => requests.getApplication(jobId, appId ?? ''),
     enabled: Boolean(jobId) && Boolean(appId),
+    refetchOnWindowFocus: false,
+  })
+}
+
+/** What else the same person applied for. Skipped while it isn't wanted. */
+function useOtherApplications(jobId: string, appId: string, wanted = true) {
+  return useQuery({
+    queryKey: queryKeys.otherApplications(jobId, appId),
+    queryFn: () => requests.getOtherApplications(jobId, appId),
+    enabled: wanted,
     refetchOnWindowFocus: false,
   })
 }
@@ -491,9 +542,12 @@ export {
   useScreeningRules,
   useShareKit,
   useApplications,
+  useCandidates,
   useApplication,
+  useOtherApplications,
   useApplicationFileLink,
   useStages,
+  useStagesOfJobs,
   useApplicationEmails,
   useApplicationAttachments,
   useApplicationInterviews,

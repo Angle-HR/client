@@ -18,6 +18,8 @@ import { toPublicOffer } from './applications/offers'
 import { toActivity, toNote, toReason, toStage, toTag } from './applications/pipeline'
 import { toParsedResume } from './applications/resume'
 import { toSignature } from './applications/signatures'
+import { toCandidatePage, toPersonApplication } from './candidates/api'
+import { candidateListParams } from './candidates/view'
 import { toApplicationBody, toCareersJobPage, toCareersPage, toUploadBody } from './careers/api'
 import { newRequest, repeatOf } from './careers/attempt'
 import { toContract, toContractFile } from './contracts/contract'
@@ -88,6 +90,13 @@ import type {
 } from './applications/pipeline'
 import type { ApiParsedResume, ParsedResume } from './applications/resume'
 import type { ApiSignature, Signature, SignatureBody } from './applications/signatures'
+import type {
+  ApiCandidatePage,
+  ApiPersonApplication,
+  CandidatePage,
+  PersonApplication,
+} from './candidates/api'
+import type { CandidateListView } from './candidates/view'
 import type {
   ApiApplicationReceipt,
   ApiPublicCompanyData,
@@ -517,12 +526,33 @@ const requests = {
     }
   },
 
+  /** Everyone who has applied, a page at a time. The counts and filter options come with the first. */
+  getCandidates: async (
+    view: CandidateListView,
+    cursor?: string,
+    starred?: ReadonlyArray<string>,
+  ): Promise<CandidatePage> => {
+    const { data } = await apiClient.get<ApiResponse<ApiCandidatePage>>(
+      ENDPOINTS.hiring.candidates(),
+      { params: candidateListParams(view, new Date(), cursor, starred) },
+    )
+    return toCandidatePage(data.data)
+  },
+
   /** One application with its answers. Reading it records that this person opened it. */
   getApplication: async (jobId: string, appId: string): Promise<ApplicantDetail> => {
     const { data } = await apiClient.get<ApiResponse<ApiApplicationDetail>>(
       ENDPOINTS.jobs.application(jobId, appId),
     )
     return toApplicantDetail(data.data)
+  },
+
+  /** The same person's applications to other jobs the signed-in person can see. */
+  getOtherApplications: async (jobId: string, appId: string): Promise<PersonApplication[]> => {
+    const { data } = await apiClient.get<ApiResponse<ApiPersonApplication[] | null>>(
+      ENDPOINTS.jobs.otherApplications(jobId, appId),
+    )
+    return (data.data ?? []).map(toPersonApplication)
   },
 
   /** A link to one of an application's files. It works for five minutes. */
