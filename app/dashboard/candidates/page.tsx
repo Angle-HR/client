@@ -1,5 +1,6 @@
 'use client'
 
+import { useIsMutating, useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'next/navigation'
 import {
   Suspense,
@@ -11,19 +12,28 @@ import {
   useState,
 } from 'react'
 
+import { ApplicationsView } from '@/components/applications/applications-view'
 import {
   CandidatesFilter,
   CandidatesFilterChips,
   CandidatesSort,
 } from '@/components/candidates/list-filters'
 import { PeopleTable } from '@/components/candidates/people-table'
+import { useListWalk } from '@/components/candidates/use-list-walk'
 import { DashboardErrorState } from '@/components/dashboard/dashboard-states'
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 import { ListMessage } from '@/components/dashboard/no-matches'
 import { JobsLoading } from '@/components/jobs/jobs-loading'
 import { Button, Tabs, TextInput } from '@/components/ui'
 import { isUnauthorized } from '@/lib/api-error'
-import { isProfilePath, profileHref } from '@/lib/candidates/links'
+import { peopleOf } from '@/lib/candidates/api'
+import {
+  candidatesHref,
+  isContractPath,
+  isOneBack,
+  readOpened,
+  type ApplicationRef,
+} from '@/lib/candidates/links'
 import { keepListPosition, readListPosition } from '@/lib/candidates/list-position'
 import {
   CANDIDATES_PATH,
@@ -37,6 +47,7 @@ import {
   type CandidateListView,
 } from '@/lib/candidates/view'
 import { useCandidates } from '@/lib/queries'
+import { queryKeys } from '@/lib/query-keys'
 import { useSettledValue } from '@/lib/use-settled-value'
 
 const EMPTY_TAB = {
@@ -90,16 +101,13 @@ function CandidatesPage() {
     show({ ...view, ...NO_LIST_FILTERS, q: '' })
   }
 
-  const candidates = useCandidates(view)
+  // Whose profile is open over the list. The address holds that too, so a link
+  // or a reload opens it, and Back closes it.
+  const open = readOpened(address)
+  const candidates = useCandidates(view, open !== null)
   const { data, isPlaceholderData, hasNextPage, isFetching, isFetchNextPageError, fetchNextPage } =
     candidates
-  const rows = useMemo(() => {
-    // Someone who applies again while the list loads can move between pages: one row each.
-    const seen = new Set<string>()
-    return (data?.pages ?? [])
-      .flatMap((page) => page.items)
-      .filter((row) => !seen.has(row.applicationId) && seen.add(row.applicationId))
-  }, [data])
+  const rows = useMemo(() => peopleOf(data?.pages), [data])
   const first = data?.pages[0]
   const counts = first?.counts
   // The last view's rows stay up while a search or filter loads, but not another tab's.
@@ -107,7 +115,7 @@ function CandidatesPage() {
   if (data && !isPlaceholderData && shownTab !== view.tab) setShownTab(view.tab)
   const loading = !data || (isPlaceholderData && shownTab !== view.tab)
 
-  // Back from someone's profile: the same place in the same list.
+  // Back from someone's contract: the same place in the same list.
   const scroller = useRef<HTMLDivElement>(null)
   const top = useRef(0)
   const [returning, setReturning] = useState(() =>
@@ -134,7 +142,7 @@ function CandidatesPage() {
   }, [query])
   const keepPosition = useEffectEvent(() =>
     keepListPosition(
-      isProfilePath(window.location.pathname)
+      isContractPath(window.location.pathname)
         ? { query, top: top.current, rows: rows.length }
         : null,
     ),
@@ -158,6 +166,58 @@ function CandidatesPage() {
     observer.observe(end.current)
     return () => observer.disconnect()
   }, [hasNextPage, rows.length, isFetching])
+
+  const walk = useListWalk(
+    { view, rows, first, hasNextPage, isFetching, isFetchNextPageError, fetchNextPage },
+    open,
+  )
+  const [wasOpen, setWasOpen] = useState(open !== null)
+  const [full, setFull] = useState(false)
+  // A profile belongs to its job. The one before stays, closed, when the next is
+  // another job's: its toast and Undo are still wanted.
+  const [profiles, setProfiles] = useState<{ current: string; jobs: string[]; still: boolean }>({
+    current: '',
+    jobs: [],
+    still: false,
+  })
+  const openJob = open?.jobId
+  if (openJob && openJob !== profiles.current) {
+    const { current, jobs } = profiles
+    setProfiles({
+      current: openJob,
+      jobs: jobs.includes(openJob) ? jobs : [current, openJob].filter(Boolean),
+      still: wasOpen,
+    })
+  }
+  if (wasOpen !== (open !== null)) {
+    setWasOpen(open !== null)
+    // Opened from the list, a profile is the side panel. Full view lasts until it's closed.
+    if (open) setProfiles((kept) => ({ ...kept, still: false }))
+    else setFull(false)
+  }
+  const openProfile = (to: ApplicationRef, at: string | null): void => {
+    const href = candidatesHref(view, { ...to, at: at === to.applicationId ? null : at })
+    // One step, however many profiles are looked through, so Back closes them.
+    if (open) window.history.replaceState(null, '', href)
+    else window.history.pushState(null, '', href)
+  }
+  const closeProfile = (): void => {
+    if (!open) return
+    const href = viewHref(view)
+    if (isOneBack(href)) window.history.back()
+    else window.history.replaceState(null, '', href)
+  }
+  // What was changed on a profile, or undone after, shows once it's closed.
+  const saving = useIsMutating() > 0
+  const changed = useRef(false)
+  const queryClient = useQueryClient()
+  useEffect(() => {
+    if (saving) changed.current = true
+    else if (!openJob && changed.current) {
+      changed.current = false
+      void queryClient.invalidateQueries({ queryKey: queryKeys.candidates })
+    }
+  }, [saving, openJob, queryClient])
 
   // A 401 means the session has ended: the layout is already on its way to
   // sign-in, so the placeholder stays rather than an error flashing first.
@@ -253,7 +313,11 @@ function CandidatesPage() {
           }}
           className="relative min-h-0 flex-1 overflow-auto overscroll-none"
         >
-          <PeopleTable rows={rows} hrefFor={(row) => profileHref(row, view)} />
+          <PeopleTable
+            rows={rows}
+            hrefFor={(to) => candidatesHref(view, to)}
+            onOpen={(to, row) => openProfile(to, row.applicationId)}
+          />
           <div ref={end} />
           {hasNextPage ? (
             <Button
@@ -269,6 +333,24 @@ function CandidatesPage() {
           ) : null}
         </div>
       )}
+
+      {profiles.jobs.map((jobId) => (
+        <ApplicationsView
+          key={jobId}
+          jobId={jobId}
+          openAppId={jobId === openJob ? open?.applicationId : null}
+          over={{
+            walk,
+            full,
+            onFullChange: setFull,
+            still: profiles.still,
+            away: openJob !== undefined && openJob !== jobId,
+            onGo: (to, sameRow) =>
+              openProfile(to, sameRow && open ? (open.at ?? open.applicationId) : null),
+            onClose: closeProfile,
+          }}
+        />
+      ))}
     </div>
   )
 }

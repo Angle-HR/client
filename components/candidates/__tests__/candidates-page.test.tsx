@@ -18,10 +18,13 @@ import { candidateListParams } from '@/lib/candidates/view'
 import { requests } from '@/lib/requests'
 import { candidatePage, otherApplications } from '@/scripts/mock-api/candidates.mjs'
 
-const push = vi.hoisted(() => vi.fn())
+// The profile itself is tested in list-walk.test.tsx.
+vi.mock('@/components/applications/applications-view', () => ({
+  ApplicationsView: ({ jobId, openAppId }: { jobId: string; openAppId?: string | null }) =>
+    openAppId ? <div role="dialog" aria-label={`${openAppId} for ${jobId}`} /> : null,
+}))
 const listeners = new Set<() => void>()
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push }),
   useSearchParams: () =>
     new URLSearchParams(
       useSyncExternalStore(
@@ -92,6 +95,11 @@ beforeEach(() => {
     replace(...args)
     listeners.forEach((notify) => notify())
   })
+  const push = window.history.pushState.bind(window.history)
+  vi.spyOn(window.history, 'pushState').mockImplementation((...args) => {
+    push(...args)
+    listeners.forEach((notify) => notify())
+  })
   vi.spyOn(requests, 'getCandidates').mockImplementation((view, cursor) =>
     Promise.resolve(
       toCandidatePage(
@@ -111,7 +119,6 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
-  push.mockReset()
   window.sessionStorage.clear()
   window.history.pushState(null, '', '/')
 })
@@ -202,7 +209,7 @@ describe('the tabs', () => {
       }).items
       const { unmount } = render(
         <QueryClientProvider client={new QueryClient()}>
-          <PeopleTable rows={person ? [person] : []} hrefFor={() => '/'} />
+          <PeopleTable rows={person ? [person] : []} hrefFor={() => '/'} onOpen={() => undefined} />
         </QueryClientProvider>,
       )
       fireEvent.pointerEnter(screen.getByText(`+${count}`).parentElement as HTMLElement)
@@ -355,13 +362,20 @@ describe('an empty list', () => {
 })
 
 describe('opening someone', () => {
-  it('goes to the application shown, by the row or by the link on the name', async () => {
+  it('opens the application shown over the list, by the row or by the name', async () => {
     await open('?job=design')
     const link = screen.getByRole('link', { name: 'Priya Shah' })
-    const href = link.getAttribute('href') ?? ''
-    expect(href).toMatch(/^\/dashboard\/jobs\/design\/applications\?candidate=priya-d&full=1/)
+    const href = '/dashboard/candidates?job=design&candidate=priya-d&for=design'
+    expect(link.getAttribute('href')).toBe(href)
     fireEvent.click(screen.getByText('Interview', { selector: '[role=cell] *' }))
-    expect(push).toHaveBeenCalledWith(href)
+    expect(screen.getByRole('dialog', { name: 'priya-d for design' })).toBeTruthy()
+    expect(window.location.href).toContain(href)
+    // The list is still there.
+    expect(rows()).toHaveLength(1)
+    act(() => window.history.replaceState(null, '', '/dashboard/candidates?job=design'))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    fireEvent.click(link)
+    expect(screen.getByRole('dialog', { name: 'priya-d for design' })).toBeTruthy()
   })
 
   it('opens any of their applications from "+2", open ones first', async () => {
@@ -369,17 +383,16 @@ describe('opening someone', () => {
     fireEvent.click(screen.getByRole('button', { name: '2 other applications from Priya Shah' }))
     await screen.findByText('Applied for 3 jobs')
     // The row's own click opens the application it shows.
-    expect(push).not.toHaveBeenCalled()
+    expect(screen.queryByRole('dialog')).toBeNull()
     expect(screen.getAllByRole('option').map((item) => item.textContent)).toEqual([
       'UX ResearcherApplied',
       'Product DesignerInterview',
       'Data AnalystDisqualified',
     ])
     fireEvent.click(option(/Product Designer/))
-    expect(push).toHaveBeenCalledTimes(1)
-    expect(push.mock.calls[0]?.[0]).toMatch(
-      /^\/dashboard\/jobs\/design\/.*candidate=priya-d&full=1/,
-    )
+    expect(screen.getByRole('dialog', { name: 'priya-d for design' })).toBeTruthy()
+    // Which row it belongs to, for the arrows.
+    expect(window.location.search).toContain('at=priya-r')
     expect(screen.queryByRole('listbox', { name: 'Applications' })).toBeNull()
   })
 
@@ -389,7 +402,7 @@ describe('opening someone', () => {
     fireEvent.click(screen.getByRole('button', { name: '1 other application from Lena Vogt' }))
     fireEvent.click(await screen.findByText(/Couldn.t load the others/))
     await waitFor(() => expect(ask).toHaveBeenCalledTimes(2))
-    expect(push).not.toHaveBeenCalled()
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
   it('comes back to the same place, loading as many people as before', async () => {
@@ -403,12 +416,12 @@ describe('opening someone', () => {
     await waitFor(() => expect(scroller?.scrollTop).toBe(1300))
   })
 
-  it('remembers the place on the way to a profile, and forgets it elsewhere', async () => {
+  it('remembers the place on the way to a contract, and forgets it elsewhere', async () => {
     await open()
     const scroller = screen.getByRole('table').parentElement as HTMLElement
     scroller.scrollTop = 40
     fireEvent.scroll(scroller)
-    window.history.pushState(null, '', '/dashboard/jobs/design/applications')
+    window.history.pushState(null, '', '/dashboard/jobs/design/applications/priya-d/contract')
     cleanup()
     const kept = (): string | null => window.sessionStorage.getItem('openhr.candidates-position')
     expect(kept()).toBe('{"query":"","top":40,"rows":2}')

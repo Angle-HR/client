@@ -4,7 +4,6 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { ApplicationSwitcher } from '@/components/candidates/other-applications'
-import { otherApplicationHref } from '@/lib/candidates/links'
 import { requests } from '@/lib/requests'
 
 import type { PersonApplication } from '@/lib/candidates/api'
@@ -63,13 +62,4 @@ it('has a search once there are many', async () => {
     target: { value: 'job 7' },
   })
   expect(screen.getAllByRole('option').map((item) => item.textContent)).toEqual(['Job 7Applied'])
-})
-
-it('keeps the way back to the list, and the size of the profile', () => {
-  const to = { applicationId: 'a1', jobId: 'j1' }
-  const query = '?from=candidates&list=tab%3Dhired'
-  expect(otherApplicationHref(to, query, true)).toBe(
-    '/dashboard/jobs/j1/applications?from=candidates&list=tab%3Dhired&candidate=a1&full=1',
-  )
-  expect(otherApplicationHref(to, `${query}&full=1`, false)).not.toContain('full=')
 })

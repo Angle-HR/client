@@ -39,6 +39,7 @@ import { JobToast, type JobToastState } from '@/components/jobs/job-toast'
 import { Button } from '@/components/ui'
 import { usePresence } from '@/components/ui/shared/use-presence'
 import { canDecideApplications, canExportCandidates } from '@/lib/applications/access'
+import { applicantsHref } from '@/lib/applications/candidate-link'
 import { bodyOf } from '@/lib/applications/communications'
 import { withCatalog } from '@/lib/applications/disqualify-reasons'
 import {
@@ -72,7 +73,7 @@ import {
   type StageTab,
 } from '@/lib/applications/stages'
 import { useStarred } from '@/lib/applications/starred'
-import { otherApplicationHref } from '@/lib/candidates/links'
+import { fromCandidates, type ApplicationRef } from '@/lib/candidates/links'
 import { currentContract } from '@/lib/contracts/contract'
 import { contractPath, takeNote } from '@/lib/contracts/paths'
 import { download } from '@/lib/download'
@@ -112,6 +113,7 @@ import type { PanelTab } from '@/components/applications/candidate-panel'
 import type { DisqualifyDecision } from '@/components/applications/disqualify-dialog'
 import type { MoveBackDecision } from '@/components/applications/move-dialogs'
 import type { ReengageChoice } from '@/components/applications/reengage-menu'
+import type { ListWalk } from '@/components/candidates/use-list-walk'
 import type { ExportFormat } from '@/components/jobs/job-modals'
 import type { Applicant } from '@/lib/applications/api'
 import type { Message, MessageBody } from '@/lib/applications/communications'
@@ -124,13 +126,25 @@ import type { JobMemberRole } from '@/lib/requests'
 
 interface ApplicationsViewProps {
   jobId: string
-  /** The page this was opened from, for the top bar's link back, and what the link reads. */
+  /** The jobs page this was opened from, for the top bar's "Jobs" link. */
   backHref?: string | null
-  backLabel?: string
   /** The candidate a shared link asks for: the page starts with them open. */
   openAppId?: string | null
-  /** They open filling the window, whatever the panel was last (from the Candidates page). */
-  openFull?: boolean
+  /** On the Candidates page: only the profile, over that page's own list. `openAppId` says whose. */
+  over?: OverList | null
+}
+
+interface OverList {
+  walk: ListWalk
+  full: boolean
+  onFullChange: (full: boolean) => void
+  /** It takes another profile's place, so it doesn't slide in. */
+  still: boolean
+  /** Another job's profile has taken its place: it goes at once, and only its toast stays. */
+  away: boolean
+  /** Opens another profile. `sameRow` is another application of the person who is open. */
+  onGo: (to: ApplicationRef, sameRow?: boolean) => void
+  onClose: () => void
 }
 
 /** What Undo needs to disqualify someone again as they were. */
@@ -162,9 +176,8 @@ function targetOfRow(row: Applicant): CandidateTarget {
 function ApplicationsView({
   jobId,
   backHref,
-  backLabel,
   openAppId = null,
-  openFull = false,
+  over = null,
 }: ApplicationsViewProps): ReactElement {
   const [tab, setTab] = useState<StageTab>('all')
   const [search, setSearch] = useState('')
@@ -185,7 +198,7 @@ function ApplicationsView({
   const [openId, setOpenId] = useState<string | null>(openAppId)
   // Closed at once; the panel stays mounted while it slides out (PanelFrame).
   const [panelOpen, setPanelOpen] = useState(openAppId !== null)
-  const [panelFull, setPanelFull] = useState(openFull)
+  const [panelFull, setPanelFull] = useState(false)
   const panelMounted = usePresence(panelOpen, PANEL_LEAVE_MS)
   const [openTab, setOpenTab] = useState<PanelTab | undefined>()
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set())
@@ -218,8 +231,9 @@ function ApplicationsView({
   } | null>(null)
   // Opened by the address, as when a contract closes: as full as it was left.
   useEffect(() => {
-    if (openAppId && !openFull) queueMicrotask(() => setPanelFull(readPanelView().full))
-  }, [openAppId, openFull])
+    if (openAppId && !over) queueMicrotask(() => setPanelFull(readPanelView().full))
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only for the address's own
+  }, [openAppId])
   // Back from a contract's page: their stage's tab, and what was done there (Figma 11311:255349).
   useEffect(() => {
     const left = takeNote(jobId)
@@ -382,13 +396,28 @@ function ApplicationsView({
       setOpenId(appId)
       setPanelFull(readPanelView().full)
       setPanelOpen(true)
+      over?.onGo({ jobId, applicationId: appId })
     },
-    [],
+    [over, jobId],
   )
+  // Over the Candidates page its address says who is open. What was opened here
+  // (an Undo, say) is already on its way there.
+  const [asked, setAsked] = useState(openAppId)
+  if (over && asked !== openAppId) {
+    setAsked(openAppId)
+    if (openAppId === null) setPanelOpen(false)
+    else if (openAppId !== openId || !panelOpen) {
+      setOpenTab(undefined)
+      setOpenAction(undefined)
+      setOpenId(openAppId)
+      setPanelOpen(true)
+    }
+  }
   const queryClient = useQueryClient()
   const router = useRouter()
   const closeCandidate = useCallback(() => {
     setPanelOpen(false)
+    over?.onClose()
     // Reading a record opens it on the server, so its row is no longer New.
     // The list reloads now rather than on opening, which under the New filter
     // would take the row away from the panel's arrows.
@@ -397,7 +426,19 @@ function ApplicationsView({
     )
     if (read)
       void queryClient.invalidateQueries({ queryKey: [...queryKeys.applications(jobId), 'list'] })
-  }, [queryClient, jobId, rows])
+  }, [queryClient, jobId, rows, over])
+  /** Their contract's page. Opened over the Candidates page, it closes back to it. */
+  function toContract(appId: string, send = false): string {
+    const query = new URLSearchParams(over ? fromCandidates(window.location.search) : undefined)
+    if (send) query.set('send', '1')
+    return `${contractPath(jobId, appId)}${query.size > 0 ? `?${query.toString()}` : ''}`
+  }
+  /** Another of their applications, in place of this one. */
+  function openApplication(to: ApplicationRef): void {
+    if (over) over.onGo(to, true)
+    else router.replace(applicantsHref(to, window.location.search))
+  }
+  const stepTo = (to: ApplicationRef | undefined) => to && (() => leaveNotes(() => over?.onGo(to)))
 
   // A note being written in the panel: leaving the candidate asks first, and
   // Undo opens them again with it (Figma 12472:145229).
@@ -640,7 +681,7 @@ function ApplicationsView({
       })
       const current = currentContract(contracts)
       if (current && (view || !['declined', 'withdrawn', 'expired'].includes(current.status)))
-        router.push(`${contractPath(jobId, target.id)}${send ? '?send=1' : ''}`)
+        router.push(toContract(target.id, send))
       else setOffering(target)
     } catch (cause) {
       reportError(cause)
@@ -1276,194 +1317,204 @@ function ApplicationsView({
     ) : undefined
 
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col">
-      <CandidatesTopBar
-        title={view?.title ?? ''}
-        total={total}
-        backHref={backHref}
-        backLabel={backLabel}
-      />
-      {/* `relative` keeps the rows' sr-only labels (absolutely placed) inside this
+    <div className={over ? 'contents' : 'relative flex min-h-0 flex-1 flex-col'}>
+      {over ? null : (
+        <>
+          <CandidatesTopBar title={view?.title ?? ''} total={total} backHref={backHref} />
+          {/* `relative` keeps the rows' sr-only labels (absolutely placed) inside this
           scroller. Without it they stretch the page behind the list, which then
           scrolls on into a blank gap. No bounce at the ends (overscroll-none):
           it drags the pinned toolbar and titles along after a fast scroll. */}
-      <div className="relative flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-none">
-        {/* Figma 10670:729414: 40px top, 32px sides and bottom, 20px between rows. */}
-        <section className="flex flex-col gap-[20px] px-[32px] pt-[40px] pb-[32px]">
-          <JobHeader
-            loading={job.isPending}
-            title={view?.title ?? ''}
-            details={details}
-            creator={creator}
-            reviewers={reviewers}
-            publishedOn={view?.published_at?.slice(0, 10) ?? ''}
-            reviewerPicker={
-              canDecide && view
-                ? {
-                    // The creator always has access, and the API refuses them in the team.
-                    people: hiringPeople
-                      .filter((person) => person.id && person.id !== view.created_by)
-                      .map((person) => ({
-                        id: person.id as string,
-                        name: person.name,
-                        colour: person.colour,
-                        avatarUrl: person.avatarUrl,
-                      })),
-                    selectedIds: (members.data ?? []).flatMap((member) =>
-                      member.user_id ? [member.user_id] : [],
-                    ),
-                    onChange: (ids) => {
-                      const current = members.data ?? []
-                      // Anyone kept keeps their role; anyone added joins as a hiring manager, as Assign does.
-                      saveReviewers.mutate(
-                        ids.map(
-                          (id) =>
-                            current.find((member) => member.user_id === id) ?? {
-                              user_id: id,
-                              name: hiringPeople.find((person) => person.id === id)?.name,
-                              role: 'hiring_manager',
-                            },
+          <div className="relative flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-none">
+            {/* Figma 10670:729414: 40px top, 32px sides and bottom, 20px between rows. */}
+            <section className="flex flex-col gap-[20px] px-[32px] pt-[40px] pb-[32px]">
+              <JobHeader
+                loading={job.isPending}
+                title={view?.title ?? ''}
+                details={details}
+                creator={creator}
+                reviewers={reviewers}
+                publishedOn={view?.published_at?.slice(0, 10) ?? ''}
+                reviewerPicker={
+                  canDecide && view
+                    ? {
+                        // The creator always has access, and the API refuses them in the team.
+                        people: hiringPeople
+                          .filter((person) => person.id && person.id !== view.created_by)
+                          .map((person) => ({
+                            id: person.id as string,
+                            name: person.name,
+                            colour: person.colour,
+                            avatarUrl: person.avatarUrl,
+                          })),
+                        selectedIds: (members.data ?? []).flatMap((member) =>
+                          member.user_id ? [member.user_id] : [],
                         ),
-                      )
-                    },
-                  }
-                : undefined
-            }
-          />
-          <WorkflowBanner />
-        </section>
-        {/* Figma: the stage bar spans the card straight under the header. */}
-        <CandidatesToolbar
-          tab={activeTab}
-          onTabChange={setTab}
-          tabs={tabs}
-          onAddStage={canDecide ? () => setAddingStage(true) : undefined}
-          tags={tags.data ?? []}
-          filters={filters}
-          onFiltersChange={setFilters}
-          search={search}
-          onSearchChange={setSearch}
-          sort={sort}
-          onSortChange={setSort}
-          view={layout}
-          onViewChange={setLayout}
-          selection={layout === 'grid' ? bulkBar : undefined}
-          ref={measurePinned}
-        />
-        {/* 20px under the search, kept at the end of the pinned toolbar.
+                        onChange: (ids) => {
+                          const current = members.data ?? []
+                          // Anyone kept keeps their role; anyone added joins as a hiring manager, as Assign does.
+                          saveReviewers.mutate(
+                            ids.map(
+                              (id) =>
+                                current.find((member) => member.user_id === id) ?? {
+                                  user_id: id,
+                                  name: hiringPeople.find((person) => person.id === id)?.name,
+                                  role: 'hiring_manager',
+                                },
+                            ),
+                          )
+                        },
+                      }
+                    : undefined
+                }
+              />
+              <WorkflowBanner />
+            </section>
+            {/* Figma: the stage bar spans the card straight under the header. */}
+            <CandidatesToolbar
+              tab={activeTab}
+              onTabChange={setTab}
+              tabs={tabs}
+              onAddStage={canDecide ? () => setAddingStage(true) : undefined}
+              tags={tags.data ?? []}
+              filters={filters}
+              onFiltersChange={setFilters}
+              search={search}
+              onSearchChange={setSearch}
+              sort={sort}
+              onSortChange={setSort}
+              view={layout}
+              onViewChange={setLayout}
+              selection={layout === 'grid' ? bulkBar : undefined}
+              ref={measurePinned}
+            />
+            {/* 20px under the search, kept at the end of the pinned toolbar.
             Figma (Job Creation/empty, ATS page): the table runs across the
             whole card, so "Candidate" and the names land on the title's line
             (12px + the 17px checkbox + 4px). The messages, the grid and Load
             more start on that line too (32px in). */}
-        <div className={`flex flex-col ${noMatches ? 'flex-1' : 'gap-[20px] pb-[24px]'}`}>
-          {applications.isError ? (
-            <p role="alert" className="px-[32px] text-body-s text-text-secondary">
-              We couldn&apos;t load the applications. Try again in a moment.
-            </p>
-          ) : noMatches ? (
-            <NoMatches
-              noun="candidate"
-              hidden={tabTotal}
-              onClear={() => {
-                setSearch('')
-                setFilters(NO_FILTERS)
-              }}
-            />
-          ) : rows.length === 0 && !loading ? (
-            <p className="px-[32px] text-body-s text-text-secondary">No applications here yet.</p>
-          ) : (
-            <>
-              {layout === 'grid' ? (
-                <div className="px-[32px]">
-                  <CandidatesBoard
-                    rows={rows}
-                    // A stage tab shows that stage's column alone.
-                    stages={gridStages}
-                    selectedId={panelOpen ? openId : null}
-                    onOpen={openCandidate}
-                    checked={checked}
-                    onCheck={(id, { range }) => check(boardOrder(rows, gridStages), id, range)}
-                    onMove={(row, stage) => pickStage(targetOfRow(row), stage)}
-                    onSelectColumn={(stage) => void selectColumn(stage)}
-                    onEmailColumn={canDecide ? (stage) => void emailColumn(stage) : undefined}
-                    onExportColumn={
-                      canExportCandidates(me.data?.permissions)
-                        ? (stage) => void askToExport(stage)
-                        : undefined
-                    }
-                    canDecide={canDecide}
-                    stickyTop={pinnedHeight}
-                  />
-                </div>
-              ) : (
-                // The table scrolls sideways in its own rows, so its header can pin (see CandidatesTable).
-                <CandidatesTable
-                  rows={rows}
-                  stages={stages}
-                  selectedId={panelOpen ? openId : null}
-                  checked={checked}
-                  starred={stars.ids}
-                  onCheck={(id, { range }) =>
-                    check(
-                      rows.map((row) => row.id),
-                      id,
-                      range,
-                    )
-                  }
-                  onOpen={openCandidate}
-                  onPick={(row, stage) => pickStage(targetOfRow(row), stage)}
-                  onAddStage={canDecide ? () => setAddingStage(true) : undefined}
-                  onContract={(row) => void openContract(targetOfRow(row))}
-                  onToggleFollow={(row) => void toggleFollow(row.id, !row.followed)}
-                  onDownloadCv={(row) => downloadCv(row.id)}
-                  canDecide={canDecide}
-                  isAdmin={isAdmin}
-                  menuGroup={
-                    checked.size > 1
-                      ? {
-                          count: checked.size,
-                          options: bulkOptions,
-                          allFollowed,
-                          onPick: pickBulkStage,
-                          onEmail: () => setEmailing(checkedRows()),
-                          onFollow: (next) => void followChecked(next),
-                        }
-                      : undefined
-                  }
-                  selection={layout === 'list' ? bulkBar : undefined}
-                  onCheckAll={(all) => {
-                    if (!all) return clearChecked()
-                    // Everyone shown, on top of anyone ticked before a search hid them.
-                    setChecked((current) => new Set([...current, ...rows.map((row) => row.id)]))
-                    lastChecked.current = null
+            <div className={`flex flex-col ${noMatches ? 'flex-1' : 'gap-[20px] pb-[24px]'}`}>
+              {applications.isError ? (
+                <p role="alert" className="px-[32px] text-body-s text-text-secondary">
+                  We couldn&apos;t load the applications. Try again in a moment.
+                </p>
+              ) : noMatches ? (
+                <NoMatches
+                  noun="candidate"
+                  hidden={tabTotal}
+                  onClear={() => {
+                    setSearch('')
+                    setFilters(NO_FILTERS)
                   }}
-                  stickyTop={pinnedHeight}
                 />
+              ) : rows.length === 0 && !loading ? (
+                <p className="px-[32px] text-body-s text-text-secondary">
+                  No applications here yet.
+                </p>
+              ) : (
+                <>
+                  {layout === 'grid' ? (
+                    <div className="px-[32px]">
+                      <CandidatesBoard
+                        rows={rows}
+                        // A stage tab shows that stage's column alone.
+                        stages={gridStages}
+                        selectedId={panelOpen ? openId : null}
+                        onOpen={openCandidate}
+                        checked={checked}
+                        onCheck={(id, { range }) => check(boardOrder(rows, gridStages), id, range)}
+                        onMove={(row, stage) => pickStage(targetOfRow(row), stage)}
+                        onSelectColumn={(stage) => void selectColumn(stage)}
+                        onEmailColumn={canDecide ? (stage) => void emailColumn(stage) : undefined}
+                        onExportColumn={
+                          canExportCandidates(me.data?.permissions)
+                            ? (stage) => void askToExport(stage)
+                            : undefined
+                        }
+                        canDecide={canDecide}
+                        stickyTop={pinnedHeight}
+                      />
+                    </div>
+                  ) : (
+                    // The table scrolls sideways in its own rows, so its header can pin (see CandidatesTable).
+                    <CandidatesTable
+                      rows={rows}
+                      stages={stages}
+                      selectedId={panelOpen ? openId : null}
+                      checked={checked}
+                      starred={stars.ids}
+                      onCheck={(id, { range }) =>
+                        check(
+                          rows.map((row) => row.id),
+                          id,
+                          range,
+                        )
+                      }
+                      onOpen={openCandidate}
+                      onPick={(row, stage) => pickStage(targetOfRow(row), stage)}
+                      onAddStage={canDecide ? () => setAddingStage(true) : undefined}
+                      onContract={(row) => void openContract(targetOfRow(row))}
+                      onToggleFollow={(row) => void toggleFollow(row.id, !row.followed)}
+                      onDownloadCv={(row) => downloadCv(row.id)}
+                      canDecide={canDecide}
+                      isAdmin={isAdmin}
+                      menuGroup={
+                        checked.size > 1
+                          ? {
+                              count: checked.size,
+                              options: bulkOptions,
+                              allFollowed,
+                              onPick: pickBulkStage,
+                              onEmail: () => setEmailing(checkedRows()),
+                              onFollow: (next) => void followChecked(next),
+                            }
+                          : undefined
+                      }
+                      selection={layout === 'list' ? bulkBar : undefined}
+                      onCheckAll={(all) => {
+                        if (!all) return clearChecked()
+                        // Everyone shown, on top of anyone ticked before a search hid them.
+                        setChecked((current) => new Set([...current, ...rows.map((row) => row.id)]))
+                        lastChecked.current = null
+                      }}
+                      stickyTop={pinnedHeight}
+                    />
+                  )}
+                </>
               )}
-            </>
-          )}
 
-          {hasNextPage && !loadingRest ? (
-            <Button
-              type="button"
-              variant="secondary"
-              size="md"
-              className="mx-[32px] w-fit"
-              loading={applications.isFetchingNextPage}
-              onClick={() => void fetchNextPage()}
-            >
-              Load more
-            </Button>
-          ) : null}
-        </div>
-      </div>
+              {hasNextPage && !loadingRest ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="md"
+                  className="mx-[32px] w-fit"
+                  loading={applications.isFetchingNextPage}
+                  onClick={() => void fetchNextPage()}
+                >
+                  Load more
+                </Button>
+              ) : null}
+            </div>
+          </div>
+        </>
+      )}
 
-      {panelMounted && openId ? (
-        <PanelFrame open={panelOpen} full={panelFull} onClose={() => leaveNotes(closeCandidate)}>
+      {panelMounted && openId && !over?.away ? (
+        <PanelFrame
+          open={panelOpen}
+          full={over?.full ?? panelFull}
+          still={over?.still}
+          onClose={() => leaveNotes(closeCandidate)}
+        >
           <CandidatePanel
             active={panelOpen}
-            full={panelFull}
+            full={over?.full ?? panelFull}
             onFullChange={(full) => {
+              if (over) {
+                over.onFullChange(full)
+                return
+              }
               setPanelFull(full)
               keepPanelView({ full })
             }}
@@ -1490,16 +1541,15 @@ function ApplicationsView({
             onNotify={done}
             onToast={(next) => setToast({ ...next, id: Date.now() })}
             onOpen={(id) => leaveNotes(() => openCandidate(id))}
-            // In place of this one in the history, so Back still leaves the profile.
-            onOpenApplication={(application) =>
-              leaveNotes(() => {
-                if (application.jobId === jobId) openCandidate(application.applicationId)
-                else
-                  router.replace(
-                    otherApplicationHref(application, window.location.search, panelFull),
-                  )
-              })
+            walk={
+              over && {
+                position: over.walk.position,
+                total: over.walk.total,
+                onPrevious: stepTo(over.walk.previous),
+                onNext: stepTo(over.walk.next),
+              }
             }
+            onOpenApplication={(application) => leaveNotes(() => openApplication(application))}
             onClose={() => leaveNotes(closeCandidate)}
             onError={reportError}
             pending={saving}
@@ -1659,7 +1709,7 @@ function ApplicationsView({
           candidateName={offering.name}
           appliedAt={rows.find((row) => row.id === offering.id)?.submittedAt ?? ''}
           onClose={() => setOffering(null)}
-          onCreated={() => router.push(contractPath(jobId, offering.id))}
+          onCreated={() => router.push(toContract(offering.id))}
         />
       ) : null}
       {asking?.kind === 'invite' ? (
@@ -1734,4 +1784,4 @@ function ApplicationsView({
 }
 
 export { ApplicationsView }
-export type { ApplicationsViewProps }
+export type { ApplicationsViewProps, OverList }

@@ -1,7 +1,6 @@
 'use client'
 
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
 import { type ReactElement, type ReactNode } from 'react'
 
 import { StageChip } from '@/components/applications/stage-chip'
@@ -52,10 +51,10 @@ function HeaderCell({
 interface PersonRowProps {
   row: CandidateRow
   hrefFor: (application: ApplicationRef) => string
+  onOpen: (application: ApplicationRef, row: CandidateRow) => void
 }
 
-function PersonRow({ row, hrefFor }: PersonRowProps): ReactElement {
-  const router = useRouter()
+function PersonRow({ row, hrefFor, onOpen }: PersonRowProps): ReactElement {
   const href = hrefFor(row)
   return (
     <TableRow
@@ -69,7 +68,7 @@ function PersonRow({ row, hrefFor }: PersonRowProps): ReactElement {
         if (!event.currentTarget.contains(pressed) || pressed.closest('a, button')) return
         // As on a link: a new tab with ⌘ or Ctrl.
         if (event.metaKey || event.ctrlKey) window.open(href, '_blank', 'noopener')
-        else router.push(href)
+        else onOpen(row, row)
       }}
     >
       <div
@@ -80,6 +79,12 @@ function PersonRow({ row, hrefFor }: PersonRowProps): ReactElement {
           href={href}
           prefetch={false}
           title={row.name}
+          onClick={(event) => {
+            // A plain click opens them here; ⌘, Ctrl and Shift stay the browser's.
+            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+            event.preventDefault()
+            onOpen(row, row)
+          }}
           className="min-w-0 truncate-cap py-[4px] text-trim-cap text-body-s font-medium text-text-primary"
         >
           {row.name}
@@ -90,10 +95,7 @@ function PersonRow({ row, hrefFor }: PersonRowProps): ReactElement {
           {row.jobTitle || NOTHING}
         </span>
         {row.otherApplications > 0 ? (
-          <OtherApplicationsButton
-            row={row}
-            onOpen={(application) => router.push(hrefFor(application))}
-          />
+          <OtherApplicationsButton row={row} onOpen={(application) => onOpen(application, row)} />
         ) : null}
       </div>
       <TableCell width={STAGE_WIDTH}>
@@ -117,8 +119,10 @@ function PersonRow({ row, hrefFor }: PersonRowProps): ReactElement {
 
 interface PeopleTableProps {
   rows: CandidateRow[]
-  /** Where a row, the link on its name and the jobs under "+2" go. */
+  /** The address of someone's profile. */
   hrefFor: (application: ApplicationRef) => string
+  /** Opens it: the row's own application, or one picked under its "+2". */
+  onOpen: (application: ApplicationRef, row: CandidateRow) => void
 }
 
 /**
@@ -127,7 +131,7 @@ interface PeopleTableProps {
  * checkboxes. Its titles stay in view as the rows scroll, and the names as the
  * columns do.
  */
-function PeopleTable({ rows, hrefFor }: PeopleTableProps): ReactElement {
+function PeopleTable({ rows, hrefFor, onOpen }: PeopleTableProps): ReactElement {
   return (
     <Table aria-label="Candidates" pinned="people">
       <div role="rowgroup" className="sticky top-0 z-[2] bg-bg-secondary">
@@ -153,7 +157,7 @@ function PeopleTable({ rows, hrefFor }: PeopleTableProps): ReactElement {
       </div>
       <div role="rowgroup">
         {rows.map((row) => (
-          <PersonRow key={row.applicationId} row={row} hrefFor={hrefFor} />
+          <PersonRow key={row.applicationId} row={row} hrefFor={hrefFor} onOpen={onOpen} />
         ))}
       </div>
     </Table>

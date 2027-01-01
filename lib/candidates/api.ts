@@ -121,6 +121,14 @@ function toCandidateRow(row: ApiCandidate): CandidateRow {
   }
 }
 
+/** The loaded pages' people, one row each: applying again meanwhile can move someone between pages. */
+function peopleOf(pages: ReadonlyArray<CandidatePage> = []): CandidateRow[] {
+  const seen = new Set<string>()
+  return pages
+    .flatMap((page) => page.items)
+    .filter((row) => !seen.has(row.applicationId) && seen.add(row.applicationId))
+}
+
 function toPersonApplication(row: ApiPersonApplication): PersonApplication {
   return {
     applicationId: row.application_id,
@@ -152,7 +160,7 @@ function toCandidatePage(page: ApiCandidatePage): CandidatePage {
   }
 }
 
-export { toCandidatePage, toPersonApplication }
+export { peopleOf, toCandidatePage, toPersonApplication }
 export type {
   ApiCandidatePage,
   ApiPersonApplication,

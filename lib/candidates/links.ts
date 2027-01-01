@@ -1,57 +1,82 @@
 import { CANDIDATE_PARAM } from '@/lib/applications/candidate-link'
-import { toShortId } from '@/lib/short-id'
+import { idFromAddress, toShortId } from '@/lib/short-id'
 
-import { readView, viewHref, viewQuery, type CandidateListView } from './view'
+import { CANDIDATES_PATH, readView, viewQuery, type CandidateListView } from './view'
 
 import type { PersonApplication } from './api'
 
 /** Which application, and the job it's for. */
 type ApplicationRef = Pick<PersonApplication, 'jobId' | 'applicationId'>
 
-/** Opens the candidate in full view, not as the side panel. Spent with CANDIDATE_PARAM. */
-const FULL_PARAM = 'full'
-
-/**
- * Someone's profile from the Candidates page: their panel, filling the window,
- * on the application the row shows. The page has no address of its own, so it
- * is their job's applicants page with them open. It carries the list's query,
- * for the link back.
- */
-function profileHref(row: ApplicationRef, view: CandidateListView): string {
-  const params = new URLSearchParams({
-    [CANDIDATE_PARAM]: toShortId(row.applicationId),
-    [FULL_PARAM]: '1',
-    from: 'candidates',
-  })
-  const list = viewQuery(view)
-  if (list) params.set('list', list)
-  return `/dashboard/jobs/${toShortId(row.jobId)}/applications?${params.toString()}`
+/** The profile open over the Candidates page. */
+interface OpenedProfile extends ApplicationRef {
+  /** The row they're on, when another of that person's applications is open. */
+  at: string | null
 }
 
-/**
- * The same person's application to another job, from the one that's open. `query`
- * is the page's own, so the top bar's link still goes back where it did.
- */
-function otherApplicationHref(row: ApplicationRef, query: string, full: boolean): string {
+/** The open profile's job: `job` is the list's filter. */
+const JOB_PARAM = 'for'
+const AT_PARAM = 'at'
+
+/** The Candidates page on a view, with someone's profile open over it or not. */
+function candidatesHref(
+  view: CandidateListView,
+  open?: (ApplicationRef & { at?: string | null }) | null,
+): string {
+  const params = new URLSearchParams(viewQuery(view))
+  if (open) {
+    params.set(CANDIDATE_PARAM, toShortId(open.applicationId))
+    params.set(JOB_PARAM, toShortId(open.jobId))
+    if (open.at) params.set(AT_PARAM, toShortId(open.at))
+  }
+  const query = params.toString()
+  return query ? `${CANDIDATES_PATH}?${query}` : CANDIDATES_PATH
+}
+
+/** The profile an address of the Candidates page asks for. */
+function readOpened(query: string): OpenedProfile | null {
   const params = new URLSearchParams(query)
-  params.set(CANDIDATE_PARAM, toShortId(row.applicationId))
-  if (full) params.set(FULL_PARAM, '1')
-  else params.delete(FULL_PARAM)
-  return `/dashboard/jobs/${toShortId(row.jobId)}/applications?${params.toString()}`
+  const applicationId = idFromAddress(params.get(CANDIDATE_PARAM))
+  const jobId = idFromAddress(params.get(JOB_PARAM))
+  if (!applicationId || !jobId) return null
+  return { applicationId, jobId, at: idFromAddress(params.get(AT_PARAM)) }
 }
+
+/** What a page opened from a profile on the Candidates page carries, to close back to it. */
+const fromCandidates = (pageQuery: string): Record<string, string> => ({
+  from: 'candidates',
+  list: pageQuery.replace(/^\?/, ''),
+})
 
 /**
- * The Candidates page to go back to, or null when it wasn't opened from there.
- * The query is read and written again, so a link can't point anywhere else.
+ * The Candidates page to go back to, as it was, or null when the page wasn't
+ * opened from there. The query is read and written again, so a link can't
+ * point anywhere else.
  */
-function backToCandidates(params: { get: (key: string) => string | null }): string | null {
+function backToCandidates(pageQuery: string): string | null {
+  const params = new URLSearchParams(pageQuery)
   if (params.get('from') !== 'candidates') return null
-  return viewHref(readView(params.get('list') ?? ''))
+  const list = params.get('list') ?? ''
+  return candidatesHref(readView(list), readOpened(list))
 }
 
-/** Whether an address is a job's applicants page, where a row leads. */
-const isProfilePath = (pathname: string): boolean =>
-  /^\/dashboard\/jobs\/[^/]+\/applications$/.test(pathname)
+/** Whether the browser's Back leads to this address. False where the browser can't say. */
+function isOneBack(href: string): boolean {
+  const history = (
+    window as {
+      navigation?: {
+        currentEntry: { index: number } | null
+        entries: () => { url: string | null }[]
+      }
+    }
+  ).navigation
+  const url = history?.entries()[(history.currentEntry?.index ?? 0) - 1]?.url
+  return Boolean(url) && url === new URL(href, window.location.origin).href
+}
 
-export { FULL_PARAM, backToCandidates, isProfilePath, otherApplicationHref, profileHref }
-export type { ApplicationRef }
+/** Whether an address is a contract's page, which closes back to the profile. */
+const isContractPath = (pathname: string): boolean =>
+  /^\/dashboard\/jobs\/[^/]+\/applications\/[^/]+\/contract$/.test(pathname)
+
+export { backToCandidates, candidatesHref, fromCandidates, isContractPath, isOneBack, readOpened }
+export type { ApplicationRef, OpenedProfile }

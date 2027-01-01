@@ -5,7 +5,6 @@ import { Suspense, useEffect } from 'react'
 
 import { ApplicationsView } from '@/components/applications/applications-view'
 import { CANDIDATE_PARAM, withoutCandidate } from '@/lib/applications/candidate-link'
-import { FULL_PARAM, backToCandidates } from '@/lib/candidates/links'
 import { backToJobs } from '@/lib/jobs/return-to-jobs'
 import { fromShortId, idFromAddress } from '@/lib/short-id'
 
@@ -14,9 +13,7 @@ function JobApplicationsPage() {
   const { id } = useParams<{ id: string }>()
   // Opened from the jobs page (?from=jobs): the top bar links back there.
   const params = useSearchParams()
-  const jobsHref = backToJobs(params)
-  // Or from the Candidates page (?from=candidates), which opens them in full view.
-  const candidatesHref = backToCandidates(params)
+  const backHref = backToJobs(params)
   const shared = params.get(CANDIDATE_PARAM)
   // The link is spent once it has opened them, so a reload or Back after
   // closing the panel doesn't open them again.
@@ -26,10 +23,8 @@ function JobApplicationsPage() {
   return (
     <ApplicationsView
       jobId={fromShortId(id)}
-      backHref={jobsHref ?? candidatesHref}
-      backLabel={candidatesHref ? 'Candidates' : undefined}
+      backHref={backHref}
       openAppId={idFromAddress(shared)}
-      openFull={params.get(FULL_PARAM) === '1'}
     />
   )
 }

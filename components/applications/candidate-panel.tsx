@@ -94,6 +94,15 @@ function keysTaken(panel: HTMLElement | null, target: EventTarget | null): boole
   return layer !== null && layer !== panel
 }
 
+/** The way through a list other than the job's own. */
+interface PanelWalk {
+  /** Their place in it, from 1, when it's known. */
+  position: number | null
+  total: string
+  onPrevious?: () => void
+  onNext?: () => void
+}
+
 interface CandidatePanelProps {
   /** False while the panel slides out: focus is back on the page, and its keys do nothing. */
   active?: boolean
@@ -111,6 +120,8 @@ interface CandidatePanelProps {
   full: boolean
   onFullChange: (full: boolean) => void
   onOpen: (appId: string) => void
+  /** Opened from the Candidates page: the arrows and the count follow its list, not the stage. */
+  walk?: PanelWalk | null
   onClose: () => void
   onError: (cause: unknown) => void
   /** A stage or disqualification is being saved. */
@@ -187,6 +198,7 @@ function CandidatePanel({
   full,
   onFullChange,
   onOpen,
+  walk = null,
   onClose,
   onError,
   pending,
@@ -225,6 +237,12 @@ function CandidatePanel({
   const index = group.findIndex((item) => item.id === appId)
   const previousId = index > 0 ? group[index - 1]?.id : undefined
   const nextId = index >= 0 && index < group.length - 1 ? group[index + 1]?.id : undefined
+  const goPrevious = walk ? walk.onPrevious : previousId && (() => onOpen(previousId))
+  const goNext = walk ? walk.onNext : nextId && (() => onOpen(nextId))
+  // Where they are, for the top line.
+  const place = walk
+    ? walk.position && { at: walk.position, of: walk.total, in: 'Candidates', after: '' }
+    : index >= 0 && stage && { at: index + 1, of: group.length, in: stage.name, after: 'Stage' }
 
   const panelRef = useRef<HTMLElement>(null)
   // Focus moves into the panel, stays in it, and goes back to the row on close.
@@ -510,10 +528,8 @@ function CandidatePanel({
     const key = event.altKey ? event.code.replace('Key', '').toLowerCase() : event.key.toLowerCase()
     const act = ((): (() => void) | undefined => {
       // J back and K forward (the user's call, 27 Dec; Figma has them the other way).
-      if (key === 'k' || (key === 'arrowright' && !event.altKey))
-        return nextId ? () => onOpen(nextId) : undefined
-      if (key === 'j' || (key === 'arrowleft' && !event.altKey))
-        return previousId ? () => onOpen(previousId) : undefined
+      if (key === 'k' || (key === 'arrowright' && !event.altKey)) return goNext || undefined
+      if (key === 'j' || (key === 'arrowleft' && !event.altKey)) return goPrevious || undefined
       // Held down, these would run again and again.
       if (event.repeat) return undefined
       if (key === 'a') return advance
@@ -572,15 +588,15 @@ function CandidatePanel({
             "Zoom, fullview") and Close, 4px apart. */}
         <div className="flex h-[49px] shrink-0 items-center gap-[4px] border-b border-border-transparent-light px-[18px] py-[8px]">
           <div className="flex h-[22px] min-w-0 flex-1 items-center gap-[12px]">
-            {index >= 0 && stage ? (
+            {place ? (
               <>
                 <p className="flex min-w-0 items-center gap-[4px] text-body-xs leading-19_2 whitespace-nowrap text-text-secondary">
                   {/* The spaces are for the text and screen readers; the flex gap draws the 4px. */}
                   <span>
-                    {index + 1} of {group.length} in
+                    {place.at} of {place.of} in
                   </span>{' '}
-                  <span className="truncate font-medium text-text-primary">{stage.name}</span>{' '}
-                  <span>Stage</span>
+                  <span className="truncate font-medium text-text-primary">{place.in}</span>{' '}
+                  {place.after ? <span>{place.after}</span> : null}
                 </p>
                 <Divider orientation="vertical" />
               </>
@@ -628,11 +644,11 @@ function CandidatePanel({
                 variant="secondary"
                 size="sm"
                 aria-label="Previous candidate"
-                disabled={!previousId}
+                disabled={!goPrevious}
                 onClick={() => {
-                  if (!previousId) return
+                  if (!goPrevious) return
                   walkedWith = 'Previous candidate'
-                  onOpen(previousId)
+                  goPrevious()
                 }}
                 icon={<DashboardIcon name="chevron-left-solid" size={14} />}
               />
@@ -640,11 +656,11 @@ function CandidatePanel({
                 variant="secondary"
                 size="sm"
                 aria-label="Next candidate"
-                disabled={!nextId}
+                disabled={!goNext}
                 onClick={() => {
-                  if (!nextId) return
+                  if (!goNext) return
                   walkedWith = 'Next candidate'
-                  onOpen(nextId)
+                  goNext()
                 }}
                 icon={<DashboardIcon name="chevron-right-solid" size={14} />}
               />
@@ -664,7 +680,7 @@ function CandidatePanel({
               // On a phone there's room for one: the name takes the chip's place,
               // as the line above still says the stage.
               <div
-                className={`flex h-[44px] min-w-0 items-center px-[2px] py-[10px] ${nameAway && name && index >= 0 ? 'max-[640px]:hidden' : ''}`}
+                className={`flex h-[44px] min-w-0 items-center px-[2px] py-[10px] ${nameAway && name && !walk && index >= 0 ? 'max-[640px]:hidden' : ''}`}
               >
                 <StageChip {...stageChip(stage, row?.offerStatus)} />
               </div>

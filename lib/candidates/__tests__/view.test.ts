@@ -1,9 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { withoutCandidate } from '@/lib/applications/candidate-link'
-
 import { toCandidatePage } from '../api'
-import { backToCandidates, isProfilePath, profileHref } from '../links'
+import { backToCandidates, candidatesHref, fromCandidates, readOpened } from '../links'
 import { keepListPosition, readListPosition } from '../list-position'
 import {
   appliedFrom,
@@ -11,6 +9,7 @@ import {
   daysAgo,
   emptyKind,
   readView,
+  viewHref,
   viewQuery,
   withTab,
   type CandidateListView,
@@ -106,28 +105,30 @@ describe('the empty message', () => {
   })
 })
 
-describe('the way to a profile and back', () => {
-  const href = profileHref({ jobId: JOB, applicationId: APP }, FULL)
-  const url = new URL(href, 'https://app.test')
+describe('a profile over the list', () => {
+  const open = { jobId: JOB, applicationId: APP, at: null }
+  const query = (href: string): string => new URL(href, 'https://app.test').search
 
-  it('opens their application in full view', () => {
-    expect(isProfilePath(url.pathname)).toBe(true)
-    expect(url.searchParams.get('full')).toBe('1')
-    expect(url.searchParams.get('candidate')).toHaveLength(22)
+  it('is in the address, beside the list', () => {
+    const asked = query(candidatesHref(FULL, open))
+    expect(readOpened(asked)).toEqual(open)
+    expect(readView(asked)).toEqual(FULL)
+    const other = { ...open, at: JOB }
+    expect(readOpened(query(candidatesHref(FULL, other)))).toEqual(other)
+    expect(readOpened(viewQuery(FULL))).toBeNull()
+    expect(candidatesHref(FULL)).toBe(viewHref(FULL))
   })
 
-  it('leads back to the same list, also once the panel has opened', () => {
-    const back = `/dashboard/candidates?${viewQuery(FULL)}`
-    expect(backToCandidates(url.searchParams)).toBe(back)
-    const spent = new URL(withoutCandidate(url.href))
-    expect(spent.searchParams.has('full')).toBe(false)
-    expect(backToCandidates(spent.searchParams)).toBe(back)
+  it('is what a contract opened from it closes to', () => {
+    const href = candidatesHref(FULL, open)
+    const contract = new URLSearchParams(fromCandidates(query(href)))
+    expect(backToCandidates(contract.toString())).toBe(href)
   })
 
   it('never leads anywhere else', () => {
     const params = new URLSearchParams({ from: 'candidates', list: '//evil.test/?tab=hired&x=1' })
-    expect(backToCandidates(params)).toBe('/dashboard/candidates')
-    expect(backToCandidates(new URLSearchParams('from=jobs'))).toBeNull()
+    expect(backToCandidates(params.toString())).toBe('/dashboard/candidates')
+    expect(backToCandidates('from=jobs')).toBeNull()
   })
 })
 

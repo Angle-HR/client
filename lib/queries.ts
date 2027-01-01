@@ -148,8 +148,11 @@ function useApplications(jobId: string, query: ApplicationListQuery = {}, enable
  * Everyone who has applied, a page at a time. Asked again whenever the page
  * opens, since a move made on someone's profile can put them in another tab;
  * what was loaded shows meanwhile, and is kept half an hour so Back finds it.
+ *
+ * `held` is for while a profile is open over it: the list keeps its order, so
+ * the arrows go on from someone who was just moved.
  */
-function useCandidates(view: CandidateListView) {
+function useCandidates(view: CandidateListView, held = false) {
   return useInfiniteQuery({
     queryKey: queryKeys.candidateList(view),
     queryFn: ({ pageParam }) => requests.getCandidates(view, pageParam),
@@ -157,6 +160,7 @@ function useCandidates(view: CandidateListView) {
     getNextPageParam: (page) => page.nextCursor,
     placeholderData: keepPreviousData,
     refetchOnMount: 'always',
+    ...(held && { refetchOnWindowFocus: false, refetchOnReconnect: false }),
     gcTime: 30 * 60 * 1000,
   })
 }

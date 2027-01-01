@@ -10,12 +10,20 @@ function candidateLink(origin: string, jobId: string, appId: string): string {
   return url.href
 }
 
+/** Another job's applicants with this one open. `query` is the page's own, which keeps its way back. */
+function applicantsHref(
+  { jobId, applicationId }: { jobId: string; applicationId: string },
+  query: string,
+): string {
+  const params = new URLSearchParams(query)
+  params.set(CANDIDATE_PARAM, toShortId(applicationId))
+  return `/dashboard/jobs/${toShortId(jobId)}/applications?${params.toString()}`
+}
+
 function withoutCandidate(href: string): string {
   const url = new URL(href)
   url.searchParams.delete(CANDIDATE_PARAM)
-  // Only about how they open, so it goes with them (lib/candidates/links).
-  url.searchParams.delete('full')
   return url.href
 }
 
-export { CANDIDATE_PARAM, candidateLink, withoutCandidate }
+export { CANDIDATE_PARAM, applicantsHref, candidateLink, withoutCandidate }
