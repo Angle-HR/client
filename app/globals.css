@@ -779,6 +779,15 @@ body {
   font-family: var(--font-sans);
 }
 
+/* Not in Figma: the dashboard is one screen with its own scroll areas, so the
+   page behind it never rubber-bands (the trackpad bounce on a Mac, pull to
+   refresh on a phone). A list that reaches its end stops there instead of
+   dragging the whole app down. */
+html:has([data-dashboard-shell]),
+html:has([data-dashboard-shell]) body {
+  overscroll-behavior: none;
+}
+
 /* Not in Figma: phone basics for every control (the Open HR marketing page had
    its own copy). No grey flash on tap, since the components draw their own
    hover and pressed looks; no double-tap-to-zoom wait on controls; and a long

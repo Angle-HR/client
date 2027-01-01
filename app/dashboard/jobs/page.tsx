@@ -445,9 +445,15 @@ function JobsPage() {
         }
       />
 
-      {/* 12px of padding either side, plus the 8px gap to the list below. */}
-      <div className="flex shrink-0 flex-col gap-[16px] px-[16px] pt-[12px] pb-[20px]">
-        <div className="w-[240px]">
+      {/* 12px of padding either side, plus the 8px gap to the list below.
+          Not in Figma: on the grid the filter row sits beside the search, so the
+          board starts higher (the user's call, 1 Jan). */}
+      <div
+        className={`flex shrink-0 gap-[16px] px-[16px] pt-[12px] pb-[20px] ${
+          view === 'board' ? 'flex-row items-center' : 'flex-col'
+        }`}
+      >
+        <div className="w-[240px] shrink-0">
           <TextInput
             size="md"
             showLabel={false}
@@ -465,15 +471,17 @@ function JobsPage() {
           />
         </div>
         {tab === 'templates' ? null : (
-          <FilterBar
-            jobs={tabJobs}
-            filters={filters}
-            sort={sort}
-            onFiltersChange={setFilters}
-            onSortChange={setSort}
-            onOpen={setFilterPopover}
-            popover={filterPopover}
-          />
+          <div className="min-w-0 flex-1">
+            <FilterBar
+              jobs={tabJobs}
+              filters={filters}
+              sort={sort}
+              onFiltersChange={setFilters}
+              onSortChange={setSort}
+              onOpen={setFilterPopover}
+              popover={filterPopover}
+            />
+          </div>
         )}
       </div>
 
