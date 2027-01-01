@@ -9,6 +9,9 @@ type CandidateTab = 'active' | 'interview' | 'hired' | 'disqualified' | 'all'
 type AppliedRange = 'today' | '7d' | '30d'
 type CandidateListSort = 'newest' | 'oldest' | 'name'
 
+/** The filters that are only on or off, as on a job's candidates page. */
+type ListToggle = 'followed' | 'starred' | 'unopened' | 'reviewed' | 'notReviewed'
+
 interface CandidateListFilters {
   /** Job ids. */
   jobs: string[]
@@ -16,6 +19,10 @@ interface CandidateListFilters {
   stages: string[]
   sources: string[]
   applied: AppliedRange | null
+  /** Tag ids: any of them matches. */
+  tags: string[]
+  /** Those that are on. */
+  only: ListToggle[]
 }
 
 interface CandidateListView extends CandidateListFilters {
@@ -45,7 +52,22 @@ const SORTS: ReadonlyArray<{ value: CandidateListSort; label: string; icon: stri
   { value: 'name', label: 'Name A–Z', icon: 'user-solid' },
 ]
 
-const NO_LIST_FILTERS: CandidateListFilters = { jobs: [], stages: [], sources: [], applied: null }
+const TOGGLE_KEYS: ReadonlyArray<ListToggle> = [
+  'followed',
+  'starred',
+  'unopened',
+  'reviewed',
+  'notReviewed',
+]
+
+const NO_LIST_FILTERS: CandidateListFilters = {
+  jobs: [],
+  stages: [],
+  sources: [],
+  applied: null,
+  tags: [],
+  only: [],
+}
 
 const known = <T extends string>(options: ReadonlyArray<T>, value: string | null): T | undefined =>
   options.find((option) => option === value)
@@ -56,6 +78,20 @@ const each = (params: URLSearchParams, key: string): string[] => [
 
 /** Stage can only be filtered where a tab holds more than one. */
 const hasStageFilter = (tab: CandidateTab): boolean => tab === 'active' || tab === 'all'
+
+/** Reviewed can't be on with New applicants or Not reviewed: nobody would match. */
+const withoutClash = (only: ListToggle[]): ListToggle[] =>
+  only.includes('reviewed')
+    ? only.filter((key) => key !== 'unopened' && key !== 'notReviewed')
+    : only
+
+/** Turns one of them over. Reviewed takes the place of the two it can't be on with, and they take its. */
+function toggled(only: ReadonlyArray<ListToggle>, key: ListToggle): ListToggle[] {
+  if (only.includes(key)) return only.filter((on) => on !== key)
+  const kept =
+    key === 'unopened' || key === 'notReviewed' ? only.filter((on) => on !== 'reviewed') : only
+  return withoutClash(TOGGLE_KEYS.filter((on) => on === key || kept.includes(on)))
+}
 
 /** The view an address asks for. Anything it doesn't know is left out. */
 function readView(query: string | URLSearchParams): CandidateListView {
@@ -76,6 +112,8 @@ function readView(query: string | URLSearchParams): CandidateListView {
         RANGES.map(({ value }) => value),
         params.get('applied'),
       ) ?? null,
+    tags: each(params, 'tag').map(fromShortId),
+    only: withoutClash(TOGGLE_KEYS.filter((key) => params.getAll('only').includes(key))),
     sort:
       known(
         SORTS.map(({ value }) => value),
@@ -93,6 +131,8 @@ function viewQuery(view: CandidateListView): string {
   for (const stage of view.stages) params.append('stage', stage)
   for (const source of view.sources) params.append('source', source)
   if (view.applied) params.set('applied', view.applied)
+  for (const id of view.tags) params.append('tag', toShortId(id))
+  for (const key of view.only) params.append('only', key)
   if (view.sort !== 'newest') params.set('sort', view.sort)
   return params.toString()
 }
@@ -110,8 +150,9 @@ const withTab = (view: CandidateListView, tab: CandidateTab): CandidateListView 
 })
 
 const filterCount = (view: CandidateListFilters): number =>
-  [view.jobs, view.stages, view.sources].filter((values) => values.length > 0).length +
-  (view.applied ? 1 : 0)
+  [view.jobs, view.stages, view.sources, view.tags].filter((values) => values.length > 0).length +
+  (view.applied ? 1 : 0) +
+  view.only.length
 
 /** Whether a search or a filter could be hiding people. */
 const isNarrowed = (view: CandidateListView): boolean => view.q !== '' || filterCount(view) > 0
@@ -122,14 +163,32 @@ function appliedFrom(range: AppliedRange, now: Date): Date {
   return new Date(now.getFullYear(), now.getMonth(), now.getDate() - (days - 1))
 }
 
-/** What the server is asked. */
-function candidateListParams(view: CandidateListView, now: Date, cursor?: string): URLSearchParams {
+/** The most applications the server takes by id: past that, only the last starred are looked for. */
+const MOST_STARRED = 100
+/** No application has it: with nobody starred, the filter finds nobody. */
+const NOBODY = '00000000-0000-0000-0000-000000000000'
+
+/** What the server is asked. `starred` are the starred applications, which only the browser knows. */
+function candidateListParams(
+  view: CandidateListView,
+  now: Date,
+  cursor?: string,
+  starred: ReadonlyArray<string> = [],
+): URLSearchParams {
   const params = new URLSearchParams({ tab: view.tab, sort: view.sort })
   if (view.q) params.set('q', view.q)
   for (const id of view.jobs) params.append('job', id)
   for (const stage of view.stages) params.append('stage', stage)
   for (const source of view.sources) params.append('source', source)
   if (view.applied) params.set('applied_from', appliedFrom(view.applied, now).toISOString())
+  for (const id of view.tags) params.append('tag', id)
+  if (view.only.includes('followed')) params.set('followed', 'true')
+  if (view.only.includes('reviewed')) params.set('opened', 'true')
+  else if (view.only.includes('unopened') || view.only.includes('notReviewed'))
+    params.set('opened', 'false')
+  if (view.only.includes('starred'))
+    for (const id of starred.length > 0 ? starred.slice(-MOST_STARRED) : [NOBODY])
+      params.append('application', id)
   if (cursor) params.set('cursor', cursor)
   return params
 }
@@ -170,6 +229,7 @@ export {
   hasStageFilter,
   isNarrowed,
   readView,
+  toggled,
   viewHref,
   viewQuery,
   withTab,
@@ -180,4 +240,5 @@ export type {
   CandidateListSort,
   CandidateListView,
   CandidateTab,
+  ListToggle,
 }

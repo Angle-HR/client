@@ -34,6 +34,7 @@ const PEOPLE = [
   application_id,
   job_id,
   name,
+  email: `${application_id}@example.test`,
   job_title: 'Chef',
   stage: 'Applied',
   stage_kind: 'applied',
@@ -41,10 +42,12 @@ const PEOPLE = [
   other_applications: 0,
 }))
 let cursor: string | undefined
+let calls: string[] = []
 /** Not a row: another application of someone who is. */
 const outside = { application_id: 'a9', job_id: 'job1', name: 'Anna Bell' }
 beforeEach(() => {
   cursor = undefined
+  calls = []
   window.localStorage.clear()
   for (const change of ['replaceState', 'pushState'] as const) {
     const real = window.history[change].bind(window.history)
@@ -53,18 +56,27 @@ beforeEach(() => {
       listeners.forEach((notify) => notify())
     })
   }
-  fakeFetch(async ({ url }) => {
+  fakeFetch(async ({ url, method, params }) => {
+    calls.push(`${method} ${url}`)
     if (/parsed-resume|signatures|mailbox/.test(url)) return json({ error: {} }, 404)
     const reply = (): unknown => {
       if (url.startsWith('/hiring/candidates'))
         return { items: PEOPLE, next_cursor: cursor, matches_in_other_tabs: false }
-      if (url === '/hiring/me') return { user_id: 'u1', permissions: [] }
+      if (url === '/hiring/me') return { user_id: 'u1', permissions: ['job.manage_any'] }
       if (/^\/jobs\/job\d$/.test(url)) return { id: url.slice(6), title: 'Chef', status: 'open' }
       if (url.endsWith('/stages'))
         return [
           { id: 's1', key: 'applied', name: 'Applied', kind: 'applied' },
           { id: 's2', key: 'shortlisted', name: 'Shortlisted', kind: 'shortlisted' },
         ]
+      // The menu's look-up, by email.
+      const asked = PEOPLE.find((person) => person.email === params.q)
+      if (asked && /\/applications$/.test(url))
+        return {
+          items: [{ ...asked, id: asked.application_id, status: 'in_review', stage_id: 's1' }],
+          counts: {},
+          stage_counts: {},
+        }
       if (/^\/jobs\/job\d\/applications$/.test(url))
         return { items: [], counts: {}, stage_counts: {} }
       const one = [...PEOPLE, outside].find(
@@ -163,4 +175,51 @@ it('closes with the browser’s Back when the list is one step behind', async ()
     fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
   })
   expect(back).toHaveBeenCalledTimes(1)
+})
+
+it('has the job table’s menu on a right-click, and opens nobody until asked', async () => {
+  window.history.replaceState(null, '', LIST)
+  render(
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
+      <CandidatesRoute />
+    </QueryClientProvider>,
+  )
+  const name = await screen.findByRole('link', { name: 'Anna Bell' })
+  const item = (label: string) => screen.getByRole('option', { name: label })
+  fireEvent.contextMenu(name, { clientX: 40, clientY: 40 })
+  // At once; what needs the row waits for it.
+  expect(screen.getByRole('listbox', { name: 'Actions for Anna Bell' })).toBeTruthy()
+  expect(item('Follow')).toHaveAttribute('aria-disabled', 'true')
+  await waitFor(() => expect(item('Send email')).not.toHaveAttribute('aria-disabled', 'true'))
+  // Loading the person themself would mark them as read.
+  expect(calls).not.toContain('get /jobs/job2/applications/a1')
+
+  // One in another job takes its place.
+  fireEvent.contextMenu(screen.getByRole('link', { name: 'Ben Cole' }))
+  expect(screen.getAllByRole('listbox', { name: /^Actions for/ })).toHaveLength(1)
+  fireEvent.click(item('View candidate'))
+  await profile('Ben Cole')
+  expect(screen.queryByRole('listbox', { name: /^Actions for/ })).toBeNull()
+  expect(window.location.search).toBe('?q=a&candidate=a2&for=job1')
+  expect(button('Full view')).toBeTruthy()
+})
+
+it('follows someone from the menu, with Undo on the page', async () => {
+  window.history.replaceState(null, '', LIST)
+  render(
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
+      <CandidatesRoute />
+    </QueryClientProvider>,
+  )
+  fireEvent.contextMenu(await screen.findByRole('link', { name: 'Anna Bell' }))
+  const follow = () => screen.getByRole('option', { name: 'Follow' })
+  await waitFor(() => expect(follow()).not.toHaveAttribute('aria-disabled', 'true'))
+  fireEvent.click(follow())
+  expect(await screen.findByText('Following Anna')).toBeTruthy()
+  expect(button('Undo')).toBeTruthy()
+  expect(screen.queryByRole('dialog')).toBeNull()
 })

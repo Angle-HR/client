@@ -125,23 +125,33 @@ async function inBatches<Item, Result>(
   return results
 }
 
+/** Reads the applicants of these jobs again. */
+function refreshJobs(queryClient: QueryClient, jobIds: Iterable<string>): Promise<unknown> {
+  return Promise.all(
+    [...new Set(jobIds)].map((jobId) =>
+      queryClient.invalidateQueries({ queryKey: queryKeys.applications(jobId) }),
+    ),
+  )
+}
+
 /**
  * One email per candidate (the API has no group email). A file is uploaded to
  * each candidate's application first, and taken off again if their email then
  * fails. Answers with the applications whose email failed; one failing
  * doesn't stop the rest.
  */
-function useSendBulkEmail(jobId: string) {
-  const refresh = useApplicationRefresh(jobId)
+function useSendBulkEmail(ofJob: string) {
+  const queryClient = useQueryClient()
   return useMutation({
     mutationFn: async ({
       emails,
       files,
     }: {
-      emails: ReadonlyArray<{ appId: string; body: MessageBody }>
+      /** `jobId` where they are in different jobs. */
+      emails: ReadonlyArray<{ appId: string; jobId?: string; body: MessageBody }>
       files: ReadonlyArray<File>
     }) => {
-      const results = await inBatches(emails, async ({ appId, body }) => {
+      const results = await inBatches(emails, async ({ appId, jobId = ofJob, body }) => {
         const uploaded: string[] = []
         try {
           for (const file of files)
@@ -151,31 +161,37 @@ function useSendBulkEmail(jobId: string) {
             appId,
             uploaded.length ? { ...body, attachment_ids: uploaded } : body,
           )
-          return { appId, messageId: sent.id }
+          return { appId, jobId, messageId: sent.id }
         } catch {
           await Promise.allSettled(
             uploaded.map((id) => requests.deleteApplicationAttachment(jobId, appId, id)),
           )
-          return { appId, messageId: null }
+          return { appId, jobId, messageId: null }
         }
       })
       return {
         failed: results.flatMap(({ appId, messageId }) => (messageId === null ? [appId] : [])),
-        sent: results.flatMap(({ appId, messageId }) =>
-          messageId === null ? [] : [{ appId, messageId }],
+        sent: results.flatMap(({ appId, jobId, messageId }) =>
+          messageId === null ? [] : [{ appId, jobId, messageId }],
         ),
       }
     },
-    onSuccess: () => void refresh(),
+    onSuccess: (_, { emails }) =>
+      void refreshJobs(
+        queryClient,
+        emails.map(({ jobId = ofJob }) => jobId),
+      ),
   })
 }
 
 /** Undo of a scheduled group email: stops each one. Answers with those that had already gone. */
-function useCancelBulkEmail(jobId: string) {
-  const refresh = useApplicationRefresh(jobId)
+function useCancelBulkEmail(ofJob: string) {
+  const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async (sent: ReadonlyArray<{ appId: string; messageId: string }>) => {
-      const gone = await inBatches(sent, ({ appId, messageId }) =>
+    mutationFn: async (
+      sent: ReadonlyArray<{ appId: string; jobId?: string; messageId: string }>,
+    ) => {
+      const gone = await inBatches(sent, ({ appId, jobId = ofJob, messageId }) =>
         requests.cancelApplicationEmail(jobId, appId, messageId).then(
           () => null,
           () => appId,
@@ -183,7 +199,11 @@ function useCancelBulkEmail(jobId: string) {
       )
       return gone.filter((appId) => appId !== null)
     },
-    onSettled: () => void refresh(),
+    onSettled: (_, __, sent) =>
+      void refreshJobs(
+        queryClient,
+        sent.map(({ jobId = ofJob }) => jobId),
+      ),
   })
 }
 
@@ -742,6 +762,75 @@ function useBulkMoveStage(jobId: string) {
   })
 }
 
+/** The most applications the API moves at once. */
+const MOST_MOVED = 100
+
+/**
+ * Moves applications of several jobs, each to a stage of its own job. The API
+ * moves those of one job at a time. Answers for each application; it only
+ * fails when nothing went through.
+ */
+function useMoveAcrossJobs() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({
+      moves,
+      messages,
+      notify,
+      reason,
+      note,
+    }: {
+      moves: ReadonlyArray<{ jobId: string; stageId: string; ids: ReadonlyArray<string> }>
+      reason?: string
+      note?: string
+      /** Each candidate's own email, by application. The API takes one for all, so they go one by one. */
+      messages?: ReadonlyMap<string, MessageBody>
+      /** False: no email at all. Not in the API yet, as for one candidate. */
+      notify?: boolean
+    }): Promise<Array<{ id: string; ok: boolean }>> => {
+      const size = messages ? 1 : MOST_MOVED
+      const parts = moves.flatMap(({ jobId, stageId, ids }) =>
+        Array.from({ length: Math.ceil(ids.length / size) }, (_, index) => ({
+          jobId,
+          stageId,
+          ids: ids.slice(index * size, (index + 1) * size),
+        })),
+      )
+      const answers = await inBatches(parts, ({ jobId, stageId, ids }) =>
+        requests
+          .bulkMoveStage(jobId, {
+            application_ids: [...ids],
+            stage_id: stageId,
+            reason,
+            note,
+            ...(messages ? { message: messages.get(ids[0]!) } : {}),
+            ...(notify === false ? { notify: false } : {}),
+          })
+          .then(
+            (results) => ({
+              results: results.map(({ applicationId: id, ok }) => ({ id, ok })),
+              cause: undefined,
+            }),
+            (cause: unknown) => ({ results: ids.map((id) => ({ id, ok: false })), cause }),
+          ),
+      )
+      const failed = answers.find(({ cause }) => cause !== undefined)
+      if (failed && answers.every(({ cause }) => cause !== undefined)) throw failed.cause
+      return answers.flatMap(({ results }) => results)
+    },
+    onSettled: (_, __, { moves }) =>
+      Promise.all([
+        refreshJobs(
+          queryClient,
+          moves.map(({ jobId }) => jobId),
+        ),
+        ...moves.map(({ jobId }) =>
+          queryClient.invalidateQueries({ queryKey: queryKeys.stages(jobId) }),
+        ),
+      ]),
+  })
+}
+
 /** Adds a custom stage, renames or removes one, or sets the order of the open ones. */
 function useCreateStage(jobId: string) {
   const refresh = usePipelineRefresh(jobId)
@@ -958,6 +1047,34 @@ function useFollowApplication(jobId: string) {
         showApplicationChange(queryClient, jobId, appId, { followed: follow }),
       (_: void, { follow }) => ({ followed: follow }),
     ),
+  })
+}
+
+/** Follows or unfollows applications of several jobs. Answers with those that failed, and why. */
+function useFollowAcrossJobs() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({
+      applications,
+      follow,
+    }: {
+      applications: ReadonlyArray<{ appId: string; jobId: string }>
+      follow: boolean
+    }) => {
+      const causes = await inBatches(applications, ({ appId, jobId }) =>
+        requests.followApplication(jobId, appId, follow).then(
+          () => null,
+          (cause: unknown) => ({ appId, cause }),
+        ),
+      )
+      const failed = causes.filter((item) => item !== null)
+      return { failed: failed.map(({ appId }) => appId), cause: failed[0]?.cause }
+    },
+    onSettled: (_, __, { applications }) =>
+      refreshJobs(
+        queryClient,
+        applications.map(({ jobId }) => jobId),
+      ),
   })
 }
 
@@ -1240,7 +1357,9 @@ export {
   useCreateTag,
   useDeleteStage,
   useDisqualifyApplication,
+  useFollowAcrossJobs,
   useFollowApplication,
+  useMoveAcrossJobs,
   useMoveApplicationStage,
   useApplicationNoteActions,
   useRenameStage,

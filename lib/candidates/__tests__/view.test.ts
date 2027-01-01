@@ -9,6 +9,7 @@ import {
   daysAgo,
   emptyKind,
   readView,
+  toggled,
   viewHref,
   viewQuery,
   withTab,
@@ -24,6 +25,8 @@ const FULL: CandidateListView = {
   stages: ['Interview', 'Reference, second'],
   sources: ['linkedin'],
   applied: '7d',
+  tags: [APP],
+  only: ['followed', 'starred', 'reviewed'],
   sort: 'name',
 }
 
@@ -39,6 +42,8 @@ describe('the view in the address', () => {
       stages: [],
       sources: [],
       applied: null,
+      tags: [],
+      only: [],
       sort: 'newest',
     })
     expect(viewQuery(view)).toBe('')
@@ -168,4 +173,32 @@ it('names a missing name by email, and shows Withdrawn with the disqualified', (
     stage: { name: 'Withdrawn', kind: 'disqualified' },
   })
   expect(page.options?.stages).toEqual([{ name: 'Task', kind: 'custom', active: true }])
+})
+
+describe('the filters that are on or off', () => {
+  const now = new Date(2026, 11, 31)
+  const asked = (only: CandidateListView['only'], starred?: string[]) =>
+    candidateListParams({ ...readView(''), only }, now, undefined, starred)
+
+  it('swaps Reviewed with the two that exclude it', () => {
+    expect(toggled(['unopened', 'starred'], 'reviewed')).toEqual(['starred', 'reviewed'])
+    expect(toggled(['reviewed'], 'notReviewed')).toEqual(['notReviewed'])
+    expect(toggled(['followed'], 'followed')).toEqual([])
+    expect(readView('only=reviewed&only=unopened&only=nonsense').only).toEqual(['reviewed'])
+  })
+
+  it('asks for them as the server knows them', () => {
+    expect(asked(['followed', 'notReviewed']).get('opened')).toBe('false')
+    expect(asked(['followed']).get('followed')).toBe('true')
+    expect(asked(['reviewed']).get('opened')).toBe('true')
+  })
+
+  it('sends the last hundred starred, and someone who isn’t there when nobody is', () => {
+    const many = Array.from({ length: 120 }, (_, index) => `a${index}`)
+    expect(asked(['starred'], many).getAll('application')).toEqual(many.slice(20))
+    expect(asked(['starred']).getAll('application')).toEqual([
+      '00000000-0000-0000-0000-000000000000',
+    ])
+    expect(asked([], many).has('application')).toBe(false)
+  })
 })

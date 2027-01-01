@@ -4,9 +4,8 @@ import { useRef, useState, type ReactElement } from 'react'
 
 import {
   ComposerWindow,
-  NAME_LABELS,
   filledEmail,
-  nameVariables,
+  groupVariables,
   useSharedVariables,
   type EmailDraft,
   type EmailText,
@@ -83,6 +82,8 @@ interface DisqualifyDecision {
 interface DisqualifyRecipient {
   id: string
   name: string
+  /** Where they are in different jobs. */
+  jobTitle?: string
 }
 
 interface DisqualifyDialogProps {
@@ -123,8 +124,7 @@ function DisqualifyDialog({
   const [notify, setNotify] = useState(true)
   const [email, setEmail] = useState<EmailText>({ subject: '', body: '' })
   const shared = useSharedVariables(jobId)
-  const dataFor = (person: string) => ({ ...shared, ...nameVariables(person) })
-  const checks = recipients.map((person) => dataFor(person.name))
+  const { own, common, labels } = groupVariables(shared, recipients)
   const group = recipients.length > 1
   const needsNote = reasonNeedsNote(reason)
   const noteMissing = needsNote && !note.trim()
@@ -154,10 +154,10 @@ function DisqualifyDialog({
       messages:
         draft &&
         new Map(
-          recipients.map((person) => [
+          recipients.map((person, index) => [
             person.id,
             {
-              ...filledEmail(draft, dataFor(person.name)),
+              ...filledEmail(draft, own[index]!),
               signature_html: draft.signatureHtml,
             },
           ]),
@@ -177,9 +177,9 @@ function DisqualifyDialog({
           jobId={jobId}
           recipients={recipients.map((person) => person.name)}
           onRemoveRecipient={onRemove && ((index) => onRemove(recipients[index]!.id))}
-          data={group ? { ...shared, ...NAME_LABELS } : checks[0]!}
-          subjectData={group ? shared : undefined}
-          checks={checks}
+          data={group ? labels : own[0]!}
+          subjectData={group ? common : undefined}
+          checks={own}
           surface="plain"
           value={email}
           onValueChange={setEmail}

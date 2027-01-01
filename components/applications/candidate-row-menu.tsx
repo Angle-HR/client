@@ -2,6 +2,7 @@
 
 import {
   useEffect,
+  useEffectEvent,
   useId,
   useImperativeHandle,
   useLayoutEffect,
@@ -68,6 +69,20 @@ interface CandidateRowMenuProps {
   group?: RowMenuGroup
   /** For the row: `openAt` opens the menu at the pointer on a right-click. */
   ref?: Ref<RowMenuHandle>
+  /** Without a ··· button of its own: open from the start until it's closed. */
+  pointer?: PointerMenu
+  /** What the row can't say yet is still loading: only what doesn't need it can be picked. */
+  loading?: boolean
+}
+
+interface PointerMenu {
+  x: number
+  y: number
+  /** Under this ··· button instead, and whether a key opened it. */
+  button?: { anchor: AnchorRect; byKey: boolean }
+  /** What had the row's focus, which it goes back to. */
+  trigger: HTMLElement | null
+  onClose: () => void
 }
 
 interface RowMenuHandle {
@@ -102,7 +117,7 @@ interface StagesList {
  *
  * The permissions follow Figma's "ATS action and compliance" table
  * (11311:249844): Send email, Schedule interview, Move to stage and Disqualify
- * need a decider on the job (Admin or Hiring manager); View profile, Add note,
+ * need a decider on the job (Admin or Hiring manager); View candidate, Add note,
  * Follow and Download CV are for everyone; Delete candidate is Admin only.
  *
  * On a ticked row, with others ticked too, it acts on all of them (the user's
@@ -131,13 +146,22 @@ function CandidateRowMenu({
   isAdmin = false,
   group,
   ref,
+  pointer,
+  loading = false,
 }: CandidateRowMenuProps): ReactElement {
-  const [place, setPlace] = useState<MenuPlace | null>(null)
-  // The actions list's starting row; a new key remounts it to apply one.
-  const [actions, setActions] = useState<{ key: number; highlight?: string }>({ key: 0 })
+  const [place, setPlace] = useState<MenuPlace | null>(() =>
+    pointer?.button
+      ? { from: 'button', anchor: pointer.button.anchor }
+      : pointer
+        ? { from: 'pointer', x: pointer.x, y: pointer.y }
+        : null,
+  )
   const [stagesList, setStagesList] = useState<StagesList | null>(null)
   const open = place !== null
-  const buttonRef = useRef<HTMLButtonElement>(null)
+  const buttonRef = useRef<HTMLElement>(pointer?.trigger ?? null)
+  const setButton = (button: HTMLButtonElement | null): void => {
+    buttonRef.current = button
+  }
   const menuRef = useRef<HTMLDivElement>(null)
   const stagesRef = useRef<HTMLDivElement>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
@@ -148,6 +172,12 @@ function CandidateRowMenu({
   const contractLabel = onContract ? contractAction(row.offerStatus) : null
   const baseId = useId()
   const rowId = (key: string) => `${baseId}-${key}`
+  const firstRowId = rowId(group ? 'email' : 'view')
+  // The actions list's starting row; a new key remounts it to apply one.
+  const [actions, setActions] = useState<{ key: number; highlight?: string }>({
+    key: 0,
+    highlight: pointer?.button?.byKey ? firstRowId : undefined,
+  })
   const moveRowId = rowId('move')
   const stageRowId = (stage: PipelineStage) => rowId(`stage-${stage.id}`)
 
@@ -155,7 +185,9 @@ function CandidateRowMenu({
     cancelTimer()
     setPlace(null)
     setStagesList(null)
+    pointer?.onClose()
   }
+  const closeOnScroll = useEffectEvent(close)
 
   // Floating closes it on Escape and a press outside. So does a scroll: the
   // menu is fixed, so it would be left behind.
@@ -164,9 +196,7 @@ function CandidateRowMenu({
     function onScroll(event: Event): void {
       // Scrolling the menu's own lists doesn't.
       if (event.target instanceof Node && menuRef.current?.contains(event.target)) return
-      cancelTimer()
-      setPlace(null)
-      setStagesList(null)
+      closeOnScroll()
     }
     window.addEventListener('scroll', onScroll, true)
     return () => window.removeEventListener('scroll', onScroll, true)
@@ -217,7 +247,7 @@ function CandidateRowMenu({
     // first row, as a menu opened from the keyboard should.
     setActions((current) => ({
       key: current.key + 1,
-      highlight: event.detail === 0 ? rowId(group ? 'email' : 'view') : undefined,
+      highlight: event.detail === 0 ? firstRowId : undefined,
     }))
     setPlace({ from: 'button', anchor: toAnchor(event.currentTarget.getBoundingClientRect()) })
   }
@@ -312,17 +342,19 @@ function CandidateRowMenu({
 
   return (
     <>
-      <button
-        ref={buttonRef}
-        type="button"
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        aria-label={`More actions for ${name}`}
-        onClick={toggle}
-        className="inline-flex items-center justify-center rounded-xs-4 p-[6px] text-text-secondary transition-colors hover:bg-bg-transparent-light hover:text-text-primary"
-      >
-        <DashboardIcon name="ellipsis-horizontal-solid" size={11} />
-      </button>
+      {pointer ? null : (
+        <button
+          ref={setButton}
+          type="button"
+          aria-haspopup="listbox"
+          aria-expanded={open}
+          aria-label={`More actions for ${name}`}
+          onClick={toggle}
+          className="inline-flex items-center justify-center rounded-xs-4 p-[6px] text-text-secondary transition-colors hover:bg-bg-transparent-light hover:text-text-primary"
+        >
+          <DashboardIcon name="ellipsis-horizontal-solid" size={11} />
+        </button>
+      )}
       {place ? (
         <Floating
           anchor={
@@ -358,7 +390,8 @@ function CandidateRowMenu({
                   <MenuRow
                     id={rowId('view')}
                     icon="eye-solid"
-                    label="View profile"
+                    // Figma: "View profile" (the user's call, 1 Jan).
+                    label="View candidate"
                     onClick={() => choose(onView)}
                   />
                 )}
@@ -417,13 +450,14 @@ function CandidateRowMenu({
                   icon={followed ? 'user-minus-solid' : 'user-plus-solid'}
                   // Figma draws Follow; a followed candidate's row offers the way back.
                   label={followed ? 'Unfollow' : 'Follow'}
+                  disabled={loading}
                   onClick={() => choose(group ? () => group.onFollow(!followed) : onToggleFollow)}
                 />
                 {group ? null : (
                   <MenuRow
                     icon="arrow-down-tray-solid"
                     label="Download CV"
-                    disabled={!row.hasFiles}
+                    disabled={loading || !row.hasFiles}
                     onClick={() => choose(onDownloadCv)}
                   />
                 )}
@@ -495,4 +529,4 @@ function MenuRow({
 }
 
 export { CandidateRowMenu }
-export type { CandidateRowMenuProps, RowMenuGroup, RowMenuHandle }
+export type { CandidateRowMenuProps, PointerMenu, RowMenuGroup, RowMenuHandle }

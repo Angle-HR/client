@@ -15,7 +15,7 @@ import { ListItemDefault, ListItemWithIcon } from '@/components/ui/list'
 // a red "Delete candidate" under a line (a 32px row inside a 24px one in
 // Figma, so it shows 24px tall).
 const ACTIONS = [
-  { label: 'View profile', icon: 'eye' },
+  { label: 'View candidate', icon: 'eye' },
   { label: 'Send email', icon: 'envelope' },
   { label: 'Schedule interview', icon: 'calendar' },
   { label: 'Move to stage', icon: 'chevron-double-right', more: true },

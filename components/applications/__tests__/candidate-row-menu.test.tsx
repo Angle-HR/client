@@ -92,7 +92,7 @@ describe('the candidate row menu', () => {
         .getAllByRole('option')
         .map((row) => row.textContent),
     ).toEqual([
-      'View profile',
+      'View candidate',
       'Send email',
       'Schedule interview',
       'Move to stage',
@@ -112,7 +112,7 @@ describe('the candidate row menu', () => {
     renderMenu({ canDecide: false })
     for (const name of ['Send email', 'Schedule interview', 'Move to stage', 'Disqualify'])
       expect(option(name)).toHaveAttribute('aria-disabled', 'true')
-    for (const name of ['View profile', 'Add note', 'Follow', 'Download CV'])
+    for (const name of ['View candidate', 'Add note', 'Follow', 'Download CV'])
       expect(option(name)).toHaveAttribute('aria-disabled', 'false')
   })
 
@@ -166,14 +166,14 @@ describe('the candidate row menu from the keyboard', () => {
     const { trigger } = renderMenu()
     expect(trigger).toHaveAttribute('aria-expanded', 'true')
     expect(focused()).toBe(screen.getByRole('listbox', { name: 'Actions for Xavier Moreau' }))
-    expect(highlighted()).toBe('View profile')
+    expect(highlighted()).toBe('View candidate')
   })
 
   it('opened with the pointer, highlights nothing until a key is pressed', () => {
     renderMenu({}, { pointer: true })
     expect(highlighted()).toBeNull()
     press('ArrowDown')
-    expect(highlighted()).toBe('View profile')
+    expect(highlighted()).toBe('View candidate')
   })
 
   it('↑ and ↓ move the highlight, skip disabled rows, and wrap', () => {
@@ -187,7 +187,7 @@ describe('the candidate row menu from the keyboard', () => {
     expect(highlighted()).toBe('Download CV')
     // Delete candidate is disabled, so ↓ wraps to the top.
     press('ArrowDown')
-    expect(highlighted()).toBe('View profile')
+    expect(highlighted()).toBe('View candidate')
     press('ArrowUp')
     expect(highlighted()).toBe('Download CV')
   })
@@ -197,7 +197,7 @@ describe('the candidate row menu from the keyboard', () => {
     press('End')
     expect(highlighted()).toBe('Download CV')
     press('Home')
-    expect(highlighted()).toBe('View profile')
+    expect(highlighted()).toBe('View candidate')
   })
 
   it('→ opens Move to stage on its first stage, and ← comes back to it', () => {

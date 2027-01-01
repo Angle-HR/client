@@ -18,6 +18,12 @@ interface ApiCandidate {
   other_applications: number
   /** The jobs those are for, by title. */
   other_jobs?: string[] | null
+  /** Someone on the team has opened the application shown. */
+  opened?: boolean
+  /** The signed-in person follows it. */
+  followed?: boolean
+  /** They may move, email and disqualify that job's candidates. */
+  can_decide?: boolean
 }
 
 /** GET /jobs/{id}/applications/{appId}/others, one of them. */
@@ -65,6 +71,7 @@ interface CandidateRow {
   applicationId: string
   jobId: string
   name: string
+  email: string
   jobTitle: string
   stage: { name: string; kind: StageChipKind } | null
   submittedAt: string
@@ -73,6 +80,10 @@ interface CandidateRow {
   otherApplications: number
   /** The titles of the jobs those are for, each once. */
   otherJobs: string[]
+  /** Nobody on the team has opened the application yet. */
+  isNew: boolean
+  followed: boolean
+  canDecide: boolean
 }
 
 interface CandidateOptions {
@@ -112,12 +123,17 @@ function toCandidateRow(row: ApiCandidate): CandidateRow {
     applicationId: row.application_id,
     jobId: row.job_id,
     name: row.name.trim() || row.email,
+    email: row.email,
     jobTitle: row.job_title.trim(),
     stage: row.stage ? { name: row.stage, kind: chipKind(row.stage_kind) } : null,
     submittedAt: row.submitted_at,
     location: row.country ? marketName(row.country) : '',
     otherApplications: row.other_applications,
     otherJobs: (row.other_jobs ?? []).map((title) => title.trim() || 'Untitled job'),
+    isNew: row.opened === false,
+    followed: row.followed ?? false,
+    // A server that doesn't say refuses what they may not do.
+    canDecide: row.can_decide ?? true,
   }
 }
 

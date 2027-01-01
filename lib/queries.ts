@@ -1,6 +1,6 @@
 'use client'
 
-import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useInfiniteQuery, useQueries, useQuery } from '@tanstack/react-query'
 
 import { applicationListParams } from './applications/api'
 import { toJobPermissions } from './jobs/permissions'
@@ -9,6 +9,7 @@ import { queryKeys } from './query-keys'
 import { requests } from './requests'
 
 import type { ApplicationListQuery } from './applications/api-types'
+import type { PipelineStage } from './applications/pipeline'
 import type { CandidateListView } from './candidates/view'
 import type { JobListQuery } from './jobs/api-types'
 
@@ -152,10 +153,12 @@ function useApplications(jobId: string, query: ApplicationListQuery = {}, enable
  * `held` is for while a profile is open over it: the list keeps its order, so
  * the arrows go on from someone who was just moved.
  */
-function useCandidates(view: CandidateListView, held = false) {
+function useCandidates(view: CandidateListView, held = false, starred?: ReadonlySet<string>) {
+  // Stars live in the browser, so the server is told which ones to look for.
+  const only = view.only.includes('starred') ? [...(starred ?? [])] : undefined
   return useInfiniteQuery({
-    queryKey: queryKeys.candidateList(view),
-    queryFn: ({ pageParam }) => requests.getCandidates(view, pageParam),
+    queryKey: queryKeys.candidateList({ ...view, starred: only }),
+    queryFn: ({ pageParam }) => requests.getCandidates(view, pageParam, only),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (page) => page.nextCursor,
     placeholderData: keepPreviousData,
@@ -318,6 +321,22 @@ function useStages(jobId: string) {
     queryFn: () => requests.getStages(jobId),
     enabled: Boolean(jobId),
   })
+}
+
+/** The same for several jobs, by job. One that hasn't loaded isn't in it. */
+function useStagesOfJobs(jobIds: ReadonlyArray<string>): ReadonlyMap<string, PipelineStage[]> {
+  const loaded = useQueries({
+    queries: jobIds.map((jobId) => ({
+      queryKey: queryKeys.stages(jobId),
+      queryFn: () => requests.getStages(jobId),
+    })),
+  })
+  return new Map(
+    jobIds.flatMap((jobId, index) => {
+      const stages = loaded[index]?.data
+      return stages ? [[jobId, stages] as const] : []
+    }),
+  )
 }
 
 /** An application's notes. Skipped until one is picked or the tab is open. */
@@ -528,6 +547,7 @@ export {
   useOtherApplications,
   useApplicationFileLink,
   useStages,
+  useStagesOfJobs,
   useApplicationEmails,
   useApplicationAttachments,
   useApplicationInterviews,
