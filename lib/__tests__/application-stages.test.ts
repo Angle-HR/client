@@ -10,6 +10,7 @@ import {
   findStage,
   firstName,
   moveOptionsFor,
+  stageChip,
   stageForTab,
   stageOfKind,
   stageTabs,
@@ -270,5 +271,23 @@ describe('currentRoleFromAnswers', () => {
     ]
     expect(currentRoleFromAnswers(answers)).toEqual({ role: 'Product Designer', company: 'Stripe' })
     expect(currentRoleFromAnswers([])).toEqual({ role: '', company: '' })
+  })
+})
+
+describe('stageChip', () => {
+  const offer = toStage({ id: 's-offer', key: 'offer', name: 'Offer', kind: 'offer', position: 3 })
+
+  it('says an offer has gone while it is with the candidate', () => {
+    const sent = { kind: 'offer_sent', name: 'Offer sent' }
+    expect(stageChip(offer, 'sent')).toEqual(sent)
+    expect(stageChip(offer, 'viewed')).toEqual(sent)
+  })
+
+  it('is the stage itself otherwise', () => {
+    for (const status of [undefined, 'draft', 'declined', 'withdrawn'])
+      expect(stageChip(offer, status)).toEqual({ kind: 'offer', name: 'Offer' })
+    expect(stageChip({ ...offer, kind: 'interview', name: 'Interview' }, 'sent').kind).toBe(
+      'interview',
+    )
   })
 })

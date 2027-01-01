@@ -154,6 +154,10 @@ describe('Re-engage', () => {
     fireEvent.click(within(list).getByRole('option', { name: 'Shortlisted' }))
     await screen.findByText('Sofia moved to Shortlisted')
     expect(writes()).toEqual(['post /stage'])
+    // Else the server stops it, now that they are back.
+    expect(sentJson(calls.find((call) => call.url === `${APP}/stage`)!)).toMatchObject({
+      keep_email: true,
+    })
     expect(screen.getByText(/^Email sends 05 Jan \d\d:\d\d$/)).toBeInTheDocument()
   })
 

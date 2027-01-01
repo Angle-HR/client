@@ -31,6 +31,7 @@ import { InviteModal } from '@/components/jobs/create/permission-modals'
 import { JobToast, type JobToastState } from '@/components/jobs/job-toast'
 import { PersonAvatar } from '@/components/jobs/person-avatar'
 import { AvatarStack, Button, IconButton, Skeleton, Stepper, TextButton } from '@/components/ui'
+import { CANDIDATE_PARAM } from '@/lib/applications/candidate-link'
 import {
   CONTRACT_TYPES,
   companySigner,
@@ -45,7 +46,7 @@ import {
 } from '@/lib/contracts/contract'
 import { allSigned, contractBanner, type BannerAction } from '@/lib/contracts/contract-banner'
 import { contractPreviewPath, leaveNote } from '@/lib/contracts/paths'
-import { documentFrom, type ContractTemplate } from '@/lib/contracts/templates'
+import { documentFrom, templateBody, type ContractTemplate } from '@/lib/contracts/templates'
 import { useContractEdits, type ContractEdits } from '@/lib/contracts/use-contract-edits'
 import { withdrawAndTell, withdrawnToast, type Withdrawal } from '@/lib/contracts/withdraw'
 import { downloadFrom } from '@/lib/download'
@@ -72,6 +73,9 @@ import type { JobManager } from '@/lib/jobs/types'
 const SAVE_AFTER_MS = 600
 
 const candidatesPath = (jobId: string): string => `/dashboard/jobs/${toShortId(jobId)}/applications`
+/** The same page with the candidate open on it. */
+const candidatePath = (jobId: string, appId: string): string =>
+  `${candidatesPath(jobId)}?${CANDIDATE_PARAM}=${toShortId(appId)}`
 
 /** The width under which the fields go over the contract. */
 const NARROW = 760
@@ -93,7 +97,7 @@ function ContractEditor({ jobId, appId }: { jobId: string; appId: string }): Rea
         <p className="text-body-s text-text-secondary">
           {failed ? 'We couldn’t open this contract.' : 'This candidate has no contract yet.'}
         </p>
-        <TextButton size="md" href={`${candidatesPath(jobId)}?candidate=${toShortId(appId)}`}>
+        <TextButton size="md" href={candidatePath(jobId, appId)}>
           Back to the candidate
         </TextButton>
       </div>
@@ -140,7 +144,8 @@ const sameDocument = (a: ContractEdits['document'], b: ContractEdits['document']
 
 /** What is open over the page. */
 type Dialog =
-  | { kind: 'close' }
+  /** `to` is where they were going. */
+  | { kind: 'close'; to: string }
   | { kind: 'discard' }
   | { kind: 'send-unsigned' }
   | { kind: 'send-waiting' }
@@ -374,6 +379,7 @@ function Editor({
       .then(
         (kept) => {
           setUpload(null)
+          setTemplateSaved(false)
           update({
             document: { source: 'upload', templateId: '', body: '', file: kept, fields: [] },
           })
@@ -387,6 +393,7 @@ function Editor({
 
   function pickTemplate(template: ContractTemplate): void {
     const { details } = contract
+    setTemplateSaved(false)
     update({
       document: documentFrom(template, {
         full_name: candidateName,
@@ -431,14 +438,16 @@ function Editor({
       })
   }
 
-  // Leaving the page.
-  const back = (): void => router.push(candidatesPath(jobId))
+  // Closing goes back to the candidate (the user's call, 31 Dec); the trail and
+  // sending go to the job's candidates, as in Figma.
+  const list = candidatesPath(jobId)
+  const candidate = candidatePath(jobId, appId)
   const touched =
     settingUp || edits.name !== opened.name || !sameDocument(edits.document, opened.document)
 
-  function close(): void {
-    if (isDraft && touched) setDialog({ kind: 'close' })
-    else back()
+  function close(to: string): void {
+    if (isDraft && touched) setDialog({ kind: 'close', to })
+    else router.push(to)
   }
 
   /** The draft again after it was thrown away: a new one with the same things in it. */
@@ -450,20 +459,20 @@ function Editor({
   const refreshList = (): Promise<void> =>
     queryClient.invalidateQueries({ queryKey: queryKeys.applications(jobId) })
 
-  async function discard(): Promise<void> {
+  async function discard(to: string): Promise<void> {
     try {
       await requests.discardContract(ref)
       setSaved(edits)
       // Not in Figma: that it went, and its Undo.
       leaveNote({ jobId, stageId, message: 'Draft discarded', undo: recreate })
       await refreshList()
-      back()
+      router.push(to)
     } catch (cause) {
       fail(cause)
     }
   }
 
-  async function keepDraft(): Promise<void> {
+  async function keepDraft(to: string): Promise<void> {
     try {
       await flush()
       leaveNote({
@@ -474,22 +483,22 @@ function Editor({
           settingUp ? requests.discardContract(ref) : requests.updateContract(ref, bodyOf(start)),
       })
       await refreshList()
-      back()
+      router.push(to)
     } catch (cause) {
       fail(cause)
     }
   }
 
   /** The closing question's Discard: what was done in this visit goes; an older draft stays as it was. */
-  function dropChanges(): void {
+  function dropChanges(to: string): void {
     if (settingUp) {
-      void discard()
+      void discard(to)
       return
     }
     change.mutate(() => requests.updateContract(ref, bodyOf(start)), {
       onSuccess: () => {
         setSaved(edits)
-        back()
+        router.push(to)
       },
       onError: fail,
     })
@@ -512,7 +521,7 @@ function Editor({
               message: 'Offer sent',
               undo: undoId ? () => requests.undoContract(ref, undoId) : undefined,
             })
-            back()
+            router.push(list)
             return
           }
           show({
@@ -633,6 +642,7 @@ function Editor({
     names,
     company,
     highlighted,
+    onPaper: document?.source === 'upload',
     // Out of the way of where it's going.
     onHeld: () => narrow && setPanel(false),
     onChange: (next: ContractField[], key) =>
@@ -663,19 +673,20 @@ function Editor({
             if (!link || event.metaKey || event.ctrlKey || event.shiftKey) return
             event.preventDefault()
             event.stopPropagation()
-            close()
+            close(link.getAttribute('href') ?? list)
           }}
         >
           <Stepper
             aria-label="Breadcrumb"
             currentAs="page"
             steps={[
-              { label: 'Candidates', completed: true },
+              // Figma has a plain "Candidates"; the user's call, 31 Dec, as on the job's list.
+              { label: 'Jobs', href: '/dashboard/jobs', completed: true },
               {
                 label: job
                   ? `${job.title}${job.applicant_count ? ` (${job.applicant_count})` : ''}`
                   : 'Job',
-                href: candidatesPath(jobId),
+                href: list,
                 completed: true,
               },
               { label: candidateName, completed: true, current: true },
@@ -688,14 +699,16 @@ function Editor({
             size="md"
             aria-label="Close the contract"
             icon={<DashboardIcon name="x-mark-solid" size={14} />}
-            onClick={close}
+            onClick={() => close(candidate)}
           />
         </div>
       </header>
       <div className="flex min-h-0 flex-1 flex-col p-[2px]">
         <div className="flex min-h-0 flex-1 flex-col rounded-lg-12 bg-bg-primary">
-          <div className="flex min-h-[42px] shrink-0 flex-wrap items-center justify-between gap-x-[12px] gap-y-[4px] py-[6px] pr-[10px] pl-[18px]">
-            <div className="flex min-w-0 items-center gap-[4px]">
+          <div className="flex min-h-[42px] shrink-0 flex-wrap items-center gap-x-[12px] gap-y-[4px] py-[6px] pr-[10px] pl-[18px]">
+            {/* Not in Figma: on one row this side takes the spare room. On two, the buttons
+                fill theirs, and More and the panel’s button stay at the right edge. */}
+            <div className="flex min-w-0 grow-[9999] items-center gap-[4px]">
               <h1 className="shrink-0 text-body-s font-medium text-text-primary">New Contract</h1>
               <span aria-hidden="true" className="text-caption-m text-text-tertiary">
                 ⋅
@@ -727,7 +740,7 @@ function Editor({
               </div>
             </div>
             {/* Not in Figma: on a phone the buttons wrap as one run, not group by group. */}
-            <div className="flex min-w-0 flex-wrap items-center gap-[6px] sm:gap-x-[12px]">
+            <div className="flex min-w-0 grow flex-wrap items-center gap-[6px] sm:gap-x-[12px]">
               <button
                 ref={team.button}
                 type="button"
@@ -751,7 +764,7 @@ function Editor({
                   ))}
                 </AvatarStack>
               </button>
-              <div className="contents flex-wrap items-center gap-[6px] sm:flex">
+              <div className="contents flex-wrap items-center gap-[6px] sm:flex sm:-mr-[6px]">
                 <Button
                   variant="primary"
                   accent="blue"
@@ -786,6 +799,8 @@ function Editor({
                     Preview
                   </Button>
                 )}
+              </div>
+              <div className="ml-auto flex shrink-0 items-center gap-[6px] sm:gap-[12px]">
                 <IconButton
                   ref={more.button}
                   variant="tertiary"
@@ -796,20 +811,20 @@ function Editor({
                   icon={<DashboardIcon name="ellipsis-horizontal-solid" size={14} />}
                   onClick={more.toggle}
                 />
+                <span
+                  aria-hidden="true"
+                  className="hidden h-[22px] w-px bg-border-transparent-light sm:block"
+                />
+                <IconButton
+                  variant="tertiary"
+                  size="md"
+                  aria-label={panel ? 'Hide the fields' : 'Show the fields'}
+                  aria-expanded={panel && !reading}
+                  disabled={reading}
+                  icon={<DashboardIcon name="sidebar-right-outline" size={14} />}
+                  onClick={() => setPanel(!panel)}
+                />
               </div>
-              <span
-                aria-hidden="true"
-                className="hidden h-[22px] w-px bg-border-transparent-light sm:block"
-              />
-              <IconButton
-                variant="tertiary"
-                size="md"
-                aria-label={panel ? 'Hide the fields' : 'Show the fields'}
-                aria-expanded={panel && !reading}
-                disabled={reading}
-                icon={<DashboardIcon name="sidebar-right-outline" size={14} />}
-                onClick={() => setPanel(!panel)}
-              />
             </div>
           </div>
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg-10 bg-bg-secondary">
@@ -950,7 +965,7 @@ function Editor({
             collaboratorIds={contract.collaboratorIds}
             templates={templates}
             templateId={document?.templateId ?? ''}
-            canSaveTemplate={document?.source === 'template'}
+            canSaveTemplate={document !== null}
             onToggleCollaborator={toggleCollaborator}
             onInviteNew={() => setDialog({ kind: 'invite' })}
             onPickTemplate={pickTemplate}
@@ -969,10 +984,10 @@ function Editor({
         <QuestionDialog
           title="Save offer letter as draft?"
           cancel="Discard"
-          onCancel={dropChanges}
+          onCancel={() => dropChanges(dialog.to)}
           confirm="Save draft"
           pending={change.isPending}
-          onConfirm={() => void keepDraft()}
+          onConfirm={() => void keepDraft(dialog.to)}
           onClose={() => setDialog(null)}
         >
           {`The draft stays on ${firstName}’s profile, so you can come back and edit it any time.`}
@@ -984,7 +999,7 @@ function Editor({
           cancel="Keep editing"
           confirm="Discard draft"
           danger
-          onConfirm={() => void discard()}
+          onConfirm={() => void discard(candidate)}
           onClose={() => setDialog(null)}
         >
           Your changes to the offer letter will be lost. The template itself won’t change.
@@ -1063,26 +1078,24 @@ function Editor({
           onClose={() => setDialog(null)}
         />
       ) : null}
-      {dialog?.kind === 'save-template' ? (
+      {dialog?.kind === 'save-template' && document ? (
         <SaveContractTemplateDialog
           suggested={edits.name}
+          isFile={document.source === 'upload'}
           saving={saveTemplate.isPending}
           error={saveTemplate.error ? apiMessage(saveTemplate.error) : undefined}
           onSave={(name, visibility) =>
-            saveTemplate.mutate(
-              { name, body: document?.body ?? '', visibility },
-              {
-                onSuccess: () => {
-                  setDialog(null)
-                  setTemplateSaved(true)
-                  show({
-                    kind: 'done',
-                    message: 'Template saved',
-                    detail: `Saved as “${name}”. Find it in Templates.`,
-                  })
-                },
+            saveTemplate.mutate(templateBody(document, name, visibility), {
+              onSuccess: () => {
+                setDialog(null)
+                setTemplateSaved(true)
+                show({
+                  kind: 'done',
+                  message: 'Template saved',
+                  detail: `Saved as “${name}”. Find it in Templates.`,
+                })
               },
-            )
+            })
           }
           onClose={() => setDialog(null)}
         />

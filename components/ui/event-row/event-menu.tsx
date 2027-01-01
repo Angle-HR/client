@@ -31,6 +31,8 @@ interface EventMenuProps {
   /** Each row only shows when its handler is set. */
   onCopyLink?: () => void
   onSendReminder?: () => void
+  /** An offer's menu, which isn't in Figma: sends it again. */
+  onResend?: () => void
   onCancel?: () => void
   cancelLabel?: string
   /** Puts the menu above the rows below it while it's on screen. */
@@ -44,6 +46,7 @@ function EventMenu({
   width = EVENT_MENU.width,
   onCopyLink,
   onSendReminder,
+  onResend,
   onCancel,
   cancelLabel = 'Cancel event',
   onMountedChange,
@@ -102,7 +105,7 @@ function EventMenu({
           listProps={{ 'aria-label': `Options for ${title}` }}
           className={`${MENU} ${open ? MENU_STATE.open : MENU_STATE.closed}`}
         >
-          {onCopyLink || onSendReminder ? (
+          {onCopyLink || onSendReminder || onResend ? (
             <FloatingInputSection border={Boolean(onCancel)}>
               {onCopyLink ? (
                 <ListItemDefault
@@ -118,6 +121,14 @@ function EventMenu({
                   mainText="Send reminder"
                   icon={icon('bell-alert-solid', 13)}
                   onClick={() => pick(onSendReminder)}
+                />
+              ) : null}
+              {onResend ? (
+                <ListItemDefault
+                  size={24}
+                  mainText="Resend"
+                  icon={icon('paper-airplane-solid', 13)}
+                  onClick={() => pick(onResend)}
                 />
               ) : null}
             </FloatingInputSection>

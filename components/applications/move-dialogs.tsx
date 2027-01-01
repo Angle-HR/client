@@ -126,6 +126,8 @@ interface MoveBackDecision {
   email?: MessageBody
   /** Their rejection email, scheduled and not gone: stopped once they are back. */
   cancelEmail?: Message
+  /** Let their rejection email go out all the same. */
+  keepEmail?: boolean
 }
 
 type Step = 'restore' | 'restore-email' | 'offer-draft' | 'offer-sent' | 'withdraw' | 'interview'

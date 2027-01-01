@@ -109,7 +109,10 @@ function DisqualifyPopover({
         aria-haspopup="dialog"
         aria-expanded={open}
         disabled={disabled}
-        iconSuffix={<DashboardIcon name="chev-down-solid" size={14} />}
+        // Points up while it's open (11311:250684).
+        iconSuffix={
+          <DashboardIcon name={open ? 'chevron-up-solid' : 'chevron-down-solid'} size={14} />
+        }
         onClick={() => onOpenChange(!open)}
       >
         Disqualify

@@ -767,6 +767,27 @@ const routes = [
       return ok(db.tags.filter((t) => app.tag_ids.includes(t.id)))
     },
   ],
+  [
+    'PUT',
+    '/jobs/:id/applications/:appId/assignees',
+    ({ id, appId }, _q, body) => {
+      const app = appOf(id, appId)
+      if (!app) return fail(404, 'NOT_FOUND', 'application not found')
+      const wanted = [...new Set(body.user_ids ?? [])]
+      const before = app.assignee_ids ?? []
+      if (wanted.some((who) => !db.people.some((p) => p.user_id === who))) {
+        return fail(400, 'VALIDATION_ERROR', 'choose people of your company')
+      }
+      // Longest there first, as the server answers.
+      const added = wanted.filter((who) => !before.includes(who))
+      const removed = before.filter((who) => !wanted.includes(who))
+      app.assignee_ids = [...before.filter((who) => wanted.includes(who)), ...added]
+      if (added.length + removed.length > 0) {
+        logEvent(extrasOf(id, app), 'assignees_changed', { added, removed })
+      }
+      return ok(app.assignee_ids)
+    },
+  ],
   // Not in the API yet, down to restore: editing a candidate, moving them to another job, and deleting them.
   [
     'PATCH',
@@ -847,6 +868,7 @@ const routes = [
         followed: false,
         note_count: 0,
         tag_ids: [],
+        assignee_ids: [],
         detail,
       }
       putApplication(to.id, copy)

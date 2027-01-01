@@ -203,7 +203,7 @@ function EventsPane({
             : 'Calendar Invite sent',
       onUndo:
         mode === 'edit' && before
-          ? () => update.mutate({ id: event.id, body: eventBody(before) }, { onError })
+          ? () => update.mutate({ id: event.id, body: eventBody(before, full) }, { onError })
           : () =>
               close.mutate(
                 { id: event.id, action: 'cancel', body: { notify: event.type !== 'internal' } },
@@ -602,7 +602,10 @@ function attendeesOf(
       .map((id) => people.find((person) => person.id === id))
       .filter((person) => person !== undefined)
     return [
-      { id: 'candidate', name: candidateName, role: 'Candidate', avatar: draw(candidate) },
+      // A meeting of the team, which the candidate isn't told about.
+      ...(event.type === 'internal'
+        ? []
+        : [{ id: 'candidate', name: candidateName, role: 'Candidate', avatar: draw(candidate) }]),
       ...team.map((person) => ({
         id: person.id ?? person.name,
         name: person.name,

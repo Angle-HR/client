@@ -7,7 +7,8 @@
    prefers-color-scheme.
    ========================================================================== */
 
-/* ---- Light mode (default) ---- */
+/* ---- Light mode (default), and a part of the page that stays light in dark mode ---- */
+[data-theme="light"],
 :root {
   /* ── Background / Surface ── */
   --bg-primary: var(--color-light-grey-2);

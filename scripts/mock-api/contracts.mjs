@@ -369,6 +369,9 @@ function contractRoutes({
           id: `ct-${randomUUID().slice(0, 8)}`,
           name: String(body.name ?? ''),
           body: String(body.body ?? ''),
+          // Not in the API yet: a template made from an uploaded file.
+          file: files.get(body.file_id)?.row ?? null,
+          fields: body.fields ?? [],
           visibility: body.visibility ?? 'everyone',
           owner_id: me.user_id,
           owner_name: me.name,
@@ -424,7 +427,15 @@ function contractRoutes({
           return fail(404, 'NOT_FOUND', 'offer not found')
         const id = randomUUID()
         const isPdf = /\.pdf$/i.test(file.name)
+        const row = {
+          id,
+          filename: file.name,
+          content_type: file.type || 'application/pdf',
+          size_bytes: file.size,
+          url: `/api/v1/mock-contract-files/${id}`,
+        }
         files.set(id, {
+          row,
           raw: isPdf
             ? Buffer.from(await file.arrayBuffer())
             : // A real server turns the Word file into a PDF; this can't.
@@ -432,13 +443,7 @@ function contractRoutes({
                 `# ${file.name}\n\nThe local mock API can’t turn a Word file into a PDF. The real server has to, and its pages would show here.`,
               ),
         })
-        return ok({
-          id,
-          filename: file.name,
-          content_type: file.type || 'application/pdf',
-          size_bytes: file.size,
-          url: `/api/v1/mock-contract-files/${id}`,
-        })
+        return ok(row)
       }),
     ],
     [

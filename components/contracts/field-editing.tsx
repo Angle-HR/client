@@ -129,6 +129,7 @@ function useFieldEditing({
   names,
   company,
   highlighted,
+  onPaper,
   onHeld,
   onChange,
 }: {
@@ -137,6 +138,8 @@ function useFieldEditing({
   names: Record<FieldParty, string>
   company: string
   highlighted: boolean
+  /** The pages are a PDF’s: white in dark mode too. */
+  onPaper: boolean
   /** One has left the panel. */
   onHeld: () => void
   /** `key` joins a run of small steps into one, for Undo. */
@@ -319,6 +322,7 @@ function useFieldEditing({
       ? createPortal(
           <div
             ref={ghostRef}
+            data-theme={onPaper ? 'light' : undefined}
             aria-hidden="true"
             style={{ transform: `translate(${held.x}px, ${held.y}px) scale(${held.scale})` }}
             className="pointer-events-none fixed top-0 left-0 z-50 origin-top-left"

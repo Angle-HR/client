@@ -12,6 +12,19 @@ import { Status } from '../status'
 import { EventMenu } from './event-menu'
 import { EVENT_MOTION, EVENT_REPLY, EVENT_STATUS } from './event-row.figma'
 import { formatEventTime } from './event-time'
+import {
+  ROW,
+  ACTIVE,
+  HOVER,
+  FOCUS,
+  TITLE,
+  LINE,
+  LABEL,
+  HEIGHT,
+  DETAIL,
+  DETAIL_STATE,
+  MORE,
+} from './row-styles'
 
 type EventStatus = keyof typeof EVENT_STATUS
 type EventReply = keyof typeof EVENT_REPLY
@@ -61,32 +74,6 @@ interface EventRowProps {
   className?: string
 }
 
-// All values from event-row.figma.ts. Class strings are spelled out so Tailwind sees them.
-// The arrow everywhere on the card; only its buttons and links show the hand.
-const ROW =
-  'relative isolate cursor-default flex w-full flex-col rounded-lg-12 p-[8px] transition-colors duration-100 ease-figma-out'
-const ACTIVE = 'bg-bg-transparent-lighter'
-const HOVER = 'hover:bg-bg-transparent-lighter hover:ease-figma-in'
-// Not in Figma: the hover fill and a 1px blue ring while the title has keyboard focus.
-const FOCUS =
-  'has-[[data-event-toggle]:focus-visible]:bg-bg-transparent-lighter has-[[data-event-toggle]:focus-visible]:outline-solid has-[[data-event-toggle]:focus-visible]:outline-1 has-[[data-event-toggle]:focus-visible]:-outline-offset-1 has-[[data-event-toggle]:focus-visible]:outline-bg-selection-controls-selected'
-const TITLE = 'block truncate-cap text-trim-cap text-body-l font-semibold'
-const LINE = 'text-body-xs text-trim-cap whitespace-nowrap text-text-secondary'
-const LABEL =
-  'w-[120px] shrink-0 text-body-xs text-trim-cap text-text-tertiary @max-[560px]:w-[80px]'
-
-// EVENT_MOTION. Each state carries its own timing, so clicking again halfway
-// turns the animation round from where it is.
-const HEIGHT = {
-  open: 'grid-rows-[1fr] duration-150',
-  closed: 'grid-rows-[0fr] duration-120',
-}
-const DETAIL =
-  'transition-[opacity,translate] ease-out-strong motion-reduce:translate-y-0 motion-reduce:transition-opacity'
-const DETAIL_STATE = {
-  open: 'translate-y-0 opacity-100 duration-120',
-  closed: '-translate-y-[4px] opacity-0 duration-80',
-}
 // Opening the row moves Join into the details, so the header's one fades out.
 // It keeps its space, so nothing beside it shifts. On small rows it's the first
 // button under the title, so there it closes up and Edit slides into its place.
@@ -97,9 +84,6 @@ const JOIN_STATE = {
   hidden:
     'grid-cols-[1fr] opacity-0 duration-80 @max-[480px]:-mr-[6px] @max-[480px]:grid-cols-[0fr] @max-[480px]:duration-120',
 }
-// On small rows ⋮ leaves the other buttons for the top right, level with the title.
-const MORE = '@max-[480px]:absolute @max-[480px]:top-0 @max-[480px]:right-0'
-
 const icon = (name: string, size: number) => (
   <MaskIcon src={`/dashboard/icons/${name}.svg`} size={size} />
 )
@@ -115,8 +99,28 @@ function Dot() {
   )
 }
 
+/** The 44px tile at the start of a row: the month over the day. */
+function DateTile({ date, month, day }: { date: Date; month: string; day: string }) {
+  return (
+    <time
+      dateTime={date.toISOString()}
+      className="flex size-[44px] shrink-0 flex-col items-center justify-center gap-[7px] rounded-sm-7 bg-bg-secondary font-semibold whitespace-nowrap shadow-[inset_0_0_0_0.5px_var(--color-border-transparent-medium)]"
+    >
+      <span className="text-caption-s text-trim-cap text-text-tertiary uppercase">{month}</span>
+      <span className="text-body-xl text-trim-cap text-text-primary">{day}</span>
+    </time>
+  )
+}
+
 /** An attendee's avatar with their reply on it; the event form shows it too. */
-function AttendeeAvatar({ avatar, reply }: Pick<EventAttendee, 'avatar' | 'reply'>) {
+function AttendeeAvatar({
+  avatar,
+  reply,
+  label: said,
+}: Pick<EventAttendee, 'avatar' | 'reply'> & {
+  /** What the badge means, for a list that isn't of replies: a contract's signatures. */
+  label?: string
+}) {
   if (!reply) return avatar
   const { label, colour, icon: glyph } = EVENT_REPLY[reply]
   return (
@@ -124,7 +128,7 @@ function AttendeeAvatar({ avatar, reply }: Pick<EventAttendee, 'avatar' | 'reply
       {avatar}
       <span className="absolute -right-[2px] -bottom-[2px] inline-flex">
         <Avatar size={12} type="icon" colour={colour} icon={icon(glyph, 10)} />
-        <span className="sr-only">{label}:</span>
+        <span className="sr-only">{said ?? label}:</span>
       </span>
     </span>
   )
@@ -243,15 +247,7 @@ function EventRow({
           which would otherwise cover the open menu. */}
       <div className="relative z-10 flex w-full items-center justify-between @max-[560px]:flex-col @max-[560px]:items-start @max-[560px]:gap-[12px]">
         <div className="flex w-full min-w-0 flex-1 items-center gap-[7px] @max-[480px]:items-start">
-          <time
-            dateTime={start.toISOString()}
-            className="flex size-[44px] shrink-0 flex-col items-center justify-center gap-[7px] rounded-sm-7 bg-bg-secondary font-semibold whitespace-nowrap shadow-[inset_0_0_0_0.5px_var(--color-border-transparent-medium)]"
-          >
-            <span className="text-caption-s text-trim-cap text-text-tertiary uppercase">
-              {at.month}
-            </span>
-            <span className="text-body-xl text-trim-cap text-text-primary">{at.day}</span>
-          </time>
+          <DateTile date={start} month={at.month} day={at.day} />
           {/* Small rows: 6px above and below puts one line where centring would, and
               keeps the title level with ⋮ when the line wraps. */}
           <div className="flex min-w-0 flex-1 flex-col items-start gap-[10px] @max-[480px]:py-[6px]">
@@ -413,5 +409,5 @@ function EventRow({
   )
 }
 
-export { AttendeeAvatar, EventRow }
+export { AttendeeAvatar, Dot, EventRow }
 export type { EventAttendee, EventReply, EventRowProps, EventStatus }

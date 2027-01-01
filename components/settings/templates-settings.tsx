@@ -198,12 +198,14 @@ function OfferTemplates(): ReactElement {
           <li key={item.id} className="flex items-center justify-between gap-[12px] py-[8px]">
             <span className="truncate text-body-s font-medium text-text-primary">{item.name}</span>
             <div className="flex shrink-0 gap-[12px]">
-              <TextButton
-                size="sm"
-                onClick={() => setDraft({ id: item.id, name: item.name, body: item.body })}
-              >
-                Edit
-              </TextButton>
+              {item.isFile ? null : (
+                <TextButton
+                  size="sm"
+                  onClick={() => setDraft({ id: item.id, name: item.name, body: item.body })}
+                >
+                  Edit
+                </TextButton>
+              )}
               <TextButton
                 size="sm"
                 disabled={remove.isPending}

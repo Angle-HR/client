@@ -1791,6 +1791,7 @@ export {
   ComposerWindow,
   EmailComposer,
   NAME_LABELS,
+  RecipientRow,
   filledEmail,
   nameVariables,
   templateIcon,

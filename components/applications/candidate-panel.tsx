@@ -35,13 +35,18 @@ import {
   firstName,
   moveOptionsFor,
   stageAfter,
+  stageChip,
   type CandidateTarget,
 } from '@/lib/applications/stages'
 import { formatDateTime } from '@/lib/dates'
 import { useCancelApplicationEmail, useMailboxActions, useUploadAttachment } from '@/lib/mutations'
 import { useApplication, useApplicationEmails, useMailbox } from '@/lib/queries'
 
-import type { EmailDraft, RestoredDraft } from '@/components/applications/candidate-communications'
+import type {
+  EmailDraft,
+  Forwards,
+  RestoredDraft,
+} from '@/components/applications/candidate-communications'
 import type { TargetJob } from '@/components/applications/candidate-more-menu'
 import type { EventTask } from '@/components/applications/events/events-pane'
 import type { ReengageChoice } from '@/components/applications/reengage-menu'
@@ -297,6 +302,8 @@ function CandidatePanel({
   const writing = dialog?.kind === 'compose' || dialog?.kind === 'schedule' ? dialog.kind : null
   const mustConnect =
     writing !== null && needsMailbox(mailbox.data, writing === 'schedule' ? 'schedule' : 'email')
+  // Kept here, so an email being forwarded is still there after another tab.
+  const [forwards, setForwards] = useState<Forwards>({})
   const writerReady = writing !== null && !mustConnect && !mailbox.isPending
 
   /**
@@ -540,7 +547,7 @@ function CandidatePanel({
       !event.altKey &&
       !event.ctrlKey &&
       !event.metaKey &&
-      (isTyping(event.target) || writing === null),
+      (isTyping(event.target) || (writing === null && Object.keys(forwards).length === 0)),
   })
 
   return (
@@ -654,7 +661,7 @@ function CandidatePanel({
               <div
                 className={`flex h-[44px] min-w-0 items-center px-[2px] py-[10px] ${nameAway && name && index >= 0 ? 'max-[640px]:hidden' : ''}`}
               >
-                <StageChip kind={stage.kind} name={stage.name} />
+                <StageChip {...stageChip(stage, row?.offerStatus)} />
               </div>
             ) : null}
           </div>
@@ -920,6 +927,8 @@ function CandidatePanel({
                   canAct={canDecide}
                   canOffer={status === 'in_review'}
                   canForward={canDecide && Boolean(detail?.canForward)}
+                  forwards={forwards}
+                  onForwards={setForwards}
                   openMessageId={focus?.messageId}
                   draft={dialog?.kind === 'compose' && writerReady ? dialog : null}
                   withCcAndBcc={Boolean(mailbox.data?.canEmail)}

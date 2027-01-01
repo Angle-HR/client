@@ -87,6 +87,8 @@ interface LogSources {
   offers: ReadonlyArray<Offer>
   /** Omitted until they load, as a missing note reads as one deleted since. */
   notes?: ReadonlyArray<Note>
+  /** The company's people, to name who was assigned. */
+  people?: ReadonlyArray<{ id?: string; name: string }>
   now: Date
 }
 
@@ -455,6 +457,24 @@ function activityLines(sources: LogSources): LogLine[] {
     }
   }
 
+  /** Not in Figma's table, as assignees came to the server later. */
+  function assignees(item: ActivityItem): LogLine {
+    const group = (verb: string, ids: string[]): LogText[] => {
+      const known = ids.flatMap((id) => sources.people?.find((one) => one.id === id)?.name ?? [])
+      const left = ids.length - known.length
+      const listed = [...known, ...(left > 0 ? [`${left} ${left > 1 ? 'people' : 'person'}`] : [])]
+      return ids.length ? [plain(verb), strong(listed.join(', '))] : []
+    }
+    const added = group('assigned', names(item.data.added))
+    const removed = group('unassigned', names(item.data.removed))
+    return {
+      ...base(item),
+      kind: 'profile',
+      icon: { name: added.length ? 'user-plus-outline' : 'user-minus-outline' },
+      words: [...added, ...(added.length && removed.length ? [plain('and')] : []), ...removed],
+    }
+  }
+
   function line(item: ActivityItem, index: number): LogLine | null {
     switch (item.type) {
       case 'applied': {
@@ -504,6 +524,8 @@ function activityLines(sources: LogSources): LogLine[] {
         }
       case 'tags_changed':
         return tags(item)
+      case 'assignees_changed':
+        return assignees(item)
       // Not in the API yet, nor Figma's table: what the team added to the contact details.
       case 'contact_info_changed':
         return {

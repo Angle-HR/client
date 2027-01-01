@@ -32,6 +32,7 @@ import {
   formatAmount,
 } from '@/lib/jobs/draft'
 import { timezoneLabel } from '@/lib/jobs/draft-api'
+import { payRulesFor } from '@/lib/jobs/pay-rules'
 import { useDepartments, useHiringCatalog, useSkills, useTimezones } from '@/lib/queries'
 import { queryKeys } from '@/lib/query-keys'
 import { requests } from '@/lib/requests'
@@ -60,6 +61,8 @@ interface JobDetailsFormProps {
   draft: JobDraft
   errors: DraftErrors
   onChange: (patch: Partial<JobDraft>) => void
+  /** The company's country (ISO), for a company address that doesn't name one. */
+  companyCountry?: string
   /** What this person may do with AI, and the workspace an AI app connects to. */
   ai: {
     access: AiAccess
@@ -208,7 +211,14 @@ function AreaFlag({ area }: { area: string }) {
   return <Avatar size={14} type="country" countryCode={flag} aria-hidden="true" />
 }
 
-function JobDetailsForm({ draft, errors, onChange, ai, onToast }: JobDetailsFormProps) {
+function JobDetailsForm({
+  draft,
+  errors,
+  onChange,
+  companyCountry,
+  ai,
+  onToast,
+}: JobDetailsFormProps) {
   const queryClient = useQueryClient()
   const departments = useDepartments().data
   const catalog = useHiringCatalog().data
@@ -216,6 +226,7 @@ function JobDetailsForm({ draft, errors, onChange, ai, onToast }: JobDetailsForm
   const skills = useSkills().data
   // Empty when the company has no address saved, and while it loads.
   const companyAddress = useCompanyAddress() ?? ''
+  const payRules = payRulesFor(draft, { companyAddress, companyCountry })
   const [creatingTeam, setCreatingTeam] = useState(false)
   const teamNames = named(departments).map((team) => team.value)
   // A job being edited may belong to a team this list does not know yet.
@@ -515,7 +526,8 @@ function JobDetailsForm({ draft, errors, onChange, ai, onToast }: JobDetailsForm
         <div className="relative flex flex-col">
           <div className="flex flex-col gap-24">
             <div className={WRAP_ROW}>
-              <div className="min-w-0 max-w-[290px] flex-[1_1_10rem]">
+              {/* Halves, as the row under it, so the columns line up (the user's call, 31 Dec). */}
+              <div className="min-w-[11rem] flex-1">
                 <InputSelection
                   label="Industry"
                   placeholder="Select an industry"
@@ -526,20 +538,22 @@ function JobDetailsForm({ draft, errors, onChange, ai, onToast }: JobDetailsForm
                   onChange={(value) => onChange({ industry: single(value) })}
                 />
               </div>
-              <Group label="Employment type">
-                <div className="flex flex-wrap gap-[6px]">
-                  {EMPLOYMENT_TYPES.map((type) => (
-                    <LabelButton
-                      key={type.value}
-                      selected={draft.employmentType === type.value}
-                      aria-pressed={draft.employmentType === type.value}
-                      onClick={() => onChange({ employmentType: type.value })}
-                    >
-                      {type.label}
-                    </LabelButton>
-                  ))}
-                </div>
-              </Group>
+              <div className="min-w-[11rem] flex-1">
+                <Group label="Employment type">
+                  <div className="flex flex-wrap gap-[6px]">
+                    {EMPLOYMENT_TYPES.map((type) => (
+                      <LabelButton
+                        key={type.value}
+                        selected={draft.employmentType === type.value}
+                        aria-pressed={draft.employmentType === type.value}
+                        onClick={() => onChange({ employmentType: type.value })}
+                      >
+                        {type.label}
+                      </LabelButton>
+                    ))}
+                  </div>
+                </Group>
+              </div>
             </div>
             <div className={WRAP_ROW}>
               {/* Both lists are fixed: users can only pick from them. */}
@@ -584,11 +598,15 @@ function JobDetailsForm({ draft, errors, onChange, ai, onToast }: JobDetailsForm
       <section className="flex flex-col gap-24">
         <SectionTitle>Compensation</SectionTitle>
         <div className="flex flex-col gap-24">
-          {/* The pay period sits in the pay type's row, as Employment type sits by
-              Industry. Not in Figma, which has it under the amounts: the user's
-              call, 21 Dec. It ends at the right, over the last amount (22 Dec). */}
-          <div className="flex flex-wrap items-center justify-between gap-x-16 gap-y-[14px]">
-            <div role="radiogroup" aria-label="Pay type" className="flex flex-wrap gap-[8px]">
+          {/* The pay period sits in the pay type's row, under Employment type's
+              column. Not in Figma, which has it under the amounts: the user's call,
+              21 Dec and 31 Dec. Each half fits the pay types on one line, or they stack. */}
+          <div className="flex flex-wrap items-center gap-x-16 gap-y-[14px]">
+            <div
+              role="radiogroup"
+              aria-label="Pay type"
+              className="flex min-w-[14.5rem] flex-1 flex-wrap gap-[8px]"
+            >
               <RadioButton
                 name="pay-type"
                 label="Exact Amount"
@@ -602,7 +620,11 @@ function JobDetailsForm({ draft, errors, onChange, ai, onToast }: JobDetailsForm
                 onChange={() => onChange({ payType: 'range' })}
               />
             </div>
-            <div role="group" aria-label="Pay period" className="flex flex-wrap gap-[6px]">
+            <div
+              role="group"
+              aria-label="Pay period"
+              className="flex min-w-[14.5rem] flex-1 flex-wrap gap-[6px]"
+            >
               {PAY_PERIODS.map((period) => (
                 <LabelButton
                   key={period.value}
@@ -648,16 +670,28 @@ function JobDetailsForm({ draft, errors, onChange, ai, onToast }: JobDetailsForm
           </div>
           <Checkbox
             size="sm"
-            label="Show on career page (Required in EU)"
+            label={
+              payRules.some((rule) => rule.market === 'EU')
+                ? 'Show on career page (Required in EU)'
+                : 'Show on career page'
+            }
             checked={draft.showPayOnCareerPage}
             onChange={(event) => onChange({ showPayOnCareerPage: event.target.checked })}
           />
         </div>
-        <BannerInfo
-          title="EU Pay Transparency Directive"
-          body='Directive 2023/970 requires a salary range to be disclosed in job postings. Publishing the range is mandatory - you cannot hide it or show "competitive salary".'
-          className="w-[24rem] max-w-full"
-        />
+        {/* The rules where the job is, not always the EU's as in Figma (the user's call, 31 Dec). */}
+        {payRules.length > 0 ? (
+          <div className="flex flex-col gap-16">
+            {payRules.map((rule) => (
+              <BannerInfo
+                key={rule.market}
+                title={rule.title}
+                body={rule.body}
+                className="w-[24rem] max-w-full"
+              />
+            ))}
+          </div>
+        ) : null}
       </section>
 
       <SectionRule />

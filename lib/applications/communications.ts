@@ -262,6 +262,8 @@ interface ApiOfferTemplate {
   id?: string
   name?: string
   body?: string
+  /** Made from an uploaded file. Not in the API yet. */
+  file?: { filename?: string } | null
   updated_at?: string
 }
 
@@ -269,6 +271,8 @@ interface OfferTemplate {
   id: string
   name: string
   body: string
+  /** A file has no words to edit here. */
+  isFile: boolean
   updatedAt: string
 }
 
@@ -405,6 +409,7 @@ function toOfferTemplate(row: ApiOfferTemplate): OfferTemplate {
     id: row.id ?? '',
     name: row.name ?? '',
     body: row.body ?? '',
+    isFile: Boolean(row.file),
     updatedAt: row.updated_at ?? '',
   }
 }

@@ -21,7 +21,7 @@ import { StageAvatar, StageChip } from '@/components/applications/stage-chip'
 
 <Example name="stage-chip/custom" />
 
-`kind` picks the icon and colour. `name` is what the company calls the stage, so the two can differ. Use `custom` for a stage the company added.
+`kind` picks the icon and colour. `name` is what the company calls the stage, so the two can differ. Use `custom` for a stage the company added. For an offer, `stageChip` in `lib/applications/stages` picks between `offer` and `offer_sent`.
 
 ## Stages
 
@@ -38,7 +38,7 @@ import { StageAvatar, StageChip } from '@/components/applications/stage-chip'
 ## Different from Figma
 
 - Figma's icon square has a 0.5px border/avatar/text edge. The code has none.
-- Figma has an **Offer sent** stage in yellow. The code has no such stage.
+- **Offer sent** is a stage in Figma. In the code it's the Offer stage once the offer is with the candidate.
 - Figma has no custom stage. The code draws a grey flag.
 
 ## Accessibility

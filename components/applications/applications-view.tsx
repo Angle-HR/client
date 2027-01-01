@@ -210,6 +210,10 @@ function ApplicationsView({
     target: CandidateTarget
     stage: PipelineStage
   } | null>(null)
+  // Opened by the address, as when a contract closes: as full as it was left.
+  useEffect(() => {
+    if (openAppId) queueMicrotask(() => setPanelFull(readPanelView().full))
+  }, [openAppId])
   // Back from a contract's page: their stage's tab, and what was done there (Figma 11311:255349).
   useEffect(() => {
     const left = takeNote(jobId)
@@ -560,7 +564,11 @@ function ApplicationsView({
         await requests.closeInterview(jobId, appId, id, 'cancel', { notify: true })
         went.push('An interview was cancelled.')
       }
-      await move.mutateAsync({ appId, stage_id: stage.id })
+      await move.mutateAsync({
+        appId,
+        stage_id: stage.id,
+        ...(decision?.keepEmail ? { keep_email: true } : {}),
+      })
       // Only once they are back: the server doesn't write to someone disqualified.
       if (decision?.email) await write(decision.email)
       // After the move, so one that is refused doesn't lose the email.
@@ -640,9 +648,11 @@ function ApplicationsView({
   async function reengage(
     target: CandidateTarget,
     stage: PipelineStage,
-    { cancelEmail, followUp, reason }: ReengageChoice & { reason: string },
+    { cancelEmail, keepEmail, followUp, reason }: ReengageChoice & { reason: string },
   ): Promise<void> {
-    const back = await moveTo(target, stage, { decision: { cancelInterviews: [], cancelEmail } })
+    const back = await moveTo(target, stage, {
+      decision: { cancelInterviews: [], cancelEmail, keepEmail },
+    })
     if (back && followUp) setFollowUp({ target, stage, reason, onUndo: back.onUndo })
   }
 

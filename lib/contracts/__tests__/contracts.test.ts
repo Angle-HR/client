@@ -16,6 +16,8 @@ import {
 } from '@/lib/contracts/contract'
 import { contractBanner } from '@/lib/contracts/contract-banner'
 import { fieldsLeft, fieldsToFill, newField, PAGE_WIDTH } from '@/lib/contracts/fields'
+import { pictureProblem } from '@/lib/contracts/signature-image'
+import { documentFrom, templateBody, toContractTemplate } from '@/lib/contracts/templates'
 import { useContractEdits } from '@/lib/contracts/use-contract-edits'
 import { withdrawnToast } from '@/lib/contracts/withdraw'
 
@@ -142,6 +144,30 @@ describe('a contract from the server', () => {
     expect(toContractDocument(fromContractDocument(document))).toEqual(document)
   })
 
+  it('makes a new contract from a template saved from a file', () => {
+    const file = { id: 'f', filename: 'a.pdf', url: '/f' }
+    const fields = [newField('company', 'signature', { part: 0, x: 1, y: 2 }, 's')]
+    const uploaded = toContractDocument({ source: 'upload', file, fields })!
+    expect(templateBody(uploaded, 'Mine', 'me')).toEqual({
+      name: 'Mine',
+      body: '',
+      visibility: 'me',
+      file_id: 'f',
+      fields,
+    })
+    const made = documentFrom(toContractTemplate({ id: 't', name: 'Mine', file, fields }), {})
+    expect(made).toEqual({ ...uploaded, templateId: 't' })
+  })
+
+  it('sends words alone for a template of words, which is all the API takes', () => {
+    const words = toContractDocument({ source: 'template', body: '# Hi', fields: [] })!
+    expect(templateBody(words, 'Mine', 'me')).toEqual({
+      name: 'Mine',
+      body: '# Hi',
+      visibility: 'me',
+    })
+  })
+
   it('keeps headings and paragraphs through an edit', () => {
     const body = '# Title\n\nFirst\nline\n\n## Pay\n\nLast'
     expect(contractParts(body).map((part) => part.kind)).toEqual([
@@ -224,4 +250,12 @@ it('says which part of a withdrawal didn’t go through', () => {
     kind: 'error',
     message: 'Contract withdrawn, but the email wasn’t sent',
   })
+})
+
+it('takes a picture of a signature up to 2 MB, as the server does', () => {
+  const picture = (bytes: number, type = 'image/png'): File =>
+    new File([new Uint8Array(bytes)], 'signature', { type })
+  expect(pictureProblem(picture(2 * 1024 * 1024))).toBeNull()
+  expect(pictureProblem(picture(2 * 1024 * 1024 + 1))).toBe('It has to be under 2 MB')
+  expect(pictureProblem(picture(10, 'image/gif'))).toBe('Choose a JPEG or PNG image')
 })

@@ -46,6 +46,8 @@ interface Applicant {
   followed: boolean
   noteCount: number
   tagIds: string[]
+  /** Who looks after them, longest there first. Undefined on a server that can't keep them. */
+  assigneeIds?: string[]
   /** As the candidate put it, e.g. "4 yrs". Empty when unknown. */
   experience: string
   company: string
@@ -144,6 +146,7 @@ function toApplicant(row: ApiApplicationSummary): Applicant {
     followed: row.followed ?? false,
     noteCount: row.note_count ?? 0,
     tagIds: row.tag_ids ?? [],
+    assigneeIds: row.assignee_ids,
     experience: row.experience?.trim() ?? '',
     company: row.company?.trim() ?? '',
     links: toLinks(row.links),

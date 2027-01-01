@@ -16,7 +16,10 @@ import { firstName } from '@/lib/applications/stages'
 import type { JobToastState } from '@/components/jobs/job-toast'
 
 interface AssignedPeopleProps {
+  jobId: string
   appId: string
+  /** Who the server has on them, longest there first. Undefined where it keeps none. */
+  assigneeIds?: readonly string[]
   candidateName: string
   /** Everyone who can be assigned: the workspace's people. */
   people: ReviewerOption[]
@@ -24,6 +27,7 @@ interface AssignedPeopleProps {
   canAssign: boolean
   /** Says who was assigned or taken off once the list closes, with Undo. */
   onToast?: (toast: Omit<JobToastState, 'id'>) => void
+  onError?: (cause: unknown) => void
 }
 
 /**
@@ -32,17 +36,20 @@ interface AssignedPeopleProps {
  * swapped for a blue plus (Icon, Blue, 14px plus), on top. Not in Figma: the
  * plus opens the people list the job header's team picker uses (10670:729493),
  * 2px under the plus, closing 500ms after the mouse leaves, as that one does;
- * each face names its person on hover. Assignees are kept in this browser
- * (see lib/applications/assignees): the API has none yet.
+ * each face names its person on hover. An older server has no assignees, so
+ * there they are kept in this browser (see lib/applications/assignees).
  */
 function AssignedPeople({
+  jobId,
   appId,
+  assigneeIds,
   candidateName,
   people,
   canAssign,
   onToast,
+  onError,
 }: AssignedPeopleProps): ReactElement | null {
-  const { ids, setAssigned } = useAssignees(appId)
+  const { ids, setAssigned } = useAssignees(jobId, appId, assigneeIds, onError)
   const [anchor, setAnchor] = useState<AnchorRect | null>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const open = anchor !== null

@@ -51,6 +51,8 @@ function reengageStages(stages: ReadonlyArray<PipelineStage>): PipelineStage[] {
 interface ReengageChoice {
   /** The scheduled rejection email to stop. */
   cancelEmail?: Message
+  /** Unticked: it goes out all the same. */
+  keepEmail?: boolean
   /** Write to them once they are back. */
   followUp: boolean
 }
@@ -149,6 +151,7 @@ function ReengageMenu({
                     close()
                     onPick(stage, {
                       cancelEmail: ticked ? waiting : undefined,
+                      keepEmail: Boolean(waiting) && !ticked,
                       followUp: ticked && !waiting,
                     })
                   }}

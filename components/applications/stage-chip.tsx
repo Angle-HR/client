@@ -4,9 +4,9 @@ import { type ReactElement } from 'react'
 
 import { DashboardIcon } from '@/components/dashboard/nav-config'
 
-import type { StageKind } from '@/lib/applications/pipeline'
+import type { StageChipKind } from '@/lib/applications/stages'
 
-type StageTint = 'grey' | 'aqua' | 'purple' | 'blue' | 'green' | 'red'
+type StageTint = 'grey' | 'aqua' | 'purple' | 'blue' | 'green' | 'yellow' | 'red'
 
 /** Each tint's avatar and glyph colours, as the design's avatar colour variants. Literal classes, so Tailwind sees them. */
 const TINT_CLASS: Record<StageTint, string> = {
@@ -15,6 +15,7 @@ const TINT_CLASS: Record<StageTint, string> = {
   purple: 'bg-bg-avatar-purple text-text-avatar-purple',
   blue: 'bg-bg-avatar-blue text-text-avatar-blue',
   green: 'bg-bg-avatar-green text-text-avatar-green',
+  yellow: 'bg-bg-avatar-yellow text-text-avatar-yellow',
   red: 'bg-bg-avatar-red text-text-avatar-red',
 }
 
@@ -27,18 +28,25 @@ interface StageGlyph {
   menuIcon: string
 }
 
-const STAGE_GLYPH: Record<StageKind, StageGlyph> = {
+const STAGE_GLYPH: Record<StageChipKind, StageGlyph> = {
   applied: { tint: 'grey', icon: 'document-check-solid', menuIcon: 'document-check-solid' },
   shortlisted: { tint: 'purple', icon: 'bolt-solid', menuIcon: 'bolt-solid' },
   interview: { tint: 'aqua', icon: 'calendar-solid', menuIcon: 'phone-arrow-down-left-solid' },
   offer: { tint: 'blue', icon: 'briefcase-solid', menuIcon: 'briefcase-solid' },
+  offer_sent: { tint: 'yellow', icon: 'envelope-solid', menuIcon: 'envelope-solid' },
   hired: { tint: 'green', icon: 'check-circle-solid', menuIcon: 'check-circle-solid' },
   disqualified: { tint: 'red', icon: 'minus-circle-solid', menuIcon: 'minus-circle-solid' },
   custom: { tint: 'grey', icon: 'flag-solid', menuIcon: 'flag-solid' },
 }
 
 /** The 14px tinted square with a 10px glyph that marks a stage. */
-function StageAvatar({ kind, menu = false }: { kind: StageKind; menu?: boolean }): ReactElement {
+function StageAvatar({
+  kind,
+  menu = false,
+}: {
+  kind: StageChipKind
+  menu?: boolean
+}): ReactElement {
   const glyph = STAGE_GLYPH[kind]
   return (
     <span
@@ -50,7 +58,7 @@ function StageAvatar({ kind, menu = false }: { kind: StageKind; menu?: boolean }
 }
 
 interface StageChipProps {
-  kind: StageKind
+  kind: StageChipKind
   /** The stage's own name: companies reword them. */
   name: string
 }

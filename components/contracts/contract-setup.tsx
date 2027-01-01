@@ -17,7 +17,7 @@ import { recentTemplates } from '@/lib/contracts/templates'
 import type { ContractDocument } from '@/lib/contracts/contract'
 import type { ContractTemplate } from '@/lib/contracts/templates'
 
-const MAX_MB = 50
+const MAX_MB = 10
 const TYPES = '.docx,.dotx,.pdf'
 
 interface ContractSetupProps {
@@ -96,8 +96,8 @@ function ContractSetup({
             <DashboardIcon name="document-text-solid" size={14} />
           </span>
           <span className="min-w-0 flex-1 truncate text-body-s font-medium text-text-primary">
-            {document.file?.filename ??
-              templates.find((template) => template.id === document.templateId)?.name ??
+            {templates.find((template) => template.id === document.templateId)?.name ??
+              document.file?.filename ??
               'Template'}
           </span>
           <IconButton
@@ -123,7 +123,7 @@ function ContractSetup({
           <div role="radiogroup" aria-labelledby={title} className="flex flex-wrap gap-[32px]">
             <RadioButton
               name="contract-source"
-              label="Upload a PDF"
+              label="Upload a PDF or Word file"
               checked={source === 'upload'}
               disabled={upload !== null && !upload.failed}
               onChange={() => setSource('upload')}
@@ -195,8 +195,7 @@ function ContractSetup({
           padded={false}
           mainText="Save as template"
           checked={templateSaved}
-          // A template is words: a file has none to save.
-          disabled={document?.source !== 'template' || templateSaved}
+          disabled={document === null || templateSaved}
           onChange={onSaveTemplate}
         />
       </div>

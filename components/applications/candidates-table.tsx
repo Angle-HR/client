@@ -21,7 +21,7 @@ import {
 } from '@/components/ui'
 import { useLinkedScroll } from '@/components/ui/shared/use-linked-scroll'
 import { HoverTooltip } from '@/components/ui/tooltip'
-import { findStage, stageText } from '@/lib/applications/stages'
+import { findStage, stageChip } from '@/lib/applications/stages'
 import { formatDate } from '@/lib/dates'
 import { marketName } from '@/lib/markets'
 import { selectClick } from '@/lib/selection'
@@ -326,9 +326,7 @@ function CandidatesTable({
                     ) : null}
                   </TableLeadCell>
                   <div role="cell" className="flex w-[124px] shrink-0 items-center px-[10px]">
-                    {stage ? (
-                      <StageChip kind={stage.kind} name={stageText(stage, row.offerStatus)} />
-                    ) : null}
+                    {stage ? <StageChip {...stageChip(stage, row.offerStatus)} /> : null}
                   </div>
                   <div role="cell" className={`w-[110px] shrink-0 px-[12px] ${cellText}`}>
                     {formatDate(row.submittedAt)}

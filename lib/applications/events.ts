@@ -118,12 +118,14 @@ function eventStatus(
   return replies.every((reply) => reply === 'accepted') ? 'accepted' : 'awaiting'
 }
 
-/** What puts an event back as it was, for Undo after an edit. */
-function eventBody(event: Interview): InterviewBody {
+/**
+ * What puts an event back as it was, for Undo after an edit. Its call provider
+ * and guests only where the server takes them (`full`): others refuse them.
+ */
+function eventBody(event: Interview, full: boolean): InterviewBody {
   return {
     title: event.title,
     type: event.type,
-    provider: event.provider,
     starts_at: event.startsAt,
     timezone: event.timezone,
     duration_minutes: event.durationMinutes,
@@ -131,9 +133,14 @@ function eventBody(event: Interview): InterviewBody {
     location: event.location,
     notes: event.notes,
     interviewer_ids: event.interviewerIds,
-    guest_emails: event.attendees
-      .filter((person) => person.role === 'guest')
-      .map((person) => person.email),
+    ...(full
+      ? {
+          provider: event.provider,
+          guest_emails: event.attendees
+            .filter((person) => person.role === 'guest')
+            .map((person) => person.email),
+        }
+      : {}),
   }
 }
 
